@@ -47,6 +47,9 @@ public static class PlayerContext
         // Before any page script runs, and only if the page has not saved initials of its own.
         await context.AddInitScriptAsync(
             $"if (!localStorage.getItem('pominigames:initials')) localStorage.setItem('pominigames:initials', '{letters}');");
+        // The games expose their headless test handles (window.__game, __pomule, __poeco, __pvs) only
+        // with this flag (wwwroot/js/platform/debugHooks.js).
+        await context.AddInitScriptAsync("localStorage.setItem('pominigames:debug', '1');");
         return context;
     }
 }

@@ -7,7 +7,7 @@ the 2026-08-18 cleanup (they referenced files that no longer exist and had no ca
 
 | Folder | What lives there | Who runs it |
 |---|---|---|
-| `scripts/` (root) | The workflow hooks and the local check bundle. **These paths are fixed**: `.github/workflows/deploy.yml` calls `ci-package.ps1` and `pre-deploy.ps1` by name. | CI, humans |
+| `scripts/` (root) | The workflow hooks and the local check bundle. **This path is fixed**: `.github/workflows/deploy.yml` calls `pre-deploy.ps1` by name. | CI, humans |
 | `scripts/ci/` | Checks run locally (CI builds and deploys only) | `ci-checks.ps1`, humans |
 | `scripts/dev/` | Local setup, test runs, reports, cleanup | humans |
 | `scripts/content/` | Author-time asset pipelines that produce committed output | humans, when an asset changes |
@@ -17,10 +17,8 @@ the 2026-08-18 cleanup (they referenced files that no longer exist and had no ca
 
 | Script | Purpose | Called from |
 |---|---|---|
-| `ci-checks.ps1` | Local gate: format, Bicep build, ruff, CSS lint, JS lint, JS engine tests, WASM trim audit | humans (not called by `deploy.yml`) |
-| `ci-package.ps1` | Adds the dated docs suite to the publish folder when `docs/` exists (skips with a warning otherwise) | `deploy.yml` |
-| `pre-deploy.ps1` | Clears stale Kudu files on the Windows App Service | `deploy.yml` |
-| `post-deploy-smoke.ps1` | Probes the live site: `/api/health/ping`, `/api/health`, and asserts `/api/diag` answers 200 with no secret or address in it | humans, `-BaseUrl` (no longer called by `deploy.yml`) |
+| `ci-checks.ps1` | Local gate: format, Bicep build, CSS lint, JS lint, WASM trim audit | humans (not called by `deploy.yml`) |
+| `pre-deploy.ps1` | Clears stale Kudu files and old packages on the App Service, moves `wwwroot/models` to Blob Storage | `deploy.yml` |
 
 ## ci/
 

@@ -20,10 +20,6 @@ param sharedAppInsightsName string = 'poappideinsights8f9c9a4e'
 param sharedResourceGroupName string = 'PoShared'
 
 var planName = appServicePlanName
-var storageTableDataContributorRoleId = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3')
-// Storage Blob Data Contributor covers both the table writes (it includes table perms) and
-// the blob container CreateIfNotExists that DataProtection uses for key escrow.
-var storageBlobDataContributorRoleId = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')
 
 // Zero-waste compute: a single dedicated F1 (Free) Windows plan for this app.
 // F1 is the lowest tier (no idle cost); SKU/OS are expressed as tags, never
@@ -189,29 +185,10 @@ resource appTable 'Microsoft.Storage/storageAccounts/tableServices/tables@2023-0
   parent: tableService
 }
 
-resource webAppTableRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(storageAccount.id, webApp.id, storageTableDataContributorRoleId)
-  scope: storageAccount
-  properties: {
-    principalId: webApp.identity.principalId
-    roleDefinitionId: storageTableDataContributorRoleId
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// Storage Blob Data Contributor — needed by AzureBlobXmlRepository
-// (Microsoft.AspNetCore.DataProtection.AzureStorage) for the data-protection
-// key escrow blob container. Without this the app fails to start with a
-// 403 on Container.CreateIfNotExists.
-resource webAppBlobRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(storageAccount.id, webApp.id, storageBlobDataContributorRoleId)
-  scope: storageAccount
-  properties: {
-    principalId: webApp.identity.principalId
-    roleDefinitionId: storageBlobDataContributorRoleId
-    principalType: 'ServicePrincipal'
-  }
-}
+// The app identity's Storage Table/Blob Data Contributor roles (Blob is needed by the data-protection
+// key escrow, AzureBlobXmlRepository) are granted by scripts/ci/ensure-azure-access.ps1, the one place
+// permissions live. They were granted there first under other ids, so declaring them here as well made
+// every deployment fail with RoleAssignmentExists.
 
 output API_URI string = 'https://${webApp.properties.defaultHostName}'
 output WEB_APP_NAME string = webApp.name

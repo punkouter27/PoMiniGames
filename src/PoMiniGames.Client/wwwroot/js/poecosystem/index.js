@@ -22,6 +22,7 @@ import { BIOME, MAP_LAYERS, rgb } from './render/minimap.js';
 import { generateIsland } from './sim/terrain/island.js';
 import { unpackSnapshot } from './sim/persistence/codec.js';
 import { fetchGeoHeightmap } from '../platform/geoTerrain.js';
+import { debugHooksOn } from '../platform/debugHooks.js';
 
 let engine = null;
 
@@ -893,7 +894,7 @@ const PoEcosystem = {
 
 if (typeof window !== 'undefined') {
   window.PoEcosystem = PoEcosystem;
-  window.__poeco = () => engine;
+  if (debugHooksOn()) window.__poeco = () => engine;
 }
 
 export { PoEcosystem, createEngine };

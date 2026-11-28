@@ -39,7 +39,7 @@ logs/**
 # ─── IDE / editor state ──────────────────────────────────────────────
 .vs/
 .vscode/
-.vscode/mcp.json
+.ruff_cache/
 .idea/
 *.swp
 *.swo

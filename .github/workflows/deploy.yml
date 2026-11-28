@@ -6,9 +6,8 @@ name: Build & Deploy
 #
 # Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (GitHub OIDC sign-in),
 #                 AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP (what is deployed, where).
-# Optional hooks: scripts/ci-package.ps1 -PublishDir   adds files to the package
-#                 scripts/pre-deploy.ps1 -BaseUrl      prepares the live site before deploy
-#                 (hooks get $env:APP, $env:RG and $env:BASE_URL)
+# Hook:           scripts/pre-deploy.ps1 -BaseUrl   prepares the live site before deploy (gets $env:APP,
+#                 $env:RG and $env:BASE_URL) and moves wwwroot/models to Blob Storage.
 # Layout it relies on: one *.slnx at the root, global.json, src/*.Api/*.csproj, tests/*.Unit/*.csproj,
 # tests/*.Integration/*.csproj (Testcontainers needs Docker, which ubuntu-latest has).
 
@@ -56,25 +55,22 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      - name: Restore
+        run: dotnet restore *.slnx
+
       - name: Check formatting
-        run: dotnet format *.slnx --verify-no-changes
+        run: dotnet format *.slnx --verify-no-changes --no-restore
 
       - name: Build
-        run: dotnet build *.slnx -c Release
+        run: dotnet build *.slnx -c Release --no-restore
 
-      - name: Unit tests
-        run: dotnet test tests/*.Unit/*.csproj -c Release --no-build
-
-      - name: Integration tests
-        run: dotnet test tests/*.Integration/*.csproj -c Release --no-build
+      - name: Unit and Integration tests
+        run: |
+          dotnet test tests/*.Unit/*.csproj -c Release --no-build
+          dotnet test tests/*.Integration/*.csproj -c Release --no-build
 
       - name: Publish
         run: dotnet publish src/*.Api/*.csproj -c Release --no-build -o publish
-
-      - name: Package extras (scripts/ci-package.ps1)
-        if: hashFiles('scripts/ci-package.ps1') != ''
-        shell: pwsh
-        run: ./scripts/ci-package.ps1 -PublishDir publish
 
       - uses: azure/login@v3
         with:
@@ -83,9 +79,16 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Prepare the live site (scripts/pre-deploy.ps1)
-        if: hashFiles('scripts/pre-deploy.ps1') != ''
         shell: pwsh
         run: ./scripts/pre-deploy.ps1 -BaseUrl "$env:BASE_URL"
+
+      # The F1 app has 1 GB of disk. A package that does not fit fails mid-upload AND leaves the live
+      # site with no package (503), so stop here instead. pre-deploy.ps1 has already moved the models out.
+      - name: Package fits the F1 disk (max 300 MB)
+        run: |
+          size=$(du -sm publish | cut -f1)
+          echo "Package: ${size} MB"
+          [ "$size" -le 300 ] || { echo "::error::publish/ is ${size} MB (limit 300); move big assets to Blob Storage"; exit 1; }
 
       - uses: azure/webapps-deploy@v3
         with:

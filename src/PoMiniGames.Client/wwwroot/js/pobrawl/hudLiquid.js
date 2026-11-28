@@ -21,6 +21,7 @@
 // the HUD is on screen (IntersectionObserver) and the tab is visible.
 
 import { createShaderQuad } from '../platform/2d/shaderQuad.js';
+import { debugHooksOn } from '../platform/debugHooks.js';
 const MAX_DPR = 2;
 const PAD_CSS = 5;          // glow / drips / sparks margin around each tube, in CSS px
 const CHIP_HOLD_MS = 450;   // the old CSS ghost's delay
@@ -557,4 +558,4 @@ export function unmount(hud) {
 }
 
 // Diagnostics for headless checks: window.__pbLiquid.stats().
-window.__pbLiquid = { stats: () => (lastMounted ? lastMounted.stats() : null) };
+if (debugHooksOn()) window.__pbLiquid = { stats: () => (lastMounted ? lastMounted.stats() : null) };

@@ -3,7 +3,7 @@
 # The F1 plan has 1 GB of disk and 165 MB/day of data out, so this keeps both in budget:
 #   1. clears the Kudu zip-deploy temp folder (local disk);
 #   2. deletes old run-from-package zips in data/SitePackages, keeping the live one (each ~150 MB);
-#   3. moves the 3D models (wwwroot/models, ~37 MB) to the public 'models' blob container and out
+#   3. moves the 3D models (wwwroot/models, ~120 MB incl. the house splat) to the public 'models' blob container and out
 #      of the package. The app then redirects /models/* there (PoMiniGames__Models__BaseUrl), so a
 #      player opening a 3D game downloads them from Storage, not from the F1 data-out quota.
 param([Parameter(Mandatory)][string]$BaseUrl)

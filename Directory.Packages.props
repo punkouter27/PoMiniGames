@@ -34,13 +34,8 @@
          transitive. No project references it directly. -->
     <PackageVersion Include="Microsoft.OpenApi" Version="2.13.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
-    <!-- IdentityModel — security-pinned transitive deps (CVE mitigation, upgrade from 8.0.1) -->
+    <!-- IdentityModel: Azure.Identity pulls Abstractions in transitively; pinned to a patched version (CVE mitigation, upgrade from 8.0.1). -->
     <PackageVersion Include="Microsoft.IdentityModel.Abstractions" Version="8.19.2" />
-    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
-    <PackageVersion Include="Microsoft.IdentityModel.Logging" Version="8.19.2" />
-    <PackageVersion Include="Microsoft.IdentityModel.Protocols" Version="8.19.2" />
-    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.19.2" />
-    <PackageVersion Include="Microsoft.IdentityModel.Tokens" Version="8.19.2" />
     <!-- Logging / Telemetry -->
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />

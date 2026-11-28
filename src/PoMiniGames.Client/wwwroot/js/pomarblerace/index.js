@@ -8,6 +8,7 @@ import { GUEST_COLOR, GHOST_KEY } from './tuning.js';
 import { readBest, readTrackStats, readMarbleChoice, load as loadSave, update as updateSave, readPref, setPref, readGrandPrix, rollDaily } from './store.js';
 import { startPad, stopPad, watchInput, unwatchInput } from './gamepad.js';
 import { mountUiFx, unmountUiFx, viewTransition, viewTransitionDone } from './ui-fx.js';
+import { debugHooksOn } from '../platform/debugHooks.js';
 
 let game = null;
 // Monotonic token for the in-flight start(). The course model is fetched over the network, so
@@ -147,4 +148,4 @@ window.PoMarbleRace = {
 
 // Headless verification handle: SwiftShader runs at 1-2 fps, so browser checks drive the live
 // instance directly rather than wait for the game to get anywhere on its own.
-window.__game = () => game;
+if (debugHooksOn()) window.__game = () => game;

@@ -17,8 +17,8 @@ param sharedResourceGroupName string = 'PoShared'
 @description('Existing shared Key Vault name')
 param sharedKeyVaultName string = 'kv-poshared2'
 
-@description('App Service name (Po web standard: app-<repo lowercase>)')
-param webAppName string = 'app-pominigames'
+@description('App Service name. The live app predates the app-<repo lowercase> rule; main.bicepparam names it.')
+param webAppName string = 'app-5ln5hfdrvof5u-f1win2'
 
 @description('Existing App Service plan (F1, Windows) in the resource group')
 param appServicePlanName string = 'asp-pominigames-f1'

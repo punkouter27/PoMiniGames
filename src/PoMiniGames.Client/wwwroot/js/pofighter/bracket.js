@@ -1,5 +1,4 @@
-// pofighter/bracket.js — the 8-slot single-elimination tournament. Pure: no DOM, no clock, so
-// tests/pofighter-bracket.test.mjs drives it directly.
+// pofighter/bracket.js — the 8-slot single-elimination tournament. Pure: no DOM, no clock.
 //
 // Real fighters are seeded by rating (best first) into the standard
 // 8-seed order, so the top two can only meet in the final; BYE slots (no player) take the bottom seeds

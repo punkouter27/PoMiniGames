@@ -14,6 +14,7 @@ import { buildTouchControls, isTouchDevice } from './touch.js';
 import { KeyBridge, BUTTONS, pressed, stick } from '../platform/gamepadBus.js';
 import { createStage } from '../platform/stage/stage.js';
 import { clamp } from '../platform/2d/tween.js';
+import { debugHooksOn } from '../platform/debugHooks.js';
 
 const TICK = 0.1;
 const HEADER = 23, PER = 16;
@@ -469,4 +470,4 @@ window.PoMule = {
 };
 
 // Debug handle for the Playwright tests.
-window.__pomule = () => g;
+if (debugHooksOn()) window.__pomule = () => g;

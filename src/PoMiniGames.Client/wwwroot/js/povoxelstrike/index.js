@@ -4,6 +4,7 @@
 import { Engine } from './game.js';
 import { loadAssets } from './assets.js';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings.js';
+import { debugHooksOn } from '../platform/debugHooks.js';
 
 let engine = null;
 // Monotonic token for the in-flight start(): assets are fetched over the network, so two
@@ -434,7 +435,6 @@ window.PoVoxelStrike = {
   unload() { startToken++; if (engine) { engine.dispose(); engine = null; } },
 };
 
-// TEMP DEBUG — headless verification hook (same convention as PoMarbleRace's __game):
-// lets a scripted browser carve/inspect without pointer lock, which headless runs
-// cannot acquire.
-window.__pvs = () => engine;
+// Headless verification hook (same convention as PoMarbleRace's __game): lets a scripted
+// browser carve/inspect without pointer lock, which headless runs cannot acquire.
+if (debugHooksOn()) window.__pvs = () => engine;
