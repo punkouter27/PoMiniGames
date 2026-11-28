@@ -33,14 +33,24 @@
        says the name, so the h1 is for the outline only.
 
        The top bar holds the brand and the player's initials (tap them to change them).
-       Leaderboards and My Stats are the Boards and Stats tabs of BottomNav, which only
-       renders on a phone (<= 768px); there is no desktop link to them yet.
+       Leaderboards and My Stats are the Boards and Stats tabs of BottomNav on a phone
+       (<= 768px) and the two links beside the demo button on wider screens.
 
        Links carrying data-hub-nav are launched by js/platform/app.js: an in-app navigation
        wrapped in a view transition that morphs the pressed card into the game's title. *@
     <PageHeader Title="PoMiniGames" VisuallyHidden="true" />
 
     <div class="home-tools">
+        @* Leaderboards and My stats: on a phone they are in the bottom bar (BottomNav, <= 768px);
+           wider screens have no bottom bar, so they are here. *@
+        <a class="home-action home-action--link" href="/leaderboards">
+            <span class="home-action-icon material-symbols-outlined" aria-hidden="true">leaderboard</span>
+            <span>Leaderboards</span>
+        </a>
+        <a class="home-action home-action--link" href="/profile">
+            <span class="home-action-icon material-symbols-outlined" aria-hidden="true">person</span>
+            <span>My stats</span>
+        </a>
         @* aria-pressed is a literal string, not a bare bool: Blazor renders a
            bool-valued attribute as an HTML boolean attribute, which is not a valid
            ARIA state. The visible text shortens on a narrow phone, so the full

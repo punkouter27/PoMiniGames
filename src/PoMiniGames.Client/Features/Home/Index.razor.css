@@ -101,6 +101,12 @@
     border-color: var(--color-accent);
 }
 
+/* Plain links (Leaderboards, My stats): no underline; a phone has them in the bottom bar instead. */
+.home-tools ::deep .home-action--link { text-decoration: none; }
+@media (max-width: 768px) {
+    .home-tools ::deep .home-action--link { display: none; }
+}
+
 /* Running: the solid accent, so "on" is a filled button rather than a brighter tint. */
 .home-tools ::deep .home-action--on {
     background: var(--color-accent-solid);
