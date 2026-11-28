@@ -393,7 +393,7 @@ class LiquidHud {
 
     measure() {
         if (this.disposed || !this.live) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+        const dpr = window.PoCanvasDpr.ceiling(MAX_DPR);
         const hr = this.hud.getBoundingClientRect();
         const w = Math.max(1, Math.round(hr.width * dpr));
         const h = Math.max(1, Math.round(hr.height * dpr));
@@ -446,7 +446,7 @@ class LiquidHud {
         const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;
         this.last = now;
         this.time += dt;
-        if (Math.min(window.devicePixelRatio || 1, MAX_DPR) !== this.dpr) this.measure();
+        if (window.PoCanvasDpr.ceiling(MAX_DPR) !== this.dpr) this.measure();
         this.step(dt, now);
         this.draw(false);
         const ms = performance.now() - t0;

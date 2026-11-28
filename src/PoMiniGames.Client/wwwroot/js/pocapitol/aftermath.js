@@ -353,7 +353,7 @@ export async function createAftermathMap(canvas, {
             const cw = canvas.clientWidth, ch = canvas.clientHeight;
             if (!cw || !ch || (cw === width && ch === height)) return;
             width = cw; height = ch;
-            renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+            renderer.setPixelRatio(window.PoCanvasDpr.ceiling(2));
             renderer.setSize(cw, ch, false);
             camera.aspect = cw / ch;
             camera.updateProjectionMatrix();

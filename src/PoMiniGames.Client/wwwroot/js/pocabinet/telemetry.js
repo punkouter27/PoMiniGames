@@ -181,7 +181,7 @@ export function renderTelemetry(canvas, current, reference) {
     const g = canvas.getContext('2d');
     if (!g) return 'Telemetry unavailable.';
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = window.PoCanvasDpr.ceiling(2);
     const cssW = Math.max(260, canvas.clientWidth || 600);
     const cssH = Math.max(180, canvas.clientHeight || 240);
     canvas.width = Math.round(cssW * dpr);

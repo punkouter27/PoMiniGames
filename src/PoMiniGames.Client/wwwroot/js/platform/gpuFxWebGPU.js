@@ -419,7 +419,7 @@ fn fs(in: VOut) -> @location(0) vec4f {
             canvas.setAttribute('aria-hidden', 'true');
             // Above the intro overlay (--z-overlay 500), below the modal and toast layers.
             canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:900;';
-            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            const dpr = window.PoCanvasDpr.ceiling(2);
             canvas.width = Math.round(w * dpr);
             canvas.height = Math.round(h * dpr);
             const ctx = canvas.getContext('webgpu');

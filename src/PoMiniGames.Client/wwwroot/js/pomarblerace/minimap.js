@@ -17,7 +17,7 @@ export function createMinimap(container) {
   }
 
   const W = 104, H = 228;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = window.PoCanvasDpr.ceiling(2);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
