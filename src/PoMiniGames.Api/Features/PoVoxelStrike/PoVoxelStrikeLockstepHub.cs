@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using PoMiniGames.Features.Shared;
 using PoMiniGames.Shared.Games;
 
 namespace PoMiniGames.Features.PoVoxelStrike;
@@ -10,7 +11,7 @@ namespace PoMiniGames.Features.PoVoxelStrike;
 /// with every peer's input batched in order; clients apply them to their local engine
 /// and emit heartbeats so the server can flag desync.
 /// </summary>
-public sealed class PoVoxelStrikeLockstepHub : Hub
+public sealed class PoVoxelStrikeLockstepHub : GameSessionHub
 {
     private readonly PoVoxelStrikeLobbyService _lobby;
     private readonly PoVoxelStrikeLockstepService _lockstep;
@@ -26,12 +27,7 @@ public sealed class PoVoxelStrikeLockstepHub : Hub
         _log = log;
     }
 
-    public override async Task OnConnectedAsync()
-    {
-        await base.OnConnectedAsync();
-    }
-
-    public override async Task OnDisconnectedAsync(Exception? exception)
+    protected override async Task OnConnectionDroppedAsync()
     {
         var session = _lockstep.GetByConnection(Context.ConnectionId);
         if (session is not null)
@@ -40,7 +36,6 @@ public sealed class PoVoxelStrikeLockstepHub : Hub
                 .SendAsync("playerDropped", Context.ConnectionId);
         }
         _lockstep.RemoveConnection(Context.ConnectionId);
-        await base.OnDisconnectedAsync(exception);
     }
 
     /// <summary>Bind the connection to the run session and add to the SignalR group.</summary>
@@ -48,7 +43,7 @@ public sealed class PoVoxelStrikeLockstepHub : Hub
     {
         var session = _lockstep.GetOrCreateSession(gameCode, _lobby.Players);
         _lockstep.BindConnection(Context.ConnectionId, gameCode);
-        await Groups.AddToGroupAsync(Context.ConnectionId, PoVoxelStrikeLockstepService.GroupPrefix + "-" + gameCode);
+        await JoinGroupAsync(PoVoxelStrikeLockstepService.GroupPrefix + "-" + gameCode);
         _log.LogInformation("PoVoxelStrike lockstep: conn={Conn} joined session={Game} players={Count}",
             Context.ConnectionId, gameCode, session.Players.Count);
         return new PoVoxelStrikeLockstepSessionInfo(

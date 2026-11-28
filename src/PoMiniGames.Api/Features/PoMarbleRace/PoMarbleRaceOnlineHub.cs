@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using PoMiniGames.Features.Identity;
+using PoMiniGames.Features.Shared;
 using PoMiniGames.Shared.Games;
 
 namespace PoMiniGames.Features.PoMarbleRace;
@@ -17,7 +18,7 @@ namespace PoMiniGames.Features.PoMarbleRace;
 /// <c>peerLeft</c> when the other seat is gone. A race seats two players at most: they meet in the
 /// shared lobby and both call <see cref="JoinMatch"/> with the internal code its start carried.
 /// </remarks>
-public sealed class PoMarbleRaceOnlineHub : Hub
+public sealed class PoMarbleRaceOnlineHub : GameSessionHub
 {
     private readonly PoMarbleRaceOnlineService _races;
     private readonly ILogger<PoMarbleRaceOnlineHub> _log;
@@ -28,11 +29,7 @@ public sealed class PoMarbleRaceOnlineHub : Hub
         _log = log;
     }
 
-    public override async Task OnDisconnectedAsync(Exception? exception)
-    {
-        await NotifyPeerGoneAsync();
-        await base.OnDisconnectedAsync(exception);
-    }
+    protected override Task OnConnectionDroppedAsync() => NotifyPeerGoneAsync();
 
     /// <summary>
     /// Take your seat in the match the lobby started, by the internal <paramref name="matchCode"/>

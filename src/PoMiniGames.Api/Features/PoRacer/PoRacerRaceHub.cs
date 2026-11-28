@@ -1,21 +1,20 @@
 using Microsoft.AspNetCore.SignalR;
-using PoMiniGames.Features.Identity;
+using PoMiniGames.Features.Shared;
 using PoMiniGames.Shared.Games;
 
 namespace PoMiniGames.Features.PoRacer;
 
-public sealed class PoRacerRaceHub(PoRacerRaceRegistry registry) : Hub
+public sealed class PoRacerRaceHub(PoRacerRaceRegistry registry) : GameSessionHub
 {
-    public override async Task OnDisconnectedAsync(Exception? exception)
+    protected override Task OnConnectionDroppedAsync()
     {
         registry.RemoveConnection(Context.ConnectionId);
-        await base.OnDisconnectedAsync(exception);
+        return Task.CompletedTask;
     }
 
     public async Task<PoRacerRaceSnapshot> JoinRace(string code, bool asPlayer = false, string? trackId = null, PoRacerJoinOptions? options = null)
     {
-        var identity = RequestIdentity.Resolve(Context.User);
-        if (string.IsNullOrEmpty(identity.UserId)) throw new HubException("This connection carried no player id. Reload the page and try again.");
+        var identity = RequireIdentity();
         var player = new PoRacerLobbyPlayer(Context.ConnectionId, identity.DisplayName, identity.IsGuest, true, identity.UserId);
         var race = registry.Join(code, asPlayer, player, trackId, options);
         int? localCarId = null;
@@ -28,9 +27,9 @@ public sealed class PoRacerRaceHub(PoRacerRaceRegistry registry) : Hub
         }
         var oldCode = registry.CodeFor(Context.ConnectionId);
         if (oldCode is not null && !string.Equals(oldCode, race.GameCode, StringComparison.OrdinalIgnoreCase))
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, PoRacerRaceRegistry.RaceGroup(oldCode));
+            await LeaveGroupAsync(PoRacerRaceRegistry.RaceGroup(oldCode));
         registry.RegisterConnection(race.GameCode, Context.ConnectionId);
-        await Groups.AddToGroupAsync(Context.ConnectionId, PoRacerRaceRegistry.RaceGroup(race.GameCode));
+        await JoinGroupAsync(PoRacerRaceRegistry.RaceGroup(race.GameCode));
         var snapshot = race.Snapshot();
         snapshot.Static = race.GetStaticWorld();
         snapshot.LocalCarId = localCarId;

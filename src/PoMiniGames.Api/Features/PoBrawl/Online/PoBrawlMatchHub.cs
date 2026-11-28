@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using PoMiniGames.Features.Identity;
+using PoMiniGames.Features.Shared;
 using PoMiniGames.Shared.Games;
 
 namespace PoMiniGames.Features.PoBrawl.Online;
@@ -18,7 +19,7 @@ namespace PoMiniGames.Features.PoBrawl.Online;
 /// corner by the match itself (<see cref="PoBrawlMatchService.MaxInputsPerSecond"/>); a refused
 /// one is simply not echoed.
 /// </remarks>
-public sealed class PoBrawlMatchHub : Hub
+public sealed class PoBrawlMatchHub : GameSessionHub
 {
     private readonly PoBrawlMatchRegistry _registry;
     private readonly ILogger<PoBrawlMatchHub> _log;
@@ -35,11 +36,10 @@ public sealed class PoBrawlMatchHub : Hub
     /// A drop starts the corner's reconnect grace (see <see cref="PoBrawlMatchService.ReconnectGraceSeconds"/>);
     /// coming back — a SignalR auto-reconnect or a page refresh — is just another JoinMatch.
     /// </summary>
-    public override async Task OnDisconnectedAsync(Exception? exception)
+    protected override async Task OnConnectionDroppedAsync()
     {
         await ReleaseAsync(_registry.MatchFor(Context.ConnectionId));
         _registry.UnbindConnection(Context.ConnectionId);
-        await base.OnDisconnectedAsync(exception);
     }
 
     /// <summary>
@@ -59,7 +59,7 @@ public sealed class PoBrawlMatchHub : Hub
         await ReleaseAsync(_registry.MatchFor(Context.ConnectionId));
         var seated = match.RegisterConnectionByPrincipal(identity.UserId, Context.ConnectionId);
         _registry.BindConnection(Context.ConnectionId, match.GameCode);
-        await Groups.AddToGroupAsync(Context.ConnectionId, MatchGroup(match.GameCode));
+        await JoinGroupAsync(MatchGroup(match.GameCode));
         _log.LogInformation("PoBrawl JoinMatch conn={Conn} code={Code} seated={Seated}", Context.ConnectionId, match.GameCode, seated);
 
         if (seated && match.FinishedAtUtc is not null)
@@ -118,7 +118,7 @@ public sealed class PoBrawlMatchHub : Hub
     {
         await ReleaseAsync(_registry.MatchFor(Context.ConnectionId));
         var code = _registry.UnbindConnection(Context.ConnectionId);
-        if (code is not null) await Groups.RemoveFromGroupAsync(Context.ConnectionId, MatchGroup(code));
+        if (code is not null) await LeaveGroupAsync(MatchGroup(code));
     }
 
     /// <summary>Unpin this connection; if its corner is now empty, tell the match it let go of its keys.</summary>
