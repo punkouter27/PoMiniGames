@@ -13,6 +13,7 @@
 // non-overlapping when editing, the ribbons assume it.)
 import * as THREE from 'three-eco/webgpu';
 import * as CANNON from '../platform/physics/cannonCompat.js';
+import { mulberry32 } from '../platform/rng.js';
 
 // The base chute recipe. A map may run it with a VARIANT (generateTrack's last argument), which
 // overrides any of these and of ZONES / pinches / curve amplitude — that is how Neon Canyon is
@@ -84,16 +85,6 @@ function gridTexture() {
   t.anisotropy = MAX_ANISO();
   _gridTex = t;
   return t;
-}
-
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 // Black-and-white checkerboard texture for the finish-line ground. Built once.

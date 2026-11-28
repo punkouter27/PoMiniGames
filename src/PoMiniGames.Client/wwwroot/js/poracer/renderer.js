@@ -8,6 +8,7 @@ import * as Fx from './fx.js';
 import { addTrauma } from '../platform/impactBus.js';
 import { makeLayer } from '../platform/2d/canvas2d.js';
 import { clamp, damp } from '../platform/2d/tween.js';
+import { mulberry32 } from '../platform/rng.js';
 
 let centerXY = null;
 let centerN = 0, wallsXY = null, wallsM = 0, trackWidth = 0;
@@ -382,11 +383,6 @@ function blitTiled(g, tex, key, texDpr, offX, offY, w, h, alpha) {
     g.globalAlpha = alpha;
     for (const dx of [0, w]) for (const dy of [0, h]) g.drawImage(tex, dx - offX, dy - offY, w, h);
     g.globalAlpha = 1;
-}
-
-function mulberry32(seed) {
-    let a = seed;
-    return function() { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 
 // ── Parallax layers ────────────────────────────────────────────────────────

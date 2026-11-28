@@ -1,3 +1,4 @@
+import { mulberry32 } from '../platform/rng.js';
 // composer.js — the one course, dealt fresh every race.
 //
 // There is a single map (maps.js, slot 7), and it is never the same twice: the race seed picks a
@@ -14,16 +15,6 @@
 //
 // Everything is pure arithmetic on the seed (no Math.random), so the headless harness
 // (scripts/pomarblerace) can replay any course.
-
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** a + (b - a) * t for two 0xRRGGBB colours. */
 export function mixHex(a, b, t) {

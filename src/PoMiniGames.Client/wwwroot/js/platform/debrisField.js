@@ -14,18 +14,10 @@
 // the angular velocity onto their own meshes.
 
 import { material } from './impactMaterials.js';
+import { mulberry32 as rngMulberry32 } from './rng.js';
 
-/** Small, fast, well-distributed 32-bit PRNG. Returns floats in [0, 1). */
-export function mulberry32(seed) {
-    let a = (seed >>> 0) || 0x9e3779b9;
-    return function () {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+// A zero seed would stall some generators; keep the historic fallback.
+const mulberry32 = (seed) => rngMulberry32((seed >>> 0) || 0x9e3779b9);
 
 function unit(v) {
     const l = Math.hypot(v.x || 0, v.y || 0, v.z || 0);
