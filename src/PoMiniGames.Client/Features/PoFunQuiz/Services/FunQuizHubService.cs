@@ -47,12 +47,9 @@ public record FunQuizGameFinishedDto(string GameId, IReadOnlyDictionary<string, 
 /// downstream needs a game id. <c>GameId</c> stays on the payload records purely as the server's
 /// correlation value — the UI does not show it and never sends it back.
 /// </remarks>
-public sealed class FunQuizHubService : IAsyncDisposable
+public sealed class FunQuizHubService : GameHubClient
 {
-    private readonly NavigationManager _navigation;
     private readonly IConfiguration _configuration;
-    private readonly ApiEndpoints _endpoints;
-    private HubConnection? _connection;
 
     public event Action<FunQuizGameStateDto>? OnGameUpdated;
     public event Action<FunQuizGameStateDto>? OnGameStarted;
@@ -68,116 +65,90 @@ public sealed class FunQuizHubService : IAsyncDisposable
 
     public bool IsReconnecting { get; private set; }
 
-    // Trim-safe config read. IConfiguration.GetValue<T> is annotated
-    // RequiresUnreferencedCode; we only need a bool here so a direct index
-    // lookup + TryParse avoids the warning under PublishTrimmed=true.
-    private bool ReadForceSkipWebSockets()
-    {
-        var raw = _configuration["PoMiniGames:FunQuiz:ForceSkipWebSockets"];
-        return bool.TryParse(raw, out var skip) && skip;
-    }
-
-    public FunQuizHubService(NavigationManager navigation, IConfiguration configuration, ApiEndpoints endpoints)
-    {
-        _navigation = navigation;
-        _configuration = configuration;
-        _endpoints = endpoints;
-    }
-
-    public async Task ConnectAsync()
-    {
-        if (_connection is { } current)
-        {
-            if (current.State != HubConnectionState.Disconnected) return;
-            await current.StartAsync();
-            return;
-        }
-        // Absolute URL: SignalR ignores the DI HttpClient BaseAddress, so we
-        // compose against ApiEndpoints.ApiBase — the API host (:5000), not the
-        // WASM host (:5261). Without this, the standalone client hits
-        // /funquiz/gamehub/negotiate on :5261 and gets a 405.
-        var url = _endpoints.Hub("funquiz/gamehub");
-        // Credentials handler + auto-reconnect come baked into the shared
-        // factory (see HubConnectionFactory for the cookie contract).
-        //
-        // Dev-box quirk: on this dev machine the WebSocket upgrade
-        // through `UseResponseCompression` takes 30-60s to complete (one full
-        // reload cycle per handshake), which makes 2-player testing brittle —
-        // the host's connection can drop before the second player finishes
-        // negotiating and the lobby state goes stale. Setting
-        // `PoMiniGames:FunQuiz:ForceSkipWebSockets=true` in appsettings restricts
-        // the client to ServerSentEvents / LongPolling, which establish in <1s
-        // and are functionally identical for our bidirectional invoke + push
-        // pattern. Production should keep the default (WS preferred).
-        var transports = ReadForceSkipWebSockets()
+    // Dev-box quirk: on this dev machine the WebSocket upgrade
+    // through `UseResponseCompression` takes 30-60s to complete (one full
+    // reload cycle per handshake), which makes 2-player testing brittle —
+    // the host's connection can drop before the second player finishes
+    // negotiating and the lobby state goes stale. Setting
+    // `PoMiniGames:FunQuiz:ForceSkipWebSockets=true` in appsettings restricts
+    // the client to ServerSentEvents / LongPolling, which establish in <1s
+    // and are functionally identical for our bidirectional invoke + push
+    // pattern. Production should keep the default (WS preferred).
+    // Trim-safe config read: IConfiguration.GetValue<T> is annotated
+    // RequiresUnreferencedCode, so a direct index lookup + TryParse avoids the
+    // warning under PublishTrimmed=true.
+    protected override HttpTransportType? Transports =>
+        bool.TryParse(_configuration["PoMiniGames:FunQuiz:ForceSkipWebSockets"], out var skip) && skip
             ? HttpTransportType.ServerSentEvents | HttpTransportType.LongPolling
-            : (HttpTransportType?)null;
-        _connection = HubConnectionFactory.Create(url, transports,
-            [TimeSpan.FromSeconds(0), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5)]);
-        _connection.On<FunQuizGameStateDto>("GameUpdated", p => OnGameUpdated?.Invoke(p));
-        _connection.On<FunQuizGameStateDto>("GameStarted", p => OnGameStarted?.Invoke(p));
-        _connection.On<FunQuizScoreUpdateDto>("ScoreUpdated", p => OnScoreUpdated?.Invoke(p));
-        _connection.On<FunQuizPlayerFinishedQuestionDto>("PlayerFinishedQuestion", p => OnPlayerFinishedQuestion?.Invoke(p));
-        _connection.On<FunQuizGameFinishedDto>("GameFinished", p => OnGameFinished?.Invoke(p));
+            : null;
 
-        // Surface reconnect lifecycle so the UI can show a "Reconnecting…"
-        // banner instead of leaving the player staring at a dead lobby.
-        _connection.Reconnecting += ex =>
-        {
-            OnReconnecting?.Invoke(ex);
-            return Task.CompletedTask;
-        };
-        _connection.Reconnected += id =>
-        {
-            OnReconnected?.Invoke(id);
-            return Task.CompletedTask;
-        };
-        _connection.Closed += ex =>
-        {
-            OnClosed?.Invoke(ex);
-            return Task.CompletedTask;
-        };
-        await _connection.StartAsync();
+    protected override TimeSpan[] ReconnectDelays =>
+        [TimeSpan.FromSeconds(0), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5)];
+
+    public FunQuizHubService(IConfiguration configuration, ApiEndpoints endpoints) : base(endpoints, "funquiz/gamehub")
+    {
+        _configuration = configuration;
+    }
+
+    public Task ConnectAsync() => ConnectHubAsync();
+
+    protected override void RegisterHandlers(HubConnection hub)
+    {
+        hub.On<FunQuizGameStateDto>("GameUpdated", p => OnGameUpdated?.Invoke(p));
+        hub.On<FunQuizGameStateDto>("GameStarted", p => OnGameStarted?.Invoke(p));
+        hub.On<FunQuizScoreUpdateDto>("ScoreUpdated", p => OnScoreUpdated?.Invoke(p));
+        hub.On<FunQuizPlayerFinishedQuestionDto>("PlayerFinishedQuestion", p => OnPlayerFinishedQuestion?.Invoke(p));
+        hub.On<FunQuizGameFinishedDto>("GameFinished", p => OnGameFinished?.Invoke(p));
+    }
+
+    protected override async Task OnReconnectingAsync(Exception? error)
+    {
+        await base.OnReconnectingAsync(error);
+        OnReconnecting?.Invoke(error);
+    }
+
+    protected override async Task OnReconnectedAsync(string? connectionId)
+    {
+        await base.OnReconnectedAsync(connectionId);
+        OnReconnected?.Invoke(connectionId);
+    }
+
+    protected override async Task OnClosedAsync(Exception? error)
+    {
+        await base.OnClosedAsync(error);
+        OnClosed?.Invoke(error);
     }
 
     /// <summary>Claim the seat the lobby reserved for <paramref name="playerName"/>, by the internal match code.</summary>
     public Task JoinMatch(string matchCode, string playerName)
     {
         EnsureConnected();
-        return _connection!.InvokeAsync("JoinMatch", matchCode, playerName);
+        return Hub!.InvokeAsync("JoinMatch", matchCode, playerName);
     }
 
     public Task UpdateScore(bool isCorrect, double speedMultiplier, int secondsRemaining)
     {
         EnsureConnected();
-        return _connection!.InvokeAsync("UpdateScore", isCorrect, speedMultiplier, secondsRemaining);
+        return Hub!.InvokeAsync("UpdateScore", isCorrect, speedMultiplier, secondsRemaining);
     }
 
     public Task PlayerFinished()
     {
         EnsureConnected();
-        return _connection!.InvokeAsync("PlayerFinished");
+        return Hub!.InvokeAsync("PlayerFinished");
     }
 
     public Task AdvanceQuestion()
     {
         EnsureConnected();
-        return _connection!.InvokeAsync("AdvanceQuestion");
+        return Hub!.InvokeAsync("AdvanceQuestion");
     }
 
     private void EnsureConnected()
     {
-        if (_connection is null || _connection.State != HubConnectionState.Connected)
+        if (!IsConnected)
         {
             throw new InvalidOperationException("Hub connection is not active. Call ConnectAsync first.");
         }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        // Clear the field too: the service is app-lifetime, and a later visit must build a fresh connection.
-        var connection = _connection;
-        _connection = null;
-        if (connection is not null) await connection.DisposeAsync();
     }
 }

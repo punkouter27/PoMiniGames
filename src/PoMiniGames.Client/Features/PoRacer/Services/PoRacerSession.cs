@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.SignalR.Protocol;
 using PoMiniGames.Shared.Games;
 using PoMiniGamesClient.Services.Http;
 using PoMiniGamesClient.Services.Play;
@@ -6,9 +7,8 @@ using PoMiniGamesClient.Services.Play;
 namespace PoMiniGamesClient.Features.PoRacer;
 
 /// <summary>Owns one race connection, including rejoining and input after reconnect.</summary>
-public sealed class PoRacerSession : IAsyncDisposable
+public sealed class PoRacerSession : GameHubClient
 {
-    private readonly HubConnection _hub;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly SemaphoreSlim _inputGate = new(1, 1);
     private PoRacerInput _input = new();
@@ -18,37 +18,50 @@ public sealed class PoRacerSession : IAsyncDisposable
     private bool _asPlayer;
     private bool _ready;
 
-    public PoRacerSession(ApiEndpoints endpoints)
+    public PoRacerSession(ApiEndpoints endpoints) : base(endpoints, "poracer/race-hub") { }
+
+    protected override Func<IHubProtocol, IHubProtocol>? ProtocolDecorator => protocol => new PoRacerHubProtocol(protocol);
+
+    protected override void RegisterHandlers(HubConnection hub)
     {
-        _hub = HubConnectionFactory.Create(endpoints.Hub("poracer/race-hub"),
-            protocolDecorator: protocol => new PoRacerHubProtocol(protocol));
-        _hub.On<byte[]>("raceSnapshot", async snapshot =>
+        hub.On<byte[]>("raceSnapshot", async snapshot =>
         {
             if (_ready && SnapshotReceived is { } handler) await handler(snapshot);
         });
-        _hub.On<List<PoRacerCarInfo>>("raceRoster", async roster =>
+        hub.On<List<PoRacerCarInfo>>("raceRoster", async roster =>
         {
             if (_ready && RosterChanged is { } handler) await handler(roster);
         });
-        _hub.On<PoRacerFinalResult>("raceFinished", async result =>
+        hub.On<PoRacerFinalResult>("raceFinished", async result =>
         {
             if (_ready && Finished is { } handler) await handler(result);
         });
-        _hub.Reconnecting += async _ => { _ready = false; if (StatusChanged is { } handler) await handler("Reconnecting…"); };
-        _hub.Reconnected += async _ =>
+    }
+
+    protected override async Task OnReconnectingAsync(Exception? error)
+    {
+        _ready = false;
+        if (StatusChanged is { } handler) await handler("Reconnecting…");
+    }
+
+    protected override async Task OnReconnectedAsync(string? connectionId)
+    {
+        try
         {
-            try
-            {
-                await JoinAsync(_lifetime.Token);
-                await SendInputAsync(_input);
-                if (StatusChanged is { } handler) await handler(null);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                if (StatusChanged is { } handler) await handler("Could not rejoin. Return to the start screen.");
-            }
-        };
-        _hub.Closed += async _ => { _ready = false; if (!_lifetime.IsCancellationRequested && StatusChanged is { } handler) await handler("Connection lost. Return to the start screen."); };
+            await JoinAsync(_lifetime.Token);
+            await SendInputAsync(_input);
+            if (StatusChanged is { } handler) await handler(null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (StatusChanged is { } handler) await handler("Could not rejoin. Return to the start screen.");
+        }
+    }
+
+    protected override async Task OnClosedAsync(Exception? error)
+    {
+        _ready = false;
+        if (!_lifetime.IsCancellationRequested && StatusChanged is { } handler) await handler("Connection lost. Return to the start screen.");
     }
 
     public event Func<PoRacerRaceSnapshot, Task>? Joined;
@@ -65,13 +78,13 @@ public sealed class PoRacerSession : IAsyncDisposable
         _trackId = trackId;
         _options = options;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        await _hub.StartAsync(linked.Token);
+        await ConnectHubAsync(linked.Token);
         await JoinAsync(linked.Token);
     }
 
     private async Task JoinAsync(CancellationToken cancellationToken)
     {
-        var snapshot = await _hub.InvokeAsync<PoRacerRaceSnapshot>("JoinRace", _code, _asPlayer, _trackId, _options, cancellationToken);
+        var snapshot = await Require().InvokeAsync<PoRacerRaceSnapshot>("JoinRace", _code, _asPlayer, _trackId, _options, cancellationToken);
         if (Joined is { } joined) await joined(snapshot);
         _ready = true;
         if (snapshot.Result is { } result && Finished is { } finished) await finished(result);
@@ -86,7 +99,7 @@ public sealed class PoRacerSession : IAsyncDisposable
             await _inputGate.WaitAsync(_lifetime.Token);
             try
             {
-                if (_ready) await _hub.InvokeAsync("SendInput", _input, _lifetime.Token);
+                if (_ready) await Require().InvokeAsync("SendInput", _input, _lifetime.Token);
             }
             finally { _inputGate.Release(); }
         }
@@ -101,15 +114,14 @@ public sealed class PoRacerSession : IAsyncDisposable
     public async Task SetPausedAsync(bool paused)
     {
         if (!_asPlayer || !_ready) return;
-        try { await _hub.InvokeAsync("SetPaused", paused, _lifetime.Token); }
+        try { await Require().InvokeAsync("SetPaused", paused, _lifetime.Token); }
         catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or HttpRequestException) { }
     }
 
-    public async ValueTask DisposeAsync()
+    protected override async ValueTask OnDisposingAsync(HubConnection? hub)
     {
         _ready = false;
         await _lifetime.CancelAsync();
-        await _hub.DisposeAsync();
         _lifetime.Dispose();
     }
 }
