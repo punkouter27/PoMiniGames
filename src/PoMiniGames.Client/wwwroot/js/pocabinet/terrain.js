@@ -23,6 +23,7 @@
 import * as THREE from './three.js';
 import { runOffAt } from './physics.js';
 import { WORLD_SCALE as WS, hash, fnv1a, clamp01 } from './util.js';
+import { smoothstep } from '../platform/math.js';
 
 const CELL = 15;          // sim units per grid cell near the track
 const FINE_PAD = 800;     // fine grid this far past the centerline's bounds
@@ -55,10 +56,6 @@ export function wallFace(track, i, side) {
     return track.hwAt(i) + runOffAt(track, i, side);
 }
 
-function smoothstep(a, b, x) {
-    const t = clamp01((x - a) / (b - a));
-    return t * t * (3 - 2 * t);
-}
 
 function vnoise(x, y, seed) {
     const x0 = Math.floor(x), y0 = Math.floor(y);

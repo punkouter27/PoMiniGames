@@ -23,8 +23,8 @@ import * as AudioBus from '../platform/audioBus.js';
 import * as ImpactSynth from '../platform/impactSynth.js';
 import { createMusicLayers } from '../platform/musicLayers.js';
 import { createTensionMixer } from '../platform/tensionMixer.js';
+import { clamp } from '../platform/math.js';
 
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /** -1..1 stereo place for x in an arena `width` wide (kept off the hard edges). Pure. */
 export function panFor(x, width) {

@@ -21,6 +21,7 @@
 // the HUD is on screen (IntersectionObserver) and the tab is visible.
 
 import { createShaderQuad } from '../platform/2d/shaderQuad.js';
+import { clamp01 } from '../platform/math.js';
 const MAX_DPR = 2;
 const PAD_CSS = 5;          // glow / drips / sparks margin around each tube, in CSS px
 const CHIP_HOLD_MS = 450;   // the old CSS ghost's delay
@@ -238,7 +239,6 @@ function parseColor(s) {
     return null;
 }
 
-const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
 
 class LiquidHud {

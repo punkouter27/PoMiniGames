@@ -34,6 +34,7 @@
 
 import * as Quality from './quality.js';
 import { createMusicLayers } from '../platform/musicLayers.js';
+import { clamp01 } from '../platform/math.js';
 
 const TIME_LIMIT = 60;          // game.js's round length (not exported there)
 const COUNTDOWN_BPM = 120;      // the PA calls once a second: every other beat
@@ -56,7 +57,6 @@ const SHOT_PERSPECTIVE = {
   wide: 'wide',
 };
 
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 class AudioShowMethods {
   _initAudioShow() {

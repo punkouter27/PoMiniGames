@@ -21,8 +21,8 @@
 
 import { STEM_NAMES } from './musicLayers.js';
 import { createToneMusic } from './toneMusic.js';
+import { clamp01 } from './math.js';
 
-const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const num = (x, d) => (Number.isFinite(x) ? x : d);
 
 /** Weights for each driver's contribution; they sum to 1 so a full-on moment is tension 1. */

@@ -1,8 +1,8 @@
 // drives.js — hunger, thirst, age and health integration. Pure over the
 // entity store; the caller decides death via lifecycle.checkVitals().
 import { YEAR_SECONDS } from '../core/config.js';
+import { clamp01 } from '../../../platform/math.js';
 
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export function stepDrives(e, i, species, dt) {
   e.hunger[i] = clamp01(e.hunger[i] + species.hungerRate * dt);

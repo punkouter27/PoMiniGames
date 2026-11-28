@@ -59,6 +59,7 @@ import { clusterFires } from './fireClusters.js';
 import { createFireLights } from './fireLights.js';
 import { createBolts } from './bolt.js';
 import { createSoundscape } from './soundscape.js';
+import { smoothstep } from '../../platform/math.js';
 
 const TAU = Math.PI * 2;
 // What the auto-director calls a cut to an event tile.
@@ -107,7 +108,6 @@ function hash01(...parts) {
   return (h >>> 0) / 4294967296;
 }
 const shortestAngle = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return d; };
-const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Adaptive resolution. The floor is deliberately high: below ~0.6x the island reads as
 // mush, and a game that has gone soft is worse than one that has gone to 40 fps.

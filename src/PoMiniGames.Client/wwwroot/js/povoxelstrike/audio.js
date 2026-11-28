@@ -1,3 +1,4 @@
+import { clamp } from '../platform/math.js';
 // audio.js — synthesized SFX for PoVoxelStrike.
 // No audio files: everything is OscillatorNode + filtered noise, following the
 // pobrawl/audio.js recipe. All output rides the platform's shared AudioContext and
@@ -74,7 +75,6 @@ export function modalKind(material) {
 }
 
 const rand = (a, b) => a + Math.random() * (b - a);
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 function makeNoiseBuffer(ctx) {
   const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * NOISE_SECONDS), ctx.sampleRate);

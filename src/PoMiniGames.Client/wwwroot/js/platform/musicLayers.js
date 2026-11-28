@@ -19,6 +19,7 @@
 
 import * as AudioBus from './audioBus.js';
 import * as Dsp from './dsp.js';
+import { clamp01 } from './math.js';
 
 const LOOKAHEAD = 0.15;   // s of audio queued ahead of the clock
 const TICK_MS = 40;       // scheduler wake-up; well inside LOOKAHEAD
@@ -30,7 +31,6 @@ const ARP = [0, 3, 7, 12];             // minor triad + octave
 export const STEM_NAMES = Object.freeze(['bass', 'pad', 'hats', 'kick', 'arp', 'lead']);
 
 const R = (s) => Math.pow(2, s / 12);
-const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /**
  * @param {object} [opts]

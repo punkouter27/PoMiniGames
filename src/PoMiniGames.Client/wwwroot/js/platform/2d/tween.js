@@ -1,3 +1,5 @@
+import { clamp, lerp } from '../math.js';
+export { clamp, lerp };
 // tween.js — easing curves and frame-rate-independent smoothing shared by the 2D games.
 
 export const ease = Object.freeze({
@@ -32,5 +34,3 @@ export function springStep(state, target, k, d, dt) {
 }
 
 /** clamp(x, lo, hi) and lerp, because every engine had its own copy. */
-export const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
-export const lerp = (a, b, t) => a + (b - a) * t;

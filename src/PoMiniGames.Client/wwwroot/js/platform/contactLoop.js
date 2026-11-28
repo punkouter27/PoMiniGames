@@ -35,6 +35,7 @@
 // the Effects slider apply because the node feeds the shared 'sfx' bus (or `destination`).
 
 import * as AudioBus from './audioBus.js';
+import { clamp } from './math.js';
 
 const WORKLET_URL = '/js/worklets/contactVoice.js';
 const SLOTS = 8;
@@ -48,7 +49,6 @@ export const MATERIAL_INDEX = Object.freeze({
     paint: 1, flesh: 4, water: 5,
 });
 
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 function tier() {
     try { return document.documentElement.getAttribute('data-gfx') || 'high'; } catch { return 'high'; }

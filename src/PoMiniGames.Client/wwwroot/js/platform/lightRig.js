@@ -1,3 +1,4 @@
+import { lerp } from './math.js';
 // lightRig.js — dynamic world lighting and weather (deck idea #6).
 //
 // Engines own their lights; what they lacked was a shared vocabulary for "the light changed
@@ -29,7 +30,6 @@ export const PRESETS = Object.freeze({
     emergency: Object.freeze({ sun: 0.85, hemi: 1.1,  sunTint: [1, 0.72, 0.45],    hemiTint: [1.25, 0.55, 0.35], exposure: 1,    wet: 0,   pulse: 1.6 }),
 });
 
-const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Blend two presets (objects shaped like PRESETS entries) by t (0..1). Writes into `out` if given. */
 export function blendPresets(a, b, t, out = {}) {

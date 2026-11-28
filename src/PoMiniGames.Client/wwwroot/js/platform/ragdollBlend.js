@@ -1,3 +1,4 @@
+import { clamp01 } from './math.js';
 // ragdollBlend.js — ragdolls that settle, not flop (deck idea #9).
 //
 // A physics ragdoll reads badly at its two ends: the HANDOFF (an authored pose snaps
@@ -19,7 +20,6 @@
 //
 // Quaternions are any {x,y,z,w} objects (THREE.Quaternion, cannon Quaternion, plain).
 
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (t) => t * t * (3 - 2 * t);
 
 /** Animation→ragdoll handoff weight: 0 = all animation, 1 = all physics. */

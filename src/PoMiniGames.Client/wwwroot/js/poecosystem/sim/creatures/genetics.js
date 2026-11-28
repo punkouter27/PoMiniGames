@@ -4,8 +4,8 @@ import { TICK_SECONDS, TRAITS, TRAIT_MUTATION_SIGMA } from '../core/config.js';
 import { NONE } from '../core/entities.js';
 import { LIFE_STAGE } from './lifecycle.js';
 import { SPECIES } from './species.js';
+import { clamp01 } from '../../../platform/math.js';
 
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** Offspring traits = mean of the parents (or the mother alone) + N(0, sigma), clamped. */
 export function inheritTraits(e, mother, father, rng) {

@@ -26,6 +26,7 @@
 
 import { busSync, contextSync, isAudible } from './audioBus.js';
 import { mulberry32 } from './rng.js';
+import { clamp01 } from './math.js';
 
 export const MOODS = ['angry', 'happy', 'hurt', 'insult', 'celebrate'];
 export const LEVELS = [1, 2, 3, 4, 5];
@@ -33,7 +34,6 @@ export const SAMPLE_RATE = 24000;
 export const TAKES = 3;
 
 const clampLevel = n => Math.min(5, Math.max(1, Math.round(Number(n) || 3)));
-const clamp01 = n => Math.min(1, Math.max(0, n));
 
 // ---- deterministic randomness ----
 

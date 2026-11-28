@@ -6,6 +6,7 @@
 // stepper unless the current track segment keys that leg.
 
 import * as THREE from 'three-eco/webgpu';
+import { clamp } from '../platform/math.js';
 
 const GUARD = {
   torso: { x: 0.06, y: 0.18, z: 0 },
@@ -428,9 +429,6 @@ function personalizeGuard(offsets) {
     t.z += o.z || 0;
   }
   return out;
-}
-function clamp(v, lo, hi) {
-  return v < lo ? lo : v > hi ? hi : v;
 }
 
 // ── Foot IK constants ────────────────────────────────────────────────────
