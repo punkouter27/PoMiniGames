@@ -23,14 +23,6 @@ internal static class PoMuleEndpoints
     {
         var scores = app.MapGroup("/pomule/highscores").WithTags("HighScores");
 
-        scores.MapGet("", async (IStorageService storage, int count = 10) =>
-            {
-                count = Math.Clamp(count, 1, 100);
-                return Results.Ok(await storage.GetPoMuleHighScoresAsync(count));
-            })
-            .WithName("GetPoMuleHighScores")
-            .Produces<IEnumerable<PoMuleHighScore>>(StatusCodes.Status200OK);
-
         scores.MapPost("", async (PoMuleRunRequest request, HttpContext http,
                 IStorageService storage, ScoreIntegrityGuard integrity, ILoggerFactory loggerFactory) =>
             {
