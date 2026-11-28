@@ -17,7 +17,7 @@ namespace PoMiniGamesClient.Features.PoFighter;
 /// </remarks>
 public sealed class PoFighterDemoElo
 {
-    private static readonly int Seed = new PairwiseEloOptions().SeedElo;
+    private static readonly int Seed = PairwiseEloCalculator.Seed;
     private readonly HashSet<int> _reported = [];
 
     /// <summary>The bout to post for demo match <paramref name="matchNo"/>, or null when it must not count.</summary>

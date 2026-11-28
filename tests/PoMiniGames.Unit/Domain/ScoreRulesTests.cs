@@ -92,10 +92,9 @@ public sealed class ScoreRulesTests
     [InlineData(1400, 1000, true, -13)]  // a draw against a weaker fighter costs rating
     public void PairwiseElo_Delta_IsZeroSumAndFloored(int sideA, int sideB, bool isDraw, int expected)
     {
-        var elo = new PairwiseEloCalculator(new PairwiseEloOptions());
 
-        elo.Delta(sideA, sideB, isDraw).Should().Be(expected);
+        PairwiseEloCalculator.Delta(sideA, sideB, isDraw).Should().Be(expected);
         // The floor wins over conservation: a fighter at the floor absorbs less than the loss.
-        elo.ApplyDelta(105, -12).Should().Be(100);
+        PairwiseEloCalculator.ApplyDelta(105, -12).Should().Be(100);
     }
 }

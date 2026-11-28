@@ -342,7 +342,7 @@
 
     private static readonly PoFighterSide BagSide = new("Bag", "Target", null, null, "sports_mma");
 
-    private static readonly int SeedElo = new PoMiniGames.Domain.Services.PairwiseEloOptions().SeedElo;
+    private static readonly int SeedElo = PoMiniGames.Domain.Services.PairwiseEloCalculator.Seed;
 
     private IEnumerable<(string Id, string Name)> Field() =>
         PoMiniGames.Shared.Games.PoFighterRoster.Fighters.Select(f => (f.Id, f.Name))

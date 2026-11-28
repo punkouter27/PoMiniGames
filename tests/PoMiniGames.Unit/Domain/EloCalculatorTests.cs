@@ -10,7 +10,7 @@ namespace PoMiniGames.Unit;
 /// </remarks>
 public sealed class EloCalculatorTests
 {
-    private static readonly EloCalculator _calculator = new(new EloOptions());
+
 
     [Theory]
     [InlineData(800, "Win", 1001)] // weak AI: small gain
@@ -30,7 +30,7 @@ public sealed class EloCalculatorTests
             _ => throw new ArgumentOutOfRangeException(nameof(result)),
         };
 
-        var elo = _calculator.Compute(ds, opponentElo);
+        var elo = EloCalculator.Compute(ds, opponentElo);
 
         // The exact ELO value is implementation-detail; we assert the lower-bound
         // signal (Win≥1000 vs Loss≤1000 etc.) plus the relative ordering.
@@ -51,8 +51,8 @@ public sealed class EloCalculatorTests
     public void Compute_EdgeCases_ReturnExpectedRatings(int wins, int draws, int losses, int aiElo, int expectedMin)
     {
         var ds = new DifficultyStats { Wins = wins, Draws = draws, Losses = losses, TotalGames = wins + draws + losses };
-        var elo1 = _calculator.Compute(ds, aiElo);
-        var elo2 = _calculator.Compute(ds, aiElo);
+        var elo1 = EloCalculator.Compute(ds, aiElo);
+        var elo2 = EloCalculator.Compute(ds, aiElo);
         elo1.Should().Be(elo2, "deterministic calculation for identical inputs");
         if (wins + draws + losses == 0)
             elo1.Should().Be(expectedMin);
@@ -72,7 +72,7 @@ public sealed class EloCalculatorTests
             Hard = new DifficultyStats { Losses = 10, TotalGames = 10 },
         };
 
-        _calculator.ApplyAll(stats);
+        EloCalculator.ApplyAll(stats);
 
         stats.Easy.EloRating.Should().BeGreaterThan(1000);
         stats.Medium.EloRating.Should().Be(1000);    // zero games → reference ELO
@@ -87,8 +87,8 @@ public sealed class EloCalculatorTests
         // Beating harder AI should yield a strictly higher gain than beating easier AI.
         var easyWin = new DifficultyStats { Wins = 1, TotalGames = 1 };
         var harderWin = new DifficultyStats { Wins = 1, TotalGames = 1 };
-        var easyElo = _calculator.Compute(easyWin, 800);
-        var harderElo = _calculator.Compute(harderWin, opponentElo);
+        var easyElo = EloCalculator.Compute(easyWin, 800);
+        var harderElo = EloCalculator.Compute(harderWin, opponentElo);
         harderElo.Should()
             .BeGreaterThan(easyElo, $"beating {opponentElo}-Elo AI yields a larger reward than 800");
         harderElo.Should().BeGreaterThan(1000);

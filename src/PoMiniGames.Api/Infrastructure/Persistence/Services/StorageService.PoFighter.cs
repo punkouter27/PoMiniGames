@@ -1,3 +1,4 @@
+using PoMiniGames.Domain.Services;
 using Azure.Data.Tables;
 using Microsoft.Extensions.Logging;
 using PoMiniGames.Domain.Models;
@@ -102,8 +103,8 @@ public partial class StorageService
                     WinnerId = e.GetString("WinnerId") ?? "",
                     LoserId = e.GetString("LoserId") ?? "",
                     IsDraw = e.GetBoolean("IsDraw") ?? false,
-                    WinnerElo = e.GetInt32("WinnerElo") ?? _fighterElo.SeedElo,
-                    LoserElo = e.GetInt32("LoserElo") ?? _fighterElo.SeedElo,
+                    WinnerElo = e.GetInt32("WinnerElo") ?? PairwiseEloCalculator.Seed,
+                    LoserElo = e.GetInt32("LoserElo") ?? PairwiseEloCalculator.Seed,
                     At = e.GetString("At") ?? "",
                 });
                 if (bouts.Count >= take)

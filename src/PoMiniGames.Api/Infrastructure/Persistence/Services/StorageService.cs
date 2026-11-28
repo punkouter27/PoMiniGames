@@ -60,8 +60,6 @@ public partial class StorageService : IStorageService
     private const string PoMulePartition = "pomule";
 
     private readonly TableServiceClient _serviceClient;
-    private readonly EloCalculator _eloCalculator;
-    private readonly PairwiseEloCalculator _fighterElo;
     private readonly ILogger<StorageService> _logger;
     private readonly HashSet<string> _ensuredTables = new();
     private readonly object _ensureLock = new();
@@ -99,22 +97,16 @@ public partial class StorageService : IStorageService
 
     public StorageService(
         TableServiceClient serviceClient,
-        EloCalculator eloCalculator,
-        PairwiseEloCalculator fighterElo,
         ILogger<StorageService>? logger = null)
     {
         _serviceClient = serviceClient;
-        _eloCalculator = eloCalculator;
-        _fighterElo = fighterElo;
         _logger = logger ?? NullLogger<StorageService>.Instance;
     }
 
     public StorageService(
         IConfiguration configuration,
-        EloCalculator eloCalculator,
-        PairwiseEloCalculator fighterElo,
         ILogger<StorageService>? logger = null)
-        : this(CreateTableServiceClient(configuration), eloCalculator, fighterElo, logger)
+        : this(CreateTableServiceClient(configuration), logger)
     {
     }
 
@@ -482,12 +474,12 @@ public partial class StorageService : IStorageService
     // skill rating into the bucket — must not have them overwritten by the legacy W/L
     // formula. Single definition shared by the save and leaderboard-read paths so the
     // legacy-record rule cannot drift between them.
-    private void BackfillLegacyElo(PlayerStats stats)
+    private static void BackfillLegacyElo(PlayerStats stats)
     {
         if (stats.TotalGames > 0 &&
             stats.Easy.EloRating == 0 && stats.Medium.EloRating == 0 && stats.Hard.EloRating == 0)
         {
-            _eloCalculator.ApplyAll(stats);
+            EloCalculator.ApplyAll(stats);
         }
     }
 

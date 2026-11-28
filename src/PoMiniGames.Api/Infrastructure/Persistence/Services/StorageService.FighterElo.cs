@@ -1,3 +1,4 @@
+using PoMiniGames.Domain.Services;
 using Azure;
 using Azure.Data.Tables;
 using Microsoft.Extensions.Logging;
@@ -69,7 +70,7 @@ public partial class StorageService
             var before = await Task.WhenAll(
                 ReadFighterEloAsync(table, winnerId, partition),
                 ReadFighterEloAsync(table, loserId, partition));
-            var delta = _fighterElo.Delta(before[0], before[1], isDraw);
+            var delta = PairwiseEloCalculator.Delta(before[0], before[1], isDraw);
             var winResult = isDraw ? MatchResult.Draw : MatchResult.Win;
             var loseResult = isDraw ? MatchResult.Draw : MatchResult.Loss;
 
@@ -105,16 +106,16 @@ public partial class StorageService
     }
 
     /// <summary>Current stored rating for a fighter, or the configured seed when it has never fought.</summary>
-    private async Task<int> ReadFighterEloAsync(TableClient table, string fighterId, string partition)
+    private static async Task<int> ReadFighterEloAsync(TableClient table, string fighterId, string partition)
     {
         try
         {
             var entity = await table.GetEntityAsync<TableEntity>(partition, fighterId);
-            return entity.Value.GetInt32("Elo") ?? _fighterElo.SeedElo;
+            return entity.Value.GetInt32("Elo") ?? PairwiseEloCalculator.Seed;
         }
         catch (RequestFailedException ex) when (ex.Status == 404)
         {
-            return _fighterElo.SeedElo;
+            return PairwiseEloCalculator.Seed;
         }
     }
 
@@ -125,7 +126,7 @@ public partial class StorageService
     /// the negated delta and the original result, and that counter is decremented, so a compensated match leaves
     /// no trace. The rating can still come back a point short if the roll-back would push under <c>FloorElo</c>.
     /// </summary>
-    private Task ApplyFighterDeltaAsync(
+    private static Task ApplyFighterDeltaAsync(
         TableClient table, string partition, string fighterId, int delta, MatchResult result, string stamp,
         Func<string, string> displayName, bool undo = false) =>
         TableConcurrency.UpdateWithRetryAsync<TableEntity>(
@@ -135,12 +136,12 @@ public partial class StorageService
             factory: () => new TableEntity(partition, fighterId),
             mutate: e =>
             {
-                var current = e.GetInt32("Elo") ?? _fighterElo.SeedElo;
+                var current = e.GetInt32("Elo") ?? PairwiseEloCalculator.Seed;
                 var step = undo ? -1 : 1;
                 e["FighterId"] = fighterId;
                 // Resolved server-side every write, so a roster rename lands on the next match.
                 e["DisplayName"] = displayName(fighterId);
-                e["Elo"] = _fighterElo.ApplyDelta(current, delta);
+                e["Elo"] = PairwiseEloCalculator.ApplyDelta(current, delta);
                 // Max(0, ...) so a roll-back can never drive a counter negative.
                 e["Wins"] = Math.Max(0, (e.GetInt32("Wins") ?? 0) + (result == MatchResult.Win ? step : 0));
                 e["Losses"] = Math.Max(0, (e.GetInt32("Losses") ?? 0) + (result == MatchResult.Loss ? step : 0));
@@ -153,14 +154,14 @@ public partial class StorageService
     /// <paramref name="liveName"/> returns the roster's current name for a rateable id (null for one the roster has
     /// dropped): it wins over the stored column so a rename shows immediately on read.
     /// </summary>
-    private FighterRating FighterRatingFrom(TableEntity e, Func<string, string?> liveName)
+    private static FighterRating FighterRatingFrom(TableEntity e, Func<string, string?> liveName)
     {
         var id = e.GetString("FighterId") ?? e.RowKey;
         return new FighterRating
         {
             FighterId = id,
             DisplayName = liveName(id) ?? e.GetString("DisplayName") ?? id,
-            Elo = e.GetInt32("Elo") ?? _fighterElo.SeedElo,
+            Elo = e.GetInt32("Elo") ?? PairwiseEloCalculator.Seed,
             Wins = e.GetInt32("Wins") ?? 0,
             Losses = e.GetInt32("Losses") ?? 0,
             Draws = e.GetInt32("Draws") ?? 0,

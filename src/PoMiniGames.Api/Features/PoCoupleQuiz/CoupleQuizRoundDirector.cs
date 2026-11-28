@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.Extensions.Options;
 
 namespace PoMiniGames.Features.PoCoupleQuiz;
 
@@ -32,24 +31,27 @@ public sealed class CoupleQuizRoundDirector : IDisposable
 
     private readonly IHubContext<CoupleQuizHub, IGameClient> _hub;
     private readonly GameSessionManager _sessions;
-    private readonly IOptionsMonitor<CoupleQuizOptions> _options;
     private readonly ILogger<CoupleQuizRoundDirector> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public CoupleQuizRoundDirector(
         IHubContext<CoupleQuizHub, IGameClient> hub,
         GameSessionManager sessions,
-        IOptionsMonitor<CoupleQuizOptions> options,
         ILogger<CoupleQuizRoundDirector> logger)
     {
         _hub = hub;
         _sessions = sessions;
-        _options = options;
         _logger = logger;
     }
 
-    private int RoundSeconds => Math.Max(10, _options.CurrentValue.RoundSeconds);
-    private int RevealSeconds => Math.Max(2, _options.CurrentValue.RevealSeconds);
+    /// <summary>
+    /// How long a round stays open. When it expires the round is scored with whatever has been submitted, so one
+    /// idle player cannot stall everyone else indefinitely.
+    /// </summary>
+    private const int RoundSeconds = 60;
+
+    /// <summary>How long the round result stays on screen before the next question.</summary>
+    private const int RevealSeconds = 6;
 
     // ── Entry points ────────────────────────────────────────────────────────
 
