@@ -81,6 +81,7 @@ public sealed class GameModalButtonTests
         services.AddSingleton(new OnlineStatusService(js));
         services.AddSingleton(new ApiService(new HttpClient { BaseAddress = new Uri("http://localhost/") }));
         services.AddRadzenComponents();
+        services.AddScoped<PoMiniGames.Client.Features.Shared.PoModalStack>();
         services.AddLogging();
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, NullLoggerFactory.Instance);

@@ -1,6 +1,6 @@
 @namespace PoMiniGames.Client.Features.Shared
 @using PoMiniGames.Client.Services
-@inject DialogService Dialogs
+@inject PoMiniGames.Client.Features.Shared.PoModalStack Modals
 @implements IAsyncDisposable
 
 @* ─────────────────────────────────────────────────────────────────────────
@@ -39,7 +39,8 @@
    (game-shell.css keeps it faint; a DOM game with no canvas simply gets the plain card). *@
 @code {
     private PoButton? _backButton;
-    private bool _dialogOpen;
+    private PoModalStack.Handle? _modal;
+    private bool _dialogOpen => Modals.IsOpen(_modal);
 
     private RenderFragment ModalContent => @<div class="gps-modal @(Moment.Vignette ? "gps-modal--loss" : null)" data-po-dialog="gameover" role="dialog" aria-modal="true" aria-label="Game over" data-fx-tilt="5" data-glass @ref="_dialog" @onkeydown="HandleKey">
         <header class="gps-modal-header">
@@ -275,12 +276,10 @@
     /// </remarks>
     protected override void OnInitialized()
     {
-        Dialogs.OnClose += OnDialogClosed;
         if (!_dialogOpened)
         {
             _dialogOpened = true;
-            _dialogOpen = true;
-            _ = Dialogs.OpenAsync(
+            _modal = Modals.Open(
                 "Game over",
                 _ => ModalContent,
                 new DialogOptions
@@ -422,7 +421,7 @@
         finally
         {
             _loading = false;
-            if (_dialogOpen) Dialogs.Refresh();
+            if (_dialogOpen) Modals.Refresh();
         }
     }
 
@@ -494,8 +493,7 @@
         _leaving = true;
         if (_dialogOpen)
         {
-            _dialogOpen = false;
-            Dialogs.Close();
+            Modals.Close(_modal);
         }
         Navigation.NavigateTo("/");
         return Task.CompletedTask;
@@ -504,15 +502,11 @@
     private Task HandleKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) =>
         e.Key == "Escape" ? Back() : Task.CompletedTask;
 
-    private void OnDialogClosed(dynamic? _) => _dialogOpen = false;
-
     public async ValueTask DisposeAsync()
     {
-        Dialogs.OnClose -= OnDialogClosed;
         if (_dialogOpen)
         {
-            _dialogOpen = false;
-            Dialogs.Close();
+            Modals.Close(_modal);
         }
         await ScreenFx.CollideWithAsync();
         try { await JS.InvokeVoidAsync("PoCeremony.finish"); } catch { /* module missing or circuit gone */ }

@@ -135,6 +135,8 @@ builder.Services.AddScoped<IValidator<CoupleAnswerInput>, CoupleAnswerInputValid
 // Radzen dialog / notification / tooltip services. Only PoMule, Brawl HQ, Leaderboards,
 // and Profile use Radzen components; their pages load the Radzen stylesheet on demand.
 builder.Services.AddRadzenComponents();
+// Every centred dialog opens and closes through this, so one card never closes another.
+builder.Services.AddScoped<PoMiniGames.Client.Features.Shared.PoModalStack>();
 builder.Services.AddScoped<PoMiniGames.Client.Features.PoMule.PoMuleSaveStore>();
 // PoBrawl fighter dossiers: fetched once per app life, static facts until (or unless) they land.
 builder.Services.AddScoped<PoMiniGames.Client.Features.PoBrawl.PoBrawlDossierService>();

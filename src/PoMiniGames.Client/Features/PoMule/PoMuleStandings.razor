@@ -1,6 +1,6 @@
 @namespace PoMiniGames.Client.Features.PoMule
 @using PoMiniGames.Shared.Games.PoMule
-@inject DialogService Dialogs
+@inject PoMiniGames.Client.Features.Shared.PoModalStack Modals
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -28,7 +28,8 @@
     private ElementReference _dialog;
     private bool _narrow;
     private bool _confirmQuit;
-    private bool _dialogOpen;
+    private PoModalStack.Handle? _modal;
+    private bool _dialogOpen => Modals.IsOpen(_modal);
 
     // A human's match: the table blocks the board until they carry on.
     private bool Modal => CanContinue;
@@ -120,19 +121,16 @@
         </RadzenCard>
     </text>;
 
-    protected override void OnInitialized() => Dialogs.OnClose += OnDialogClosed;
-
     protected override void OnParametersSet()
     {
-        if (_dialogOpen) Dialogs.Refresh();
+        if (_dialogOpen) Modals.Refresh();
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender && Modal && !_dialogOpen)
         {
-            _dialogOpen = true;
-            _ = Dialogs.OpenAsync(
+            _modal = Modals.Open(
                 Final ? "Final results" : $"Month {State.Month} standings",
                 _ => StandingsModal,
                 new DialogOptions
@@ -158,13 +156,13 @@
     private void OnNarrowChanged(bool narrow)
     {
         _narrow = narrow;
-        if (_dialogOpen) Dialogs.Refresh();
+        if (_dialogOpen) Modals.Refresh();
     }
 
     private void SetConfirmQuit(bool value)
     {
         _confirmQuit = value;
-        if (_dialogOpen) Dialogs.Refresh();
+        if (_dialogOpen) Modals.Refresh();
     }
 
     private async Task OnKeyDownAsync(KeyboardEventArgs e)
@@ -172,15 +170,11 @@
         if (e.Key == "Escape" && !Final && CanContinue) await OnContinue.InvokeAsync();
     }
 
-    private void OnDialogClosed(dynamic? _) => _dialogOpen = false;
-
     public void Dispose()
     {
-        Dialogs.OnClose -= OnDialogClosed;
         if (_dialogOpen)
         {
-            _dialogOpen = false;
-            Dialogs.Close();
+            Modals.Close(_modal);
         }
     }
 

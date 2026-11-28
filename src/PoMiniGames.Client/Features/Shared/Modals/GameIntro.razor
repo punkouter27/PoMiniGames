@@ -4,7 +4,7 @@
 @using Microsoft.Extensions.Logging
 @using PoMiniGames.Client.Models
 @using PoMiniGames.Client.Services.Ui
-@inject DialogService Dialogs
+@inject PoMiniGames.Client.Features.Shared.PoModalStack Modals
 @implements IDisposable
 
 @* ─────────────────────────────────────────────────────────────────────────
@@ -163,12 +163,13 @@
         <PoDialogLifecycle OnMounted="OnDialogMountedAsync" />
     </div>;
 
-    private bool _dialogOpen;
+    private PoModalStack.Handle? _modal;
+    private bool _dialogOpen => Modals.IsOpen(_modal);
 
     private void SetView(IntroView view)
     {
         _view = view;
-        if (_dialogOpen) Dialogs.Refresh();
+        if (_dialogOpen) Modals.Refresh();
     }
 
     public enum IntroMode { Demo, OnePlayer, TwoPlayer }
@@ -331,7 +332,6 @@
 
     protected override void OnInitialized()
     {
-        Dialogs.OnClose += OnDialogClosed;
         if (Mode == IntroMode.Demo &&
             new Uri(Navigation.Uri).Query.Contains("kiosk=", StringComparison.OrdinalIgnoreCase))
         {
@@ -340,8 +340,7 @@
             return;
         }
 
-        _dialogOpen = true;
-        _ = Dialogs.OpenAsync(
+        _modal = Modals.Open(
             string.IsNullOrWhiteSpace(DialogLabel) ? "Game intro" : DialogLabel,
             _ => IntroContent,
             new DialogOptions
@@ -360,7 +359,7 @@
 
     protected override void OnParametersSet()
     {
-        if (_dialogOpen) Dialogs.Refresh();
+        if (_dialogOpen) Modals.Refresh();
     }
 
     private string ModeClass => Mode switch
@@ -377,7 +376,7 @@
             if (!_kiosk && ShowStart != _lastShowStart)
             {
                 _lastShowStart = ShowStart;
-                if (_dialogOpen) Dialogs.Refresh();
+                if (_dialogOpen) Modals.Refresh();
                 try { await (ShowStart && StartEnabled && _ok is not null ? _ok.Element : _focusRoot).FocusAsync(); }
                 catch { /* dialog already gone */ }
             }
@@ -524,25 +523,20 @@
         _demoTimer = null;
         if (_dialogOpen)
         {
-            _dialogOpen = false;
-            Dialogs.Close();
+            Modals.Close(_modal);
         }
         Navigation.NavigateTo("/");
         return Task.CompletedTask;
     }
 
-    private void OnDialogClosed(dynamic? _) => _dialogOpen = false;
-
     public void Dispose()
     {
         _disposed = true;
-        Dialogs.OnClose -= OnDialogClosed;
         _demoTimer?.Dispose();
         _demoTimer = null;
         if (_dialogOpen)
         {
-            _dialogOpen = false;
-            Dialogs.Close();
+            Modals.Close(_modal);
         }
     }
 }

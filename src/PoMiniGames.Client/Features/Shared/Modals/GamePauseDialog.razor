@@ -1,5 +1,5 @@
 @namespace PoMiniGames.Client.Features.Shared
-@inject DialogService Dialogs
+@inject PoMiniGames.Client.Features.Shared.PoModalStack Modals
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -15,7 +15,8 @@
     private ElementReference _root;
     private IJSObjectReference? _module;
     private DotNetObjectReference<GamePauseDialog>? _self;
-    private bool _dialogOpen;
+    private PoModalStack.Handle? _modal;
+    private bool _dialogOpen => Modals.IsOpen(_modal);
 
     private RenderFragment PauseContent => @<div id="@Id" class="game-pause-dialog @Class" role="dialog" aria-modal="true" tabindex="-1"
              aria-labelledby="@LabelledBy" aria-label="@Label" @ref="_root" @attributes="AdditionalAttributes">
@@ -23,18 +24,15 @@
         <PoDialogLifecycle OnMounted="OnDialogMountedAsync" />
     </div>;
 
-    protected override void OnInitialized() => Dialogs.OnClose += OnDialogClosed;
-
     protected override void OnParametersSet()
     {
-        if (_dialogOpen) Dialogs.Refresh();
+        if (_dialogOpen) Modals.Refresh();
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _dialogOpen = true;
-        _ = Dialogs.OpenAsync(
+        _modal = Modals.Open(
             Label ?? "Paused",
             _ => PauseContent,
             new DialogOptions
@@ -61,13 +59,10 @@
         catch { /* torn down */ }
     }
 
-    private void OnDialogClosed(dynamic? _) => _dialogOpen = false;
-
     [JSInvokable] public Task ResumeAsync() => OnResume.InvokeAsync();
 
     public async ValueTask DisposeAsync()
     {
-        Dialogs.OnClose -= OnDialogClosed;
         if (_module is not null)
         {
             try
@@ -80,8 +75,7 @@
         }
         if (_dialogOpen)
         {
-            _dialogOpen = false;
-            Dialogs.Close();
+            Modals.Close(_modal);
         }
     }
 }

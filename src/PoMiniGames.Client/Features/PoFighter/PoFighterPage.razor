@@ -6,7 +6,7 @@
 @using PoMiniGames.Client.Services
 @using PoMiniGames.Client.Services.Play
 @inject IJSRuntime JS
-@inject DialogService Dialogs
+@inject PoMiniGames.Client.Features.Shared.PoModalStack Modals
 @inject NavigationManager Navigation
 @inject KioskCoordinator Kiosk
 @inject ApiService Api
@@ -453,6 +453,7 @@
     private string _fighterId = "p1";
     private List<PoFighterCustom> _customFighters = [];
     private bool _studioOpen;
+    private PoMiniGames.Client.Features.Shared.PoModalStack.Handle? _studioModal;
     private bool _studioOnStart;
     private bool _studioBusy;
     private int _studioStep = 1;
@@ -635,8 +636,7 @@
         _studioStep = _studioReached = 1;
         await JS.InvokeVoidAsync("PoFighter.hideSheet", "pf-roster-sheet");
         await JS.InvokeVoidAsync("PoFighter.stop");
-        Dialogs.OnClose += OnStudioDialogClosed;
-        _ = Dialogs.OpenAsync(
+        _studioModal = Modals.Open(
             "Create a fighter",
             _ => StudioContent,
             new DialogOptions
@@ -647,7 +647,8 @@
                 CloseDialogOnOverlayClick = false,
                 CssClass = "po-rz-dialog po-rz-dialog--studio",
                 WrapperCssClass = "po-rz-dialog-wrapper po-rz-dialog-wrapper--studio",
-            });
+            },
+            onClosed: () => _ = InvokeAsync(OnStudioClosedAsync));
     }
 
     private async Task InitStudioControllerAsync()
@@ -661,14 +662,8 @@
 
     private Task CloseStudioAsync()
     {
-        if (_studioOpen) Dialogs.Close();
+        Modals.Close(_studioModal);
         return Task.CompletedTask;
-    }
-
-    private void OnStudioDialogClosed(dynamic? _)
-    {
-        Dialogs.OnClose -= OnStudioDialogClosed;
-        _ = InvokeAsync(OnStudioClosedAsync);
     }
 
     /// <summary>The dialog's close event (the close button, Esc, or a save).</summary>
@@ -689,7 +684,7 @@
     {
         _studioStep = step;
         _studioReached = Math.Max(_studioReached, step);
-        if (_studioOpen) Dialogs.Refresh();
+        if (_studioOpen) Modals.Refresh();
     }
 
     private async Task StartWebcamAsync()
@@ -821,7 +816,7 @@
             }
             _studioCounts = counts;
             _studioThumbs = thumbs;
-            InvokeAsync(() => { StateHasChanged(); if (_studioOpen) Dialogs.Refresh(); });
+            InvokeAsync(() => { StateHasChanged(); if (_studioOpen) Modals.Refresh(); });
         }
         catch (System.Text.Json.JsonException ex)
         {
@@ -834,16 +829,15 @@
     public void OnStudioProgress(int percent)
     {
         _studioProgress = Math.Clamp(percent, 0, 100);
-        InvokeAsync(() => { StateHasChanged(); if (_studioOpen) Dialogs.Refresh(); });
+        InvokeAsync(() => { StateHasChanged(); if (_studioOpen) Modals.Refresh(); });
     }
 
     public async ValueTask DisposeAsync()
     {
-        Dialogs.OnClose -= OnStudioDialogClosed;
         if (_studioOpen)
         {
             _studioOpen = false;
-            Dialogs.Close();
+            Modals.Close(_studioModal);
         }
         if (_studioCtrl is not null)
         {
