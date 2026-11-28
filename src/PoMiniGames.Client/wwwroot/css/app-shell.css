@@ -348,56 +348,6 @@
     }
 }
 
-/* ── FPS pill (top-bar FpsCounter, on every route).
-   Lives here rather than in FpsCounter.razor.css because the three layouts that
-   render the counter (MainLayout, BareLayout) style the rail
-   around it here. The runtime sampler lives in FpsCounter; only the visual rules
-   live here. */
-.gl-fps {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.25rem 0.6rem;
-    border-radius: var(--radius-pill);
-    /* Scheme-aware, and it has to be: a fixed translucent-dark fill with a fixed
-       neon `#6bff6b` composites to ~#76777f in light mode, 3.42:1 — under the
-       4.5:1 floor for 11.5px text, on every route since this pill renders on all
-       of them. Scheme-invariance is right for a canvas accent and wrong for
-       small text on chrome. */
-    background: light-dark(rgba(255, 255, 255, 0.78), rgba(10, 12, 24, 0.55));
-    border: 1px solid var(--color-border);
-    color: light-dark(#116634, #6bff6b);
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1;
-    min-width: 5.4ch;
-    text-align: center;
-    transition: color var(--dur-base) var(--ease-standard);
-}
-
-/* Same treatment for the two alert tiers — amber and red at this size fail on a
-   light fill just as the green did. The hue reads the same in both schemes; only
-   the lightness moves. */
-.gl-fps[data-tier="warn"] { color: light-dark(#8a5300, #ffd24e); }
-.gl-fps[data-tier="bad"]  { color: light-dark(#b3241c, #ff6b6b); }
-
-@media (max-width: 640px) {
-    .gl-fps {
-        font-size: var(--text-xs);
-        padding: 0.18rem 0.5rem;
-        min-width: 4.6ch;
-    }
-}
-
-/* Narrow phones: the centre rail cannot fit the FPS pill AND the game title —
-   the title would truncate to a couple of glyphs beside the pill. The pill is diagnostics, the game name is identity: diagnostics
-   yields. */
-@media (max-width: 480px) {
-    .gl-fps { display: none; }
-}
-
 /* ≤420 px with a game title in the centre rail the name would ellipsise to one
    glyph ("t…"): below that width the trigger is a round initial. The name stays
    in the button's aria-label. */
