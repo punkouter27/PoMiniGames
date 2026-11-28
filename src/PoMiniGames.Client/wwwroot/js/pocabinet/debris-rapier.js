@@ -24,6 +24,7 @@
 // file also runs in node, where scripts/pocabinet/debris-check.mjs drops pieces on the real
 // circuit.
 
+import { loadRapier } from '../platform/physics/rapier.js';
 import { runOffAt, surfaceAt, SURF_GRAVEL, SURF_GRASS } from './physics.js';
 
 const GRAVITY = 11;
@@ -40,8 +41,6 @@ const NEW_PIECE_S = 0.6;       // a piece does not touch a car until it is this 
 const G_WORLD = 1, G_PIECE = 2, G_CAR = 4;
 const groups = (member, filter) => ((member << 16) | filter) >>> 0;
 
-let loading = null;
-
 /**
  * A traffic cone as a convex hull: its square foot and a blunt tip. Not the engine's own cone
  * shape, which rests on one contact point and wobbles over: a hull has faces, so the cone
@@ -54,22 +53,8 @@ function coneHull(R, radius, half) {
     return R.ColliderDesc.convexHull(new Float32Array(pts)) || R.ColliderDesc.cuboid(radius, half, radius);
 }
 
-/** The Rapier module, loaded and initialised once (null if it cannot be: offline, blocked, no WASM). */
-export function loadRapier() {
-    if (!loading) {
-        loading = import('rapier')
-            .then(async (m) => {
-                const R = m.default || m;
-                await R.init();
-                return R;
-            })
-            .catch((e) => {
-                console.warn('pocabinet/debris: Rapier did not load, keeping the built-in solver', e);
-                return null;
-            });
-    }
-    return loading;
-}
+/** The shared Rapier module (platform/physics/rapier.js): loaded and initialised once, null if it cannot be. */
+export { loadRapier };
 
 /** The ribbon and the barriers of `track` as two triangle soups (world units). */
 export function trackMesh(track, ws) {

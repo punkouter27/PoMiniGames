@@ -36,19 +36,16 @@
 // Terrain: a Rapier heightfield cannot be edited in place, so a dig replaces the collider.
 // terrain.js throttles those rebuilds.
 
-let _R = null;
-let _loading = null;
+import { loadRapier as loadSharedRapier } from '../platform/physics/rapier.js';
 
-/** Load + init the WASM once. Rejects if the module cannot load (offline, blocked). */
-export function loadRapier() {
-  if (_R) return Promise.resolve(_R);
-  _loading ??= import('rapier').then(async (m) => {
-    const R = m.default || m;
-    await R.init();
-    _R = R;
-    return R;
-  });
-  return _loading;
+let _R = null;
+
+/** Load + init the WASM once (shared). Rejects if the module cannot load (offline, blocked). */
+export async function loadRapier() {
+  const R = await loadSharedRapier();
+  if (!R) throw new Error('Rapier did not load');
+  _R = R;
+  return R;
 }
 
 export const TYPE = Object.freeze({ DYNAMIC: 1, STATIC: 2 });
