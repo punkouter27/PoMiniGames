@@ -2,7 +2,7 @@ using PoMiniGames.Domain.Primitives;
 using PoMiniGames.Shared;
 using PoMiniGames.Shared.Games;
 
-namespace PoMiniGamesClient.Features.PoBrawl;
+namespace PoMiniGames.Client.Features.PoBrawl;
 
 /// <summary>A line someone says, and who said it.</summary>
 public sealed record PoBrawlPressLine(string Speaker, string Text);

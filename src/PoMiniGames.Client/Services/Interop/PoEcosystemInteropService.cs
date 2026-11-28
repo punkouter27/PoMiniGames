@@ -1,14 +1,14 @@
 using System.Text.Json;
 using Microsoft.JSInterop;
 using PoMiniGames.Shared.Games.PoEcosystem;
-using PoMiniGamesClient.Features.PoEcosystem.Models;
+using PoMiniGames.Client.Features.PoEcosystem.Models;
 
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Services.Interop;
+namespace PoMiniGames.Client.Services.Interop;
 
 /// <summary>
 /// Bridge to <c>window.PoEcosystem</c> (wwwroot/js/poecosystem/index.js). A

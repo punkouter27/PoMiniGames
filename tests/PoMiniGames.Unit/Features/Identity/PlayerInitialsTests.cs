@@ -1,5 +1,5 @@
 using FluentAssertions;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Play;
 
 namespace PoMiniGames.Unit.Features.Identity;
 

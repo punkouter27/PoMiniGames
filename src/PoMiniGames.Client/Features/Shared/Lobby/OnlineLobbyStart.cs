@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.Shared;
+namespace PoMiniGames.Client.Features.Shared;
 
 /// <summary>What <see cref="OnlineLobby{TPlayer}"/> hands a page when the host starts.</summary>
 /// <param name="MatchCode">The internal match code: plumbing for the game hub, never shown.</param>

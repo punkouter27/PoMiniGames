@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.Shared;
+namespace PoMiniGames.Client.Features.Shared;
 
 /// <summary>
 /// Which of the two things a <c>StatePanel</c>-shaped card is reporting. The tone

@@ -2,10 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization.Metadata;
 using PoMiniGames.Shared.Dtos;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Services.Http;
+namespace PoMiniGames.Client.Services.Http;
 
 /// <summary>
 /// Platform-wide HTTP client with shared JSON helpers, offline resilience classification,

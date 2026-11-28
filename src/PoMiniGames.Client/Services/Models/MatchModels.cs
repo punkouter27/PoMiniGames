@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Models;
+namespace PoMiniGames.Client.Models;
 
 /// <summary>Payload sent to /api/matches when a head-to-head match finishes.</summary>
 public sealed class MatchRecordRequest

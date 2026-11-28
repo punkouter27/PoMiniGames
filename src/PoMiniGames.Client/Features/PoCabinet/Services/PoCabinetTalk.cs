@@ -1,7 +1,7 @@
 using System.Globalization;
 using PoMiniGames.Shared.Games;
 
-namespace PoMiniGamesClient.Features.PoCabinet;
+namespace PoMiniGames.Client.Features.PoCabinet;
 
 /// <summary>
 /// The officials' radio lines and the "race engineer" debrief, both scripted and both run in the

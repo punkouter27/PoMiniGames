@@ -1,8 +1,8 @@
 using FluentAssertions;
 using PoMiniGames.Domain.Primitives;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Features.PoBrawl;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Features.PoBrawl;
+using PoMiniGames.Client.Services.Play;
 
 namespace PoMiniGames.Unit.Features.PoBrawl;
 

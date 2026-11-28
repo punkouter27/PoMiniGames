@@ -5,15 +5,15 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.JSInterop;
 using PoMiniGames.Shared.Dtos;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Features.PoMarbleRace.Services;
-using PoMiniGamesClient.Features.Shared;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Features.PoMarbleRace.Services;
+using PoMiniGames.Client.Features.Shared;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Features.PoMarbleRace;
+namespace PoMiniGames.Client.Features.PoMarbleRace;
 
 // The page's state, engine bridge and online session. The markup and its render fragments
 // stay in PoMarbleRacePage.razor.

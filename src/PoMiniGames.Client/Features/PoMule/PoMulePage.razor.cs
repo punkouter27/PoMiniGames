@@ -1,12 +1,12 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using PoMiniGames.Shared.Games.PoMule;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services;
+using PoMiniGames.Client.Services.Play;
 using Radzen;
 
-namespace PoMiniGamesClient.Features.PoMule;
+namespace PoMiniGames.Client.Features.PoMule;
 
 /// <summary>
 /// PoMule's page: owns the match (<see cref="PoMuleMatch"/>, all rules in C#), hands the

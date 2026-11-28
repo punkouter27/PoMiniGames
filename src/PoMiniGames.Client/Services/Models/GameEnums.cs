@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Models;
+namespace PoMiniGames.Client.Models;
 
 public enum Difficulty
 {

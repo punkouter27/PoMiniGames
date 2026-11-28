@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>
 /// Centralized manager for the "Watch All Demos" auto-rotation kiosk mode.

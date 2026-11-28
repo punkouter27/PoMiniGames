@@ -1,16 +1,16 @@
 using PoMiniGames.Shared.Dtos;
 using System.Text.Json.Serialization;
-// Alias, not a namespace import: PoMiniGamesClient.Models mirrors several other Domain
+// Alias, not a namespace import: PoMiniGames.Client.Models mirrors several other Domain
 // types by name, so importing the namespace wholesale would make them all ambiguous.
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Models;
 using PoMiniGames.Shared.Games;
 
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Services.Http;
+namespace PoMiniGames.Client.Services.Http;
 
 /// <summary>
 /// Source-generated <see cref="JsonSerializerContext"/> for the DTOs exchanged by

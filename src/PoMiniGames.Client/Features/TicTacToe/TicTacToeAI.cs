@@ -1,7 +1,7 @@
-using PoMiniGamesClient.Features.BoardAi;
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Features.BoardAi;
+using PoMiniGames.Client.Models;
 
-namespace PoMiniGamesClient.Features.TicTacToe;
+namespace PoMiniGames.Client.Features.TicTacToe;
 
 /// <summary>
 /// 6x6 four-in-a-row CPU. All the strength lives in the shared <see cref="GridAiEngine"/>;

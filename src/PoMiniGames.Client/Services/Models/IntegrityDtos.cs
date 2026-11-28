@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Models;
+namespace PoMiniGames.Client.Models;
 
 /// <summary>
 /// A signed play session as returned by <c>POST /api/play/sessions/{game}</c>.

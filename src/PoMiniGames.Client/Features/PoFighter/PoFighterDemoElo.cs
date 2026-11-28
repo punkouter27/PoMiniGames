@@ -2,7 +2,7 @@ using PoMiniGames.Domain.Models;
 using PoMiniGames.Domain.Services;
 using PoMiniGames.Shared.Games;
 
-namespace PoMiniGamesClient.Features.PoFighter;
+namespace PoMiniGames.Client.Features.PoFighter;
 
 /// <summary>
 /// The attract-mode demo's ratings (/pofighter/demo): every completed match between two

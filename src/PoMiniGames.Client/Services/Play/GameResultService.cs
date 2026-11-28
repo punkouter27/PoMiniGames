@@ -1,14 +1,14 @@
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Models;
-// Alias, not a namespace import: PoMiniGamesClient.Models mirrors several other Domain
+using PoMiniGames.Client.Models;
+// Alias, not a namespace import: PoMiniGames.Client.Models mirrors several other Domain
 // types by name, so importing the namespace wholesale would make them all ambiguous.
 
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>
 /// The single intake every game reports an outcome to. It owns "what happens when a game ends":

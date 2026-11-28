@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 using PlayerCardDto = PoMiniGames.Domain.Models.PlayerCardDto;
 
-namespace PoMiniGamesClient.Features.Profile;
+namespace PoMiniGames.Client.Features.Profile;
 
 /// <summary>
 /// Code-behind for <c>ProfilePage.razor</c>.

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace PoMiniGamesClient.Features.PoBrawl;
+namespace PoMiniGames.Client.Features.PoBrawl;
 
 public sealed class FfaDashboard
 {

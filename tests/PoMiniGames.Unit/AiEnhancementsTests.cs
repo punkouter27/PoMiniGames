@@ -1,7 +1,7 @@
 using PoMiniGames.Features.PoRacer;
 using PoMiniGames.Shared.Games;
 using PoMiniGames.Shared.Games.PoMule;
-using PoMiniGamesClient.Features.BoardAi;
+using PoMiniGames.Client.Features.BoardAi;
 using Xunit;
 
 namespace PoMiniGames.Unit;

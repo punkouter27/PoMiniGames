@@ -1,4 +1,4 @@
-/* Brawl tournament. Shares PoBrawlPage's CSS scope (CssScope in PoMiniGamesClient.csproj), so
+/* Brawl tournament. Shares PoBrawlPage's CSS scope (CssScope in PoMiniGames.Client.csproj), so
    .pb-wrap, .pb-canvas-host, .pb-top, .pb-seg, .pb-recap, .pb-ending and every --pb-* token come
    from PoBrawlPage.razor.css. Only the tournament's own pieces live here: the controls in the
    shell's options drawer, the bracket hub inside the Tab diagnostics panel, and the draw preview

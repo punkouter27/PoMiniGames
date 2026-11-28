@@ -1,6 +1,6 @@
 using PoMiniGames.Shared.Dtos;
 
-namespace PoMiniGamesClient.Models;
+namespace PoMiniGames.Client.Models;
 
 // ---------------------------------------------------------------------------
 // PoFunQuiz

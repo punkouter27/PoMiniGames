@@ -1,11 +1,11 @@
 using System.Net;
 
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>Why a score submission ended the way it did — and therefore whether replaying it can ever help.</summary>
 public enum ScoreSubmitOutcome

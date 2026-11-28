@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
 using System.Runtime.InteropServices;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Features.Shared;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Features.Shared;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Features.PoRacer;
+namespace PoMiniGames.Client.Features.PoRacer;
 
 public partial class PoRacerPage
 {

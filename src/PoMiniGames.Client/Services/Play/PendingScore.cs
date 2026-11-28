@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>The kind of server board a queued score targets — drives which submit path the flusher uses.</summary>
 public enum PendingScoreKind

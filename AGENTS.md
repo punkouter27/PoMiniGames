@@ -260,7 +260,7 @@ uvx ruff check .                                               # Python lint (sc
 - **Projects:** `src/` holds five projects.
   - `PoMiniGames.Api`: the ASP.NET Core host. It contains vertical slices in `Features/<Game>`
     and also serves the client.
-  - `PoMiniGames.Client`: Blazor WASM, assembly name `PoMiniGamesClient`.
+  - `PoMiniGames.Client`: Blazor WASM, root namespace `PoMiniGames.Client`.
   - `PoMiniGames.Domain`: `GameKey`, `ScoreRules`, Elo and the high-score models.
   - `PoMiniGames.Infrastructure`: the `StorageService` partials and `HighScoreDescriptor<T>`.
   - `PoMiniGames.Shared`: the DTOs and pure game logic shared by client and server.

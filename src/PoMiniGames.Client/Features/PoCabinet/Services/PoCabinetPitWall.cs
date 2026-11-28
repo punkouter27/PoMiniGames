@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.PoCabinet;
+namespace PoMiniGames.Client.Features.PoCabinet;
 
 /// <summary>
 /// What the page reads from this browser before the engine is imported: the stored paint job.

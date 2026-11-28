@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoMarbleRace.Services;
+namespace PoMiniGames.Client.Features.PoMarbleRace.Services;
 
 /// <summary>
 /// Client-side wrapper around <c>/pomarblerace/hub</c>. Owned by the page for the life

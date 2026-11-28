@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 
-namespace PoMiniGamesClient.Features.SandPlayground;
+namespace PoMiniGames.Client.Features.SandPlayground;
 
 /// <summary>
 /// State container and JS-module lifecycle owner for SandPlayground.

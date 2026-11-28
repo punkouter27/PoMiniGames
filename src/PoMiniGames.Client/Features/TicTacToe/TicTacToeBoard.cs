@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Models;
 
-namespace PoMiniGamesClient.Features.TicTacToe;
+namespace PoMiniGames.Client.Features.TicTacToe;
 
 public class TicTacToeBoard
 {

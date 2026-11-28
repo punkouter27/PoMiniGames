@@ -1,15 +1,15 @@
 #pragma warning disable CA1822 // Preserved as scoped service instance API for injected callers and tests.
 using Microsoft.JSInterop;
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Models;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 public class GameStatsService
 {

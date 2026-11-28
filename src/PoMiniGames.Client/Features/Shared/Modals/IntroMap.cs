@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.Shared;
+namespace PoMiniGames.Client.Features.Shared;
 
 /// <summary>One choice in the start card's map dropdown (<see cref="GameIntro.Maps"/>).</summary>
 /// <param name="Id">What the game binds and hands its engine.</param>

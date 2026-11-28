@@ -431,7 +431,7 @@ pwsh scripts/dev/test-all.ps1                                     # full test su
 ```
 src/
 ├── PoMiniGames.Api/            Host + vertical feature slices (Features/<Slice>)
-├── PoMiniGames.Client/         Blazor WASM client (assembly: PoMiniGamesClient)
+├── PoMiniGames.Client/         Blazor WASM client (namespace PoMiniGames.Client)
 ├── PoMiniGames.Infrastructure/ Table Storage, HighScoreDescriptor<T> leaderboards (all-time + weekly, ?period=week)
 ├── PoMiniGames.Domain/         Domain primitives (EloCalculator, GameKey, ...)
 └── PoMiniGames.Shared/         DTOs shared between client and server

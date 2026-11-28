@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.BoardAi;
+namespace PoMiniGames.Client.Features.BoardAi;
 
 /// <summary>
 /// One strength rung: how long the CPU thinks, how deep it may look and how human it is.

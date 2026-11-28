@@ -1,6 +1,6 @@
 using FluentAssertions;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Ui;
 
 namespace PoMiniGames.Unit.Features.Shared;
 

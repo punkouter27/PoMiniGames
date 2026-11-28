@@ -9,11 +9,11 @@
 // grew a `"pofunquiz" or "funquiz"` switch to paper over it.
 //
 // A using-alias rather than a wrapper: the client needs the type under
-// PoMiniGamesClient.Models (every razor page resolves it from there via _Imports),
+// PoMiniGames.Client.Models (every razor page resolves it from there via _Imports),
 // but it must be the SAME type as the server validates against, not a lookalike.
 global using GameKey = PoMiniGames.Domain.Primitives.GameKey;
 
-namespace PoMiniGamesClient.Models;
+namespace PoMiniGames.Client.Models;
 
 /// <summary>
 /// The game keys the client sends on the wire. Reference these instead of magic

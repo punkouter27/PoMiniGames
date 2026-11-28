@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Models;
+namespace PoMiniGames.Client.Models;
 
 /// <summary>
 /// Display shaping for leaderboard row names. Storage keeps whatever the submitter passed

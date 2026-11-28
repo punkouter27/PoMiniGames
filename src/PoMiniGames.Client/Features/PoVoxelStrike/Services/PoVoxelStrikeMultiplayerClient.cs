@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoVoxelStrike.Services;
+namespace PoMiniGames.Client.Features.PoVoxelStrike.Services;
 
 /// <summary>
 /// Client-side wrapper around the PoVoxelStrike lockstep hub (<c>/povoxelstrike/lockstep-hub</c>):

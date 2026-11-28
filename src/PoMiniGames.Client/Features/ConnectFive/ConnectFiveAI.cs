@@ -1,7 +1,7 @@
-using PoMiniGamesClient.Features.BoardAi;
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Features.BoardAi;
+using PoMiniGames.Client.Models;
 
-namespace PoMiniGamesClient.Features.ConnectFive;
+namespace PoMiniGames.Client.Features.ConnectFive;
 
 /// <summary>
 /// Connect Five CPU. All the strength lives in the shared <see cref="GridAiEngine"/>

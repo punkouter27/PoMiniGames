@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using PoMiniGames.Shared.Games;
 
-namespace PoMiniGamesClient.Features.PoCabinet;
+namespace PoMiniGames.Client.Features.PoCabinet;
 
 /// <summary>
 /// Source-generated <see cref="JsonSerializerContext"/> for PoCabinet's localStorage and

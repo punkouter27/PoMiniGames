@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>
 /// The one "the other player never showed" rule every online game shares. After the lobby's

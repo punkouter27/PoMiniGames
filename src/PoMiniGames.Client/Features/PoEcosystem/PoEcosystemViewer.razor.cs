@@ -1,16 +1,16 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using PoMiniGames.Shared.Games.PoEcosystem;
-using PoMiniGamesClient.Features.PoEcosystem.Components;
-using PoMiniGamesClient.Features.PoEcosystem.Models;
-using PoMiniGamesClient.Features.PoEcosystem.Services;
-using PoMiniGamesClient.Features.Shared;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Features.PoEcosystem.Components;
+using PoMiniGames.Client.Features.PoEcosystem.Models;
+using PoMiniGames.Client.Features.PoEcosystem.Services;
+using PoMiniGames.Client.Features.Shared;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Features.PoEcosystem;
+namespace PoMiniGames.Client.Features.PoEcosystem;
 
 /// <summary>
 /// Hosts the engine and the HUD. All world state arrives through

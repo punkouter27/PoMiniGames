@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.PoRacer;
+namespace PoMiniGames.Client.Features.PoRacer;
 
 internal static class PoRacerFormatting
 {

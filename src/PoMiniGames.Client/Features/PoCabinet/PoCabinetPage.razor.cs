@@ -3,11 +3,11 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Features.Shared;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Features.Shared;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoCabinet;
+namespace PoMiniGames.Client.Features.PoCabinet;
 
 /// <summary>
 /// Code-behind for <see cref="PoCabinetPage"/>. The page lifecycle is:

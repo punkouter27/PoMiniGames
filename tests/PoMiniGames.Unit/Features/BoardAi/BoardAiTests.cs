@@ -1,9 +1,9 @@
 using FluentAssertions;
 using System.Diagnostics;
-using PoMiniGamesClient.Features.BoardAi;
-using PoMiniGamesClient.Features.ConnectFive;
-using PoMiniGamesClient.Features.TicTacToe;
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Features.BoardAi;
+using PoMiniGames.Client.Features.ConnectFive;
+using PoMiniGames.Client.Features.TicTacToe;
+using PoMiniGames.Client.Models;
 
 namespace PoMiniGames.Unit.Features.BoardAi;
 

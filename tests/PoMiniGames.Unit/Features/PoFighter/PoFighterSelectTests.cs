@@ -1,6 +1,6 @@
 using FluentAssertions;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Features.PoFighter;
+using PoMiniGames.Client.Features.PoFighter;
 
 namespace PoMiniGames.Unit.Features.PoFighter;
 

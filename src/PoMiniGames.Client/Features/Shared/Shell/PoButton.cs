@@ -1,6 +1,6 @@
 using Radzen.Blazor;
 
-namespace PoMiniGamesClient.Features.Shared;
+namespace PoMiniGames.Client.Features.Shared;
 
 /// <summary>
 /// The app's action button: a <see cref="RadzenButton"/> (Click, Disabled, ButtonType, busy state and Radzen's

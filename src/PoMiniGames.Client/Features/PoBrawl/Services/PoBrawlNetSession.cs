@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoBrawl;
+namespace PoMiniGames.Client.Features.PoBrawl;
 
 /// <summary>
 /// The client half of one online PoBrawl fight on the match hub: join (or re-join) the fight on a

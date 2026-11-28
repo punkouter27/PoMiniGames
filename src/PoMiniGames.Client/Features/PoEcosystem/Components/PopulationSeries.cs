@@ -1,7 +1,7 @@
 using System.Globalization;
-using PoMiniGamesClient.Features.PoEcosystem.Models;
+using PoMiniGames.Client.Features.PoEcosystem.Models;
 
-namespace PoMiniGamesClient.Features.PoEcosystem.Components;
+namespace PoMiniGames.Client.Features.PoEcosystem.Components;
 
 /// <summary>
 /// Turns the flat population history (<c>[sample * 4 + species]</c>, as the sim worker sends

@@ -1,8 +1,8 @@
 using System.Globalization;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoRacer;
+namespace PoMiniGames.Client.Features.PoRacer;
 
 /// <summary>This browser's PoRacer choices and personal bests. Plain strings in localStorage, validated on the way out.</summary>
 internal static class PoRacerPreferences

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
 
-namespace PoMiniGamesClient.Features.Shared;
+namespace PoMiniGames.Client.Features.Shared;
 
 /// <summary>
 /// An <see cref="InputText"/> that updates its value on every keystroke (<c>oninput</c>)

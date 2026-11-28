@@ -1,6 +1,6 @@
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Models;
 
-namespace PoMiniGamesClient.Services.Ui;
+namespace PoMiniGames.Client.Services.Ui;
 
 /// <summary>
 /// What the end of a game looks, sounds and feels like, decided once for every game.

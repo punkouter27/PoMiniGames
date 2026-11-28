@@ -1,6 +1,6 @@
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Models;
 
-namespace PoMiniGamesClient.Models;
+namespace PoMiniGames.Client.Models;
 
 /// <summary>
 /// Domain-driven wrapper for the "two-player" turn concept. The raw

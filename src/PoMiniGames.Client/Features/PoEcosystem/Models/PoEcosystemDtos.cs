@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using PoMiniGames.Shared.Games.PoEcosystem;
 
-namespace PoMiniGamesClient.Features.PoEcosystem.Models;
+namespace PoMiniGames.Client.Features.PoEcosystem.Models;
 
 // Flat records only — these cross the JS interop boundary through the source-generated
 // serializer below, so the WASM trim analyzer sees no reflection.

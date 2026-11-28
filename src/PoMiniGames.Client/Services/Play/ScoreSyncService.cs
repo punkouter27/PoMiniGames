@@ -1,15 +1,15 @@
 using PoMiniGames.Shared.Games;
 using System.Text.Json;
-// Alias, not a namespace import: PoMiniGamesClient.Models mirrors several other Domain
+// Alias, not a namespace import: PoMiniGames.Client.Models mirrors several other Domain
 // types by name, so importing the namespace wholesale would make them all ambiguous.
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Models;
 
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>
 /// Makes the on-screen "scores will sync later" promise true. When a board submit fails, the score is

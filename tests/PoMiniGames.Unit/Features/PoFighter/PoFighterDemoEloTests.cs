@@ -1,7 +1,7 @@
 using FluentAssertions;
 using PoMiniGames.Domain.Models;
 using PoMiniGames.Domain.Services;
-using PoMiniGamesClient.Features.PoFighter;
+using PoMiniGames.Client.Features.PoFighter;
 
 namespace PoMiniGames.Unit.Features.PoFighter;
 

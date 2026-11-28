@@ -1,6 +1,6 @@
 using Radzen.Blazor;
 
-namespace PoMiniGamesClient.Features.Shared;
+namespace PoMiniGames.Client.Features.Shared;
 
 /// <summary>
 /// The app's text box: a <see cref="RadzenTextBox"/> (Value/ValueChanged, Immediate, MaxLength, Placeholder) that

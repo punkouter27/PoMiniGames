@@ -1,7 +1,7 @@
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Services.Http;
+using PoMiniGames.Client.Services.Http;
 
-namespace PoMiniGamesClient.Features.PoBrawl;
+namespace PoMiniGames.Client.Features.PoBrawl;
 
 /// <summary>
 /// The fighter dossiers for <see cref="PoBrawlDossierCard"/>: fetched from

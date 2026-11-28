@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.PoFighter;
+namespace PoMiniGames.Client.Features.PoFighter;
 
 /// <summary>
 /// A fighter made in the in-browser Studio (studio.js, IndexedDB): its id, name and a small

@@ -3,7 +3,7 @@ using PoMiniGames.Features.Leaderboard;
 using PoMiniGames.Features.PoCabinet;
 using PoMiniGames.Infrastructure.Services;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Features.PoCabinet;
+using PoMiniGames.Client.Features.PoCabinet;
 using Xunit;
 
 namespace PoMiniGames.Unit.Features.PoCabinet;

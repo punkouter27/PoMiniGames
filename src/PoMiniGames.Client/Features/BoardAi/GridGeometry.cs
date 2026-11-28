@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.BoardAi;
+namespace PoMiniGames.Client.Features.BoardAi;
 
 /// <summary>
 /// Static shape of a k-in-a-row grid game (rows, cols, run length, gravity) plus everything

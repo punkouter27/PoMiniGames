@@ -1,8 +1,8 @@
 using System.Net.Http.Json;
 using Microsoft.JSInterop;
-using PoMiniGamesClient.Services.Http;
+using PoMiniGames.Client.Services.Http;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 public sealed record PushKeyDto(string Key);
 

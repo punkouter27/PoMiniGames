@@ -1,9 +1,9 @@
 using System.Globalization;
 using PoMiniGames.Domain.Primitives;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoBrawl;
+namespace PoMiniGames.Client.Features.PoBrawl;
 
 /// <summary>
 /// The one place the browser keeps a player's Brawl progress: the 1P ladder rung (and when it was

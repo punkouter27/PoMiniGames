@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
-using PoMiniGamesClient.Features.Shared;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Features.Shared;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 using PoBrawlFighter = PoMiniGames.Domain.Primitives.PoBrawlFighter;
 using PoBrawlRoster = PoMiniGames.Domain.Primitives.PoBrawlRoster;
 
-namespace PoMiniGamesClient.Features.PoBrawl;
+namespace PoMiniGames.Client.Features.PoBrawl;
 
 /// <summary>
 /// Code-behind for <see cref="PoBrawlPage"/>: the state, the engine interop and the match flow.

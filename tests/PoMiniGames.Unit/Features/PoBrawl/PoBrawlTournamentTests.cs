@@ -7,9 +7,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 using PoMiniGames.Domain.Primitives;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Features.PoBrawl;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Features.PoBrawl;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Play;
 
 namespace PoMiniGames.Unit.Features.PoBrawl;
 

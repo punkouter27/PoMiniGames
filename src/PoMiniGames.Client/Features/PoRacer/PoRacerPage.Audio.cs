@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.PoRacer;
+namespace PoMiniGames.Client.Features.PoRacer;
 
 public partial class PoRacerPage
 {

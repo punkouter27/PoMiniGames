@@ -1,9 +1,9 @@
 using System.Text;
 using System.Text.Json;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>
 /// Everything an achievement rule reads, gathered from data the device already keeps.
@@ -82,7 +82,7 @@ public sealed class AchievementService : IDisposable
         new("online-victor", "🌐", "Online victor", "Win an online match", f => f.OnlineWins >= 1),
         new("nature-watcher", "🌿", "Nature watcher", "Watch the Ecosystem or Sand Playground", f => f.SimSessions >= 1),
         // One badge per Brawl feat (how you fought, where the two above are how far you got).
-        .. PoMiniGamesClient.Features.PoBrawl.PoBrawlFeats.All.Select(feat =>
+        .. PoMiniGames.Client.Features.PoBrawl.PoBrawlFeats.All.Select(feat =>
             new Achievement($"brawl-{feat.Id}", feat.Icon, feat.Title, feat.Hint, f => f.BrawlFeats.Contains(feat.Id))),
     ];
 
@@ -212,7 +212,7 @@ public sealed class AchievementService : IDisposable
             if (played > 0 || plays > 0) tried++;
         }
 
-        var brawl = PoMiniGamesClient.Features.PoBrawl.PoBrawlProgressBook.Load(name);
+        var brawl = PoMiniGames.Client.Features.PoBrawl.PoBrawlProgressBook.Load(name);
         return new AchievementFacts
         {
             Wins = wins,
@@ -223,7 +223,7 @@ public sealed class AchievementService : IDisposable
             DayStreak = _dayStreak,
             BrawlRung = brawl.Rung,
             BrawlClears = brawl.Clears,
-            BrawlFeats = PoMiniGamesClient.Features.PoBrawl.PoBrawlProgressBook.LoadFeats(name).Keys.ToHashSet(StringComparer.Ordinal),
+            BrawlFeats = PoMiniGames.Client.Features.PoBrawl.PoBrawlProgressBook.LoadFeats(name).Keys.ToHashSet(StringComparer.Ordinal),
             SimSessions = simSessions,
             BestBoardRank = _bestBoardRank,
             OnlineWins = _onlineWins,

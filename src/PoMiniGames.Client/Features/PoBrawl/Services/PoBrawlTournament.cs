@@ -1,7 +1,7 @@
 using PoMiniGames.Domain.Primitives;
 using PoMiniGames.Domain.Services;
 
-namespace PoMiniGamesClient.Features.PoBrawl;
+namespace PoMiniGames.Client.Features.PoBrawl;
 
 /// <summary>
 /// One CPU-only, 8-slot, single-elimination Brawl tournament: the rating-seeded draw, byes,

@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Ui;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>Where an online session is, from the player's point of view. <c>QuickMatchPanel</c> draws the non-lobby states; the lobby is drawn by <c>TurnLobbyPanel</c> (the shared <c>OnlineLobby</c>).</summary>
 public enum QuickMatchPhase

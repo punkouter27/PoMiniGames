@@ -2,12 +2,12 @@ using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
-using PoMiniGamesClient.Features.Shared;
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Features.Shared;
+using PoMiniGames.Client.Models;
 using PoMiniGames.Shared.Games;
 using Radzen;
 
-namespace PoMiniGamesClient.Features.PoCapitol;
+namespace PoMiniGames.Client.Features.PoCapitol;
 
 /// <summary>
 /// PoCapitol's page state and engine bridge. The rules, the scene and the sound all live in the

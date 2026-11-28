@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
 
-namespace PoMiniGamesClient.Services.Http;
+namespace PoMiniGames.Client.Services.Http;
 
 /// <summary>Parses RFC 7807 ProblemDetails / validation responses using source-generated JSON.</summary>
 public static class ProblemDetailsParser

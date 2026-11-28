@@ -1,7 +1,7 @@
 #pragma warning disable CA1822 // Preserved as scoped service instance API.
-using PoMiniGamesClient.Services.Http;
+using PoMiniGames.Client.Services.Http;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>
 /// localStorage-backed durable queue of unsynced scores. Pure persistence — no network. Kept separate

@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Microsoft.JSInterop;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Play;
 using Xunit;
 
 namespace PoMiniGames.Integration.Features.PoRacer;

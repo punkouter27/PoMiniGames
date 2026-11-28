@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace PoMiniGamesClient.Features.PoMarbleRace;
+namespace PoMiniGames.Client.Features.PoMarbleRace;
 
 /// <summary>
 /// What the intro card offers, as reported by <c>PoMarbleRace.menu()</c> (wwwroot/js/pomarblerace/

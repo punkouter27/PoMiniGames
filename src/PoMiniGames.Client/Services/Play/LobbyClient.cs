@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Services.Http;
+using PoMiniGames.Client.Services.Http;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>
 /// Client half of the shared ready/start lobby (server: <c>LobbyHub</c>). One instance per

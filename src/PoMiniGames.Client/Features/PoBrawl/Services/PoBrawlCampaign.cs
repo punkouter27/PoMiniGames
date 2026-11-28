@@ -1,6 +1,6 @@
 using PoMiniGames.Domain.Primitives;
 
-namespace PoMiniGamesClient.Features.PoBrawl;
+namespace PoMiniGames.Client.Features.PoBrawl;
 
 /// <summary>One tile of the campaign-trail cartogram: a state (or DC) and its electoral votes.</summary>
 /// <param name="Code">USPS postal code, the tile's label.</param>

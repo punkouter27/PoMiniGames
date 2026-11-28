@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 using Microsoft.Extensions.Configuration;
 
-namespace PoMiniGamesClient.Features.PoFunQuiz.Services;
+namespace PoMiniGames.Client.Features.PoFunQuiz.Services;
 
 // ── Wire-format records (mirror server contracts) ──────────────────────────
 

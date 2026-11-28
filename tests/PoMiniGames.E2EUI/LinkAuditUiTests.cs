@@ -1,5 +1,5 @@
 using Microsoft.Playwright;
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Models;
 
 namespace PoMiniGames.E2EUI;
 

@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Models;
+namespace PoMiniGames.Client.Models;
 
 /// <summary>One playable mode of one game.</summary>
 /// <param name="RequiresNetwork">

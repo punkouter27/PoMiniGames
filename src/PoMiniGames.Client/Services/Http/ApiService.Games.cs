@@ -2,10 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using PoMiniGames.Shared.Dtos;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Models;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Models;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Services.Http;
+namespace PoMiniGames.Client.Services.Http;
 
 /// <summary>Per-game API endpoints split out of <see cref="ApiService"/>.</summary>
 public partial class ApiService

@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoEcosystem.Models;
+namespace PoMiniGames.Client.Features.PoEcosystem.Models;
 
 /// <summary>
 /// Field notes: milestones for having <i>witnessed</i> something on

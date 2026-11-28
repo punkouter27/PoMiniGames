@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace PoMiniGamesClient.Features.PoBrawl;
+namespace PoMiniGames.Client.Features.PoBrawl;
 
 /// <summary>One Brawl feat: something done in a fight, as opposed to how far up the ladder.</summary>
 /// <param name="Id">The id the engine reports (js/pobrawl/feats.js FEATS).</param>

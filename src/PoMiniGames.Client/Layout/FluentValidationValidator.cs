@@ -3,7 +3,7 @@ using FluentValidation.Results;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 
-namespace PoMiniGamesClient.Layout;
+namespace PoMiniGames.Client.Layout;
 
 /// <summary>
 /// Wires a FluentValidation <see cref="IValidator{T}"/> into Blazor's

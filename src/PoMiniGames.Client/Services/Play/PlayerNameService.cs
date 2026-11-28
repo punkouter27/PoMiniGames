@@ -1,7 +1,7 @@
 using Microsoft.JSInterop;
-using PoMiniGamesClient.Services.Http;
+using PoMiniGames.Client.Services.Http;
 
-namespace PoMiniGamesClient.Services.Play;
+namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>
 /// Manages the player's 1980s arcade 3-letter initials (or 3 blank spaces if skipped)

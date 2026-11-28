@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Services.Http;
+namespace PoMiniGames.Client.Services.Http;
 
 /// <summary>Reading a failed hub call: did the server refuse it, and in what words?</summary>
 public static class HubErrors

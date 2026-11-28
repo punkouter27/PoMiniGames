@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoCabinet;
+namespace PoMiniGames.Client.Features.PoCabinet;
 
 /// <summary>
 /// Owns the PoCabinet race hub connection for the app's lifetime (scoped = one per tab in

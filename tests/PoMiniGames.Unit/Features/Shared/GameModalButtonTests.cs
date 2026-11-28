@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
-using PoMiniGamesClient.Features.Shared;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client.Features.Shared;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Ui;
 using Radzen;
 using Radzen.Blazor;
 

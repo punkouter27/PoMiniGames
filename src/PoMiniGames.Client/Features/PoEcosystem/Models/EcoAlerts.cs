@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoEcosystem.Models;
+namespace PoMiniGames.Client.Features.PoEcosystem.Models;
 
 /// <summary>
 /// One alert the viewer asked for: "tell me when wolves fall below 5". A rule

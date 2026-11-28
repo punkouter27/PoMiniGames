@@ -11,7 +11,7 @@ global using PoFighterBout = PoMiniGames.Domain.Models.PoFighterBout;
 global using PoBrawlHighScore = PoMiniGames.Domain.Models.PoBrawlHighScore;
 global using PoBrawlLadderEntry = PoMiniGames.Domain.Models.PoBrawlLadderEntry;
 
-namespace PoMiniGamesClient.Models;
+namespace PoMiniGames.Client.Models;
 
 public class DifficultyStats
 {

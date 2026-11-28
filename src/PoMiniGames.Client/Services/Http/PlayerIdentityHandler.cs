@@ -1,9 +1,9 @@
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Services.Http;
+namespace PoMiniGames.Client.Services.Http;
 
 /// <summary>
 /// Stamps outgoing API requests with the player's persistent browser ID

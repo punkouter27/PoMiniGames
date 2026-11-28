@@ -1,6 +1,6 @@
-using PoMiniGamesClient.Models;
+using PoMiniGames.Client.Models;
 
-namespace PoMiniGamesClient.Features.Shared;
+namespace PoMiniGames.Client.Features.Shared;
 
 /// <summary>
 /// Builds the standard per-game stats panel (W / L / [D] / Str / Rate / ELO) from a difficulty

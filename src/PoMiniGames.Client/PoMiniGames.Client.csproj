@@ -11,7 +11,7 @@
          sites go through ApiJsonContext (source-generated). The only suppressions are
          IL2110/IL2111, scoped to App.razor's generated LayoutView/Router dispatch. -->
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-    <RootNamespace>PoMiniGamesClient</RootNamespace>
+    <RootNamespace>PoMiniGames.Client</RootNamespace>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -64,14 +64,14 @@
 
   <!-- BuildVersion (UTC yyMMdd of HEAD) from the PoBuildStamp target in Directory.Build.props, the same value
        stamped as the BuildVersion assembly metadata, written into a generated constant
-       PoMiniGamesClient.BuildInfo.BuildVersion for Layout/BuildVersion.razor (.po-version). A constant, so
+       PoMiniGames.Client.BuildInfo.BuildVersion for Layout/BuildVersion.razor (.po-version). A constant, so
        reading it needs no reflection under trimming. Rewritten only when the value changes. -->
   <Target Name="PoWriteBuildInfo" BeforeTargets="CoreCompile" DependsOnTargets="PoBuildStamp">
     <PropertyGroup>
       <_PoBuildInfoFile>$(IntermediateOutputPath)PoBuildInfo.g.cs</_PoBuildInfoFile>
     </PropertyGroup>
     <WriteLinesToFile File="$(_PoBuildInfoFile)"
-                      Lines="// &lt;auto-generated /&gt;;namespace PoMiniGamesClient%3B;internal static class BuildInfo;{;    public const string BuildVersion = &quot;$(PoStamp)&quot;%3B;}"
+                      Lines="// &lt;auto-generated /&gt;;namespace PoMiniGames.Client%3B;internal static class BuildInfo;{;    public const string BuildVersion = &quot;$(PoStamp)&quot;%3B;}"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
     <ItemGroup>

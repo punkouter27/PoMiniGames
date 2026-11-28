@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Protocol;
 
-namespace PoMiniGamesClient.Features.PoRacer;
+namespace PoMiniGames.Client.Features.PoRacer;
 
 /// <summary>
 /// Pass the server's standard JSON race broadcasts to native JS without parsing

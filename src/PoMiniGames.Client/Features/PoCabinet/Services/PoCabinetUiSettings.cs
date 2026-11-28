@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using PoMiniGames.Shared.Games;
 
-namespace PoMiniGamesClient.Features.PoCabinet;
+namespace PoMiniGames.Client.Features.PoCabinet;
 
 /// <summary>
 /// Player-tunable settings for PoCabinet, the settings panel's view model and the one owner of

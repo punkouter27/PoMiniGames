@@ -1,7 +1,7 @@
 using FluentAssertions;
 using PoMiniGames.Features.PoEcosystem;
 using PoMiniGames.Shared.Games.PoEcosystem;
-using PoMiniGamesClient.Features.PoEcosystem.Models;
+using PoMiniGames.Client.Features.PoEcosystem.Models;
 
 namespace PoMiniGames.Unit.Features.PoEcosystem;
 

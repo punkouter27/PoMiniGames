@@ -1,7 +1,7 @@
 using PoMiniGames.Shared.Games.PoMule;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoMule;
+namespace PoMiniGames.Client.Features.PoMule;
 
 /// <summary>
 /// The one match in progress, kept in the browser between months so a reload or a closed tab

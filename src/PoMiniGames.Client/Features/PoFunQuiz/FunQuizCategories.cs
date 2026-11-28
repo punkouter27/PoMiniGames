@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.PoFunQuiz;
+namespace PoMiniGames.Client.Features.PoFunQuiz;
 
 /// <summary>
 /// The Fun Quiz categories a player can pick, for every picker (the solo and split-screen

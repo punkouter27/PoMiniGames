@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using PoMiniGames.Shared.Games.PoEcosystem;
 
-namespace PoMiniGamesClient.Features.PoEcosystem.Services;
+namespace PoMiniGames.Client.Features.PoEcosystem.Services;
 
 /// <summary>
 /// The island's server surface: cloud world slots, the public gallery, and the clans'

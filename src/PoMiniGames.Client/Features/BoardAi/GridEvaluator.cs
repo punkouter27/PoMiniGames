@@ -1,4 +1,4 @@
-namespace PoMiniGamesClient.Features.BoardAi;
+namespace PoMiniGames.Client.Features.BoardAi;
 
 /// <summary>
 /// Pattern evaluation over every winning window. A window holding only one side's stones

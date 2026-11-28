@@ -3,15 +3,15 @@ using PoMiniGames.Shared.Validation;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.JSInterop;
-using PoMiniGamesClient;
-using PoMiniGamesClient.Features.PoCoupleQuiz.Services;
-using PoMiniGamesClient.Features.PoFunQuiz.Services;
-using PoMiniGamesClient.Features.PoCabinet;
-using PoMiniGamesClient.Features.PoRacer;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Interop;
-using PoMiniGamesClient.Services.Play;
-using PoMiniGamesClient.Services.Ui;
+using PoMiniGames.Client;
+using PoMiniGames.Client.Features.PoCoupleQuiz.Services;
+using PoMiniGames.Client.Features.PoFunQuiz.Services;
+using PoMiniGames.Client.Features.PoCabinet;
+using PoMiniGames.Client.Features.PoRacer;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Interop;
+using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 using Radzen;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
@@ -135,9 +135,9 @@ builder.Services.AddScoped<IValidator<CoupleAnswerInput>, CoupleAnswerInputValid
 // Radzen dialog / notification / tooltip services. Only PoMule, Brawl HQ, Leaderboards,
 // and Profile use Radzen components; their pages load the Radzen stylesheet on demand.
 builder.Services.AddRadzenComponents();
-builder.Services.AddScoped<PoMiniGamesClient.Features.PoMule.PoMuleSaveStore>();
+builder.Services.AddScoped<PoMiniGames.Client.Features.PoMule.PoMuleSaveStore>();
 // PoBrawl fighter dossiers: fetched once per app life, static facts until (or unless) they land.
-builder.Services.AddScoped<PoMiniGamesClient.Features.PoBrawl.PoBrawlDossierService>();
+builder.Services.AddScoped<PoMiniGames.Client.Features.PoBrawl.PoBrawlDossierService>();
 // Viewport-width helper so leaderboards can render
 // top-3 on mobile and top-10 on desktop without a JS-only media query.
 builder.Services.AddScoped<BrowserViewport>();
@@ -157,10 +157,10 @@ builder.Services.AddScoped<FunQuizHubService>();
 // PoVoxelStrike co-op: SignalR client wrapper for /povoxelstrike/lobby-hub +
 // /povoxelstrike/lockstep-hub. Scoped like every other hub service so the connection
 // is bound to the user's Blazor session lifetime.
-builder.Services.AddScoped<PoMiniGamesClient.Features.PoVoxelStrike.Services.PoVoxelStrikeMultiplayerClient>();
+builder.Services.AddScoped<PoMiniGames.Client.Features.PoVoxelStrike.Services.PoVoxelStrikeMultiplayerClient>();
 builder.Services.AddScoped<PoEcosystemInteropService>();
 // PoEcosystem's server surface: cloud world slots and the gallery.
-builder.Services.AddScoped<PoMiniGamesClient.Features.PoEcosystem.Services.PoEcosystemApiClient>();
+builder.Services.AddScoped<PoMiniGames.Client.Features.PoEcosystem.Services.PoEcosystemApiClient>();
 
 var host = builder.Build();
 

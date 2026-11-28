@@ -1,9 +1,9 @@
 @page "/funquiz"
 @page "/funquiz/multi"
 @using PoMiniGames.Shared.Games
-@using PoMiniGamesClient.Features.Shared
+@using PoMiniGames.Client.Features.Shared
 @using Microsoft.AspNetCore.SignalR.Client
-@using PoMiniGamesClient.Features.PoFunQuiz.Services
+@using PoMiniGames.Client.Features.PoFunQuiz.Services
 @inject FunQuizHubService Hub
 @inject PlayerNameService PlayerNameService
 @inject MatchHistoryService MatchHistory
@@ -120,10 +120,10 @@
     </div>;
 
     // The closing cue: mine if my name is the winner's, a draw on a tie.
-    private PoMiniGamesClient.Models.GameResult Outcome => _finished is not { } f ? PoMiniGamesClient.Models.GameResult.InProgress
-        : f.IsTie ? PoMiniGamesClient.Models.GameResult.Draw
-        : f.Winner?.Name == _playerName ? PoMiniGamesClient.Models.GameResult.Win
-        : PoMiniGamesClient.Models.GameResult.Loss;
+    private PoMiniGames.Client.Models.GameResult Outcome => _finished is not { } f ? PoMiniGames.Client.Models.GameResult.InProgress
+        : f.IsTie ? PoMiniGames.Client.Models.GameResult.Draw
+        : f.Winner?.Name == _playerName ? PoMiniGames.Client.Models.GameResult.Win
+        : PoMiniGames.Client.Models.GameResult.Loss;
 
     private RenderFragment HowToPlayContent => @<div>
         <ul>

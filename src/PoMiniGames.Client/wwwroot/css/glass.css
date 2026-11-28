@@ -17,7 +17,7 @@
    Several targets are styled by Blazor scoped CSS, whose rules carry an extra
    `[b-xxxxxxxxxx]` attribute selector and therefore beat a single class. Doubling
    the class raises specificity to match, and this file loading after
-   PoMiniGamesClient.styles.css wins the tie. It is not a hack for its own sake —
+   PoMiniGames.Client.styles.css wins the tie. It is not a hack for its own sake —
    without it, exactly the game HUDs that most want the treatment would silently
    not get it.
 

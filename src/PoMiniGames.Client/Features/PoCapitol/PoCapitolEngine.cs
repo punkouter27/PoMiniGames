@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.JSInterop;
 
-namespace PoMiniGamesClient.Features.PoCapitol;
+namespace PoMiniGames.Client.Features.PoCapitol;
 
 /// <summary>
 /// The typed C# side of PoCapitol's three.js engine (<c>window.PoCapitol</c>, from

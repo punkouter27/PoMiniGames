@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.SignalR.Protocol;
 using PoMiniGames.Shared.Games;
-using PoMiniGamesClient.Services.Http;
-using PoMiniGamesClient.Services.Play;
+using PoMiniGames.Client.Services.Http;
+using PoMiniGames.Client.Services.Play;
 
-namespace PoMiniGamesClient.Features.PoRacer;
+namespace PoMiniGames.Client.Features.PoRacer;
 
 /// <summary>Owns one race connection, including rejoining and input after reconnect.</summary>
 public sealed class PoRacerSession : GameHubClient

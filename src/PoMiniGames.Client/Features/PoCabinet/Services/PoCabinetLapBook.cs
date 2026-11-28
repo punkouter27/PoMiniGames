@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace PoMiniGamesClient.Features.PoCabinet;
+namespace PoMiniGames.Client.Features.PoCabinet;
 
 /// <summary>
 /// One race's lap and sector book for the local car: the splits race.js reports
