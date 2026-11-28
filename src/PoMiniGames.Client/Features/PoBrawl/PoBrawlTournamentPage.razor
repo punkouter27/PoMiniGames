@@ -1,5 +1,4 @@
 @page "/pobrawl/demo"
-@page "/pobrawl/tournament"
 @using PoMiniGamesClient.Features.Shared
 @using PoMiniGamesClient.Models
 @using PoMiniGamesClient.Services
@@ -15,8 +14,7 @@
 @inject KioskCoordinator Kiosk
 @inject NavigationManager Nav
 
-@* The Brawl Cup (/pobrawl/demo — the app-wide Demo tab; /pobrawl/tournament, the old address,
-   redirects here): the CPU-only knockout bracket. The literal routes win over PoBrawlPage's
+@* The Brawl Cup (/pobrawl/demo — the app-wide Demo tab): the CPU-only knockout bracket. The literal routes win over PoBrawlPage's
    /pobrawl/{Mode}. The top eight presidents enter the draw, seeded by their fighter-board
    rating (PoBrawlTournament.SeedOrder: 1v8, 4v5, …), remaining slots are BYEs on the bottom
    seeds, and every real bout plays out

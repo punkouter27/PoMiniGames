@@ -4,7 +4,7 @@ using PoMiniGames.Domain.Primitives;
 using PoMiniGames.Features.Identity;
 using PoMiniGames.Features.Integrity;
 using PoMiniGames.Features.Shared;
-using PoMiniGames.Infrastructure.Services;
+using PoMiniGames.Domain.Abstractions;
 using PoMiniGames.Shared.Games;
 
 namespace PoMiniGames.Features.PoRacer;
@@ -19,7 +19,7 @@ public static class PoRacerScoreEndpoints
         scores.MapPost("", async (
             [FromBody] PoRacerScoreDto dto,
             HttpContext http,
-            StorageService storage,
+            IStorageService storage,
             PoRacerRaceRegistry races,
             ScoreIntegrityGuard integrity,
             ILoggerFactory loggerFactory) =>

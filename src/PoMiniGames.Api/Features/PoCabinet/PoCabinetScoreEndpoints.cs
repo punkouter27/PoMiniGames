@@ -4,7 +4,7 @@ using PoMiniGames.Domain.Primitives;
 using PoMiniGames.Features.Identity;
 using PoMiniGames.Features.Integrity;
 using PoMiniGames.Features.Shared;
-using PoMiniGames.Infrastructure.Services;
+using PoMiniGames.Domain.Abstractions;
 using PoMiniGames.Shared.Games;
 
 namespace PoMiniGames.Features.PoCabinet;
@@ -43,7 +43,7 @@ public static class PoCabinetScoreEndpoints
     private static async Task<IResult> PostScoreAsync(
         [FromBody] PoCabinetScoreDto dto,
         HttpContext http,
-        StorageService storage,
+        IStorageService storage,
         PoCabinetRaceRegistry races,
         ScoreIntegrityGuard integrity,
         ILoggerFactory loggerFactory,

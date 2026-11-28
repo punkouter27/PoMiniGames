@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PoMiniGames.Features.Health;
-using PoMiniGames.Serialization;
+using PoMiniGames.Infrastructure.Serialization;
 using PoMiniGames.Shared.Diagnostics;
 
 namespace PoMiniGames.Unit.Features.Health;

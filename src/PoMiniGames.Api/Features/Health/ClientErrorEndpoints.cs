@@ -1,6 +1,6 @@
 using System.Text.Json;
 using PoMiniGames.Infrastructure;
-using PoMiniGames.Serialization;
+using PoMiniGames.Infrastructure.Serialization;
 
 namespace PoMiniGames.Features.Health;
 

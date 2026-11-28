@@ -12,7 +12,7 @@ using PoMiniGames.Infrastructure;
 using PoMiniGames.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using PoMiniGames.Serialization;
+using PoMiniGames.Infrastructure.Serialization;
 using PoMiniGames.Shared.Diagnostics;
 
 namespace PoMiniGames.Features.Health;
