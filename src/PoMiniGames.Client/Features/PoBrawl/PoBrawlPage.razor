@@ -22,7 +22,6 @@
 
 <GameShell Title=@TitleContent
            Player="@_playerName"
-           Elo="@(_mode == "1p" ? _rating.Elo : (int?)null)"
            BackTo="@(_mode == "online" ? "/pobrawl/multi" : "/")"
            GameOver="@(_phase == "result")"
            GameOverDelayMs="@LadderResultHoldMs"

@@ -14,13 +14,6 @@
    that updates five times a second closed its own options sheet 200 ms after it opened. *@
 <SectionContent SectionName="game-header" ChildContent="@(_header ??= RenderHeader)" />
 
-@if (Elo is int elo)
-{
-    <SectionContent SectionName="game-elo">
-        <span class="gps-elo-badge" title="Your current ELO rating">ELO @elo</span>
-    </SectionContent>
-}
-
 <SwipeBack BackTo="@BackTo" Class="gps-shell-wrap">
 <div class="gps-shell">
     @* Every game's state lives only in pixels — on a canvas, or in DOM that
@@ -144,12 +137,6 @@
                swipe-back gesture below.
 
                `BackTo` drives SwipeBack; <GameOverModal> always goes home. *@
-
-            @* Live rating badge for single-player, ELO-rated modes: the page passes
-               its current rating via Elo and it renders next to the player's
-               identity (see MainLayout's "game-elo" outlet), so the player can see
-               their standing throughout the match. Left null in 2-player / demo /
-               unrated modes, which emits nothing. *@
         </div>
     }
 
@@ -158,11 +145,6 @@
     // Passed straight through to GameOverModal — this shell renders it nowhere
     // itself, which is why it looks unused at a glance.
     [Parameter] public string? Player { get; set; }
-    // Current ELO for single-player, rated modes. When set, it renders as a
-    // small badge beside the player identity in the top bar (via the
-    // "game-elo" section outlet in MainLayout). Leave null for 2-player, demo
-    // and other unrated modes — nothing is projected.
-    [Parameter] public int? Elo { get; set; }
     [Parameter] public List<Models.StatItem>? Stats { get; set; }
     [Parameter] public bool Fullscreen { get; set; }
     // Where the swipe-back gesture goes. Default is the home page ("/"). The end-of-game

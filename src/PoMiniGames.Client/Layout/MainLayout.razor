@@ -50,11 +50,10 @@
         @* Consolidated game header: the active game (via GameShell) projects its
            status + settings into this single top bar, so game pages no longer
            render a separate second row. Empty on non-game pages. The game's
-           status lives on the right of the middle rail (after the FPS counter)
-           so the FPS pill sits closer to the visual centre, between the brand
-           on the left and the session controls on the right. *@
+           status lives in the middle rail, between the brand on the left and the
+           initials on the right. (The frame-rate readout is not here: it lives in
+           the Tab stats panel, GameDebugOverlay.) *@
         <div class="gl-top-bar-center">
-            <FpsCounter />
             <div class="gl-top-bar-game">
                 <SectionOutlet SectionName="game-header" />
             </div>
@@ -75,7 +74,6 @@
             }
             @* Always in the DOM: a live region only announces changes to one that already exists. *@
             <span class="gl-sr-only" role="status" aria-live="polite">@_connectivityAnnouncement</span>
-            <SectionOutlet SectionName="game-elo" />
             @* The only player setting left: the initials shown on the leaderboards. Everything
                else runs on fixed defaults (graphics high, rich audio on). *@
             <PoButton class="po-header__initials" data-no-press-sound

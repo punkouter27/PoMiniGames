@@ -55,6 +55,7 @@
       dpr: window.devicePixelRatio || 1,
       width: window.innerWidth,
       height: window.innerHeight,
+      graphics: (window.PoGpuBackend && window.PoGpuBackend.current && window.PoGpuBackend.current()) || '2D',
       details: window.poGameStatsDetails || []
     };
   }

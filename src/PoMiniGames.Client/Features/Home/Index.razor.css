@@ -26,7 +26,6 @@
     /* Tight padding: the home page's job is to show all the games at once. The
        ≤640px block near the bottom of this file sets its own tighter values. */
     padding: var(--space-4) var(--space-4) var(--space-4);
-    isolation: isolate; /* contain the WebGL canvas stacking context */
     /* `min-width: 0` lets this flex item shrink to the viewport and hands the
        wrapping job to the cards; without it an unwrappable title pushed the page
        sideways on a 390px phone. */
@@ -40,42 +39,9 @@
        the page was only cards; now the page header leads, and centring it left ~200px
        of nothing above the title on a laptop. */
     justify-content: flex-start;
-    /* `overflow-x: clip` stops the WebGL canvas or the tilt perspective offset from
+    /* `overflow-x: clip` stops the tilt perspective offset from
        adding a few px of sideways scroll, without clipping a sticky shadow. */
     overflow-x: clip;
-}
-
-/* GPU ambient particle canvas — sits behind the mesh gradient and content.
-   pointer-events: none so taps fall through to the content underneath.
-   position: absolute so it doesn't affect the layout flow. */
-.home-ambient {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.85;
-    mix-blend-mode: screen;
-    /* The canvas ends where this container ends, which on a wide screen is 80px
-       short of the window: a lit rectangle with a visible edge. Fade it out. */
-    -webkit-mask-image: radial-gradient(ellipse at center, var(--po-black) 45%, transparent 78%);
-    mask-image: radial-gradient(ellipse at center, var(--po-black) 45%, transparent 78%);
-}
-
-.home-mesh {
-    z-index: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .home-ambient { display: none; }
-}
-
-/* The app's own reduced-motion toggle and the low tier switch the field off too
-   (ambientParticles.js also stops rendering; this hides any frame left behind). */
-:root[data-motion="reduce"] .home-ambient,
-:root[data-gfx="low"] .home-ambient {
-    display: none;
 }
 
 /* ── Hub tools ───────────────────────────────────────────────────────────────
@@ -88,6 +54,7 @@
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: 0.5rem;
+    margin-bottom: var(--space-3);
 }
 
 /* The demo reel: the only control that changes app state rather than navigating,
@@ -139,49 +106,6 @@
     background: var(--color-accent-solid);
     border-color: var(--color-accent-solid);
     color: var(--color-accent-contrast);
-}
-
-/* ── Hub banner ──────────────────────────────────────────────────────────── */
-.arcade-marquee {
-    position: relative;
-    z-index: 1;
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    gap: var(--space-3);
-    margin-bottom: var(--space-3);
-    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-    background: var(--surface-1);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    font-family: var(--font-display);
-}
-
-.arcade-marquee__left {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-}
-
-.arcade-marquee__coin {
-    padding: 0.2rem 0.6rem;
-    border-radius: var(--radius-pill);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    background: var(--accent-warning-soft);
-    color: var(--accent-warning-ink);
-}
-
-.arcade-marquee__title {
-    font-size: var(--text-sm);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--color-text-secondary);
 }
 
 /* ── Game grid ─────────────────────────────────────────────────────────────
@@ -277,19 +201,18 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
 }
 
 /* ── Mode buttons ──────────────────────────────────────────────────────────── */
-/* Three columns — 1P | Online | Demo — the same on every card, so each kind lines up
-   down the list. An empty group keeps its column. */
+/* Only the mode groups a game has (1P, Online, Demo) are rendered, so the row is
+   a plain flex line, right-aligned on wide cards. */
 .home-card-modes {
-    display: grid;
-    /* Fixed widths so the columns line up across cards (each card is its own grid). */
-    grid-template-columns: 9.5rem 6rem 9.5rem;
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.6rem;
     align-items: center;
-    justify-content: end;
+    justify-content: flex-end;
 }
 
 @media (max-width: 640px) {
-    .home-card-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; }
+    .home-card-modes { justify-content: flex-start; }
     /* A group never grows past its column, and a long chip ("Demo · Tournament") wraps inside it instead of
        running out of the card; a group that wraps to two rows keeps a rounded box, not a pill-shaped blob. */
     .home-mode-group { min-width: 0; max-width: 100%; }
@@ -308,10 +231,6 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
     border-radius: 999px;
     background: var(--surface-2);
 }
-
-.home-mode-group--oneplayer   { justify-self: end; }
-.home-mode-group--multiplayer { justify-self: center; }
-.home-mode-group--demo        { justify-self: start; }
 
 .home-mode-chip {
     display: inline-flex;
@@ -484,8 +403,6 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
 
 /* Phones: the three mode groups flow on one line and wrap only when a card has many chips (Brawl). */
 @media (max-width: 640px) {
-    .arcade-marquee { margin-bottom: var(--space-2); padding-left: var(--space-3); }
-    .arcade-marquee__coin { display: none; }
     .home-card { gap: 0.25rem; padding: 0.5rem 0.65rem; }
     .home-card-modes {
         display: flex;
@@ -493,8 +410,7 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
         align-items: center;
         gap: 0.3rem;
     }
-    .home-mode-group { display: inline-flex; flex-wrap: wrap; justify-self: auto; }
-    .home-mode-group:empty { display: none; }
+    .home-mode-group { display: inline-flex; flex-wrap: wrap; }
     .home-card-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .home-mode-group:not(:empty) { padding: 0.1rem; }
 }

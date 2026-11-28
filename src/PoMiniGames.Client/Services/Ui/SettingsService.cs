@@ -32,8 +32,7 @@ namespace PoMiniGamesClient.Services.Ui;
 /// </para>
 /// <para>
 /// The FPS badge used to be gated here too (<c>pomini_showfps</c>, default off).
-/// It is now unconditional in the top bar, so the flag is gone — see
-/// Features/Shared/Shell/FpsCounter.razor. The "show game intros" flag went the same way:
+/// The frame rate now lives in the Tab stats panel (GameDebugOverlay), so the flag is gone. The "show game intros" flag went the same way:
 /// the controls card now opens every 1-player game.
 /// </para>
 /// </remarks>

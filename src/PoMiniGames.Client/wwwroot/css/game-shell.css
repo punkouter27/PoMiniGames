@@ -1233,31 +1233,6 @@ body:has(.pm-root) .gps-stats-toggle {
 /* On phones the bar is tight — demote the back link to the brand area
    instead of crowding the title. */
 
-/* Live ELO badge shown in the top bar beside the player identity during
-   single-player rated games. Projected by GameShell into MainLayout's
-   `game-elo` section outlet (so it lands inside `.gl-auth`, not the game
-   header). Amber to read as a "your standing" chip, distinct from the cyan
-   turn / status badges. */
-.gps-elo-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25rem 0.6rem;
-  border-radius: 9999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  background: rgba(250, 204, 21, 0.16);
-  /* --accent-amber on this tint measures 1.38:1 in light mode, so the ink
-     variant is used. */
-  color: var(--accent-amber-ink);
-  border: 1px solid rgba(250, 204, 21, 0.4);
-}
-/* On narrow phones the identity label is already hidden (see MainLayout.css);
-   drop the ELO chip too so the top bar keeps Sign out on one line. */
-@media (max-width: 480px) {
-  .gps-elo-badge { display: none; }}
-
 /* ── "This game needs 3D graphics" ──
    Shown in place of the game when a required WebGL context could not be
    created. Reads as a normal empty-state card, not an error dump. */

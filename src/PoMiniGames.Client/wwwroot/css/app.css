@@ -61,7 +61,7 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
    HUD chip, score tile, time display, badge and percentage cell — so a new surface inherits
    this without having to be added to a list. `:where()` keeps specificity at zero so a
    component can still opt OUT by declaring its own font-variant. */
-:where(.gps-stat-value, .prf-chip-val, .gl-fps, .timer, [data-tabular],
+:where(.gps-stat-value, .prf-chip-val, .timer, [data-tabular],
        /* Generic "this surface holds a number" hooks — match by suffix so a component that
           surfaces scores ("-score"), ELOs ("-elo"), times ("-time") and counts ("-count")
           inherits without being added. */

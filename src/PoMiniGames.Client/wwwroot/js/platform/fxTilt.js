@@ -16,8 +16,7 @@
 // The pointer position is also published as --fx-mx/--fx-my in -1..1 so CSS can
 // move a glare highlight to match; that part is declarative in fx.css.
 //
-// GLARE ONLY: the hub's glass cards (glassFx.js marks their grid `data-hub-glass-live`,
-// high tier only) get the pointer position for their specular spot but no rotation —
+// GLARE ONLY: cards inside a `data-hub-glass-live` grid (nothing sets it any more) get the pointer position for their specular spot but no rotation —
 // a grid of fifteen tilting cards would swim.
 //
 // COST: one pointerover listener at rest. While a pointer is over a tilt

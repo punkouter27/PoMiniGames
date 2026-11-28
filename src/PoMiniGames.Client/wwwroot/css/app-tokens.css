@@ -107,7 +107,7 @@
   --accent-amber-ink: #fde68a;
 
   /* ── GFX FX triad ─────────────────────────────────────────────────────────
-     fx.css and the ray-marched background (particlesCore.js) both need "the
+     fx.css and the game backdrops both need "the
      two or three colours this screen is about". Hard-coded fallbacks in each
      would let a game retheme its whole UI while the glow behind it stayed
      indigo.
