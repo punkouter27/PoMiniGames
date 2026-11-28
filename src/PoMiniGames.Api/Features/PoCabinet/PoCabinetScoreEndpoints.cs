@@ -126,17 +126,17 @@ public static class PoCabinetScoreEndpoints
                 userId, trackId, dto.BestLapSeconds, verifiedLap);
         }
 
-        if (ScoreEndpointHelpers.InspectOrProblem(http, integrity, GameKey.PoCabinet, verifiedLap, out _) is { } problem)
+        var admission = ScoreEndpointHelpers.Admit(http, integrity, GameKey.PoCabinet, verifiedLap);
+        if (admission.Problem is { } problem)
             return problem;
 
         log.LogInformation(
             "PoCabinet score POST user={UserId} guest={Guest} track={Track} t={T}s pos={Pos}",
             userId, isGuest, trackId, verifiedLap, place);
 
-        var (_, playerName) = ScoreEndpointHelpers.ResolvePlayer(http, integrity);
         var (saved, saveError) = await ScoreEndpointHelpers.TrySaveAsync(() => storage.SavePoCabinetHighScoreAsync(new PoCabinetHighScore
         {
-            PlayerName = playerName,
+            PlayerName = admission.Name,
             UserId = userId,
             TrackId = trackId!,   // validated above: unknown ids were refused
             BestLapSeconds = verifiedLap,

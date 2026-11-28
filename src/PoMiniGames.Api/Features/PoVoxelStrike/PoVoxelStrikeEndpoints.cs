@@ -139,14 +139,15 @@ internal static class PoVoxelStrikeEndpoints
                 // The stats-vs-score ceiling above proves the run is internally consistent; it
                 // cannot tell whether the run happened. The guard adds the missing half by
                 // measuring the submission against a clock the server owns.
-                if (ScoreEndpointHelpers.InspectOrProblem(http, integrity, GameKey.PoVoxelStrike, request.Score, out var code) is { } problem)
+                var admission = ScoreEndpointHelpers.Admit(http, integrity, GameKey.PoVoxelStrike, request.Score);
+                if (admission.Problem is { } problem)
                 {
-                    PoVoxelStrikeLog.ScoreRejected(log, request.Score, code!);
+                    PoVoxelStrikeLog.ScoreRejected(log, request.Score, admission.FailureCode!);
                     return problem;
                 }
 
                 // Server-authoritative identity — the body carries no name to forge.
-                var (identity, name) = ScoreEndpointHelpers.ResolvePlayer(http, integrity);
+                var (identity, name) = (admission.Identity, admission.Name);
 
                 var entry = new PoVoxelStrikeHighScore
                 {
