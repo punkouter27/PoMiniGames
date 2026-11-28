@@ -82,19 +82,22 @@ jobs:
         shell: pwsh
         run: ./scripts/pre-deploy.ps1 -BaseUrl "$env:BASE_URL"
 
-      # The F1 app has 1 GB of disk. A package that does not fit fails mid-upload AND leaves the live
-      # site with no package (503), so stop here instead. pre-deploy.ps1 has already moved the models out.
-      - name: Package fits the F1 disk (max 300 MB)
+      # The F1 app has 1 GB of disk. An upload that does not fit fails part-way (one broke off at 282 MB)
+      # AND leaves the live site with no package (503), so zip here, check the zip (what is uploaded; the
+      # folder itself is ~3x bigger with its .br/.gz copies) and stop if it is too big.
+      # pre-deploy.ps1 has already moved the models out (about 200 MB without them, 2026-11-28).
+      - name: Zip the package (max 250 MB)
         run: |
-          size=$(du -sm publish | cut -f1)
-          echo "Package: ${size} MB"
-          [ "$size" -le 300 ] || { echo "::error::publish/ is ${size} MB (limit 300); move big assets to Blob Storage"; exit 1; }
+          (cd publish && zip -qr ../package.zip .)
+          size=$(du -m package.zip | cut -f1)
+          echo "Package: ${size} MB zipped"
+          [ "$size" -le 250 ] || { echo "::error::package.zip is ${size} MB (limit 250); move big assets to Blob Storage"; exit 1; }
 
       - uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ vars.AZURE_WEBAPP_NAME }}
           resource-group-name: ${{ vars.AZURE_RESOURCE_GROUP }}
-          package: publish
+          package: package.zip
 
       - name: Confirm this commit is live (/health/live X-Commit)
         run: |

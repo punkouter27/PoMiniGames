@@ -131,7 +131,7 @@ PC's audio device failing under headless Chromium: both fixed, every browser now
 | Bicep | `az bicep build --file infra/main.bicep` and `az bicep build-params --file infra/main.bicepparam` | Azure CLI |
 | UI before/after | `pwsh scripts/screenshots.ps1 -Feature <name> [-Before <ref>\|-BeforeDir <pngs>] [-Routes /,/diag] [-Notes '...']`: Release-publishes each ref in a temp worktree, runs it locally on its own Azurite container, captures 1366×768 + 390×844 with Playwright (`scripts/screenshots/`), writes `SCREENSHOTS/{YYMMDD}-{feature}.html`, small thumbnails in `SCREENSHOTS/{YYMMDD}-{feature}/` and one side-by-side `.png` | Docker, Node, .NET SDK; never the live site |
 | Run locally | `docker compose up -d azurite` then `dotnet run --project src/PoMiniGames.Api --launch-profile http` → http://localhost:5080 (status: http://localhost:5080/diag) | Docker for Azurite |
-| Deploy | push to `master` → `.github/workflows/deploy.yml` (restore, format, build, Unit + Integration, publish, models to Blob, package ≤ 300 MB, deploy to `vars.AZURE_WEBAPP_NAME` = `app-5ln5hfdrvof5u-f1win2`) | — |
+| Deploy | push to `master` → `.github/workflows/deploy.yml` (restore, format, build, Unit + Integration, publish, models to Blob, zipped package ≤ 250 MB, deploy to `vars.AZURE_WEBAPP_NAME` = `app-5ln5hfdrvof5u-f1win2`) | — |
 | Deploy check | `curl -sI https://app-5ln5hfdrvof5u-f1win2.azurewebsites.net/health/live` shows `X-Commit: <pushed sha>` (the workflow waits for it) | — |
 | Live | https://app-5ln5hfdrvof5u-f1win2.azurewebsites.net and https://app-5ln5hfdrvof5u-f1win2.azurewebsites.net/diag | — |
 | Pinned tools | .NET SDK 10.0.400 (`global.json`, latestFeature), Python 3.10+ with ruff (local), Node for the JS lint | — |
@@ -199,7 +199,7 @@ uvx ruff check .                                               # Python lint (sc
 - `.github/workflows/deploy.yml` (the only workflow): restore, format, build, Unit + Integration, publish,
   `scripts/pre-deploy.ps1` clears stale Kudu files and old packages on the Windows App Service and moves
   `wwwroot/models` to the public `models` blob container (`PoMiniGames__Models__BaseUrl`), a package-size gate
-  (≤ 300 MB: an upload that overflows the F1 disk leaves the live site with no package, 503), deploy, then wait for `/health/live` to answer with this commit's `X-Commit`. No rollback, no PR runs;
+  (zipped, ≤ 250 MB: an upload that overflows the F1 disk leaves the live site with no package, 503), deploy, then wait for `/health/live` to answer with this commit's `X-Commit`. No rollback, no PR runs;
   a red check stops the deploy. `scripts/ci-checks.ps1` bundles the local-only checks (format, Bicep, CSS lint, JS lint,
   WASM trim audit). Provision Azure locally:
   `az deployment sub create -l westus2 -f infra/main.bicep -p infra/main.bicepparam` (what-if first).
