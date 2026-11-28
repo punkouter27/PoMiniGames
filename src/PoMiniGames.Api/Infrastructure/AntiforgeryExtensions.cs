@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Antiforgery;
-using PoMiniGames.Serialization;
+using PoMiniGames.Infrastructure.Serialization;
 
 namespace PoMiniGames.Infrastructure;
 

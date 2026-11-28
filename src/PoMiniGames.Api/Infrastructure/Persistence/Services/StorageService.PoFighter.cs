@@ -1,3 +1,4 @@
+using PoMiniGames.Domain.Services;
 using Azure.Data.Tables;
 using Microsoft.Extensions.Logging;
 using PoMiniGames.Domain.Models;
@@ -6,42 +7,17 @@ using PoMiniGames.Shared.Games;
 namespace PoMiniGames.Infrastructure.Services;
 
 /// <summary>
-/// PoFighter's CPU-vs-CPU tournament fighter Elo: the same accumulator as PoBrawl's demo board
-/// (one row per fighter, RowKey = canonical id, increments applied through
-/// TableConcurrency), on its own table so the two rosters can never share a rating.
+/// PoFighter's CPU-vs-CPU tournament fighter Elo (the shared store is in StorageService.FighterElo.cs) plus
+/// its per-bout log for the dossier.
 /// </summary>
 public partial class StorageService
 {
-    public async Task<List<PoFighterFighterRating>> GetPoFighterRatingsAsync()
-    {
-        if (!IsStorageAvailable())
-        {
-            return [];
-        }
+    public Task<List<FighterRating>> GetPoFighterRatingsAsync() =>
+        ReadFighterRatingsAsync(PoFighterEloTable, PoFighterEloPartition, PoFighterLiveName);
 
-        try
-        {
-            var ratings = new List<PoFighterFighterRating>();
-            await foreach (var e in Table(PoFighterEloTable).QueryAsync<TableEntity>(
-                filter: $"PartitionKey eq '{PoFighterEloPartition}'", maxPerPage: 1000))
-            {
-                ratings.Add(PoFighterRatingFrom(e));
-            }
+    private static string? PoFighterLiveName(string id) => PoFighterRoster.IsRateable(id) ? PoFighterRoster.DisplayName(id) : null;
 
-            return ratings
-                .OrderByDescending(r => r.Elo)
-                .ThenByDescending(r => r.Matches)
-                .ThenBy(r => r.FighterId, StringComparer.Ordinal)
-                .ToList();
-        }
-        catch (Exception ex)
-        {
-            MarkUnavailable(ex);
-            return [];
-        }
-    }
-
-    public async Task<(PoFighterFighterRating Winner, PoFighterFighterRating Loser)?> RecordPoFighterBoutAsync(
+    public async Task<(FighterRating Winner, FighterRating Loser)?> RecordPoFighterBoutAsync(
         string winnerFighterId, string loserFighterId, bool isDraw)
     {
         var winnerId = PoFighterRoster.Canonicalize(winnerFighterId)
@@ -53,7 +29,9 @@ public partial class StorageService
             throw new ArgumentException("A fighter cannot fight itself.", nameof(loserFighterId));
         }
 
-        if (!IsStorageAvailable())
+        var stamp = DateTime.UtcNow.ToString("o");
+        if (!await ApplyFighterBoutAsync(PoFighterEloTable, PoFighterEloPartition, winnerId, loserId, isDraw,
+                PoFighterRoster.DisplayName, "PoFighter", stamp))
         {
             return null;
         }
@@ -61,45 +39,10 @@ public partial class StorageService
         var table = Table(PoFighterEloTable);
         try
         {
-            var before = await Task.WhenAll(
-                ReadFighterEloAsync(table, winnerId, PoFighterEloPartition),
-                ReadFighterEloAsync(table, loserId, PoFighterEloPartition));
-            var delta = _fighterElo.Delta(before[0], before[1], isDraw);
-            var stamp = DateTime.UtcNow.ToString("o");
-            var winResult = isDraw ? MatchResult.Draw : MatchResult.Win;
-            var loseResult = isDraw ? MatchResult.Draw : MatchResult.Loss;
-
-            // Sequential, with a compensating undo, for the same pool-conservation reason as
-            // the PoBrawl board (see RecordPoBrawlDemoResultAsync).
-            try
-            {
-                await ApplyFighterDeltaAsync(table, winnerId, delta, winResult, stamp,
-                    partition: PoFighterEloPartition, displayName: PoFighterRoster.DisplayName);
-                await ApplyFighterDeltaAsync(table, loserId, -delta, loseResult, stamp,
-                    partition: PoFighterEloPartition, displayName: PoFighterRoster.DisplayName);
-            }
-            catch
-            {
-                try
-                {
-                    await ApplyFighterDeltaAsync(table, winnerId, -delta, winResult, stamp, undo: true,
-                        partition: PoFighterEloPartition, displayName: PoFighterRoster.DisplayName);
-                }
-                catch (Exception compensationFailure)
-                {
-                    MarkUnavailable(compensationFailure);
-                    _logger.LogError(compensationFailure,
-                        "PoFighter Elo: failed to compensate a half-applied bout for {WinnerId}; the rating pool is off by {Delta}.",
-                        winnerId, delta);
-                    return null;
-                }
-                throw;
-            }
-
             var rows = await Task.WhenAll(
                 table.GetEntityAsync<TableEntity>(PoFighterEloPartition, winnerId),
                 table.GetEntityAsync<TableEntity>(PoFighterEloPartition, loserId));
-            var after = (PoFighterRatingFrom(rows[0].Value), PoFighterRatingFrom(rows[1].Value));
+            var after = (FighterRatingFrom(rows[0].Value, PoFighterLiveName), FighterRatingFrom(rows[1].Value, PoFighterLiveName));
             await AppendPoFighterBoutAsync(table, winnerId, loserId, isDraw, after.Item1.Elo, after.Item2.Elo, stamp);
             return after;
         }
@@ -160,8 +103,8 @@ public partial class StorageService
                     WinnerId = e.GetString("WinnerId") ?? "",
                     LoserId = e.GetString("LoserId") ?? "",
                     IsDraw = e.GetBoolean("IsDraw") ?? false,
-                    WinnerElo = e.GetInt32("WinnerElo") ?? _fighterElo.SeedElo,
-                    LoserElo = e.GetInt32("LoserElo") ?? _fighterElo.SeedElo,
+                    WinnerElo = e.GetInt32("WinnerElo") ?? PairwiseEloCalculator.Seed,
+                    LoserElo = e.GetInt32("LoserElo") ?? PairwiseEloCalculator.Seed,
                     At = e.GetString("At") ?? "",
                 });
                 if (bouts.Count >= take)
@@ -177,22 +120,5 @@ public partial class StorageService
             MarkUnavailable(ex);
             return [];
         }
-    }
-
-    private PoFighterFighterRating PoFighterRatingFrom(TableEntity e)
-    {
-        var id = e.GetString("FighterId") ?? e.RowKey;
-        return new PoFighterFighterRating
-        {
-            FighterId = id,
-            DisplayName = PoFighterRoster.IsRateable(id)
-                ? PoFighterRoster.DisplayName(id)
-                : e.GetString("DisplayName") ?? id,
-            Elo = e.GetInt32("Elo") ?? _fighterElo.SeedElo,
-            Wins = e.GetInt32("Wins") ?? 0,
-            Losses = e.GetInt32("Losses") ?? 0,
-            Draws = e.GetInt32("Draws") ?? 0,
-            LastUpdated = e.GetString("LastUpdated") ?? "",
-        };
     }
 }

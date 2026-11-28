@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
-using PoMiniGames.Serialization;
+using PoMiniGames.Infrastructure.Serialization;
 
 namespace PoMiniGames.Features.PoCoupleQuiz;
 

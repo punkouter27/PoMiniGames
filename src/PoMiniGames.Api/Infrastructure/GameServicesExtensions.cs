@@ -35,23 +35,6 @@ internal static class GameServicesExtensions
         // Scoped: one cross-table scan per request, and it holds no state between them.
         services.AddScoped<PoMiniGames.Features.Account.PlayerDataService>();
 
-        // Elo calculation, on the defaults in EloOptions.
-        services.AddSingleton(sp =>
-        {
-            var config = sp.GetRequiredService<IOptions<EloOptions>>();
-            return new EloCalculator(config.Value);
-        });
-        // Head-to-head ratings for the PoBrawl demo board. A distinct calculator with its own
-        // options section, not a mode of EloCalculator — see PairwiseEloCalculator's remarks
-        // for why the two cannot merge.
-        // BindConfiguration rather than Configure(section): this extension takes no
-        // IConfiguration, and resolving it from DI keeps the signature unchanged.
-        services.AddOptions<PairwiseEloOptions>().BindConfiguration(PairwiseEloOptions.SectionName);
-        services.AddSingleton(sp =>
-        {
-            var config = sp.GetRequiredService<IOptions<PairwiseEloOptions>>();
-            return new PairwiseEloCalculator(config.Value);
-        });
 
         // Storage initializer for the consolidated games (PoCoupleQuiz, PoFunQuiz).
         // Ensures all per-game tables and blob containers exist at host startup.
@@ -86,8 +69,7 @@ internal static class GameServicesExtensions
         services.AddHostedService<StartupSecretValidator>();
 
         // PoCoupleQuiz — see Features/PoCoupleQuiz/. Questions are dealt from the embedded
-        // JSON bank (CoupleQuizQuestionBank). CoupleQuizOptions is bound in Program.cs before
-        // AddPoMiniGamesGameServices.
+        // JSON bank (CoupleQuizQuestionBank).
         services.AddSingleton<GameSessionManager>();
         // Note: GameSessionManager is a pure in-memory state holder, not a hosted service.
         // The round timer lives in CoupleQuizRoundDirector below.

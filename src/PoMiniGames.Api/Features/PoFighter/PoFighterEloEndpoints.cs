@@ -22,7 +22,7 @@ public static class PoFighterEloEndpoints
             async (IStorageService storage) => Results.Ok(await storage.GetPoFighterRatingsAsync()))
             .WithName("GetPoFighterElo")
             .WithSummary("PoFighter fighter Elo board, highest first")
-            .Produces<IEnumerable<PoFighterFighterRating>>(StatusCodes.Status200OK);
+            .Produces<IEnumerable<FighterRating>>(StatusCodes.Status200OK);
 
         // The dossier: one fighter's last rated bouts, newest first (form, streak, Elo history).
         group.MapGet("/{fighterId}/bouts",
@@ -36,7 +36,7 @@ public static class PoFighterEloEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
         group.MapPost("",
-            async (PoFighterBoutResultRequest request, IStorageService storage) =>
+            async (FighterBoutResultRequest request, IStorageService storage) =>
             {
                 // The server owns roster and arithmetic: an id off the roster is refused rather
                 // than minting a row, and ids are compared canonically.
@@ -55,7 +55,7 @@ public static class PoFighterEloEndpoints
             })
             .WithName("RecordPoFighterBout")
             .WithSummary("Record one CPU-vs-CPU PoFighter bout")
-            .Produces<PoFighterFighterRating[]>(StatusCodes.Status200OK)
+            .Produces<FighterRating[]>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireRateLimiting("pobrawl-elo");
 

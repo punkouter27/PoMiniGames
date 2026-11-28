@@ -10,7 +10,7 @@ namespace PoMiniGamesClient.Features.PoBrawl;
 /// <remarks>
 /// <para>
 /// The Elo arithmetic is the server's own <see cref="PairwiseEloCalculator"/> with its default
-/// <see cref="PairwiseEloOptions"/> (seed 1000, K 32, floor 100), so the numbers shown here
+/// <see cref="PairwiseEloCalculator"/> (seed 1000, K 32, floor 100), so the numbers shown here
 /// move the way the global "Brawl Demo" fighter board does when the page reports each bout to
 /// <c>POST /api/pobrawl/elo</c>. Starting ratings come from that board when it can be read.
 /// The server stays the authority for the board: this copy is what the bracket shows.
@@ -36,10 +36,9 @@ public sealed class PoBrawlTournament
     /// <summary>Seed numbers (1 = best) in bracket order: 1v8, 4v5, 2v7, 3v6.</summary>
     public static readonly IReadOnlyList<int> SeedOrder = [1, 8, 4, 5, 2, 7, 3, 6];
 
-    private static readonly PairwiseEloCalculator Elo = new(new PairwiseEloOptions());
 
     /// <summary>Rating for a fighter the board has never seen.</summary>
-    public static int SeedElo => Elo.SeedElo;
+    public static int SeedElo => PairwiseEloCalculator.Seed;
 
     /// <summary>
     /// A winner who went in with an Elo expectation at or under this has pulled off an upset
@@ -179,11 +178,11 @@ public sealed class PoBrawlTournament
 
         bout.P1Expected = ExpectedP1(bout);
         var (winner, loser) = winnerSide == 1 ? (bout.P1Id, bout.P2Id) : (bout.P2Id, bout.P1Id);
-        var delta = Elo.Delta(_elo[winner], _elo[loser], isDraw: false);
+        var delta = PairwiseEloCalculator.Delta(_elo[winner], _elo[loser], isDraw: false);
         var winnerBefore = _elo[winner];
         var loserBefore = _elo[loser];
-        _elo[winner] = Elo.ApplyDelta(winnerBefore, delta);
-        _elo[loser] = Elo.ApplyDelta(loserBefore, -delta);
+        _elo[winner] = PairwiseEloCalculator.ApplyDelta(winnerBefore, delta);
+        _elo[loser] = PairwiseEloCalculator.ApplyDelta(loserBefore, -delta);
         _record[winner] = (_record[winner].Wins + 1, _record[winner].Losses);
         _record[loser] = (_record[loser].Wins, _record[loser].Losses + 1);
 

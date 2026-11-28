@@ -3,6 +3,7 @@ using PoMiniGames.Domain.Models;
 using PoMiniGames.Domain.Primitives;
 using PoMiniGames.Features.Identity;
 using PoMiniGames.Features.Integrity;
+using PoMiniGames.Features.Shared;
 using PoMiniGames.Shared.Games;
 
 // Namespace follows the folder (Features/PoMarbleRace). It previously said
@@ -66,19 +67,16 @@ public static class MarbleRaceHighScoresEndpoints
                 // Plausibility, on top of the checks above: the guard measures how long this
                 // player's session has actually been open and rejects a point total that no run of
                 // that length could have produced. See ScoreIntegrityGuard.
-                var verdict = integrity.Inspect(http, GameKey.PoMarbleRace, score.Value);
-                if (!verdict.Allowed)
+                // Server-authoritative identity: the body carries no name, so a caller cannot post
+                // under someone else's. Even a claim-derived name is player-chosen — a player's
+                // initials are whatever the account holder typed — so it goes through moderation.
+                var admission = ScoreEndpointHelpers.Admit(http, integrity, GameKey.PoMarbleRace, score.Value);
+                if (admission.Problem is { } problem)
                 {
-                    return verdict.ToProblem();
+                    return problem;
                 }
 
-                // Server-authoritative identity: the body carries no name, so a caller cannot post
-                // under someone else's.
-                var identity = RequestIdentity.Resolve(http.User);
-                var fallback = identity.IsAuthenticated ? "Player" : "Guest";
-                // Even a claim-derived name is player-chosen — a player's initials are whatever
-                // the account holder typed — so it goes through moderation like any other.
-                var name = integrity.ResolveDisplayName(identity.DisplayName, fallback);
+                var (identity, name) = (admission.Identity, admission.Name);
 
                 var saved = await storage.SaveMarbleRaceHighScoreAsync(new MarbleRaceHighScore
                 {

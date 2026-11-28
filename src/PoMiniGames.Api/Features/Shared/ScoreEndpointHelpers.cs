@@ -22,6 +22,21 @@ internal static class ScoreEndpointHelpers
         return (identity, name);
     }
 
+    /// <summary>
+    /// The shared front half of every score POST: integrity inspection, then the server-resolved identity and
+    /// moderated display name. <see cref="ScoreAdmission.Problem"/> is the response to return when the guard refuses.
+    /// </summary>
+    public static ScoreAdmission Admit(HttpContext http, ScoreIntegrityGuard integrity, GameKey game, double score)
+    {
+        if (InspectOrProblem(http, integrity, game, score, out var code) is { } problem)
+        {
+            return new ScoreAdmission(problem, default, "", code);
+        }
+
+        var (identity, name) = ResolvePlayer(http, integrity);
+        return new ScoreAdmission(null, identity, name, null);
+    }
+
     public static IResult? InspectOrProblem(
         HttpContext http,
         ScoreIntegrityGuard integrity,
@@ -55,3 +70,7 @@ internal static class ScoreEndpointHelpers
         }
     }
 }
+
+/// <summary>Outcome of <see cref="ScoreEndpointHelpers.Admit"/>: a refusal to return, or the resolved player.</summary>
+internal sealed record ScoreAdmission(IResult? Problem, RequestIdentity.Identity Identity, string Name, string? FailureCode);
+

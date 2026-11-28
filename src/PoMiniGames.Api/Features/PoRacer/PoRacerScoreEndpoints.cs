@@ -4,7 +4,7 @@ using PoMiniGames.Domain.Primitives;
 using PoMiniGames.Features.Identity;
 using PoMiniGames.Features.Integrity;
 using PoMiniGames.Features.Shared;
-using PoMiniGames.Infrastructure.Services;
+using PoMiniGames.Domain.Abstractions;
 using PoMiniGames.Shared.Games;
 
 namespace PoMiniGames.Features.PoRacer;
@@ -19,7 +19,7 @@ public static class PoRacerScoreEndpoints
         scores.MapPost("", async (
             [FromBody] PoRacerScoreDto dto,
             HttpContext http,
-            StorageService storage,
+            IStorageService storage,
             PoRacerRaceRegistry races,
             ScoreIntegrityGuard integrity,
             ILoggerFactory loggerFactory) =>
@@ -52,7 +52,8 @@ public static class PoRacerScoreEndpoints
             }
 
             // A best lap cannot be longer than the play session that produced it.
-            if (ScoreEndpointHelpers.InspectOrProblem(http, integrity, GameKey.PoRacer, timed.BestLapSeconds, out _) is { } problem)
+            var admission = ScoreEndpointHelpers.Admit(http, integrity, GameKey.PoRacer, timed.BestLapSeconds);
+            if (admission.Problem is { } problem)
             {
                 return problem;
             }
@@ -62,10 +63,9 @@ public static class PoRacerScoreEndpoints
             log.LogInformation("PoRacer score POST user={UserId} guest={Guest} track={Track} t={T}s pos={Pos} claimed={Claimed}s",
                 userId, isGuest, trackId, timed.BestLapSeconds, timed.Position, dto.BestLapSeconds);
 
-            var (_, playerName) = ScoreEndpointHelpers.ResolvePlayer(http, integrity);
             var (saved, saveError) = await ScoreEndpointHelpers.TrySaveAsync(() => storage.SavePoRacerHighScoreAsync(new PoRacerHighScore
             {
-                PlayerName = playerName,
+                PlayerName = admission.Name,
                 UserId = userId,
                 TrackId = trackId,
                 TotalTimeSeconds = timed.BestLapSeconds,

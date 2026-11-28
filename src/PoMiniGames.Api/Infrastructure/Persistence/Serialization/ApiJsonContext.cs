@@ -6,7 +6,7 @@ using PoMiniGames.Features.Health;
 using PoMiniGames.Features.PoCabinet;
 using PoMiniGames.Features.PoRacer;
 
-namespace PoMiniGames.Serialization;
+namespace PoMiniGames.Infrastructure.Serialization;
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(ClientErrorReport))]

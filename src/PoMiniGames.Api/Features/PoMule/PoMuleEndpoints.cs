@@ -23,14 +23,6 @@ internal static class PoMuleEndpoints
     {
         var scores = app.MapGroup("/pomule/highscores").WithTags("HighScores");
 
-        scores.MapGet("", async (IStorageService storage, int count = 10) =>
-            {
-                count = Math.Clamp(count, 1, 100);
-                return Results.Ok(await storage.GetPoMuleHighScoresAsync(count));
-            })
-            .WithName("GetPoMuleHighScores")
-            .Produces<IEnumerable<PoMuleHighScore>>(StatusCodes.Status200OK);
-
         scores.MapPost("", async (PoMuleRunRequest request, HttpContext http,
                 IStorageService storage, ScoreIntegrityGuard integrity, ILoggerFactory loggerFactory) =>
             {
@@ -45,9 +37,10 @@ internal static class PoMuleEndpoints
                     errors[nameof(request.Log)] = ["A replay needs both the seed and the action log."];
                 if (errors.Count > 0) return Results.ValidationProblem(errors);
 
-                if (ScoreEndpointHelpers.InspectOrProblem(http, integrity, GameKey.PoMule, request.NetWorth, out var code) is { } problem)
+                var admission = ScoreEndpointHelpers.Admit(http, integrity, GameKey.PoMule, request.NetWorth);
+                if (admission.Problem is { } problem)
                 {
-                    PoMuleLog.ScoreRejected(log, request.NetWorth, code!);
+                    PoMuleLog.ScoreRejected(log, request.NetWorth, admission.FailureCode!);
                     return problem;
                 }
 
@@ -70,7 +63,7 @@ internal static class PoMuleEndpoints
                 }
 
                 // Server-authoritative identity: the body carries no name to forge.
-                var (identity, name) = ScoreEndpointHelpers.ResolvePlayer(http, integrity);
+                var (identity, name) = (admission.Identity, admission.Name);
 
                 var saved = await storage.SavePoMuleHighScoreAsync(new PoMuleHighScore
                 {

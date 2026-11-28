@@ -8,21 +8,10 @@ using PoMiniGamesClient.Services.Ui;
 namespace PoMiniGamesClient.Services.Http;
 
 /// <summary>
-/// Absolute API endpoints — single source of truth for the base URL every
-/// cross-origin transport (HttpClient, SignalR, fetch, third-party SDKs)
-/// should target.
-///
-/// Most of the app uses the DI-registered <see cref="System.Net.Http.HttpClient"/>
-/// (which already has <c>BaseAddress</c> set from <c>appsettings.Development.json</c>
-/// or the served origin), but SignalR <c>HubConnectionBuilder.WithUrl(string)</c>
-/// does NOT honour that — it builds a URL string from the
-/// <c>NavigationManager.BaseUri</c> when given a relative path, which on the
-/// standalone client is the WASM host (e.g. :5261), not the API (e.g. :5000).
-/// The hubs live on the API host, so SignalR must be given an absolute URL.
-///
-/// The DI-injected <see cref="IConfiguration"/> is resolved at construction
-/// time; the resolved base ends with a trailing slash so callers can append
-/// hub paths directly (e.g. <c>Endpoints.ApiBase + "poracer/lobby-hub"</c>).
+/// Absolute API endpoints: the base URL SignalR hubs (and any other transport that needs an absolute URL) target.
+/// The app is served same-origin (the API host also serves the client), so the base is the page origin unless
+/// <c>PoMiniGames:ApiBaseAddress</c> overrides it. The resolved base ends with a trailing slash so callers can
+/// append hub paths directly (e.g. <c>Endpoints.ApiBase + "poracer/lobby-hub"</c>).
 /// </summary>
 public sealed class ApiEndpoints
 {
@@ -40,9 +29,7 @@ public sealed class ApiEndpoints
         }
         else
         {
-            // Same-origin fallback (production + dev on the API host :5000).
-            // env.BaseAddress is the page origin; the API lives on the same
-            // origin in those deployments.
+            // Same origin: env.BaseAddress is the page origin and the API lives on it.
             _base = env.BaseAddress.TrimEnd('/') + "/";
         }
     }

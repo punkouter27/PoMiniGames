@@ -6,7 +6,7 @@ namespace PoMiniGames.Domain.Models;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Deliberately a separate table from <see cref="PoBrawlFighterRating"/>. The fighter
+/// Deliberately a separate table from <see cref="FighterRating"/>. The fighter
 /// board rates <em>characters</em> from unattended CPU-vs-CPU demo matches; this one
 /// rates <em>players</em> from real human-vs-human online matches. They cannot share
 /// a board because the sample populations are disjoint (15 fighters vs. an unbounded
@@ -14,7 +14,7 @@ namespace PoMiniGames.Domain.Models;
 /// losing the floor / seed / display-name semantics each side needs.
 /// </para>
 /// <para>
-/// Path-dependent — same reasoning as <see cref="PoBrawlFighterRating"/>. The rating
+/// Path-dependent — same reasoning as <see cref="FighterRating"/>. The rating
 /// is the only record of the history, so writes apply their delta as an increment,
 /// not as an absolute computed from the read.
 /// </para>

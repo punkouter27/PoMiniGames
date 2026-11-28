@@ -1,3 +1,4 @@
+using PoMiniGames.Domain.Services;
 using Azure;
 using Azure.Data.Tables;
 using Microsoft.Extensions.Logging;
@@ -105,7 +106,7 @@ public partial class StorageService
                 ReadPlayerEloAsync(table, winnerPrincipalId),
                 ReadPlayerEloAsync(table, loserPrincipalId));
 
-            var delta = _fighterElo.Delta(before[0], before[1], isDraw);
+            var delta = PairwiseEloCalculator.Delta(before[0], before[1], isDraw);
             var stamp = DateTime.UtcNow.ToString("o");
 
             // Sequential zero-sum writes, mirroring the demo board. Concurrent writes
@@ -146,20 +147,20 @@ public partial class StorageService
         }
     }
 
-    private async Task<int> ReadPlayerEloAsync(TableClient table, string principalId)
+    private static async Task<int> ReadPlayerEloAsync(TableClient table, string principalId)
     {
         try
         {
             var entity = await table.GetEntityAsync<TableEntity>(PoBrawlPlayerEloPartition, principalId);
-            return entity.Value.GetInt32("Elo") ?? _fighterElo.SeedElo;
+            return entity.Value.GetInt32("Elo") ?? PairwiseEloCalculator.Seed;
         }
         catch (RequestFailedException ex) when (ex.Status == 404)
         {
-            return _fighterElo.SeedElo;
+            return PairwiseEloCalculator.Seed;
         }
     }
 
-    private Task ApplyPlayerDeltaAsync(
+    private static Task ApplyPlayerDeltaAsync(
         TableClient table, string principalId, string displayName, int delta,
         MatchResult result, string stamp, bool undo = false) =>
         TableConcurrency.UpdateWithRetryAsync<TableEntity>(
@@ -169,13 +170,13 @@ public partial class StorageService
             factory: () => new TableEntity(PoBrawlPlayerEloPartition, principalId),
             mutate: e =>
             {
-                var current = e.GetInt32("Elo") ?? _fighterElo.SeedElo;
+                var current = e.GetInt32("Elo") ?? PairwiseEloCalculator.Seed;
                 var step = undo ? -1 : 1;
                 e["PrincipalId"] = principalId;
                 // Display name refreshed on every write so a rename (rare, but the
                 // claim identity can change) shows immediately on the next board read.
                 e["DisplayName"] = displayName;
-                e["Elo"] = _fighterElo.ApplyDelta(current, delta);
+                e["Elo"] = PairwiseEloCalculator.ApplyDelta(current, delta);
                 e["Wins"] = Math.Max(0, (e.GetInt32("Wins") ?? 0) + (result == MatchResult.Win ? step : 0));
                 e["Losses"] = Math.Max(0, (e.GetInt32("Losses") ?? 0) + (result == MatchResult.Loss ? step : 0));
                 e["Draws"] = Math.Max(0, (e.GetInt32("Draws") ?? 0) + (result == MatchResult.Draw ? step : 0));
@@ -183,14 +184,14 @@ public partial class StorageService
                 return true;
             });
 
-    private PoBrawlPlayerRating PlayerRatingFrom(TableEntity e) => new()
+    private static PoBrawlPlayerRating PlayerRatingFrom(TableEntity e) => new()
     {
         PrincipalId = e.GetString("PrincipalId") ?? e.RowKey,
         // Echo the stored name on read; the next write will refresh it. The demo board
         // resolves from a roster; this board doesn't have one — principals are an open
         // set — so the stored value is the source of truth.
         DisplayName = e.GetString("DisplayName") ?? e.RowKey,
-        Elo = e.GetInt32("Elo") ?? _fighterElo.SeedElo,
+        Elo = e.GetInt32("Elo") ?? PairwiseEloCalculator.Seed,
         Wins = e.GetInt32("Wins") ?? 0,
         Losses = e.GetInt32("Losses") ?? 0,
         Draws = e.GetInt32("Draws") ?? 0,

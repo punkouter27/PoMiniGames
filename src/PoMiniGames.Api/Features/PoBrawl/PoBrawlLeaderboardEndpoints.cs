@@ -133,10 +133,10 @@ public static class PoBrawlLeaderboardEndpoints
 
         // ── Demo-mode fighter Elo ─────────────────────────────────────────
         // Head-to-head ratings for the presidents, accumulated from CPU-vs-CPU demo
-        // matches. Rates characters, not players — see PoBrawlFighterRating. WRITE ONLY,
+        // matches. Rates characters, not players — see FighterRating. WRITE ONLY,
         // like the ladder: the board is read at /api/leaderboards/pobrawldemo.
         app.MapPost("/pobrawl/elo",
-            (PoBrawlDemoResultRequest request, HttpContext http, IStorageService storage, PoBrawlDemoEloGate gate) =>
+            (FighterBoutResultRequest request, HttpContext http, IStorageService storage, PoBrawlDemoEloGate gate) =>
                 RecordDemoResultAsync(request, http, storage, gate))
             .WithTags("HighScores")
             .WithName("RecordPoBrawlDemoResult")
@@ -161,7 +161,7 @@ public static class PoBrawlLeaderboardEndpoints
     public static readonly TimeSpan LadderMinRungInterval = TimeSpan.FromSeconds(7);
 
     private static async Task<IResult> RecordDemoResultAsync(
-        PoBrawlDemoResultRequest request, HttpContext http, IStorageService storage, PoBrawlDemoEloGate gate)
+        FighterBoutResultRequest request, HttpContext http, IStorageService storage, PoBrawlDemoEloGate gate)
     {
         // The server owns the Elo arithmetic and the roster: the submission names only who
         // fought and who won. Ratings are never accepted from the client, and an id outside the

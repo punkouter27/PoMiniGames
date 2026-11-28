@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using Microsoft.AspNetCore.SignalR;
 using PoMiniGames.Infrastructure;
 using PoMiniGames.Shared.Games;
-using PoMiniGames.Serialization;
+using PoMiniGames.Infrastructure.Serialization;
 
 namespace PoMiniGames.Features.PoCabinet;
 

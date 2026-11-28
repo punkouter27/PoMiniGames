@@ -1,12 +1,13 @@
 namespace PoMiniGames.Domain.Models;
 
 /// <summary>
-/// One PoFighter fighter's head-to-head Elo rating, accumulated from CPU-vs-CPU tournament
-/// bouts. One row per fighter; higher rating ranks higher. Rates characters, not players.
+/// One fighter's head-to-head Elo rating (PoFighter or PoBrawl), accumulated from CPU-vs-CPU
+/// bouts. One row per fighter; higher rating ranks higher. Rates characters, not players: both
+/// sides run at the same CPU difficulty, so the board measures roster balance, not anyone's skill.
 /// </summary>
-public sealed record PoFighterFighterRating
+public sealed record FighterRating
 {
-    /// <summary>Canonical lowercase fighter id (see <c>PoFighterRoster</c>).</summary>
+    /// <summary>Canonical lowercase fighter id (see the game's roster).</summary>
     public string FighterId { get; init; } = string.Empty;
 
     /// <summary>Server-resolved display name. Never echoed from the submission.</summary>

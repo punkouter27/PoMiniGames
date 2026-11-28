@@ -58,9 +58,8 @@ namespace PoMiniGamesClient.Services.Http;
 // Single entry only — the client POSTs ladder progress but never reads the board back
 // (the unified /api/leaderboards/pobrawl route serves it), so no array registration.
 [JsonSerializable(typeof(PoBrawlLadderEntry))]
-[JsonSerializable(typeof(PoBrawlDemoResultRequest))]
-[JsonSerializable(typeof(PoFighterBoutResultRequest))]
-[JsonSerializable(typeof(PoFighterFighterRating[]))]
+[JsonSerializable(typeof(FighterBoutResultRequest))]
+[JsonSerializable(typeof(FighterRating[]))]
 [JsonSerializable(typeof(PoFighterBout[]))]
 [JsonSerializable(typeof(PoMiniGames.Domain.Models.PoVoxelStrikeHighScore))]
 [JsonSerializable(typeof(PoMiniGames.Domain.Models.PoVoxelStrikeHighScore[]))]

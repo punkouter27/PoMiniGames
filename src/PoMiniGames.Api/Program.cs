@@ -34,8 +34,6 @@ builder.Services.AddPoMiniGamesDataProtection(builder.Environment, storageAccoun
 
 // ─── Application services ────────────────────────────────────────────
 builder.Services
-    .Configure<PoMiniGames.Features.PoCoupleQuiz.CoupleQuizOptions>(
-        builder.Configuration.GetSection(PoMiniGames.Features.PoCoupleQuiz.CoupleQuizOptions.SectionName))
     .AddPoMiniGamesStorage(builder.Configuration)
     .AddPoMiniGamesGameServices()
     .AddPoMiniGamesRateLimiting();
