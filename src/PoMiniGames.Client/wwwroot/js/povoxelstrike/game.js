@@ -830,7 +830,7 @@ export class Engine {
     this.foliage?.update(dt, this.vfx.time);
     this._updateShadowCamera();
     this._streamColliders(dt);
-    this._updateRenderScale(frameDt);
+    this._updateAdaptiveTier(frameDt);
     this.skyEnv.update(dt, this.vfx.skyKey, this.vfx._sunDir);
     if (this.audio) {
       // The listener must follow the SHAKEN camera: the shake is what the player sees,
@@ -1158,28 +1158,23 @@ export class Engine {
   }
 
   /**
-   * Dynamic resolution. Every post-processing pass costs per pixel, so when frames run
-   * long the cheapest lever is to render fewer of them and let SMAA clean up the edges.
-   * Physics and simulation are untouched — this only changes how many pixels are shaded.
+   * Auto quality: when frames run long, drop the effects tier (post passes, shadows,
+   * particles, shrapnel). The pixel ratio is never touched: a lower frame rate beats a
+   * blurrier picture.
    */
-  _updateRenderScale(dt) {
-    if (!this.q.dynamicResolution) return;
+  _updateAdaptiveTier(dt) {
+    if (!this.q.adaptiveTier) return;
     const change = this._adaptiveQuality.update(dt,
       !document.hidden && this.state !== 'paused' && this.state !== 'ready');
-    if (!change) return;
-    if (change.tier !== this.q.renderTier) {
-      applyRenderTier(this.q, change.tier);
-      this.shrapnel?.setBudget(this.q.shrapnel);
-      // The shadow map is never resized or disposed live on the r186 renderer (the renderer
-      // keeps its own handle to it: replacing it mid-run is a validation error / a black frame).
-      // A tier change only flips whether the sun casts.
-      this.sun.castShadow = this.q.shadows;
-      this.renderer.shadowMap.enabled = this.q.shadows;
-      this.vfx.syncQuality();
-    }
-    this._renderScale = change.scale;
-    this.renderer.setPixelRatio(window.PoCanvasDpr.ceiling(this.q.pixelRatioCap) * change.scale);
-    this._resize();
+    if (!change || change.tier === this.q.renderTier) return;
+    applyRenderTier(this.q, change.tier);
+    this.shrapnel?.setBudget(this.q.shrapnel);
+    // The shadow map is never resized or disposed live on the r186 renderer (the renderer
+    // keeps its own handle to it: replacing it mid-run is a validation error / a black frame).
+    // A tier change only flips whether the sun casts.
+    this.sun.castShadow = this.q.shadows;
+    this.renderer.shadowMap.enabled = this.q.shadows;
+    this.vfx.syncQuality();
   }
 
   _updateSpace(dt) {

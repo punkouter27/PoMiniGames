@@ -97,9 +97,9 @@ export function resolveQuality(tier) {
     shadowMapSize: at('ultra') ? 4096 : at('high') ? 2048 : 1024,
     shadows: !choice.auto || tier !== 'low',
     timeOfDay: true,                // pure uniform updates; free at every tier
-    // Renders fewer pixels when frames run long, then hands them back when they do not.
-    // Only an explicit ultra choice trades frame rate for the full picture.
-    dynamicResolution: choice.auto || !at('ultra'),
+    // Auto steps the effects tier down when frames run long. The pixel ratio never moves (the
+    // owner would rather lose frames than resolution); an explicit tier is never changed.
+    adaptiveTier: choice.auto,
     // Content
     particles: at('low') ? (at('high') ? 4000 : 1200) : 0,
     softSmoke: at('medium'),        // depth-fade + sunlit forward scattering on smoke (#3)
@@ -144,14 +144,12 @@ export function applyRenderTier(quality, tier) {
 }
 
 /**
- * Visible rAF intervals, not clamped simulation dt. One-way auto demotion prevents
- * quality flapping; resolution can recover inside the current render tier.
+ * Visible rAF intervals, not clamped simulation dt. One-way demotion of the effects tier
+ * (never the resolution) prevents quality flapping.
  */
 export class AdaptiveQuality {
   constructor(quality) {
-    this.auto = quality.auto;
     this.tier = quality.renderTier;
-    this.scale = 1;
     this.reset();
   }
 
@@ -178,28 +176,20 @@ export class AdaptiveQuality {
     if (this.elapsed < 0.5) return null;
 
     const average = this.elapsed / this.frames;
-    const oldScale = this.scale;
     const oldTier = this.tier;
-    if (this.auto && average > 1 / 15 && this.tier !== 'low') {
-      // Severe overload (<15 FPS): drop resolution and demote one tier immediately
-      // instead of starving the main thread for 4+ seconds.
-      this.scale = 0.6;
-      this.tier = TIERS[Math.max(0, TIERS.indexOf(this.tier) - 1)];
-      this.slowTime = 0;
+    const demote = () => { this.tier = TIERS[Math.max(0, TIERS.indexOf(this.tier) - 1)]; this.slowTime = 0; };
+    if (average > 1 / 15 && this.tier !== 'low') {
+      // Severe overload (<15 FPS): demote one tier at once instead of starving the main
+      // thread for 4+ seconds.
+      demote();
     } else {
-      if (average > 1 / 60 * 1.35) this.scale = Math.max(0.6, this.scale - 0.1);
-      else if (average < 1 / 60 * 1.05) this.scale = Math.min(1, this.scale + 0.05);
-      this.slowTime = this.auto && this.scale <= 0.600001 && average > 1 / 30
-        ? this.slowTime + this.elapsed : 0;
-      if (this.slowTime >= 2 && this.tier !== 'low') {
-        this.tier = TIERS[Math.max(0, TIERS.indexOf(this.tier) - 1)];
-        this.slowTime = 0;
-      }
+      // Under 30 FPS for two seconds running: one tier down.
+      this.slowTime = average > 1 / 30 ? this.slowTime + this.elapsed : 0;
+      if (this.slowTime >= 2 && this.tier !== 'low') demote();
     }
     this.elapsed = 0;
     this.frames = 0;
-    return this.scale !== oldScale || this.tier !== oldTier
-      ? { scale: this.scale, tier: this.tier } : null;
+    return this.tier !== oldTier ? { tier: this.tier } : null;
   }
 }
 
