@@ -29,45 +29,37 @@
 <PageTitle>Home · PoMiniGames</PageTitle>
 
 <div class="home-container">
-    <span class="home-mesh" aria-hidden="true"></span>
-    @* GPU-accelerated ambient particle field. WebGL2-only; falls back to the
-       CSS gradient on browsers without WebGL2 (Safari TP, etc.). *@
-    <canvas @ref="_ambientCanvas" class="home-ambient" aria-hidden="true"></canvas>
-
     @* The page's heading and the demo reel, in the shared header: the brand above already
        says the name, so the h1 is for the outline only.
 
-       Leaderboards, My Stats and Settings live in the top bar's account menu, on every
-       route. Links carrying data-hub-nav are launched by js/platform/app.js: an in-app navigation
+       The top bar holds the brand and the player's initials (tap them to change them).
+       Leaderboards and My Stats are the Boards and Stats tabs of BottomNav, which only
+       renders on a phone (<= 768px); there is no desktop link to them yet.
+
+       Links carrying data-hub-nav are launched by js/platform/app.js: an in-app navigation
        wrapped in a view transition that morphs the pressed card into the game's title. *@
     <PageHeader Title="PoMiniGames" VisuallyHidden="true" />
 
-    <div class="arcade-marquee" role="region" aria-label="Arcade cabinet status">
-        <div class="arcade-marquee__left">
-            <span class="arcade-marquee__coin">FREE PLAY · 1984</span>
-            <span class="arcade-marquee__title">SELECT YOUR CABINET</span>
-        </div>
-        <div class="home-tools">
-            @* aria-pressed is a literal string, not a bare bool: Blazor renders a
-               bool-valued attribute as an HTML boolean attribute, which is not a valid
-               ARIA state. The visible text shortens on a narrow phone, so the full
-               name is the aria-label. *@
-            <PoButton
-                    class="@(Kiosk.IsActive ? "home-action home-action--demo home-action--on" : "home-action home-action--demo")"
-                    aria-pressed="@(Kiosk.IsActive ? "true" : "false")"
-                    aria-label="@(Kiosk.IsActive ? "Stop demos" : "Watch all demos")"
-                    title="@(Kiosk.IsActive ? "Stop watching all demos" : "Auto-play every demo in turn")"
-                    data-no-press-sound Click="ToggleWatchAll">
-                <span class="home-action-icon" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="2" y="3" width="20" height="14" rx="2"/>
-                        <path d="M8 21h8"/><path d="M12 17v4"/>
-                        <polygon points="10 8 15 10.5 10 13 10 8" fill="currentColor" stroke="none"/>
-                    </svg>
-                </span>
-                <span class="home-action-label">@(Kiosk.IsActive ? "Stop demos" : "Watch all demos")</span>
-            </PoButton>
-        </div>
+    <div class="home-tools">
+        @* aria-pressed is a literal string, not a bare bool: Blazor renders a
+           bool-valued attribute as an HTML boolean attribute, which is not a valid
+           ARIA state. The visible text shortens on a narrow phone, so the full
+           name is the aria-label. *@
+        <PoButton
+                class="@(Kiosk.IsActive ? "home-action home-action--demo home-action--on" : "home-action home-action--demo")"
+                aria-pressed="@(Kiosk.IsActive ? "true" : "false")"
+                aria-label="@(Kiosk.IsActive ? "Stop demos" : "Watch all demos")"
+                title="@(Kiosk.IsActive ? "Stop watching all demos" : "Auto-play every demo in turn")"
+                data-no-press-sound Click="ToggleWatchAll">
+            <span class="home-action-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="3" width="20" height="14" rx="2"/>
+                    <path d="M8 21h8"/><path d="M12 17v4"/>
+                    <polygon points="10 8 15 10.5 10 13 10 8" fill="currentColor" stroke="none"/>
+                </svg>
+            </span>
+            <span class="home-action-label">@(Kiosk.IsActive ? "Stop demos" : "Watch all demos")</span>
+        </PoButton>
     </div>
 
     <div class="home-grid" id="home-grid" aria-label="Games">
@@ -96,12 +88,13 @@
 
                 <p class="home-card-desc" title="@game.Description">@game.Description</p>
 
-                @* Three fixed groups — 1P, Online, Demo — so each kind lines up card to card.
+                @* Only the groups the game really has (1P, Online, Demo): no empty pill.
                    A group can hold several chips (Brawl's Demo · Tournament and Demo · FFA). *@
                 <div class="home-card-modes">
                     @foreach (var kind in ModeGroupOrder)
                     {
                         var inGroup = game.Modes.Where(m => m.Mode == kind).ToList();
+                        if (inGroup.Count == 0) continue;
                         <div class="home-mode-group home-mode-group--@(kind.ToString().ToLowerInvariant())"
                              role="group" aria-label="@GameModes.ToDescription(kind)">
                             @foreach (var m in inGroup)
@@ -117,10 +110,6 @@
 </div>
 
 @code {
-    private ElementReference _ambientCanvas;
-    private IJSObjectReference? _ambientModule;
-    private bool _ambientStarted;
-
     // Offline, a hub-backed or API-backed mode is not playable: with the service
     // worker installed the shell loads fine without a network, so leaving these
     // navigable would drop the player into a lobby that can never connect. Modes
@@ -157,36 +146,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // Lazy WebGL bootstrap — only on first paint so we don't ship the
-        // JS payload during SSR / prerender. Gate on the device-capability
-        // probe so low-memory phones and prefers-reduced-motion users skip
-        // the GPU wake entirely; the CSS gradient behind the canvas is the
-        // fallback for everyone else.
-        if (firstRender && !_ambientStarted)
-        {
-            _ambientStarted = true;
-            // The --audio-* bands the card icons and the top bar's edge move to (fx.css).
-            // Off by default in visualRuntime.js; on here and off in DisposeAsync so only
-            // the catalog and the lobbies pay for the per-frame write.
-            try { await JS.InvokeVoidAsync("PoVisualRuntime.enableAudioReactive", true); } catch { /* module not loaded */ }
-            try
-            {
-                var canRender = await JS.InvokeAsync<bool>("probeWebGL2");
-                if (!canRender)
-                {
-                    _ambientModule = null;
-                    return;
-                }
-                _ambientModule = await JS.InvokeAsync<IJSObjectReference>(
-                    "import", "./js/platform/ambientParticles.js");
-                await _ambientModule.InvokeVoidAsync("start", _ambientCanvas);
-            }
-            catch
-            {
-                // WebGL2 unavailable — the CSS gradient behind the canvas is the fallback.
-                _ambientModule = null;
-            }
-        }
+        // The --audio-* bands the card icons and the top bar's edge move to (fx.css).
+        // Off by default in visualRuntime.js; on here and off in DisposeAsync so only
+        // the catalog and the lobbies pay for the per-frame write.
+        if (!firstRender) return;
+        try { await JS.InvokeVoidAsync("PoVisualRuntime.enableAudioReactive", true); } catch { /* module not loaded */ }
     }
 
     private void OnKioskStateChanged() => InvokeAsync(StateHasChanged);
@@ -232,15 +196,5 @@
         PlayerNames.StateChanged -= OnPlayerNamesChanged;
         OnlineStatus.StateChanged -= OnOnlineStateChanged;
         try { await JS.InvokeVoidAsync("PoVisualRuntime.enableAudioReactive", false); } catch { /* page unloading */ }
-        if (_ambientModule is not null)
-        {
-            try
-            {
-                await _ambientModule.InvokeVoidAsync("stop");
-                await _ambientModule.DisposeAsync();
-            }
-            catch { /* module never loaded — fine */ }
-            _ambientModule = null;
-        }
     }
 }

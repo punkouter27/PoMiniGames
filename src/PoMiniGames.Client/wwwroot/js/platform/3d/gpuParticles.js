@@ -1,8 +1,7 @@
 // platform/3d/gpuParticles.js — compute-shader particles that collide with what the camera sees.
 //
 // WHAT ALREADY EXISTED, AND WHAT THIS ADDS
-//   - platform/particlesCore.js / particlesWorker.js: CPU particles (worker-integrated) for the
-//     r165 games. - pobrawl/confettiSim.js, bloodFluid.js: GPU sims of one specific thing each.
+//   - pobrawl/confettiSim.js, bloodFluid.js: GPU sims of one specific thing each.
 //   - poecosystem/render/flock.js: the compute pattern used here (instancedArray + Fn().compute()).
 //   - pomarblerace/fx-race.js (before this): 8,192 particles whose motion is a closed-form function
 //     of time in the VERTEX shader. Cheap, but a particle is a ballistic curve that goes through the

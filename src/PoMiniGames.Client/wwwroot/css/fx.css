@@ -250,30 +250,6 @@
 /* The end-of-game card is read, not glanced at: the scene only tints it. */
 .gps-modal[data-glass-live] { --glass-capture-tint: color-mix(in srgb, var(--color-surface) 86%, transparent); }
 
-/* ===== Hub glass ==============================================================
- * glassFx.ambient() (high tier, no reduced motion) shares one blurred thumbnail of the
- * catalog's particle field as --hub-glass on the field's parent, marks it
- * data-hub-glass-live, and gives each card the slice behind it (--hub-glass-pos/-size).
- * The card paints that slice under a theme tint, plus a soft specular spot that follows
- * the pointer (fxTilt.js writes --fx-mx/--fx-my, glare only, no tilt). The card keeps its
- * own background-color underneath; this only swaps the image layers.
- */
-:root[data-gfx='high']:not([data-motion='reduce']) [data-hub-glass-live] :is(.home-card, [data-hub-glass]) {
-    --hub-glass-tint: light-dark(rgba(255, 255, 255, 0.62), rgba(15, 23, 42, 0.5));
-    background-image:
-        radial-gradient(circle at calc(50% + var(--fx-mx, 0) * 50%) calc(50% + var(--fx-my, 0) * 50%),
-            rgba(255, 255, 255, calc(var(--hub-spec, 0) * 0.16)), transparent 60%),
-        linear-gradient(var(--hub-glass-tint), var(--hub-glass-tint)),
-        var(--hub-glass, none);
-    background-position: 0 0, 0 0, var(--hub-glass-pos, 0 0);
-    background-size: auto, auto, var(--hub-glass-size, cover);
-    background-repeat: no-repeat;
-}
-
-:root[data-gfx='high']:not([data-motion='reduce']) [data-hub-glass-live] :is(.home-card, [data-hub-glass]):hover {
-    --hub-spec: 1;
-}
-
 /* Specular gleam highlight tracking cursor on tilt & glass elements */
 [data-fx-tilt], [data-magnetic], .poeco-btn, .poeco-pill, .poeco-tab {
     transition: translate 0.14s cubic-bezier(0.2, 0.9, 0.3, 1), rotate 0.14s cubic-bezier(0.2, 0.9, 0.3, 1);

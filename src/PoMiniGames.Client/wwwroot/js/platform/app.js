@@ -149,36 +149,6 @@
     next.focus();
   });
 
-  // ----- 3. WebGL2 + device capability probe (callable from Blazor) -----
-  // Gates the home page ambient particle field. Skips WebGL entirely on
-  // low-memory devices, when prefers-reduced-motion is set, or when WebGL2
-  // is unavailable. Returns a boolean — caller falls back to the CSS gradient.
-  window.probeWebGL2 = function () {
-    try {
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        return false;
-      }
-      // Mobile-portrait battery guard: the ambient particle field is purely
-      // decorative chrome behind the game list. On portrait phones it's GPU/battery
-      // cost with little payoff, so fall back to the (already frozen <=768px) CSS
-      // gradient there instead of waking the GPU render loop.
-      if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
-        return false;
-      }
-      var mem = navigator.deviceMemory || 4;
-      if (mem < 4) return false;
-      var c = document.createElement('canvas');
-      var gl = c.getContext && c.getContext('webgl2');
-      if (!gl) return false;
-      // Hand the probe's context straight back: the browser caps live contexts.
-      var lose = gl.getExtension('WEBGL_lose_context');
-      if (lose) lose.loseContext();
-      return true;
-    } catch (_) {
-      return false;
-    }
-  };
-
   // `po-awake` on <html> while the viewer is active (any pointer or key in the last 3 s).
   // The demo reel's control bar fades without it, so it stops covering the game.
   var awakeTimer = 0;

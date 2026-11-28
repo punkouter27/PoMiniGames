@@ -1,7 +1,7 @@
 // paletteBus.js — the dynamic gradient/atmosphere contract.
 //
 // The app's accent colors were static CSS vars (--fx-accent / --fx-accent-2,
-// read by ambientParticles' ray-marched field and gpuFx's particle tint). This
+// read by gpuFx's particle tint). This
 // module makes them a BUS: per-game palettes and menu/win/lose moods write the
 // same two vars, so the WebGL background, the particle tints, and any CSS that
 // consumes the tokens all breathe together — one writer, many readers.

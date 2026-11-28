@@ -2,9 +2,9 @@
 @implements IDisposable
 
 @*
-    Phone navigation: Games, Boards and Stats. Settings is the gear in the header and the
-    service status is in the player menu, so there is no "More" slot (Po standard,
-    2026-11-18). The build date is the .po-version stamp, lifted above this bar.
+    Phone navigation (<= 768px only; hidden on wider screens): Games, Boards and Stats. There is
+    no settings gear or account menu: the header's only control is the player's initials
+    (change them), so there is no "More" slot (Po standard, 2026-11-18). The build date is the .po-version stamp, lifted above this bar.
 *@
 <nav class="app-bottom-nav" aria-label="Mobile navigation">
     <a class="app-bottom-nav__item @(IsActive("/") ? "app-bottom-nav__item--active" : null)" href="/">
