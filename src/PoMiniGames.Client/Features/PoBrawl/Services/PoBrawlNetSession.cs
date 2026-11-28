@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
 using PoMiniGamesClient.Services.Http;
+using PoMiniGamesClient.Services.Play;
 
 namespace PoMiniGamesClient.Features.PoBrawl;
 
@@ -17,26 +18,22 @@ namespace PoMiniGamesClient.Features.PoBrawl;
 /// is just <c>JoinMatch</c> again: the server re-pins the corner by claim identity and its
 /// forfeit clock stops. A corner that stays away past the grace window forfeits.
 /// </remarks>
-public sealed class PoBrawlNetSession : IAsyncDisposable
+public sealed class PoBrawlNetSession : GameHubClient
 {
     /// <summary>Ping cadence: quick samples while the clock estimate settles, then one a second.</summary>
     private static readonly TimeSpan FastPing = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan SlowPing = TimeSpan.FromSeconds(1);
     private const int FastPings = 8;
 
-    private readonly ApiEndpoints _endpoints;
-    private readonly List<IDisposable> _subs = [];
     private readonly CancellationTokenSource _cts = new();
-    private HubConnection? _hub;
     private Task? _pingLoop;
 
-    public PoBrawlNetSession(ApiEndpoints endpoints) => _endpoints = endpoints;
+    public PoBrawlNetSession(ApiEndpoints endpoints) : base(endpoints, "pobrawl/match-hub") { }
 
     public string Code { get; private set; } = "";
     /// <summary>Who is fighting and which corner (if any) is ours. Replaced on every join.</summary>
     public PoBrawlMatchSnapshot? Snapshot { get; private set; }
     public PoBrawlMatchState? State { get; private set; }
-    public HubConnectionState ConnectionState => _hub?.State ?? HubConnectionState.Disconnected;
 
     /// <summary>A (re-)join answered: a new snapshot, or null when no fight is on the code.</summary>
     public event Action<PoBrawlMatchSnapshot?>? Joined;
@@ -46,46 +43,46 @@ public sealed class PoBrawlNetSession : IAsyncDisposable
     /// <summary>A clock sample: the server's frame clock, and the round trip (ms) it took to learn it.</summary>
     public event Action<double, double>? ClockSampled;
     public event Action<PoBrawlMatchResult>? Finished;
-    public event Action<HubConnectionState>? ConnectionChanged;
 
     public async Task<PoBrawlMatchSnapshot?> ConnectAsync(string code)
     {
         Code = code.Trim().ToUpperInvariant();
-        _hub = HubConnectionFactory.Create(_endpoints.Hub("pobrawl/match-hub"));
-        _subs.Add(_hub.On<PoBrawlMatchState>("matchState", s =>
+        await ConnectHubAsync();
+        var joined = await JoinAsync();
+        _pingLoop ??= PingLoopAsync(_cts.Token);
+        return joined;
+    }
+
+    protected override void RegisterHandlers(HubConnection hub)
+    {
+        Track(hub.On<PoBrawlMatchState>("matchState", s =>
         {
             // Snapshots of the fight we joined only.
             if (Snapshot is not null && s.MatchId != Snapshot.MatchId) return;
             State = s;
             StateReceived?.Invoke(s);
         }));
-        _subs.Add(_hub.On<PoBrawlMatchInputEvent>("matchInput", e =>
+        Track(hub.On<PoBrawlMatchInputEvent>("matchInput", e =>
         {
             if (Snapshot is not null && e.MatchId == Snapshot.MatchId) InputReceived?.Invoke(e);
         }));
-        _subs.Add(_hub.On<PoBrawlMatchResult>("matchFinished", r =>
+        Track(hub.On<PoBrawlMatchResult>("matchFinished", r =>
         {
             if (Snapshot is null || r.MatchId == Snapshot.MatchId) Finished?.Invoke(r);
         }));
-        _hub.Reconnecting += _ => { ConnectionChanged?.Invoke(HubConnectionState.Reconnecting); return Task.CompletedTask; };
-        _hub.Reconnected += async _ =>
-        {
-            ConnectionChanged?.Invoke(HubConnectionState.Connected);
-            try { await JoinAsync(); } catch { /* the next reconnect or the forfeit clock settles it */ }
-        };
-        _hub.Closed += _ => { ConnectionChanged?.Invoke(HubConnectionState.Disconnected); return Task.CompletedTask; };
-        await _hub.StartAsync();
-        ConnectionChanged?.Invoke(_hub.State);
-        var joined = await JoinAsync();
-        _pingLoop ??= PingLoopAsync(_cts.Token);
-        return joined;
+    }
+
+    protected override async Task OnReconnectedAsync(string? connectionId)
+    {
+        await base.OnReconnectedAsync(connectionId);
+        try { await JoinAsync(); } catch { /* the next reconnect or the forfeit clock settles it */ }
     }
 
     /// <summary>Join (or re-join) the fight on <see cref="Code"/>.</summary>
     public async Task<PoBrawlMatchSnapshot?> JoinAsync()
     {
-        if (_hub is null) return null;
-        var snapshot = await _hub.InvokeAsync<PoBrawlMatchSnapshot?>("JoinMatch", Code);
+        if (Hub is not { } hub) return null;
+        var snapshot = await hub.InvokeAsync<PoBrawlMatchSnapshot?>("JoinMatch", Code);
         Snapshot = snapshot;
         Joined?.Invoke(snapshot);
         return snapshot;
@@ -98,10 +95,10 @@ public sealed class PoBrawlNetSession : IAsyncDisposable
     /// </summary>
     public async Task SendInputAsync(long frame, int held, int press, long sequence)
     {
-        if (_hub is not { State: HubConnectionState.Connected } || Snapshot is not { IsSpectator: false }) return;
+        if (Hub is not { State: HubConnectionState.Connected } hub || Snapshot is not { IsSpectator: false }) return;
         try
         {
-            await _hub.SendAsync("SubmitInput", new PoBrawlMatchInput
+            await hub.SendAsync("SubmitInput", new PoBrawlMatchInput
             {
                 ActorSide = Snapshot.LocalSide,
                 Frame = frame,
@@ -119,8 +116,8 @@ public sealed class PoBrawlNetSession : IAsyncDisposable
     /// <summary>Tell the server this corner's 3D arena finished shader warm-up and is ready to start.</summary>
     public async Task SignalReadyAsync()
     {
-        if (_hub is not { State: HubConnectionState.Connected } || Snapshot is not { IsSpectator: false }) return;
-        try { await _hub.SendAsync("ReadyMatch"); }
+        if (Hub is not { State: HubConnectionState.Connected } hub || Snapshot is not { IsSpectator: false }) return;
+        try { await hub.SendAsync("ReadyMatch"); }
         catch { /* match clock still starts via ArenaReadyGraceSeconds */ }
     }
 
@@ -133,7 +130,7 @@ public sealed class PoBrawlNetSession : IAsyncDisposable
             try
             {
                 await Task.Delay(sent < FastPings ? FastPing : SlowPing, ct);
-                if (_hub is not { State: HubConnectionState.Connected } hub || Snapshot is null) continue;
+                if (Hub is not { State: HubConnectionState.Connected } hub || Snapshot is null) continue;
                 var started = Stopwatch.GetTimestamp();
                 var clock = await hub.InvokeAsync<PoBrawlMatchClock?>("Ping", ct);
                 var rttMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -159,7 +156,7 @@ public sealed class PoBrawlNetSession : IAsyncDisposable
     /// </summary>
     internal static string HubMessage(Exception ex, string fallback) => HubErrors.Reason(ex) ?? fallback;
 
-    public async ValueTask DisposeAsync()
+    protected override async ValueTask OnDisposingAsync(HubConnection? hub)
     {
         await _cts.CancelAsync();
         if (_pingLoop is not null)
@@ -167,12 +164,7 @@ public sealed class PoBrawlNetSession : IAsyncDisposable
             try { await _pingLoop; } catch { /* cancelled */ }
         }
         _cts.Dispose();
-        var hub = _hub;
-        _hub = null;
-        foreach (var s in _subs) s.Dispose();
-        _subs.Clear();
         if (hub is null) return;
         try { await hub.InvokeAsync("LeaveMatch"); } catch { /* already gone */ }
-        try { await hub.DisposeAsync(); } catch { /* already gone */ }
     }
 }

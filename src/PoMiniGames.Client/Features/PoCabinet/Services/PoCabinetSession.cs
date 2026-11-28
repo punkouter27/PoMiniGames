@@ -28,80 +28,79 @@ namespace PoMiniGamesClient.Features.PoCabinet;
 /// for each one — as <c>InvokeAsync</c> does — queued them behind the network latency.
 /// </para>
 /// </summary>
-public sealed class PoCabinetSession : IAsyncDisposable
+public sealed class PoCabinetSession : GameHubClient
 {
-    private readonly ApiEndpoints _endpoints;
     private readonly PlayerNameService _playerNameService;
-    private HubConnection? _race;
     private readonly CancellationTokenSource _lifetime = new();
     private string? _gameCode;
     private bool _raceJoined;
     private int _lastSeq;
     private Task _pingLoop = Task.CompletedTask;
 
-    public PoCabinetSession(ApiEndpoints endpoints, PlayerNameService playerNameService)
+    public PoCabinetSession(ApiEndpoints endpoints, PlayerNameService playerNameService) : base(endpoints, "pocabinet/race-hub")
     {
-        _endpoints = endpoints;
         _playerNameService = playerNameService;
     }
 
-    private HubConnection GetOrCreateRace()
+    protected override void RegisterHandlers(HubConnection hub)
     {
-        if (_race is not null) return _race;
-        var race = HubConnectionFactory.Create(_endpoints.Hub("pocabinet/race-hub"));
-        race.On<PoCabinetRaceSnapshot>("RaceSnapshot", async snapshot =>
+        hub.On<PoCabinetRaceSnapshot>("RaceSnapshot", async snapshot =>
         {
             if (!IsCurrent(snapshot.GameCode)) return;
             if (SnapshotReceived is { } handler) await handler(snapshot);
         });
-        race.On<PoCabinetFinalResult>("RaceFinished", async result =>
+        hub.On<PoCabinetFinalResult>("RaceFinished", async result =>
         {
             if (!IsCurrent(result.GameCode)) return;
             if (RaceFinished is { } handler) await handler(result);
         });
-        race.On<string>("RaceAborted", async code =>
+        hub.On<string>("RaceAborted", async code =>
         {
             if (!IsCurrent(code)) return;
             _raceJoined = false;
             await RaiseRaceLostAsync(new PoCabinetRaceLoss(
                 "The race server hit a problem and called the race off. The lobby is open for a rematch.", RaceOver: true, MaySubmit: false));
         });
-        race.Reconnecting += async _ =>
+    }
+
+    protected override async Task OnReconnectingAsync(Exception? error)
+    {
+        await base.OnReconnectingAsync(error);
+        if (_raceJoined && StatusChanged is { } handler) await handler("Reconnecting…");
+    }
+
+    protected override async Task OnReconnectedAsync(string? connectionId)
+    {
+        await base.OnReconnectedAsync(connectionId);
+        if (_gameCode is not { } code) return;
+        PoCabinetRaceSnapshot? rejoined;
+        try
         {
-            if (_raceJoined && StatusChanged is { } handler) await handler("Reconnecting…");
-        };
-        race.Reconnected += async _ =>
+            rejoined = await Require().InvokeAsync<PoCabinetRaceSnapshot?>("JoinRace", code);
+        }
+        catch
         {
-            if (_gameCode is not { } code) return;
-            PoCabinetRaceSnapshot? rejoined;
-            try
-            {
-                rejoined = await race.InvokeAsync<PoCabinetRaceSnapshot?>("JoinRace", code);
-            }
-            catch
-            {
-                _raceJoined = false;
-                await RaiseRaceLostAsync(new PoCabinetRaceLoss("Could not rejoin the race.", RaceOver: false, MaySubmit: false));
-                return;
-            }
-            if (rejoined is null)
-            {
-                // The race ended while we were away and its one RaceFinished went unheard.
-                _raceJoined = false;
-                await RaiseRaceLostAsync(new PoCabinetRaceLoss(
-                    "The race finished while you were reconnecting.", RaceOver: true, MaySubmit: true));
-                return;
-            }
-            if (StatusChanged is { } handler) await handler(null);
-        };
-        race.Closed += async _ =>
-        {
-            if (!_raceJoined) return;
             _raceJoined = false;
-            await RaiseRaceLostAsync(new PoCabinetRaceLoss("Lost the connection to the race server.", RaceOver: false, MaySubmit: false));
-        };
-        _race = race;
-        return race;
+            await RaiseRaceLostAsync(new PoCabinetRaceLoss("Could not rejoin the race.", RaceOver: false, MaySubmit: false));
+            return;
+        }
+        if (rejoined is null)
+        {
+            // The race ended while we were away and its one RaceFinished went unheard.
+            _raceJoined = false;
+            await RaiseRaceLostAsync(new PoCabinetRaceLoss(
+                "The race finished while you were reconnecting.", RaceOver: true, MaySubmit: true));
+            return;
+        }
+        if (StatusChanged is { } handler) await handler(null);
+    }
+
+    protected override async Task OnClosedAsync(Exception? error)
+    {
+        await base.OnClosedAsync(error);
+        if (!_raceJoined) return;
+        _raceJoined = false;
+        await RaiseRaceLostAsync(new PoCabinetRaceLoss("Lost the connection to the race server.", RaceOver: false, MaySubmit: false));
     }
 
     public event Func<PoCabinetRaceSnapshot, Task>? SnapshotReceived;
@@ -120,9 +119,8 @@ public sealed class PoCabinetSession : IAsyncDisposable
         _gameCode = gameCode;
         _lastSeq = 0;
         await _playerNameService.InitializeAsync();
-        var race = GetOrCreateRace();
-        await EnsureAsync(race, ct);
-        var snapshot = await race.InvokeAsync<PoCabinetRaceSnapshot?>("JoinRace", gameCode, ct)
+        await ConnectHubAsync(ct);
+        var snapshot = await Require().InvokeAsync<PoCabinetRaceSnapshot?>("JoinRace", gameCode, ct)
             ?? throw new InvalidOperationException("That race is over. Head back to the lobby for a rematch.");
         _raceJoined = true;
         return snapshot;
@@ -138,16 +136,16 @@ public sealed class PoCabinetSession : IAsyncDisposable
         var wasJoined = _gameCode is not null;
         _raceJoined = false;
         _gameCode = null;
-        if (!wasJoined || _race is null || _race.State != HubConnectionState.Connected) return;
-        try { await _race.SendAsync("LeaveRace"); } catch { /* the server unbinds on disconnect anyway */ }
+        if (!wasJoined || Hub is not { State: HubConnectionState.Connected } race) return;
+        try { await race.SendAsync("LeaveRace"); } catch { /* the server unbinds on disconnect anyway */ }
     }
 
     /// <summary>One tick of input, fire-and-forget. Dropped while not joined or reconnecting.</summary>
     public Task SendInputAsync(PoCabinetInput input)
     {
-        if (!_raceJoined || _gameCode is null || _race is null || _race.State != HubConnectionState.Connected) return Task.CompletedTask;
+        if (!_raceJoined || _gameCode is null || Hub is not { State: HubConnectionState.Connected } race) return Task.CompletedTask;
         _lastSeq = Math.Max(_lastSeq, input.Seq);
-        return _race.SendAsync("SubmitInput", input);
+        return race.SendAsync("SubmitInput", input);
     }
 
     /// <summary>
@@ -179,7 +177,7 @@ public sealed class PoCabinetSession : IAsyncDisposable
             try
             {
                 await Task.Delay(3000, ct);
-                if (_raceJoined && _race is { State: HubConnectionState.Connected } race)
+                if (_raceJoined && Hub is { State: HubConnectionState.Connected } race)
                 {
                     var sw = System.Diagnostics.Stopwatch.StartNew();
                     await race.InvokeAsync<long>("Ping", ct);
@@ -198,16 +196,11 @@ public sealed class PoCabinetSession : IAsyncDisposable
         }
     }
 
-    private static async Task EnsureAsync(HubConnection hub, CancellationToken ct)
-    {
-        if (hub.State == HubConnectionState.Disconnected) await hub.StartAsync(ct);
-    }
-
-    public async ValueTask DisposeAsync()
+    protected override ValueTask OnDisposingAsync(HubConnection? hub)
     {
         _lifetime.Cancel();
-        if (_race is not null) { try { await _race.DisposeAsync(); } catch { /* ignore */ } }
         _lifetime.Dispose();
+        return ValueTask.CompletedTask;
     }
 }
 

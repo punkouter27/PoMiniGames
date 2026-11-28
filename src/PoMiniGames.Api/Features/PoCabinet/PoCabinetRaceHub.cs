@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
-using PoMiniGames.Features.Identity;
+using PoMiniGames.Features.Shared;
 using PoMiniGames.Shared.Games;
 
 namespace PoMiniGames.Features.PoCabinet;
@@ -13,7 +13,7 @@ namespace PoMiniGames.Features.PoCabinet;
 /// <see cref="LeaveRace"/> forfeits the car and leaves the group.
 /// <see cref="PoCabinetRaceRegistry"/> runs the sim; this is a thin layer.
 /// </summary>
-public sealed class PoCabinetRaceHub(PoCabinetRaceRegistry registry) : Hub
+public sealed class PoCabinetRaceHub(PoCabinetRaceRegistry registry) : GameSessionHub
 {
     /// <summary>
     /// Join (or rejoin) the race <paramref name="gameCode"/>. Null when that race is over or
@@ -21,13 +21,11 @@ public sealed class PoCabinetRaceHub(PoCabinetRaceRegistry registry) : Hub
     /// </summary>
     public async Task<PoCabinetRaceSnapshot?> JoinRace(string gameCode)
     {
-        var identity = RequestIdentity.Resolve(Context.User);
-        if (string.IsNullOrEmpty(identity.UserId))
-            throw new HubException("This connection carried no player id. Reload the page and try again.");
+        var identity = RequireIdentity();
         if (string.IsNullOrEmpty(gameCode) || gameCode.Length > 32) return null;
         var snapshot = registry.Join(gameCode, Context.ConnectionId, identity.UserId);
         if (snapshot is null) return null;
-        await Groups.AddToGroupAsync(Context.ConnectionId, PoCabinetRaceRegistry.RaceGroup(gameCode));
+        await JoinGroupAsync(PoCabinetRaceRegistry.RaceGroup(gameCode));
         return snapshot;
     }
 
@@ -38,7 +36,7 @@ public sealed class PoCabinetRaceHub(PoCabinetRaceRegistry registry) : Hub
     public async Task LeaveRace()
     {
         if (registry.LeaveRace(Context.ConnectionId) is { } code)
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, PoCabinetRaceRegistry.RaceGroup(code));
+            await LeaveGroupAsync(PoCabinetRaceRegistry.RaceGroup(code));
     }
 
     /// <summary>One tick of input. The connection's own binding (set by <see cref="JoinRace"/>)
@@ -56,9 +54,9 @@ public sealed class PoCabinetRaceHub(PoCabinetRaceRegistry registry) : Hub
     /// </summary>
     public long Ping() => Environment.TickCount64;
 
-    public override async Task OnDisconnectedAsync(Exception? exception)
+    protected override Task OnConnectionDroppedAsync()
     {
         registry.Leave(Context.ConnectionId);
-        await base.OnDisconnectedAsync(exception);
+        return Task.CompletedTask;
     }
 }
