@@ -26,6 +26,7 @@
 import * as AudioBus from './audioBus.js';
 import { signature, material, MATERIALS } from './impactMaterials.js';
 import { dopplerRatio } from './acoustics.js';
+import { clamp } from './math.js';
 
 /** Base pitch (Hz) of the first mode for a "typical" object of each material. */
 export const BASE_HZ = Object.freeze({
@@ -37,7 +38,6 @@ const MAX_VOICES = Object.freeze({ high: 12, medium: 8, low: 4 });
 const MIN_GAP_S = 0.008;
 const MAX_MODES = 5;
 
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /**
  * Describe one impact voice. Pure: no AudioContext, no DOM.

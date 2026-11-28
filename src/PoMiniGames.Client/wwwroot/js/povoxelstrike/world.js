@@ -24,6 +24,7 @@ import * as THREE from 'three-eco/webgpu';
 import { Structure } from './structure.js';
 import { Terrain, ARENA_HALF } from './terrain.js';
 import { builtinVolumes } from './buildings.js';
+import { mulberry32 } from '../platform/rng.js';
 import {
   rampart, bastion, gatehouse, greatKeep, FORTRESS_SCALE,
   OUTER_HALF, INNER_HALF, WALL_HEIGHT_OUTER, WALL_HEIGHT_INNER,
@@ -32,17 +33,6 @@ import {
 
 export { ARENA_HALF };
 export { SPAWN_Z };
-
-/** Deterministic PRNG so the same seed reproduces the same world. */
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 // Structure voxel size is `scale` world units per cell, so the ONLY way to halve it
 // without shrinking the building is to double the grid. REFINE splits every cell into

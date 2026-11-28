@@ -22,6 +22,7 @@
 
 import { createShaderQuad } from '../platform/2d/shaderQuad.js';
 import { debugHooksOn } from '../platform/debugHooks.js';
+import { clamp01 } from '../platform/math.js';
 const MAX_DPR = 2;
 const PAD_CSS = 5;          // glow / drips / sparks margin around each tube, in CSS px
 const CHIP_HOLD_MS = 450;   // the old CSS ghost's delay
@@ -239,7 +240,6 @@ function parseColor(s) {
     return null;
 }
 
-const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
 
 class LiquidHud {
@@ -394,7 +394,7 @@ class LiquidHud {
 
     measure() {
         if (this.disposed || !this.live) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+        const dpr = window.PoCanvasDpr.ceiling(MAX_DPR);
         const hr = this.hud.getBoundingClientRect();
         const w = Math.max(1, Math.round(hr.width * dpr));
         const h = Math.max(1, Math.round(hr.height * dpr));
@@ -447,7 +447,7 @@ class LiquidHud {
         const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;
         this.last = now;
         this.time += dt;
-        if (Math.min(window.devicePixelRatio || 1, MAX_DPR) !== this.dpr) this.measure();
+        if (window.PoCanvasDpr.ceiling(MAX_DPR) !== this.dpr) this.measure();
         this.step(dt, now);
         this.draw(false);
         const ms = performance.now() - t0;

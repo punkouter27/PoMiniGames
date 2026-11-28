@@ -1,3 +1,5 @@
+import { clamp } from '../platform/math.js';
+export { clamp };
 // audioCore.js — the constants, tables and node helpers that audio.js (the AudioBus core),
 // audioAnnouncer.js and audioShowtime.js all use. No state, no AudioContext: plain values and
 // pure helpers, so the three halves of the bus share them without importing one another.
@@ -28,7 +30,6 @@ export const CROWD_BASE_GAIN = 0.05;
 export const CROWD_PEAK_GAIN = 0.16;
 
 export const rand = (min, max) => min + Math.random() * (max - min);
-export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export function makeNoiseBuffer(ctx) {
   const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * NOISE_SECONDS), ctx.sampleRate);

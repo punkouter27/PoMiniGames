@@ -17,6 +17,7 @@
 //
 // Medium and high tiers only (quality settings with `extras`); the low tier never loads it.
 import * as THREE from 'three-eco/webgpu';
+import { loadRapier } from '../platform/physics/rapier.js';
 import { obstacles, columns, statues } from './world.js';
 
 const PROPS_URL = 'models/pocapitol/props.glb';
@@ -25,14 +26,6 @@ const DRACO_DECODER = 'https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/l
 const CAPACITY = { canister: 24, flashbang: 16, bottle: 28, placard: 14, flag: 10 };
 const STEP = 1 / 60;
 const KICK_RANGE = 0.55;
-
-let rapierLoading = null;
-function loadRapier() {
-    rapierLoading ??= import('rapier')
-        .then(async m => { const R = m.default || m; await R.init(); return R; })
-        .catch(error => { console.warn('[PoCapitol] Rapier did not load; no debris.', error); return null; });
-    return rapierLoading;
-}
 
 let propsLoading = null;
 /**

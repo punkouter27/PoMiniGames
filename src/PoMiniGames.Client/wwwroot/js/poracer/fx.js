@@ -512,7 +512,7 @@ export function minimap(canvas, centerXY, centerN, cars, localIdx) {
         if (!mapCtx) return;
         mapPath = null;
     }
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = window.PoCanvasDpr.ceiling(2);
     const cssW = canvas.clientWidth || 132, cssH = canvas.clientHeight || 88;
     // Hidden on a phone (the strip carries the field instead): nothing to draw into a 0x0 box.
     if (cssW < 8 || cssH < 8) return;

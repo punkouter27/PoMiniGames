@@ -10,12 +10,12 @@
 
 import * as THREE from './three.js';
 import * as TSL from 'three-eco/tsl';
+import { clamp, clamp01 } from '../platform/math.js';
+export { clamp, clamp01 };
 
 /** Sim units per world (three.js) unit: sim (x, y) → world (x / 10, h, y / 10). */
 export const WORLD_SCALE = 10;
 
-export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-export const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 // ── Hashes and seeded generators ────────────────────────────────────────────
 

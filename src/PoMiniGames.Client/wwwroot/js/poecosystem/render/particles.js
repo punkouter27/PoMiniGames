@@ -34,6 +34,7 @@
 import { AdditiveBlending, Color, DynamicDrawUsage, InstancedBufferAttribute, NormalBlending, Sprite, SpriteNodeMaterial } from 'three-eco/webgpu';
 import { dot, exp, float, instancedDynamicBufferAttribute, max, mix, sin, smoothstep, step, uniform, uv, varying, vec2, vec3 } from 'three-eco/tsl';
 import { WIND_METRES_PER_SECOND, materialWind } from './materials.js';
+import { lerp } from '../../platform/math.js';
 
 const SOFT_CAP = { high: 3000, medium: 1400, low: 0 };
 const GLOW_CAP = { high: 1500, medium: 700, low: 0 };
@@ -139,7 +140,6 @@ function createPool(scene, cap, uTime, { additive, name }) {
   return { material, sprite, attrs, cap, cursor: 0, dirty: false, origin, vel, life, style, colour };
 }
 
-const lerp = (a, b, t) => a + (b - a) * t;
 
 export function createParticles(scene, { tier = 'high' } = {}) {
   const softCap = SOFT_CAP[tier] ?? 0;

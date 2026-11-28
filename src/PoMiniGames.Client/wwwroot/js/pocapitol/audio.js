@@ -48,10 +48,10 @@
 //
 // Silent on kiosk routes, where the attract reel runs without anyone having asked for sound.
 import { areas, groundHeight, CLOCK_START } from './world.js';
+import { clamp } from '../platform/math.js';
 
 const quiet = () => /[?&]kiosk=/.test(location.search);
 const SPEED_OF_SOUND = 343;
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
  * Surfaces: [frequency Hz, decay seconds, relative loudness] per resonant mode, the noise band of

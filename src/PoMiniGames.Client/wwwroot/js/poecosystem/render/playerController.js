@@ -6,6 +6,7 @@
 // snapshot, and its pose is kept in prefs so Resume puts you back where you stood.
 import { WORLD_SIZE } from '../sim/core/config.js';
 import { TILE_STATE, isWalkable, tileIndex } from '../sim/terrain/tiles.js';
+import { clamp } from '../../platform/math.js';
 
 export const PLAYER = Object.freeze({
   eyeHeight: 1.7,
@@ -26,7 +27,6 @@ export const PLAYER = Object.freeze({
 });
 
 const SEA_LEVEL = 0;
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 export function createPlayer(terrain, startMode = 'walk', blocked = null) {
   const size = terrain?.size ?? WORLD_SIZE;

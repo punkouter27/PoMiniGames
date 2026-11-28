@@ -25,6 +25,8 @@
 // and nothing plays before the first user gesture has unlocked audio.
 
 import { busSync, contextSync, isAudible } from './audioBus.js';
+import { mulberry32 } from './rng.js';
+import { clamp01 } from './math.js';
 
 export const MOODS = ['angry', 'happy', 'hurt', 'insult', 'celebrate'];
 export const LEVELS = [1, 2, 3, 4, 5];
@@ -32,7 +34,6 @@ export const SAMPLE_RATE = 24000;
 export const TAKES = 3;
 
 const clampLevel = n => Math.min(5, Math.max(1, Math.round(Number(n) || 3)));
-const clamp01 = n => Math.min(1, Math.max(0, n));
 
 // ---- deterministic randomness ----
 
@@ -40,15 +41,6 @@ export function hashString(s) {
     let h = 2166136261 >>> 0;
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return h >>> 0;
-}
-
-function mulberry32(a) {
-    return () => {
-        a = (a + 0x6D2B79F5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
 }
 
 // ---- voice profiles ----

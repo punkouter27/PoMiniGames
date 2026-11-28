@@ -2,18 +2,6 @@
 // (ESLint enforces it); every draw goes through one of these.
 import { RNG_SALT } from './config.js';
 
-/** mulberry32 — same generator as povoxelstrike/world.js, copied so sim/ stays self-contained. */
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function next() {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /**
  * A stream with helpers and a restorable state (the mulberry32 word). The
  * generator is re-implemented inline rather than wrapping mulberry32() so the

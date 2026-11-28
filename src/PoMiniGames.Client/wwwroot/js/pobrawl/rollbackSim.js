@@ -1,3 +1,4 @@
+import { clamp } from '../platform/math.js';
 // rollbackSim.js — the online fight's rules as a pure, integer-only, 60 Hz frame step.
 //
 // This is the JavaScript twin of PoMiniGames.Shared/Games/PoBrawlRollbackSim.cs, and the two must
@@ -363,7 +364,6 @@ function resolveBreak(s, gap) {
   s.p2.x += GRAB_BREAK_MM;
 }
 
-function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 function enforceSpacing(s) {
   s.p1.x = clamp(s.p1.x, -RING_HALF_MM, RING_HALF_MM - MIN_GAP_MM);

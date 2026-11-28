@@ -277,7 +277,7 @@ export class Engine {
     // flat white, which is not "brighter", it is less picture.
     const built = await createRenderer(THREE, {
       antialias: !this.q.smaa, tone: 'aces', exposure: 1.2, shadows: this.q.shadows ? 'pcfsoft' : false,
-      pixelRatio: Math.min(window.devicePixelRatio, this.q.pixelRatioCap),
+      pixelRatio: window.PoCanvasDpr.ceiling(this.q.pixelRatioCap),
     });
     if (this.disposed) { disposeRenderer(built.renderer); return; }
     this.renderer = built.renderer;
@@ -1178,7 +1178,7 @@ export class Engine {
       this.vfx.syncQuality();
     }
     this._renderScale = change.scale;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.q.pixelRatioCap) * change.scale);
+    this.renderer.setPixelRatio(window.PoCanvasDpr.ceiling(this.q.pixelRatioCap) * change.scale);
     this._resize();
   }
 

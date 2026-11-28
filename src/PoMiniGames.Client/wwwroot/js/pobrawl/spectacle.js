@@ -193,7 +193,7 @@ class SpectacleMethods {
     const src = this.renderer.domElement;
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = window.PoCanvasDpr.ceiling(2);
     const snap = document.createElement('canvas');
     snap.width = Math.round(w * dpr); snap.height = Math.round(h * dpr);
     snap.getContext('2d').drawImage(src, 0, 0, snap.width, snap.height);

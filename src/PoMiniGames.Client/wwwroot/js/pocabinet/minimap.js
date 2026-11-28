@@ -56,7 +56,7 @@ class MinimapHandle {
         // Fit the path into the canvas box preserving aspect.
         const cssW = Math.max(80, canvas.clientWidth || 170);
         const cssH = Math.max(60, canvas.clientHeight || 120);
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = window.PoCanvasDpr.ceiling(2);
         canvas.width = Math.round(cssW * dpr);
         canvas.height = Math.round(cssH * dpr);
         const pad = MARGIN * dpr;
@@ -205,7 +205,7 @@ class MinimapHandle {
     update(cars) {
         if (this.disposed || !this.ctx2d || !Array.isArray(cars)) return;
         const ctx2d = this.ctx2d;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = window.PoCanvasDpr.ceiling(2);
         ctx2d.clearRect(0, 0, this.canvas.width, this.canvas.height);
         ctx2d.drawImage(this.trackLayer, 0, 0);
 

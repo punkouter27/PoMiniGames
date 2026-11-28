@@ -93,7 +93,7 @@ function renderScale(q) {
 }
 
 function backingSize(canvas, q) {
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR) * renderScale(q);
+    const dpr = window.PoCanvasDpr.ceiling(MAX_DPR) * renderScale(q);
     return {
         w: Math.max(1, Math.floor(canvas.clientWidth * dpr)),
         h: Math.max(1, Math.floor(canvas.clientHeight * dpr)),

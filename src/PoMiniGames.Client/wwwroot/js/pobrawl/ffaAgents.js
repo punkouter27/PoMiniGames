@@ -1,3 +1,4 @@
+import { clamp } from '../platform/math.js';
 export const FFA_AGENT_REVISION = 1;
 export const FFA_AGENT_PRESETS = Object.freeze(['native', 'pressure', 'counter', 'opportunist']);
 export const FFA_AGENT_EVALUATION_SEEDS = Object.freeze([101, 211, 307, 401, 503, 601, 701, 809]);
@@ -29,9 +30,6 @@ const PRESET_ADJUSTMENTS = Object.freeze({
   opportunist: Object.freeze({ pace: 0.96, aggression: 0.96, move: 0.98, guard: 1.04, weak: 1.35, retarget: 0.84 }),
 });
 
-function clamp(value, minimum, maximum) {
-  return Math.max(minimum, Math.min(maximum, value));
-}
 
 export function getFfaAgentStrategy(characterId, preset = 'native') {
   const base = STYLES[characterId];

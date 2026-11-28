@@ -1,3 +1,4 @@
+import { clamp } from './math.js';
 // acousticProbe.js — listen to the geometry: ray-cast reflections and occlusion.
 //
 // THE PROBLEM
@@ -41,7 +42,6 @@ const SPEED_OF_SOUND = 343;
 const MAX_TAPS = 10;
 const MERGE_S = 0.004;
 
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /** N evenly spread unit vectors (golden-angle spiral). */
 export function fibonacciSphere(n) {

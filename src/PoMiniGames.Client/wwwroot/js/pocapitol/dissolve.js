@@ -148,7 +148,7 @@ export function startDissolve({ source, host, heat, demo = false }) {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     canvas.dataset.pcDissolve = '1';
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = window.PoCanvasDpr.ceiling(1.5);
     canvas.width = Math.max(2, Math.round(host.clientWidth * dpr)); canvas.height = Math.max(2, Math.round(host.clientHeight * dpr));
     Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '2' });
 

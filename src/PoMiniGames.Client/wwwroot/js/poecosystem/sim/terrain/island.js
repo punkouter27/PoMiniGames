@@ -5,6 +5,7 @@
 import { WORLD_SIZE } from '../core/config.js';
 import { fbm } from './noise.js';
 import { NEIGHBOURS4, TILE, isWalkable, isWater, tileIndex, tileX, tileZ } from './tiles.js';
+import { smoothstep } from '../../../platform/math.js';
 
 // Shape parameters (tuned on seeds 1–8 for a 0.45–0.75 walkable ratio).
 const P = Object.freeze({
@@ -26,7 +27,6 @@ const P = Object.freeze({
   volcanoRaise: 6,
 });
 
-const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function generateIsland(seed, size = WORLD_SIZE) {
   const cs = size + 1;
