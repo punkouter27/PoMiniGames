@@ -61,9 +61,9 @@ public class PoCabinetRouteUiTests
         var appHtml = await page.Locator("#app").InnerHTMLAsync();
         appHtml.Should().NotBeNullOrWhiteSpace("the Blazor app shell must render markup after NetworkIdle");
 
-        // Every mode opens on the shared intro card. There is one circuit, so no card carries a
-        // track picker: Solo's has no setup either (5bc1f7f7), Online's
-        // only OK, and Demo's times out into the race reel.
+        // Every mode opens on the shared intro card. Solo's is OK plus the track dropdown (the circuit
+        // and House Party, af3951c0) and no setup (5bc1f7f7); Online's is only OK; Demo's times out
+        // into the race reel.
         if (path.EndsWith("/multi", StringComparison.OrdinalIgnoreCase))
         {
             var join = page.GetByRole(AriaRole.Button, new() { Name = "OK", Exact = true });
@@ -80,10 +80,10 @@ public class PoCabinetRouteUiTests
         else
         {
             // Owner 5bc1f7f7: no settings on the intro modal any more (Cabinet starts on its defaults; the drawer
-            // from the pause card still has Car / Settings). The solo card is OK and nothing else to pick.
+            // from the pause card still has Car / Settings). The solo card is OK and the track to race.
             await page.GetByRole(AriaRole.Button, new() { Name = "OK", Exact = true }).WaitForAsync(new() { Timeout = 60_000 });
-            (await page.Locator(".gps-intro-map-select").CountAsync()).Should().Be(0,
-                "one circuit: the solo start card has no track dropdown beside OK");
+            (await page.Locator(".gps-intro-map-select").CountAsync()).Should().Be(1,
+                "two tracks (af3951c0): the solo start card has the track dropdown beside OK");
             (await page.Locator(".pocabinet-prerace__room").CountAsync()).Should().Be(0,
                 "the solo start card carries no setup since 5bc1f7f7");
         }
