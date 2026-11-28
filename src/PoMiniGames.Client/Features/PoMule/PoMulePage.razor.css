@@ -300,10 +300,9 @@
 }
 
 /* ── Standings: the "status summary" screen ── */
-/* A native <dialog> (see PoMuleStandings): the dialog itself is the full-cover scrim and
-   the card sits centred in it, so the UA's dialog box (border, padding, a max size
-   inset from the edges) is reset. Shown modal it is in the top layer and covers the
-   viewport; shown open (a demo) it covers the game area as before. */
+/* A demo's standings (PoMuleStandings renders them inline when nobody is playing): a scrim
+   over the game area with the card centred in it. A player's standings open in a Radzen
+   dialog instead, outside .pm-root, so these rules do not reach that one. */
 .pm-root ::deep .pm-standings {
     position: absolute;
     inset: 0;
@@ -320,10 +319,6 @@
     padding: 0.75rem;
     background: rgba(220, 220, 224, 0.9);
 }
-
-.pm-root ::deep .pm-standings:not([open]) { display: none; }
-
-.pm-root ::deep .pm-standings::backdrop { background: transparent; }
 
 .pm-root ::deep .pm-standings-card {
     display: flex;
