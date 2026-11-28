@@ -320,7 +320,7 @@
 
     private Dictionary<string, int> _ratings = new(StringComparer.OrdinalIgnoreCase);
     private readonly PoFighterDemoElo _demoElo = new();
-    private PoFighterFighterRating[] _board = [];
+    private FighterRating[] _board = [];
     private bool _over;
     private Models.GameResult _outcome = Models.GameResult.Win;
     private string _summary = "";
@@ -415,7 +415,7 @@
         return _customFighters.FirstOrDefault(c => c.Id == id) is { } c ? new(c.Id, c.Name, c.Portrait, true) : null;
     }
 
-    private PoFighterFighterRating? RatingFor(string? id) =>
+    private FighterRating? RatingFor(string? id) =>
         _board.FirstOrDefault(r => string.Equals(r.FighterId, id, StringComparison.OrdinalIgnoreCase));
 
     private sealed record MoveRow(string Id, string Name, string[] Keys, string Pad, bool Tappable = false);
@@ -756,7 +756,7 @@
     [JSInvokable]
     public async Task BoutFinished(string winnerId, string loserId, bool isDraw)
     {
-        await Api.SubmitPoFighterBoutAsync(new PoFighterBoutResultRequest(winnerId, loserId, isDraw));
+        await Api.SubmitPoFighterBoutAsync(new FighterBoutResultRequest(winnerId, loserId, isDraw));
         await LoadRatingsAsync();
     }
 

@@ -21,12 +21,12 @@ public sealed class PoFighterDemoElo
     private readonly HashSet<int> _reported = [];
 
     /// <summary>The bout to post for demo match <paramref name="matchNo"/>, or null when it must not count.</summary>
-    public PoFighterBoutResultRequest? Admit(int matchNo, string? winnerId, string? loserId, bool isDraw)
+    public FighterBoutResultRequest? Admit(int matchNo, string? winnerId, string? loserId, bool isDraw)
     {
         var winner = PoFighterRoster.Canonicalize(winnerId);
         var loser = PoFighterRoster.Canonicalize(loserId);
         if (winner is null || loser is null || winner == loser) return null;
-        return _reported.Add(matchNo) ? new PoFighterBoutResultRequest(winner, loser, isDraw) : null;
+        return _reported.Add(matchNo) ? new FighterBoutResultRequest(winner, loser, isDraw) : null;
     }
 
     /// <summary>
@@ -34,7 +34,7 @@ public sealed class PoFighterDemoElo
     /// the page held before the bout (<paramref name="before"/>; a fighter not on it was at the
     /// seed) and the ratings the server returned. Null when the server returned nothing usable.
     /// </summary>
-    public static int[]? Change(PoFighterBoutResultRequest bout, IReadOnlyDictionary<string, int> before, IReadOnlyList<PoFighterFighterRating>? after)
+    public static int[]? Change(FighterBoutResultRequest bout, IReadOnlyDictionary<string, int> before, IReadOnlyList<FighterRating>? after)
     {
         ArgumentNullException.ThrowIfNull(bout);
         ArgumentNullException.ThrowIfNull(before);

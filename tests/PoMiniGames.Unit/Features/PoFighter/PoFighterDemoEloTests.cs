@@ -18,14 +18,14 @@ public sealed class PoFighterDemoEloTests
     {
         var demo = new PoFighterDemoElo();
         var bout = demo.Admit(1, "kim", "P1", isDraw: false);
-        bout.Should().Be(new PoFighterBoutResultRequest("kim", "p1", false), because: "ids are posted canonically");
+        bout.Should().Be(new FighterBoutResultRequest("kim", "p1", false), because: "ids are posted canonically");
 
         // What the server does with it (the board's own calculator): two unrated fighters at 1000, K 32.
         var delta = Elo.Delta(Elo.SeedElo, Elo.SeedElo, bout!.IsDraw);
         var after = new[]
         {
-            new PoFighterFighterRating { FighterId = "kim", Elo = Elo.ApplyDelta(Elo.SeedElo, delta) },
-            new PoFighterFighterRating { FighterId = "p1", Elo = Elo.ApplyDelta(Elo.SeedElo, -delta) },
+            new FighterRating { FighterId = "kim", Elo = Elo.ApplyDelta(Elo.SeedElo, delta) },
+            new FighterRating { FighterId = "p1", Elo = Elo.ApplyDelta(Elo.SeedElo, -delta) },
         };
         PoFighterDemoElo.Change(bout, new Dictionary<string, int>(), after).Should().Equal(1016, 16, 984, -16);
 
@@ -35,8 +35,8 @@ public sealed class PoFighterDemoEloTests
         var d = Elo.Delta(984, 1016, isDraw: true);
         d.Should().BePositive(because: "the lower-rated side of a draw gains");
         PoFighterDemoElo.Change(draw, before, [
-            new PoFighterFighterRating { FighterId = "p1", Elo = 984 + d },
-            new PoFighterFighterRating { FighterId = "kim", Elo = 1016 - d },
+            new FighterRating { FighterId = "p1", Elo = 984 + d },
+            new FighterRating { FighterId = "kim", Elo = 1016 - d },
         ]).Should().Equal(984 + d, d, 1016 - d, -d);
         PoFighterDemoElo.Change(draw, before, null).Should().BeNull(because: "a post that failed shows no numbers");
     }

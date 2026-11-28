@@ -159,12 +159,12 @@ public partial class ApiService
         }
     }
 
-    public async Task<bool> SubmitPoBrawlDemoResultAsync(PoBrawlDemoResultRequest request)
+    public async Task<bool> SubmitPoBrawlDemoResultAsync(FighterBoutResultRequest request)
     {
         try
         {
             using var response = await _http.PostAsJsonAsync(
-                "/api/pobrawl/elo", request, ApiJsonContext.Default.PoBrawlDemoResultRequest);
+                "/api/pobrawl/elo", request, ApiJsonContext.Default.FighterBoutResultRequest);
             return response.IsSuccessStatusCode;
         }
         catch
@@ -174,12 +174,12 @@ public partial class ApiService
     }
 
     /// <summary>One finished PoFighter tournament bout for the fighter Elo board.</summary>
-    public async Task<bool> SubmitPoFighterBoutAsync(PoFighterBoutResultRequest request)
+    public async Task<bool> SubmitPoFighterBoutAsync(FighterBoutResultRequest request)
     {
         try
         {
             using var response = await _http.PostAsJsonAsync(
-                "/api/pofighter/elo", request, ApiJsonContext.Default.PoFighterBoutResultRequest);
+                "/api/pofighter/elo", request, ApiJsonContext.Default.FighterBoutResultRequest);
             return response.IsSuccessStatusCode;
         }
         catch
@@ -189,14 +189,14 @@ public partial class ApiService
     }
 
     /// <summary>One finished PoFighter bout for the fighter Elo board: both fighters' new ratings, or null when it was not recorded.</summary>
-    public async Task<PoFighterFighterRating[]?> RecordPoFighterBoutAsync(PoFighterBoutResultRequest request)
+    public async Task<FighterRating[]?> RecordPoFighterBoutAsync(FighterBoutResultRequest request)
     {
         try
         {
             using var response = await _http.PostAsJsonAsync(
-                "/api/pofighter/elo", request, ApiJsonContext.Default.PoFighterBoutResultRequest);
+                "/api/pofighter/elo", request, ApiJsonContext.Default.FighterBoutResultRequest);
             return response.IsSuccessStatusCode
-                ? await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.PoFighterFighterRatingArray)
+                ? await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.FighterRatingArray)
                 : null;
         }
         catch
@@ -206,11 +206,11 @@ public partial class ApiService
     }
 
     /// <summary>The PoFighter fighter Elo board (fighters that have fought), or empty offline.</summary>
-    public async Task<PoFighterFighterRating[]> GetPoFighterRatingsAsync()
+    public async Task<FighterRating[]> GetPoFighterRatingsAsync()
     {
         try
         {
-            return await _http.GetFromJsonAsync("/api/pofighter/elo", ApiJsonContext.Default.PoFighterFighterRatingArray) ?? [];
+            return await _http.GetFromJsonAsync("/api/pofighter/elo", ApiJsonContext.Default.FighterRatingArray) ?? [];
         }
         catch
         {

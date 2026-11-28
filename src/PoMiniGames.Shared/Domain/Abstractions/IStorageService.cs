@@ -49,7 +49,7 @@ public interface IStorageService
         string userId, PoBrawlLadderEntry entry, TimeSpan minRungInterval);
 
     // PoBrawl demo-mode fighter Elo (one row per fighter, head-to-head ratings)
-    Task<List<PoBrawlFighterRating>> GetPoBrawlFighterRatingsAsync(int limit = 10);
+    Task<List<FighterRating>> GetPoBrawlFighterRatingsAsync(int limit = 10);
 
     /// <summary>
     /// Records one CPU-vs-CPU demo match and moves both fighters' ratings. The server owns the
@@ -61,13 +61,13 @@ public interface IStorageService
         string winnerFighterId, string loserFighterId, bool isDraw);
 
     // PoFighter CPU-vs-CPU tournament fighter Elo (one row per fighter)
-    Task<List<PoFighterFighterRating>> GetPoFighterRatingsAsync();
+    Task<List<FighterRating>> GetPoFighterRatingsAsync();
 
     /// <summary>
     /// Records one PoFighter bout and returns both fighters' ratings as stored afterwards
     /// (winner first), or null when storage is unavailable and the bout was dropped.
     /// </summary>
-    Task<(PoFighterFighterRating Winner, PoFighterFighterRating Loser)?> RecordPoFighterBoutAsync(
+    Task<(FighterRating Winner, FighterRating Loser)?> RecordPoFighterBoutAsync(
         string winnerFighterId, string loserFighterId, bool isDraw);
 
     /// <summary>

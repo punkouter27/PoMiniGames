@@ -80,7 +80,7 @@
     [Parameter] public PoFighterCard? Fighter { get; set; }
 
     /// <summary>Its row on the Elo board, when it has one.</summary>
-    [Parameter] public PoFighterFighterRating? Rating { get; set; }
+    [Parameter] public FighterRating? Rating { get; set; }
 
     private PoFighterBout[] _bouts = [];
     private readonly string _gradId = $"pfd-g-{Guid.NewGuid():N}";
