@@ -64,8 +64,14 @@ public sealed class OnlineTurnSession : IAsyncDisposable
     /// <summary>The game ended. Win cells are flat indices into the grid; empty for a draw or forfeit.</summary>
     public event Action<GameResult, int[]>? GameEnded;
 
-    /// <summary>The game's lobby hub, relative to the API base (what <c>OnlineLobby</c> connects to).</summary>
-    public string LobbyHubPath => _hubPath[.._hubPath.LastIndexOf('/')] + "/lobby-hub";
+    /// <summary>
+    /// The game's lobby hub, relative to the API base (what <c>OnlineLobby</c> connects to): the
+    /// <c>lobby</c> sibling of the match hub (<c>hubs/connectfive/match</c> → <c>hubs/connectfive/lobby</c>, see HubPaths).
+    /// </summary>
+    public string LobbyHubPath => LobbyPathFor(_hubPath);
+
+    public static string LobbyPathFor(string matchHubPath) =>
+        matchHubPath[..matchHubPath.LastIndexOf('/')] + "/lobby";
     public QuickMatchPhase Phase { get; private set; } = QuickMatchPhase.Idle;
     public TurnMatchStart? Seat { get; private set; }
     public TurnMatchSide MySide { get; private set; } = TurnMatchSide.First;
