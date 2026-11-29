@@ -5,7 +5,7 @@ using PoMiniGames.Shared.Games;
 namespace PoMiniGames.Features.PoMarbleRace;
 
 /// <summary>
-/// The Marble Race room over the shared lobby hub (<c>/pomarblerace/lobby-hub</c>). The only
+/// The Marble Race room over the shared lobby hub (<c>/hubs/pomarblerace/lobby</c>). The only
 /// game-specific steps: the host's course pick, and registering the match with the race service
 /// the instant the host starts, so both browsers can join the race hub by the internal code
 /// <c>gameStarted</c> carries.

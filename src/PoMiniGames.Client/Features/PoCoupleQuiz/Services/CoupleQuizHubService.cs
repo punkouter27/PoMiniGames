@@ -4,6 +4,7 @@ using PoMiniGames.Client.Services.Http;
 using PoMiniGames.Client.Services.Interop;
 using PoMiniGames.Client.Services.Play;
 using PoMiniGames.Client.Services.Ui;
+using PoMiniGames.Shared;
 
 namespace PoMiniGames.Client.Features.PoCoupleQuiz.Services;
 
@@ -54,7 +55,7 @@ public record CoupleQuizGameOverPayload(
 public sealed record CoupleQuizPendingMatch(string MatchCode, string PlayerName);
 
 /// <summary>
-/// Client-side wrapper around the <c>/couplequiz/hubs/game</c> SignalR connection.
+/// Client-side wrapper around the <c>/hubs/couplequiz/game</c> SignalR connection.
 /// Exposes the server events as C# events for the page to subscribe to. The page
 /// should call <see cref="ConnectAsync"/> on init, then <see cref="JoinMatchAsync"/>
 /// with the code the lobby handed over (<see cref="PendingMatch"/>).
@@ -82,7 +83,7 @@ public sealed class CoupleQuizHubService : GameHubClient
 
     // Absolute hub URL (ApiEndpoints.Hub): SignalR ignores the DI HttpClient BaseAddress, so the path
     // is composed against the API host, not the WASM host (a 405 on /negotiate otherwise).
-    public CoupleQuizHubService(ApiEndpoints endpoints) : base(endpoints, "couplequiz/hubs/game") { }
+    public CoupleQuizHubService(ApiEndpoints endpoints) : base(endpoints, HubPaths.CoupleQuizGame) { }
 
     public Task ConnectAsync() => ConnectHubAsync();
 

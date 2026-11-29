@@ -4,8 +4,6 @@
 // service-worker.js instead.
 
 self.importScripts('./service-worker-assets.js');
-// Game invites: the push and notificationclick handlers, shared with the dev worker.
-self.importScripts('./js/platform/pushWorker.js');
 self.addEventListener('install', event => event.waitUntil(onInstall(event)));
 self.addEventListener('activate', event => event.waitUntil(onActivate(event)));
 self.addEventListener('fetch', event => event.respondWith(onFetch(event)));
@@ -51,9 +49,7 @@ const offlineAssetsExclude = [
 const networkOnlyPaths = [
     /^\/api\//,                  // every REST endpoint
     /^\/health/,                 // liveness — a cached "healthy" is a lie
-    /\/hubs?\//,                 // /couplequiz/hubs/game
-    /-hub(\/|$)/,                // /poracer/lobby-hub, /poracer/race-hub, …
-    /\/gamehub(\/|$)/,           // /funquiz/gamehub
+    /^\/hubs\//,                 // every SignalR hub (HubPaths: /hubs/{game}/{role})
     /\/negotiate(\/|$|\?)/,      // SignalR negotiate on any hub
 ];
 

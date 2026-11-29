@@ -4,9 +4,10 @@ using PoMiniGames.Shared.Games.PoMule;
 using PoMiniGames.Client.Features.BoardAi;
 using Xunit;
 
-namespace PoMiniGames.Unit;
+namespace PoMiniGames.Unit.Features.Shared;
 
-public sealed class AiEnhancementsTests
+/// <summary>The CPU opponents' planners: adaptive difficulty, Mule's GOAP, board MCTS and the Racer driver.</summary>
+public sealed class CpuOpponentTests
 {
     [Fact]
     public void PidDifficultyDirector_AdaptsSmoothlyAndRespectsBounds()

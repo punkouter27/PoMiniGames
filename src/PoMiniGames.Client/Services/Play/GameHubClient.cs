@@ -20,7 +20,7 @@ public abstract class GameHubClient : IAsyncDisposable
     private readonly string _hubPath;
     private readonly List<IDisposable> _subs = [];
 
-    /// <param name="hubPath">Hub path relative to the API base, e.g. <c>pobrawl/match-hub</c>.</param>
+    /// <param name="hubPath">Hub path relative to the API base, e.g. <c>hubs/pobrawl/match</c>.</param>
     protected GameHubClient(ApiEndpoints endpoints, string hubPath)
     {
         _endpoints = endpoints;

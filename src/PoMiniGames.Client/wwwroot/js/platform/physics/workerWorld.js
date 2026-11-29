@@ -6,8 +6,7 @@
 export function createWorkerWorld(options = {}) {
   if (typeof Worker === 'undefined') return Promise.resolve(null);
   let worker;
-  const workerPath = options.backend === 'ammo' ? './ammoWorker.js' : './physicsWorker.js';
-  try { worker = new Worker(new URL(workerPath, import.meta.url), { type: 'module' }); }
+  try { worker = new Worker(new URL('./physicsWorker.js', import.meta.url), { type: 'module' }); }
   catch { return Promise.resolve(null); }
 
   let nextId = 1;

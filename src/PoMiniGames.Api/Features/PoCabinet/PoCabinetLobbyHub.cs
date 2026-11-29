@@ -6,7 +6,7 @@ using PoMiniGames.Shared.Games;
 namespace PoMiniGames.Features.PoCabinet;
 
 /// <summary>
-/// The PoCabinet lobby over the shared lobby hub, at <c>/pocabinet/lobby-hub</c>. Everything
+/// The PoCabinet lobby over the shared lobby hub, at <c>/hubs/pocabinet/lobby</c>. Everything
 /// ready/start is the shared surface (<c>Join</c>, <c>ToggleReady</c>, <c>StartGame</c>,
 /// <c>LeaveLobby</c>, host-only <c>Kick(connectionId)</c>; <c>lobbyState</c> / <c>lobbyEvent</c> /
 /// <c>gameStarted</c> / <c>kicked</c> broadcasts). What is Cabinet's own: the host's

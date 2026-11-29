@@ -262,40 +262,7 @@ public partial class ApiService
 
     // ── PoFunQuiz ─────────────────────────────────────────────────────────
 
-    public Task<FunQuizLeaderboardRow[]?> GetFunQuizLeaderboardAsync(string category, int top = 20) =>
-        GetOrDefaultAsync(
-            $"/api/funquiz/leaderboard?category={Uri.EscapeDataString(category)}&top={top}",
-            ApiJsonContext.Default.FunQuizLeaderboardRowArray);
-
     public Task<ScoreSubmitResult<object>> SubmitFunQuizScoreAsync(FunQuizLeaderboardSubmission entry) =>
         PostScoreAsync("/api/funquiz/leaderboard", entry, ApiJsonContext.Default.FunQuizLeaderboardSubmission);
 
-    public async Task<FunQuizQuestionsResult> GetFunQuizQuestionsAsync(string category, int count = 10, CancellationToken ct = default)
-    {
-        var url = $"/api/funquiz/quiz/questions?count={count}&category={Uri.EscapeDataString(category)}";
-        using var response = await _http.GetAsync(url, ct);
-        if ((int)response.StatusCode == 429)
-        {
-            var retry = 3;
-            if (response.Headers.TryGetValues("Retry-After", out var vals)
-                && int.TryParse(vals.FirstOrDefault(), out var secs) && secs > 0)
-            {
-                retry = secs;
-            }
-            return new FunQuizQuestionsResult([], 429, retry, "Rate limited");
-        }
-        if (!response.IsSuccessStatusCode)
-        {
-            var msg = await ProblemDetailsParser.ReadMessageAsync(response, $"HTTP {(int)response.StatusCode}", ct);
-            return new FunQuizQuestionsResult([], (int)response.StatusCode, 0, msg);
-        }
-        var questions = await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.ListQuizQuestion, ct);
-        return new FunQuizQuestionsResult(questions ?? [], (int)response.StatusCode, 0, null);
-    }
 }
-
-public sealed record FunQuizQuestionsResult(
-    List<QuizQuestion> Questions,
-    int StatusCode,
-    int RetryAfterSeconds,
-    string? ErrorMessage);

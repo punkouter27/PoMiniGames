@@ -1,12 +1,12 @@
 // Module resolve hook for the harness. The engine's modules import bare 'three' / 'rapier'
 // (an import map in the browser), and game.js pulls in the renderer, the audio graph and two
-// window-only effect modules. Bare names resolve to this folder's node_modules; the renderer,
+// window-only effect modules. Bare names resolve to scripts/node_modules; the renderer,
 // audio and effects resolve to the headless stubs. Everything else is the real engine source.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const here = path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-const nm = path.join(here, 'node_modules');
+const nm = path.join(here, '..', 'node_modules');
 const stub = (f) => pathToFileURL(path.join(here, 'stubs', f)).href;
 
 const BARE = {

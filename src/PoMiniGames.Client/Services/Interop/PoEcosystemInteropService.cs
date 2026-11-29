@@ -106,8 +106,6 @@ public sealed class PoEcosystemInteropService : IAsyncDisposable
     public ValueTask SelectAsync(int handle) => SafeInvokeAsync("PoEcosystem.select", handle);
     public ValueTask FollowAsync(int handle) => SafeInvokeAsync("PoEcosystem.follow", handle);
     public ValueTask NewWorldAsync(string? seed) => SafeInvokeAsync("PoEcosystem.newWorld", seed ?? string.Empty);
-    public ValueTask SaveNowAsync() => SafeInvokeAsync("PoEcosystem.saveNow");
-    public ValueTask DebugAsync(string op) => SafeInvokeAsync("PoEcosystem.debug", op);
     public ValueTask ExportTelemetryAsync() => SafeInvokeAsync("PoEcosystem.exportTelemetry");
     public ValueTask SetSoundAsync(bool on) => SafeInvokeAsync("PoEcosystem.setSound", on);
     public ValueTask RequestLockAsync() => SafeInvokeAsync("PoEcosystem.requestLock");

@@ -276,7 +276,7 @@ public static class GameCatalog
         [GameKeys.PoMule.Value] = "Sixteen colonists, twelve months, one colony.",
         [GameKeys.PoCapitol.Value] = "The Capitol, and 512 raiders who want it.",
         [GameKeys.PoFighter.Value] = "Arcade and a practice room: fighters cut from real video.",
-        [GameKeys.PoFunQuiz.Value] = "Trivia rounds against the computer.",
+        [GameKeys.PoFunQuiz.Value] = "Trivia head-to-head with a friend online.",
         [GameKeys.PoCoupleQuiz.Value] = "How well do you know each other?",
         [GameKeys.PoEcosystem.Value] = "A world you watch, never touch.",
         [GameKeys.SandPlayground.Value] = "A sandbox that answers to gravity.",

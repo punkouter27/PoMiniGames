@@ -6,6 +6,7 @@
    Couple Quiz is multiplayer-only: there is no solo mode and no kiosk demo (the game
    is not in GameCatalog.Demo's reel). *@
 @page "/couplequiz"
+@using PoMiniGames.Shared
 @page "/couplequiz/multi"
 @using PoMiniGames.Shared.Games
 @using PoMiniGames.Client.Features.PoCoupleQuiz.Services
@@ -32,7 +33,7 @@
     {
         <div class="cq-lobby-wrap">
             <OnlineLobby TPlayer="CoupleQuizLobbyPlayer"
-                         HubPath="couplequiz/lobby-hub"
+                         HubPath="@HubPaths.CoupleQuizLobby"
                          StartLabel="Start quiz"
                          MaxPlayersHint="2"
                          MinPlayers="2"

@@ -63,6 +63,8 @@ export function installBrowser() {
   g.self = g;
   g.addEventListener = () => {};
   g.removeEventListener = () => {};
+  // platform/canvasDpr.js (a classic script in the page): the minimap sizes its canvas from it.
+  g.PoCanvasDpr = { ceiling: () => 1, resolve: () => 1, MAX_DPR: 1, MAX_PIXELS: Infinity };
   g.document = {
     createElement: element, createElementNS: (_ns, tag) => element(tag),
     getElementById: () => element('div'), querySelector: () => null, body: element('body'),

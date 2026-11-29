@@ -133,7 +133,7 @@ public sealed class TicTacToeRules : GridGameRules
 
 // ──────────────────────────  Online wire  ─────────────────────────
 //
-// Contracts for the turn-match hubs (/connectfive/hub, /tictactoe/hub). Enums
+// Contracts for the turn-match hubs (/hubs/connectfive/match, /hubs/tictactoe/match). Enums
 // cross the wire as camelCase strings (Program.cs AddJsonProtocol on the server,
 // HubConnectionFactory on the client). The shared lobby (host, ready, start) pairs the
 // two seats and mints an internal match code; both clients then join the match by it.

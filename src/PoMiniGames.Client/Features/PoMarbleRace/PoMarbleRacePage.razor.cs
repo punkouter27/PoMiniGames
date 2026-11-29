@@ -82,7 +82,7 @@ public partial class PoMarbleRacePage
     private string _skin = "swirl";
     private string _weight = "balanced";
 
-    // ── Online (host-authoritative relay over /pomarblerace/hub) ──
+    // ── Online (host-authoritative relay over /hubs/pomarblerace/race) ──
     // The host browser runs the physics and streams the pack; the guest renders the stream and
     // steers the white marble. See PoMarbleRaceShared.cs and the Online section of game.js.
     private enum OnlinePhase { Idle, Lobby, Connecting, Searching, Racing, PeerLeft, Error }
@@ -557,7 +557,6 @@ public partial class PoMarbleRacePage
             _phase = "result";
             try { await JSRuntime.InvokeVoidAsync("PoMarbleRace.guestResult", result.GuestWon); } catch { }
             // A win/loss for the local record; the run/score/high-score system stays the host's.
-            _gameStats.SaveLastPlayedGame("pomarblerace");
             _stats = await GameResults.RecordAndSubmitMarbleRaceAsync(
                 _playerName, result.GuestWon ? GameResult.Win : GameResult.Loss, null);
             UpdateStats();
@@ -851,7 +850,6 @@ public partial class PoMarbleRacePage
 
         if (!_demo)
         {
-            _gameStats.SaveLastPlayedGame("pomarblerace");
 
             // Submit whenever this run beats what this visit has already sent; the board keeps
             // the better score. Identity is resolved server-side from the auth cookie.

@@ -37,10 +37,11 @@ $work = Join-Path ([IO.Path]::GetTempPath()) "pominigames-shots-$([guid]::NewGui
 $azurite = "pominigames-shots-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
 New-Item -ItemType Directory -Force $work, $shots | Out-Null
 
-if (-not (Test-Path (Join-Path $tool 'node_modules/playwright'))) {
-    npm ci --prefix $tool --no-audit --no-fund | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'npm ci for scripts/screenshots failed' }
-    npx --prefix $tool playwright install chromium | Out-Null
+# The capture tools share the one scripts/ npm package (scripts/node_modules).
+if (-not (Test-Path (Join-Path $PSScriptRoot 'node_modules/playwright'))) {
+    npm ci --prefix $PSScriptRoot --no-audit --no-fund | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'npm ci for scripts/ failed' }
+    npx --prefix $PSScriptRoot playwright install chromium | Out-Null
 }
 
 $started = @()

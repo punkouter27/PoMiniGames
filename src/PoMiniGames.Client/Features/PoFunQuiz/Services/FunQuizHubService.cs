@@ -6,6 +6,7 @@ using PoMiniGames.Client.Services.Interop;
 using PoMiniGames.Client.Services.Play;
 using PoMiniGames.Client.Services.Ui;
 using Microsoft.Extensions.Configuration;
+using PoMiniGames.Shared;
 
 namespace PoMiniGames.Client.Features.PoFunQuiz.Services;
 
@@ -37,11 +38,11 @@ public record FunQuizPlayerFinishedQuestionDto(string GameId, string PlayerName,
 public record FunQuizGameFinishedDto(string GameId, IReadOnlyDictionary<string, int> FinalScores, FunQuizPlayerStateDto? Winner, bool IsTie);
 
 /// <summary>
-/// Client-side wrapper over <c>/funquiz/gamehub</c>. Two-player SignalR trivia:
+/// Client-side wrapper over <c>/hubs/funquiz/game</c>. Two-player SignalR trivia:
 /// JoinMatch → UpdateScore loop → PlayerFinished → GameFinished.
 /// </summary>
 /// <remarks>
-/// The lobby is its own hub (<c>/funquiz/lobby-hub</c>, driven by <c>OnlineLobby</c>); when its
+/// The lobby is its own hub (<c>/hubs/funquiz/lobby</c>, driven by <c>OnlineLobby</c>); when its
 /// host starts, both players get the match's internal code and claim their seats with
 /// <see cref="JoinMatch"/>. The server then tracks which game you are in by connection, so nothing
 /// downstream needs a game id. <c>GameId</c> stays on the payload records purely as the server's
@@ -49,8 +50,6 @@ public record FunQuizGameFinishedDto(string GameId, IReadOnlyDictionary<string, 
 /// </remarks>
 public sealed class FunQuizHubService : GameHubClient
 {
-    private readonly IConfiguration _configuration;
-
     public event Action<FunQuizGameStateDto>? OnGameUpdated;
     public event Action<FunQuizGameStateDto>? OnGameStarted;
     public event Action<FunQuizScoreUpdateDto>? OnScoreUpdated;
@@ -65,29 +64,11 @@ public sealed class FunQuizHubService : GameHubClient
 
     public bool IsReconnecting { get; private set; }
 
-    // Dev-box quirk: on this dev machine the WebSocket upgrade
-    // through `UseResponseCompression` takes 30-60s to complete (one full
-    // reload cycle per handshake), which makes 2-player testing brittle —
-    // the host's connection can drop before the second player finishes
-    // negotiating and the lobby state goes stale. Setting
-    // `PoMiniGames:FunQuiz:ForceSkipWebSockets=true` in appsettings restricts
-    // the client to ServerSentEvents / LongPolling, which establish in <1s
-    // and are functionally identical for our bidirectional invoke + push
-    // pattern. Production should keep the default (WS preferred).
-    // Trim-safe config read: IConfiguration.GetValue<T> is annotated
-    // RequiresUnreferencedCode, so a direct index lookup + TryParse avoids the
-    // warning under PublishTrimmed=true.
-    protected override HttpTransportType? Transports =>
-        bool.TryParse(_configuration["PoMiniGames:FunQuiz:ForceSkipWebSockets"], out var skip) && skip
-            ? HttpTransportType.ServerSentEvents | HttpTransportType.LongPolling
-            : null;
-
     protected override TimeSpan[] ReconnectDelays =>
         [TimeSpan.FromSeconds(0), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5)];
 
-    public FunQuizHubService(IConfiguration configuration, ApiEndpoints endpoints) : base(endpoints, "funquiz/gamehub")
+    public FunQuizHubService(ApiEndpoints endpoints) : base(endpoints, HubPaths.FunQuizGame)
     {
-        _configuration = configuration;
     }
 
     public Task ConnectAsync() => ConnectHubAsync();

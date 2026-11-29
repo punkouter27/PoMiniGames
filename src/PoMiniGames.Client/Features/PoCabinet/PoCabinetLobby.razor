@@ -12,13 +12,14 @@
     seat on every broadcast, so the next reopen seats you.
 *@
 
+@using PoMiniGames.Shared
 @using PoMiniGames.Shared.Games
 @using PoMiniGames.Client.Features.Shared
 @using PoMiniGames.Client.Services.Play
 
 <div class="pocabinet-lobby" aria-label="Multiplayer lobby">
     <OnlineLobby TPlayer="PoCabinetLobbyPlayer"
-                 HubPath="pocabinet/lobby-hub"
+                 HubPath="@HubPaths.PoCabinetLobby"
                  StartLabel="Start race"
                  WaitingHint="@WaitingHint"
                  Hint="@PanelHint"

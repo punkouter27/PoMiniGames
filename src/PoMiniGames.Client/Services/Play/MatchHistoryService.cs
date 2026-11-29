@@ -34,9 +34,6 @@ public sealed class MatchHistoryService
         return string.IsNullOrWhiteSpace(initials) ? ("Player", "guest") : (initials.Trim(), "microsoft");
     }
 
-    /// <summary>The display label for the current player (what opponents would see).</summary>
-    public string MyDisplayName() => ResolveOwner().Owner;
-
     /// <summary>
     /// Records one finished head-to-head result. Best-effort: never throws, so a
     /// game's end-of-match flow is unaffected when the backend is unreachable.

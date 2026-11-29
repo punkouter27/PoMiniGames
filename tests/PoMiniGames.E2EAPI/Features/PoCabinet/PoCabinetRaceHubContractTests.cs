@@ -13,8 +13,8 @@ namespace PoMiniGames.E2EAPI.Features.PoCabinet;
 public sealed class PoCabinetRaceHubContractTests(PoMiniGamesE2EFixture fixture)
 {
     [Theory]
-    [InlineData("/pocabinet/lobby-hub/negotiate")]
-    [InlineData("/pocabinet/race-hub/negotiate")]
+    [InlineData("/hubs/pocabinet/lobby/negotiate")]
+    [InlineData("/hubs/pocabinet/race/negotiate")]
     public async Task HubNegotiate_IsMapped(string negotiateUrl)
     {
         using var client = fixture.CreateClient();

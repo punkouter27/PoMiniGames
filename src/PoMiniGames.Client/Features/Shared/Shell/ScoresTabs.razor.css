@@ -1,0 +1,31 @@
+/* A two-tab segmented bar: the current tab is filled, the other is a quiet link. */
+.scores-tabs {
+    display: inline-flex;
+    gap: 0.25rem;
+    margin-bottom: var(--space-3);
+    padding: 0.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+}
+
+.scores-tabs__tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border-radius: var(--radius-md);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.scores-tabs__tab:hover {
+    color: var(--color-text-primary);
+}
+
+.scores-tabs__tab[aria-current="page"] {
+    background: var(--color-accent-solid);
+    color: var(--color-accent-contrast);
+}

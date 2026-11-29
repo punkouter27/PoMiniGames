@@ -5,7 +5,7 @@ using PoMiniGames.Shared.Games;
 namespace PoMiniGames.Features.PoCabinet;
 
 /// <summary>
-/// SignalR hub for a running PoCabinet race, at <c>/pocabinet/race-hub</c>. After the lobby
+/// SignalR hub for a running PoCabinet race, at <c>/hubs/pocabinet/race</c>. After the lobby
 /// hands off, each client calls <see cref="JoinRace"/> (seated players get their car id,
 /// anyone else spectates), streams one numbered <see cref="PoCabinetInput"/> per 30 Hz tick
 /// through <see cref="SubmitInput"/>, and receives <c>RaceSnapshot</c> every tick plus one

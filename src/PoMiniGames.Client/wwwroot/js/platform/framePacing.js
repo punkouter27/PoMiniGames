@@ -1,14 +1,9 @@
-// framePacing.js — frame-time measurement for the graphics preview and the
-// post-change stutter watchdog (deck idea #20, "perceptual quality preview and rollback").
+// framePacing.js — frame-time measurement for the post-change stutter watchdog.
 //
 // qualityTiers.js (PoQuality) owns the tier; this module only MEASURES what a tier
-// costs on this device and judges it. Two users:
-//
-//   • The Settings preview: while a tier is previewed for ten seconds, sample every
-//     frame, then summarise as p95 frame time + jank ratio and recommend a tier.
-//   • The rollback watchdog: after the player keeps a heavier tier, watch for a
-//     minute of visible time; if two consecutive windows stutter, put back the last
-//     tier that ran smoothly and say so.
+// costs on this device and judges it: after the player picks a heavier tier, watch for a
+// minute of visible time; if two consecutive windows stutter, put back the last tier that
+// ran smoothly and say so.
 //
 // The success metric from the deck is a stable 95th-percentile frame time, so p95 —
 // not mean fps — is what every decision here reads. The pure functions are exported
@@ -61,29 +56,6 @@ export function summarize(frames) {
 }
 
 function round1(x) { return Math.round(x * 10) / 10; }
-
-/**
- * What to recommend after previewing `tier` and measuring `summary`. Pure.
- * Smooth with headroom → try one higher; stutter → one lower; otherwise keep.
- * @param {'low'|'medium'|'high'} tier
- * @param {{verdict:string, p95:number}} summary
- * @returns {{tier:'low'|'medium'|'high', reason:string}}
- */
-export function recommend(tier, summary) {
-    const i = Math.max(0, TIERS.indexOf(tier));
-    if (!summary || summary.verdict === 'unknown') return { tier: TIERS[i], reason: 'Not enough frames to judge.' };
-    if (summary.verdict === 'stutter') {
-        return i > 0
-            ? { tier: TIERS[i - 1], reason: `${cap(tier)} stuttered (95% of frames under ${Math.round(summary.p95)} ms).` }
-            : { tier: 'low', reason: 'Low is the lightest setting.' };
-    }
-    if (summary.verdict === 'smooth' && summary.p95 <= SMOOTH_P95_MS * 0.8 && i < TIERS.length - 1) {
-        return { tier: TIERS[i + 1], reason: `${cap(tier)} ran with room to spare; ${TIERS[i + 1]} may too.` };
-    }
-    return { tier: TIERS[i], reason: `${cap(tier)} ran ${summary.verdict === 'smooth' ? 'smoothly' : 'well enough'}.` };
-}
-
-function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
 /**
  * The watchdog's decision over its recent windows (newest last). Pure.

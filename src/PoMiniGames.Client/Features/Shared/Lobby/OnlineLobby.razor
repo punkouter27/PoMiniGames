@@ -62,7 +62,7 @@
             OnReconnect="ReconnectAsync" />
 
 @code {
-    /// <summary>The game's lobby hub, relative to the API base (e.g. <c>poracer/lobby-hub</c>).</summary>
+    /// <summary>The game's lobby hub, relative to the API base (e.g. <c>hubs/poracer/lobby</c>).</summary>
     [Parameter, EditorRequired] public string HubPath { get; set; } = "";
     [Parameter, EditorRequired] public string StartLabel { get; set; } = "Start";
     [Parameter] public string Hint { get; set; } = "One shared room — the first to arrive hosts.";

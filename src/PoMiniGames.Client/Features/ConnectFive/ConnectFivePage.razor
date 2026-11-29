@@ -1,4 +1,5 @@
 @page "/connectfive"
+@using PoMiniGames.Shared
 @page "/connectfive/{Mode}"
 @implements IDisposable;
 @using PoMiniGames.Client.Features.Shared;
@@ -514,11 +515,6 @@
             // must still start here.
             _ = RunDemoLoop(_demoCts.Token);
         }
-        else
-        {
-            // Save last played game (UX 10)
-            _gameStats.SaveLastPlayedGame("connectfive");
-        }
     }
 
     private async Task RunDemoLoop(CancellationToken ct)
@@ -860,7 +856,7 @@
         _lastGhostRenderKey = -1;
     }
 
-    // ── Online (shared lobby, then /connectfive/hub) ───────────────────────────
+    // ── Online (shared lobby, then /hubs/connectfive/match) ───────────────────────────
     // OnlineTurnSession owns the whole server conversation (lobby, seat, moves,
     // reconnect, match history); this page only draws and sounds what it is told.
     // Side mapping is fixed: First = Red, Second = Yellow — Red is the host and always opens.
@@ -886,7 +882,7 @@
     {
         if (_online is null)
         {
-            _online = new OnlineTurnSession(Endpoints, Toasts, MatchHistory, "connectfive/hub", "connectfive", P1Name);
+            _online = new OnlineTurnSession(Endpoints, Toasts, MatchHistory, HubPaths.ConnectFiveMatch, "connectfive", P1Name);
             _online.Changed += () => _ = InvokeAsync(StateHasChanged);
             _online.GameStarted += _ => ResetBoardState();
             _online.MoveApplied += OnOnlineMove;

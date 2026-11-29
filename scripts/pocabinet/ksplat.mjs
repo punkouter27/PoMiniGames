@@ -1,9 +1,9 @@
 // Pack a 3DGS PLY into the .ksplat the PoCabinet scene streams (@mkkellogg/gaussian-splats-3d).
 //
-//   npm ci --prefix scripts/pocabinet                     (once: the pinned versions in package.json)
+//   npm ci --prefix scripts                               (once: the pinned versions in scripts/package.json)
 //   node scripts/pocabinet/ksplat.mjs <in.ply> <out.ksplat> [compressionLevel=1] [shDegree=0]
 //
-// Its node_modules stay in scripts/pocabinet/ (git-ignored); nothing here is part of the app
+// Its packages live in scripts/node_modules (git-ignored, shared by every tool); nothing here is part of the app
 // build. Compression level 1 is 16-bit centres/scales/rotations and 8-bit colour; level 2 the
 // same with 8-bit spherical harmonics. The court is base colour only (degree 0); the house is
 // level 2 with degree 1 (`2 1`), the colour that changes with the viewing angle.

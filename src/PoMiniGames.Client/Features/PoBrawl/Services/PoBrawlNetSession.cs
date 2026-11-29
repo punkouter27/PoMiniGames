@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
 using PoMiniGames.Client.Services.Http;
 using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Shared;
 
 namespace PoMiniGames.Client.Features.PoBrawl;
 
@@ -28,7 +29,7 @@ public sealed class PoBrawlNetSession : GameHubClient
     private readonly CancellationTokenSource _cts = new();
     private Task? _pingLoop;
 
-    public PoBrawlNetSession(ApiEndpoints endpoints) : base(endpoints, "pobrawl/match-hub") { }
+    public PoBrawlNetSession(ApiEndpoints endpoints) : base(endpoints, HubPaths.PoBrawlMatch) { }
 
     public string Code { get; private set; } = "";
     /// <summary>Who is fighting and which corner (if any) is ours. Replaced on every join.</summary>

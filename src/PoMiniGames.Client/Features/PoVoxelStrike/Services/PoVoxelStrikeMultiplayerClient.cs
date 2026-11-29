@@ -2,11 +2,12 @@ using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
 using PoMiniGames.Client.Services.Http;
 using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Shared;
 
 namespace PoMiniGames.Client.Features.PoVoxelStrike.Services;
 
 /// <summary>
-/// Client-side wrapper around the PoVoxelStrike lockstep hub (<c>/povoxelstrike/lockstep-hub</c>):
+/// Client-side wrapper around the PoVoxelStrike lockstep hub (<c>/hubs/povoxelstrike/lockstep</c>):
 /// active run; relays inputs from the local player to the server, surfaces incoming frames from
 /// peers, and forwards heartbeats so the server can flag desync. The ready/start lobby is the
 /// shared <c>OnlineLobby</c> on the page, not part of this client.
@@ -33,7 +34,7 @@ public sealed class PoVoxelStrikeMultiplayerClient : GameHubClient
     /// <summary>A squadmate took the chalice; payload is their player number.</summary>
     public event Action<int>? SquadWon;
 
-    public PoVoxelStrikeMultiplayerClient(ApiEndpoints endpoints) : base(endpoints, "povoxelstrike/lockstep-hub") { }
+    public PoVoxelStrikeMultiplayerClient(ApiEndpoints endpoints) : base(endpoints, HubPaths.PoVoxelStrikeLockstep) { }
 
     // ── Lockstep ──────────────────────────────────────────────────────────
 

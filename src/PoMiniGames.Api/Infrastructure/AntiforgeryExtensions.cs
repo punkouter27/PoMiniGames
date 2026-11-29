@@ -19,7 +19,7 @@ namespace PoMiniGames.Infrastructure;
 /// Scope is deliberate, and each exclusion is a real requirement rather than a gap:
 /// <list type="bullet">
 ///   <item><b>Only <c>/api/*</c>.</b> SignalR hubs live at their own roots
-///     (<c>/poracer/lobby-hub</c>, <c>/couplequiz/hubs/game</c>, …). Their POST
+///     (<c>/hubs/poracer/lobby</c>, <c>/hubs/couplequiz/game</c>, …). Their POST
 ///     <c>/negotiate</c> would fail validation because the SignalR client builds its
 ///     own request pipeline and cannot be taught to attach the header. Hub traffic is
 ///     covered by the connection's player id plus <c>SameSite=Lax</c> on the token cookie.</item>

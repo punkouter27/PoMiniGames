@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
 using PoMiniGames.Client.Services.Http;
 using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Shared;
 
 namespace PoMiniGames.Client.Features.PoCabinet;
 
@@ -9,7 +10,7 @@ namespace PoMiniGames.Client.Features.PoCabinet;
 /// Owns the PoCabinet race hub connection for the app's lifetime (scoped = one per tab in
 /// WASM). The lobby is not here: <c>PoCabinetLobby</c> runs on the shared <c>OnlineLobby</c>, and
 /// its <c>gameStarted(code)</c> is what leads to <see cref="JoinRaceAsync"/>.
-/// <b>Race hub</b> (<c>/pocabinet/race-hub</c>): <see cref="JoinRaceAsync"/> returns the static
+/// <b>Race hub</b> (<c>/hubs/pocabinet/race</c>): <see cref="JoinRaceAsync"/> returns the static
 /// world and this client's car id (null = spectating); then one numbered input per 30 Hz tick
 /// goes up and a <c>RaceSnapshot</c> per tick comes down, ending with a typed
 /// <c>RaceFinished</c> result (or <c>RaceAborted</c>). <see cref="LeaveRaceAsync"/> tells the
@@ -37,7 +38,7 @@ public sealed class PoCabinetSession : GameHubClient
     private int _lastSeq;
     private Task _pingLoop = Task.CompletedTask;
 
-    public PoCabinetSession(ApiEndpoints endpoints, PlayerNameService playerNameService) : base(endpoints, "pocabinet/race-hub")
+    public PoCabinetSession(ApiEndpoints endpoints, PlayerNameService playerNameService) : base(endpoints, HubPaths.PoCabinetRace)
     {
         _playerNameService = playerNameService;
     }

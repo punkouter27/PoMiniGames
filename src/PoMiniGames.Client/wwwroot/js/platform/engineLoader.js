@@ -84,12 +84,10 @@ const CLASSIC_DEPS = {
 const INTEGRITY = {
     'https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js':
         'sha384-ZRKYEXtLBVeqs9z1WxyeKutCqnkqolS/r1EUWuoUpG4ZKbnRAIXnHhHdnNuiB6CL',
-    // PoCapitol's loudhailer (Howler, with its spatial plugin) and its adaptive score (Tone):
-    // UMD builds, loaded on first use through loadLibrary() below.
+    // PoCapitol's loudhailer (Howler, with its spatial plugin): a UMD build, loaded on first use
+    // through loadLibrary() below. (Tone is ESM, from the importmap.)
     'https://cdn.jsdelivr.net/npm/howler@2.2.4/dist/howler.min.js':
         'sha384-SSf4pKRrGaeWL8bdA89QvGkhZo5WvIVCGwKVzfX7z+9sSaIHtE/AkOLehofI4JVY',
-    'https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js':
-        'sha384-NWoslxaf/3dYwQk+uGziDYJFdsjBpVlU1WpFRexuDFcIk/5PJpCbpVXia2Uikeix',
     // PoCapitol's opt-in street map of an attempt (streetmap.js): MapLibre GL, BSD-3.
     'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js':
         'sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj',

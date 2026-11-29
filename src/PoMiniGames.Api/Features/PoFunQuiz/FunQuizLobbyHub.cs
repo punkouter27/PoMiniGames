@@ -6,10 +6,10 @@ using PoMiniGames.Shared.Games;
 namespace PoMiniGames.Features.PoFunQuiz;
 
 /// <summary>
-/// The Fun Quiz room over the shared lobby hub (<c>/funquiz/lobby-hub</c>). The game-specific
+/// The Fun Quiz room over the shared lobby hub (<c>/hubs/funquiz/lobby</c>). The game-specific
 /// steps: the host's category and question count (<see cref="SetOptions"/>), and reserving the
 /// match on <see cref="MultiplayerLobbyService"/> the instant the host starts, so both
-/// browsers can join the game hub (<c>/funquiz/gamehub</c>) by the internal code
+/// browsers can join the game hub (<c>/hubs/funquiz/game</c>) by the internal code
 /// <c>gameStarted</c> carries. Only the two seated connections are told.
 /// </summary>
 public sealed class FunQuizLobbyHub : LobbyHub<FunQuizLobbyPlayer, FunQuizLobbyRoom>

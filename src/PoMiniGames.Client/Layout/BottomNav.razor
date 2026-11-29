@@ -2,7 +2,8 @@
 @implements IDisposable
 
 @*
-    Phone navigation (<= 768px only; hidden on wider screens): Games, Boards and Stats. There is
+    Phone navigation (<= 768px only; hidden on wider screens): Games and Scores (Leaderboards and
+    My stats are the two tabs of Scores, ScoresTabs). There is
     no settings gear or account menu: the header's only control is the player's initials
     (change them), so there is no "More" slot (Po standard, 2026-11-18). The build date is the .po-version stamp, lifted above this bar.
 *@
@@ -11,13 +12,9 @@
         <span class="material-symbols-outlined" aria-hidden="true">sports_esports</span>
         <span>Games</span>
     </a>
-    <a class="app-bottom-nav__item @(IsActive("/leaderboards") ? "app-bottom-nav__item--active" : null)" href="/leaderboards">
+    <a class="app-bottom-nav__item @(ScoresTabs.Paths.Any(IsActive) ? "app-bottom-nav__item--active" : null)" href="/leaderboards">
         <span class="material-symbols-outlined" aria-hidden="true">leaderboard</span>
-        <span>Boards</span>
-    </a>
-    <a class="app-bottom-nav__item @(IsActive("/profile") ? "app-bottom-nav__item--active" : null)" href="/profile">
-        <span class="material-symbols-outlined" aria-hidden="true">person</span>
-        <span>Stats</span>
+        <span>Scores</span>
     </a>
 </nav>
 

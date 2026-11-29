@@ -44,36 +44,6 @@ public static class PlayerCardEndpoints
         .WithSummary("Retrieve a player's competitive card data (MMR, tier, form, stats)")
         .Produces<PlayerCardDto>(StatusCodes.Status200OK)
         .RequireRateLimiting("leaderboard-read");
-
-        // Raw SVG — directly embeddable image
-        group.MapGet("/svg", async (
-            string? name,
-            HttpContext http,
-            IStorageService storage,
-            ScoreIntegrityGuard integrity,
-            CancellationToken ct) =>
-        {
-            var identity = RequestIdentity.Resolve(http.User);
-            var isGuest = identity.IsGuest;
-            var owner = !string.IsNullOrWhiteSpace(identity.UserId) ? identity.UserId : (name ?? identity.DisplayName ?? "Guest");
-            var displayName = !string.IsNullOrWhiteSpace(identity.DisplayName) ? identity.DisplayName : (name ?? "Guest");
-
-            if (!string.IsNullOrWhiteSpace(name) && !string.Equals(name, identity.DisplayName, StringComparison.OrdinalIgnoreCase))
-            {
-                owner = integrity.ResolveDisplayName(name, "Guest");
-                displayName = owner;
-                isGuest = true;
-            }
-
-            var card = await storage.GetPlayerCardAsync(owner, displayName, isGuest, ct);
-            var svg = PlayerCardSvgGenerator.Generate(card);
-            http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-            return Results.Content(svg, "image/svg+xml; charset=utf-8");
-        })
-        .WithName("GetPlayerCardSvg")
-        .WithSummary("Retrieve dynamic vector SVG player card image for embedding")
-        .Produces(StatusCodes.Status200OK, contentType: "image/svg+xml")
-        .RequireRateLimiting("leaderboard-read");
     }
 }
 

@@ -2,7 +2,7 @@
 // the ground and get thrown about (spent gas and smoke canisters, flash-bang bodies, water
 // bottles, dropped placards and flags). debris.js drops them into a Rapier world and draws them.
 //
-//   npm ci --prefix scripts/pocapitol
+//   npm ci --prefix scripts
 //   node scripts/pocapitol/props.mjs
 //
 // The meshes are built here from three.js primitives, so the file is reproducible and there is

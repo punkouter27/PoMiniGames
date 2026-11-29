@@ -38,7 +38,7 @@ public sealed class OnlineTurnSession : IAsyncDisposable
     private CancellationTokenSource? _joinWatch;
     private bool _matchRecorded;
 
-    /// <param name="hubPath">The match hub, e.g. <c>connectfive/hub</c>; the lobby hub is <c>connectfive/lobby-hub</c>.</param>
+    /// <param name="hubPath">The match hub, e.g. <c>hubs/connectfive/match</c>; the lobby hub is <c>hubs/connectfive/lobby</c>.</param>
     /// <param name="gameKey">Match-history key, e.g. <c>connectfive</c>.</param>
     /// <param name="localName">Fallback display name sent with the lobby join.</param>
     public OnlineTurnSession(

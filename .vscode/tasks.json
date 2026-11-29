@@ -59,13 +59,14 @@
 		{
 			"label": "smoke-local",
 			"type": "shell",
-			"command": "powershell",
+			"command": "pwsh",
 			"args": [
 				"-NoProfile",
 				"-ExecutionPolicy",
 				"Bypass",
 				"-File",
-				"${workspaceFolder}/scripts/dev/smoke-local.ps1"
+				"${workspaceFolder}/scripts/verify.ps1",
+				"-Smoke"
 			],
 			"problemMatcher": [],
 			"presentation": {

@@ -1,7 +1,7 @@
 // Repack the court scan's mesh for the browser: KTX2 (Basis Universal ETC1S) textures and
 // Meshopt geometry instead of JPEG atlases and Draco.
 //
-//   npm ci --prefix scripts/pocabinet                     (once: the pinned versions in package.json)
+//   npm ci --prefix scripts                               (once: the pinned versions in scripts/package.json)
 //   node scripts/pocabinet/court-pack.mjs <in.glb> [out.glb] [--quality 255] [--effort 5] [--uastc [--rdo 2]] [--report dir]
 //
 // Run it on the GLB scripts/blender/pocabinet-court.py writes (Draco geometry, three JPEG

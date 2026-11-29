@@ -16,6 +16,8 @@ public class GameStatsService
     private static readonly Dictionary<string, PlayerStats> _statsCache = new();
     private const string StorageKeyPrefix = "pominigames:stats:";
     private const string AdaptiveKeyPrefix = "pominigames:adaptive:";
+    // Holds the last game page path ("pobrawl/1player"); an older value holding a bare key
+    // ("pobrawl") still resolves to that game's first page.
     private const string LastGameKey = "pominigames:last-game";
 
     public PlayerStats GetStats(string gameKey, string playerName)
@@ -218,30 +220,31 @@ public class GameStatsService
             ?.Key.Value;
     }
 
-    // UX 10: Offline-First - Track last played game
-    public GameCard? GetLastPlayedGame()
+    /// <summary>
+    /// Remember the game page just opened (path and mode, e.g. "pobrawl/1player"), for the home
+    /// page's Continue link. GameShell calls it for every game, so no page has to. A demo is
+    /// watched, not played, so it is not remembered.
+    /// </summary>
+    public static void NoteLastPlayed(string relativePath)
     {
-        var lastGameKey = LocalStorageService.GetItem<string>(LastGameKey);
-        if (string.IsNullOrEmpty(lastGameKey))
-            return null;
-
-        // Resolve title + URL from the canonical GameCatalog rather than a private
-        // key→title map that had drifted from the product names (it still said
-        // "TicTacToe4"). Unknown keys (e.g. a removed game lingering in
-        // localStorage) fall back to the raw key so the card still renders.
-        GameKey key = lastGameKey;
-        var game = GameCatalog.All.FirstOrDefault(g => g.Key.Equals(key));
-        return game is not null
-            ? new GameCard(game.Title, game.Primary.Url)
-            : new GameCard(lastGameKey, $"/{lastGameKey}");
+        var path = relativePath.Split('?', '#')[0].Trim('/');
+        if (path.Split('/') is [_, "demo", ..]) return;
+        LocalStorageService.SetItem(LastGameKey, path);
     }
 
-    public void SaveLastPlayedGame(string gameKey)
+    /// <summary>
+    /// The last game page opened, resolved against the catalogue; null when there is none or the
+    /// stored page is not a game any more (an old key, a removed game).
+    /// </summary>
+    public static LastPlayed? GetLastPlayed()
     {
-        LocalStorageService.SetItem(LastGameKey, gameKey);
+        var path = LocalStorageService.GetItem<string>(LastGameKey);
+        if (string.IsNullOrEmpty(path) || PlayKeyForPath(path) is not { } key) return null;
+        var game = GameCatalog.All.FirstOrDefault(g => g.Key.Value == key);
+        return game is null ? null : new LastPlayed(game.Title, game.Icon, "/" + path);
     }
 
-    public record GameCard(string Title, string Url);
+    public sealed record LastPlayed(string Title, string Icon, string Url);
 
     private int ComputeEloRating(DifficultyStats ds, Difficulty difficulty)
     {

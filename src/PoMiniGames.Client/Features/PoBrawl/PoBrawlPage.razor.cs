@@ -969,8 +969,6 @@ public partial class PoBrawlPage
             return;
         }
 
-        _gameStats.SaveLastPlayedGame("pobrawl");
-
         // Feats BOB earned in this match (js/pobrawl/feats.js). Stored before the result is
         // recorded below: that is what re-checks the achievements, which read them.
         PoBrawlProgressBook.RecordFeats(_playerName, recap?.P1Feats);

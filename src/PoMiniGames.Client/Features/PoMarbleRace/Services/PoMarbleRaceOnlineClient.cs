@@ -2,11 +2,12 @@ using Microsoft.AspNetCore.SignalR.Client;
 using PoMiniGames.Shared.Games;
 using PoMiniGames.Client.Services.Http;
 using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Shared;
 
 namespace PoMiniGames.Client.Features.PoMarbleRace.Services;
 
 /// <summary>
-/// Client-side wrapper around <c>/pomarblerace/hub</c>. Owned by the page for the life
+/// Client-side wrapper around <c>/hubs/pomarblerace/race</c>. Owned by the page for the life
 /// of the online session. Host pages push frames and events through it; guest pages
 /// receive them and push steering. Frames are fire-and-forget with a one-deep send
 /// queue: a slow link drops frames rather than queueing a backlog the guest would then
@@ -16,7 +17,7 @@ public sealed class PoMarbleRaceOnlineClient : GameHubClient
 {
     private Task _frameInFlight = Task.CompletedTask;
 
-    public PoMarbleRaceOnlineClient(ApiEndpoints endpoints) : base(endpoints, "pomarblerace/hub") { }
+    public PoMarbleRaceOnlineClient(ApiEndpoints endpoints) : base(endpoints, HubPaths.PoMarbleRaceRace) { }
 
     public event Action<MarbleRaceStart>? RaceStarted;
     public event Action<MarbleRaceFrame>? FrameReceived;

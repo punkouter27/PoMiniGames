@@ -1,11 +1,11 @@
 @page "/poracer"
+@using PoMiniGames.Shared
 @page "/poracer/1player"
 @page "/poracer/multi"
 @page "/poracer/demo"
 @using PoMiniGames.Shared.Games
 @inject IJSRuntime JS
 @inject NavigationManager Nav
-@inject GameStatsService GameStats
 @inject GameResultService GameResults
 @inject KioskCoordinator Kiosk
 @inject PlayerNameService PlayerNameService
@@ -43,7 +43,7 @@
                     @if (_mode == RaceMode.Online && string.IsNullOrWhiteSpace(MatchCode))
                     {
                         <OnlineLobby TPlayer="PoRacerLobbyPlayer"
-                                     HubPath="poracer/lobby-hub"
+                                     HubPath="@HubPaths.PoRacerLobby"
                                      Hint="First in hosts; bots fill open seats."
                                      MaxPlayersHint="PoRacerCatalog.CarCount"
                                      StartLabel="Start race"

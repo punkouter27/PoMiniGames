@@ -65,9 +65,6 @@ public sealed class ScoreSyncService
     public void EnqueuePoCabinet(PoCabinetHighScoreRequest entry) =>
         Enqueue(PendingScoreKind.PoCabinet, JsonSerializer.Serialize(entry, ApiJsonContext.Default.PoCabinetHighScoreRequest));
 
-    public void EnqueueFunQuiz(FunQuizLeaderboardSubmission entry) =>
-        Enqueue(PendingScoreKind.PoFunQuiz, JsonSerializer.Serialize(entry, ApiJsonContext.Default.FunQuizLeaderboardSubmission));
-
     public void EnqueueMarbleRaceMapRecord(MarbleRaceRecordRequest entry) =>
         Enqueue(PendingScoreKind.MarbleRaceMapRecord, JsonSerializer.Serialize(entry, ApiJsonContext.Default.MarbleRaceRecordRequest));
 

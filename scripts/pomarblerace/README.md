@@ -6,14 +6,13 @@ Only the renderer, the audio graph and the window-only effects are swapped for s
 shipped code. Not part of the app build.
 
 ```powershell
-npm ci --prefix scripts/pomarblerace
+npm ci --prefix scripts
 node scripts/pomarblerace/harness.mjs race all 1       # full 101-marble race per map, JSON per line
 node scripts/pomarblerace/harness.mjs tunnel all       # fire every marble at the speed cap into floor and walls
 node scripts/pomarblerace/tune-stall.mjs all 1,2       # sweep tuning.js STALL_* and print a table
-node --test tests/pomarblerace-map-health.test.mjs     # the CI gate (deploy.yml)
 ```
 
-- Physics is Rapier (`@dimforge/rapier3d-compat` 0.21 in this folder, mapped as `rapier` by `loader.mjs`) behind `platform/physics/cannonCompat.js`; `softBody.js` (GPU compute) is stubbed.
+- Physics is Rapier (`@dimforge/rapier3d-compat` 0.21 from `scripts/package.json`, mapped as `rapier` by `loader.mjs`) behind `platform/physics/cannonCompat.js`; `softBody.js` (GPU compute) is stubbed.
 - A race is repeatable: `Math.random` and the course seed are pinned per seed argument.
 - Playground Run's visual model is Draco-compressed (a browser Worker decodes it); the harness
   loads an empty model in its place. Its physics comes from `playground_colliders.glb` and the

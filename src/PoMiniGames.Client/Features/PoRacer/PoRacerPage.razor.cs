@@ -76,7 +76,6 @@ public partial class PoRacerPage
         _trial = PoRacerPreferences.LoadTrial();
         _bests = PoRacerPreferences.LoadBests();
         _ghost = PoRacerPreferences.LoadGhost();
-        GameStats.SaveLastPlayedGame("poracer");
         Nav.LocationChanged += OnLocationChanged;
     }
 

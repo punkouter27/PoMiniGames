@@ -202,59 +202,6 @@ public sealed class KioskCoordinator : IDisposable
         Changed?.Invoke();
     }
 
-    public void TogglePause()
-    {
-        if (_isPaused) Resume();
-        else Pause();
-    }
-
-    public void SkipNext()
-    {
-        _timer?.Dispose();
-        _timer = null;
-        var next = (_advanceIndex + 1) % _entries.Count;
-        _navigation.NavigateTo(WithKioskIndex(_entries[next].Path, next), forceLoad: false);
-        Changed?.Invoke();
-    }
-
-    /// <summary>
-    /// Jump to the previous demo in the reel. Symmetric with <see cref="SkipNext"/> —
-    /// decrements with wrap-around so a museum visitor who missed a demo doesn't
-    /// have to wait the full ~3-minute loop to see it again.
-    /// </summary>
-    public void PreviousDemo()
-    {
-        if (_entries.Count == 0) return;
-        _timer?.Dispose();
-        _timer = null;
-        var prev = (_advanceIndex - 1 + _entries.Count) % _entries.Count;
-        _navigation.NavigateTo(WithKioskIndex(_entries[prev].Path, prev), forceLoad: false);
-        Changed?.Invoke();
-    }
-
-    /// <summary>
-    /// <summary>
-    /// Jump directly to a specific demo by its catalog index. Used by the home page's
-    /// "start here" affordance so a passer-by can land on the most visually striking
-    /// demo (PoVoxelStrike) instead of always opening on TicTacToe.
-    /// </summary>
-    public void JumpTo(int index)
-    {
-        if (_entries.Count == 0) return;
-        if (index < 0 || index >= _entries.Count) return;
-        // Resume the reel if it was already active; if not, take it from index 0 and
-        // rotate forward from the chosen entry.
-        if (_timer is null) Start(index);
-        else
-        {
-            _timer.Dispose();
-            _timer = null;
-            _advanceIndex = index;
-            _navigation.NavigateTo(WithKioskIndex(_entries[index].Path, index), forceLoad: false);
-            Changed?.Invoke();
-        }
-    }
-
     public void Exit()
     {
         Stop();

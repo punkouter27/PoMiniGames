@@ -115,7 +115,7 @@ public sealed class DiagProjectionTests
         // The live rows as DiagLiveProbes words them (it never echoes the vault or ingestion address it called).
         DiagCheckDto[] live =
         [
-            new("multiplayer", "api", "Multiplayer hubs", "Healthy", "SignalR lobbies.", "/connectfive/hub answered a negotiate.", 3, null),
+            new("multiplayer", "api", "Multiplayer hubs", "Healthy", "SignalR lobbies.", "/hubs/connectfive/match answered a negotiate.", 3, null),
             new("key-vault", "service", "Azure Key Vault", "Healthy", "Holds the production secrets.", "Listed its secrets with this app's identity.", 40, null),
             new("app-insights", "service", "Application Insights", "Degraded", "Telemetry.", "The ingestion service did not confirm this app.", 90, "It answered HTTP 400."),
         ];

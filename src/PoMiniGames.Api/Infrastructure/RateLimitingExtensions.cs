@@ -53,9 +53,9 @@ internal static class RateLimitingExtensions
             // ten per load, deduplicated.
             opts.AddPolicy("client-errors", ctx => FixedWindow(ctx, permitLimit: 20));
 
-            // Game invites: each one is a write plus an outbound push to someone else's
-            // device, so the recipient is the one who pays for a flood.
-            opts.AddPolicy("invites", ctx => FixedWindow(ctx, permitLimit: 6));
+            // Real-world terrain (/api/geo/terrain): anonymous, and a cache miss is an outbound call
+            // to the free elevation API, so a caller sweeping coordinates is held to twenty a minute.
+            opts.AddPolicy("geo-terrain", ctx => FixedWindow(ctx, permitLimit: 20));
 
             // QueueLimit = 0 everywhere, so a rejected caller has to guess how long to wait
             // and the client's retry handler deliberately does not replay a 429. Hand back

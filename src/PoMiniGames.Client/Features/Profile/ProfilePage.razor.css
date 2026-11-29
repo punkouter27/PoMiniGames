@@ -648,7 +648,6 @@
 .prf-h2h-w { color: var(--accent-success); font-weight: 600; }
 .prf-h2h-l { color: var(--accent-danger); font-weight: 600; }
 .prf-h2h-d { color: var(--color-text-secondary); }
-::deep .prf-h2h-invite { min-height: 40px; }
 
 /* A thumb needs 44px (Profile B): "Watch again" / "Play again" were 23px tall. */
 @media (pointer: coarse) {

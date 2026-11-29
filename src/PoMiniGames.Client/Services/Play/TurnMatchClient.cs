@@ -5,8 +5,8 @@ using PoMiniGames.Client.Services.Http;
 namespace PoMiniGames.Client.Services.Play;
 
 /// <summary>
-/// Client-side wrapper around a turn-match hub (<c>/connectfive/hub</c>,
-/// <c>/tictactoe/hub</c>), joined with the code the lobby hands out. Owned by the game page for the life of the online
+/// Client-side wrapper around a turn-match hub (<c>/hubs/connectfive/match</c>,
+/// <c>/hubs/tictactoe/match</c>), joined with the code the lobby hands out. Owned by the game page for the life of the online
 /// session (not DI-registered: one page, one connection, disposed together).
 /// Exposes the two server events as C# events and keeps the seat token so a
 /// SignalR automatic reconnect re-binds the seat on its own — the page never sees
@@ -19,7 +19,7 @@ public sealed class TurnMatchClient : IAsyncDisposable
     private HubConnection? _hub;
     private string? _seatToken;
 
-    /// <param name="hubPath">Hub path relative to the API base, e.g. <c>connectfive/hub</c>.</param>
+    /// <param name="hubPath">Hub path relative to the API base, e.g. <c>hubs/connectfive/match</c>.</param>
     public TurnMatchClient(ApiEndpoints endpoints, string hubPath)
     {
         _endpoints = endpoints;
@@ -89,9 +89,6 @@ public sealed class TurnMatchClient : IAsyncDisposable
         if (_hub is null || _hub.State != HubConnectionState.Connected) return;
         try { await _hub.InvokeAsync("Leave"); } catch { /* leaving anyway */ }
     }
-
-    /// <summary>Forget the seat without telling the server (a finished game the player walked away from).</summary>
-    public void ForgetSeat() => _seatToken = null;
 
     private async Task RejoinAsync()
     {

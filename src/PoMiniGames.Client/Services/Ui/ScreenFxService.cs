@@ -65,13 +65,6 @@ public sealed class ScreenFxService
         => InvokeAsync("PoFx.burstAt", selector, new { preset, scale });
 
     /// <summary>
-    /// Burst particles at a viewport position in CSS pixels. Use when the origin
-    /// is computed rather than an element — a pointer position, a canvas hit.
-    /// </summary>
-    public ValueTask BurstAsync(double x, double y, string preset = Sparks, double scale = 1)
-        => InvokeAsync("PoFx.burst", new { x, y, preset, scale });
-
-    /// <summary>
     /// Confetti raining across the top of the viewport — the win celebration.
     /// This is the one effect that delegates to the WebGPU compute backend when
     /// it probed healthy, so it is also the cheapest high-volume option.
@@ -90,18 +83,6 @@ public sealed class ScreenFxService
 
     /// <summary>Clear every live particle — use when tearing a game down.</summary>
     public ValueTask ClearAsync() => InvokeAsync("PoFx.clear");
-
-    /// <summary>
-    /// Fire a screen-feel envelope: shake, punch, flash and hitstop, mixed per
-    /// kind. Accumulates rather than overwrites, so a flurry builds and then
-    /// saturates.
-    /// </summary>
-    /// <param name="kind">tick | select | light | medium | heavy | win | lose.</param>
-    /// <param name="scale">Multiplier for hits that vary continuously; clamped to
-    /// 2.5 inside impactBus so a runaway value cannot lock the screen into a
-    /// permanent earthquake.</param>
-    public ValueTask ImpactAsync(string kind, double scale = 1)
-        => InvokeAsync("PoImpact.impact", kind, scale);
 
     /// <summary>
     /// Freeze game time for a moment. Engines that read <c>PoImpact.getTimeScale()</c>
@@ -123,13 +104,6 @@ public sealed class ScreenFxService
     /// </summary>
     public ValueTask PopAsync(string selector)
         => InvokeAsync("PoImpact.popSelector", selector);
-
-    /// <summary>
-    /// Add trauma directly, for callers that already compute their own hit
-    /// weight and do not want a preset's envelope imposed on top.
-    /// </summary>
-    public ValueTask TraumaAsync(double amount)
-        => InvokeAsync("PoImpact.addTrauma", amount);
 
     /// <summary>Moods understood by <c>paletteBus.js</c>.</summary>
     public const string Win = "win";

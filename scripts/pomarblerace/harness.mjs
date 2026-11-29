@@ -7,7 +7,7 @@
 //   node harness.mjs tunnel <mapId|all>           → fire marbles at the speed cap into the course
 //
 // The same race the E2EUI map certification runs in a browser (MarbleRaceMapCertificationTests),
-// minus the browser: CI runs it through tests/pomarblerace-map-health.test.mjs.
+// minus the browser. Run by hand (see README.md); it is not part of CI.
 import * as nodeModule from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -36,7 +36,7 @@ const tuning = await import(engine('tuning.js')).catch(() =>
 // The engine's physics is Rapier behind platform/physics/cannonCompat.js; its WASM must be up before a
 // world is built (the browser awaits the same loadRapier() in the page's own boot).
 const { loadRapier } = await import(pathToFileURL(path.resolve(engineDir, '../platform/physics/rapier.js')).href);
-if (!(await loadRapier())) throw new Error('Rapier failed to load: run npm ci --prefix scripts/pomarblerace');
+if (!(await loadRapier())) throw new Error('Rapier failed to load: run npm ci --prefix scripts');
 
 export const MAP_IDS = mapMenu().map((m) => m.id);
 const DT = 1 / 60;

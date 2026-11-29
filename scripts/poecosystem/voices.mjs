@@ -4,7 +4,7 @@
 // (render/voices.js). The lines are scripted and fixed, so the clips are assets like any
 // other: players download no model and nothing is generated at run time.
 //
-//   npm ci --prefix scripts/pocabinet                 (once: kokoro-js lives with PoCabinet's tools)
+//   npm ci --prefix scripts                           (once: kokoro-js from scripts/package.json)
 //   node scripts/poecosystem/voices.mjs               voice whatever has no clip yet
 //   node scripts/poecosystem/voices.mjs --force       voice every line again
 //   node scripts/poecosystem/voices.mjs --check       no model: list lines with no clip, exit 1 if any
@@ -143,7 +143,7 @@ if (checkOnly) {
 if (missing.length) {
     try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch { throw new Error('ffmpeg is not on PATH'); }
     // kokoro-js is installed with PoCabinet's tools: one copy of a few hundred MB, not two.
-    const require = createRequire(path.join(repo, 'scripts', 'pocabinet', 'package.json'));
+    const require = createRequire(path.join(repo, 'scripts', 'package.json'));
     const { KokoroTTS } = await import(pathToFileURL(require.resolve('kokoro-js')));
     const tts = await KokoroTTS.from_pretrained(MODEL, { dtype: 'q8', device: 'cpu' });
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'poecosystem-voices-'));

@@ -3,7 +3,7 @@
 Node tools for PoEcosystem's assets and checks. None of them is part of the app build: each
 writes files the client ships, or checks code the client runs, and is run by hand when its
 source changes. They have no `node_modules` of their own; the two that need packages use
-PoCabinet's (`npm ci --prefix scripts/pocabinet`, once).
+the shared `scripts/node_modules` (`npm ci --prefix scripts`, once).
 
 | Script | What it does | Run it after |
 |---|---|---|

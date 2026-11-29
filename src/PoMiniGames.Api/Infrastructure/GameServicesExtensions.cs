@@ -48,13 +48,6 @@ internal static class GameServicesExtensions
         // Storage so the proof behind a parked score survives an F1 recycle.
         services.AddSingleton<VerifiedResultStore>();
 
-        // Game invites: subscriptions, pending invites and the self-provisioned VAPID key in one
-        // table, plus the sender. Redirects are off because the sender POSTs to an address a
-        // subscriber supplied; it is host-checked, and a redirect would walk past that check.
-        services.AddSingleton<PoMiniGames.Features.Invites.InviteStore>();
-        services.AddHttpClient<PoMiniGames.Features.Invites.WebPushSender>(client => client.Timeout = TimeSpan.FromSeconds(10))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-
         // /api/diag's live rows (Features/Health/DiagLiveProbes): one singleton so its 60 s cache is shared.
         services.AddSingleton<PoMiniGames.Features.Health.DiagLiveProbes>();
         // The one health run /health, /api/health and /api/diag read, cached 60 s.

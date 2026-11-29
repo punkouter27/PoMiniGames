@@ -36,23 +36,6 @@ public sealed class PlayerCardEndpointsTests : IClassFixture<TestWebApplicationF
     }
 
     [DockerFact]
-    public async Task GetPlayerCardSvg_ReturnsOk_WithValidSvgXml()
-    {
-        var response = await _client.GetAsync("/api/player/card/svg?name=CyberRacer");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("image/svg+xml");
-
-        var svg = await response.Content.ReadAsStringAsync();
-        svg.Should().StartWith("<svg");
-        // The generator ends lines with the host newline, so trim before comparing.
-        svg.TrimEnd().Should().EndWith("</svg>");
-        svg.Should().Contain("CyberRacer");
-        svg.Should().Contain("COMPETITIVE LICENSE");
-        svg.Should().Contain("MMR");
-        svg.Should().Contain("SILVER TIER");
-    }
-
-    [DockerFact]
     public async Task GetOnlineMmrLeaderboard_ReturnsOk_WithLeaderboardDto()
     {
         var response = await _client.GetAsync("/api/leaderboards/online-mmr");

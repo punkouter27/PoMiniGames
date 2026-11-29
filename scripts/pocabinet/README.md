@@ -51,7 +51,7 @@ Rapier cannot load keep the solver in `debris.js`). The solver file imports noth
 it also runs in node:
 
 ```powershell
-node scripts/pocabinet/debris-check.mjs      # once: npm ci --prefix scripts/pocabinet, and the world dump above
+node scripts/pocabinet/debris-check.mjs      # once: npm ci --prefix scripts, and the world dump above
 ```
 
 It builds the real circuit's road and barriers, drops pieces on it and checks eight things: they
@@ -213,7 +213,7 @@ Both come from the same photogrammetry reconstruction (`mesh.glb` and
 # so its first 100k rows are the light version.
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python-exit-code 1 `
   -P scripts/blender/pocabinet-court-splat.py -- <path>\mesh.glb <path>\gaussian_pointcloud.ply <tmp>\court.ply --budget 400000
-node scripts/pocabinet/ksplat.mjs <tmp>\court.ply src/PoMiniGames.Client/wwwroot/models/court.ksplat   # once: npm ci --prefix scripts/pocabinet
+node scripts/pocabinet/ksplat.mjs <tmp>\court.ply src/PoMiniGames.Client/wwwroot/models/court.ksplat   # once: npm ci --prefix scripts
 # court-low.ksplat: the same PLY cut to its first 100,000 vertices, packed the same way.
 ```
 

@@ -45,6 +45,6 @@ dotnet test tests/PoMiniGames.E2EUI/PoMiniGames.E2EUI.csproj
 `POMINIGAMES_E2EUI_APP_DIR`, and `KestrelServerFixture` then starts `dotnet PoMiniGames.Api.dll` from it (Test
 environment, the same hermetic overrides, its own Testcontainers Azurite) instead of the in-process host.
 
-> **Not run in CI** by default (needs browser binaries). Per repo UPDATES,
-> the `.github/workflows/deploy.yml` runs only the Unit tier; this tier is run locally
-> via `scripts/dev/test-all.ps1` or in an environment that supplies Azurite + browsers.
+> **Not run in CI** (needs browser binaries). `.github/workflows/deploy.yml` runs the Unit and
+> Integration tiers; this tier is run locally via `pwsh scripts/verify.ps1 -Full` (or
+> `scripts/run-e2eui.ps1` alone) or in an environment that supplies Azurite + browsers.

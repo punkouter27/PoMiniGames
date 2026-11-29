@@ -1,7 +1,7 @@
 // Runs PoEcosystem's Rapier physics (wwwroot/js/poecosystem/sim/physics/rapierWorld.js) on a
 // real island, in node, and checks that it behaves:
 //
-//   npm ci --prefix scripts/pocabinet            (once: Rapier comes from PoCabinet's tools)
+//   npm ci --prefix scripts                      (once: Rapier from scripts/package.json)
 //   node scripts/poecosystem/physics-check.mjs
 //
 //   1. ground    rays cast straight down land on the island's own heights (the heightfield is
@@ -24,7 +24,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const js = path.resolve(here, '../../src/PoMiniGames.Client/wwwroot/js/poecosystem');
 const load = (rel) => import(pathToFileURL(path.join(js, rel)));
-const require = createRequire(path.resolve(here, '../pocabinet/package.json'));
+const require = createRequire(path.resolve(here, '../package.json'));
 const RAPIER = require('@dimforge/rapier3d-compat');
 await RAPIER.init();
 

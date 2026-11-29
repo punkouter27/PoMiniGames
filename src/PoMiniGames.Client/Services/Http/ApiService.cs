@@ -184,21 +184,6 @@ public partial class ApiService
             string.IsNullOrWhiteSpace(name) ? "/api/player/card" : $"/api/player/card?name={Uri.EscapeDataString(name)}",
             ApiJsonContext.Default.PlayerCardDto);
 
-    public async Task<string?> GetPlayerCardSvgAsync(string? name = null)
-    {
-        try
-        {
-            var url = string.IsNullOrWhiteSpace(name)
-                ? "/api/player/card/svg"
-                : $"/api/player/card/svg?name={Uri.EscapeDataString(name)}";
-            return await _http.GetStringAsync(url);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     // ── Health Report ─────────────────────────────────────────────────────
 
     /// <summary>

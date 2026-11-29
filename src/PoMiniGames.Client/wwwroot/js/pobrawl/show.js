@@ -38,7 +38,7 @@
 // Presentation only: handlers use Math.random, never `this.rng` (seeded replays, online lockstep).
 // A throwing handler is logged and skipped, never allowed to take the fight down.
 //
-// Simple vs Full show (the settings sheet's "Brawl show" row, PoBrawlShowPrefs.razor). Full is the
+// Simple vs Full show (PoBrawlShowPrefs.cs). Full is the
 // default. Simple registers only the modules that carry fight information — the sound design, the
 // fighters' voices and the charge aura. Full adds the dressing: balloons, LED boards, the instant replay and the result
 // glass (plus, elsewhere, the KO shatter and pyro, the comic KO words, the crowd's camera flashes,

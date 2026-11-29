@@ -39,14 +39,6 @@ public static class GameModes
         _ => GameMode.OnePlayer,
     };
 
-    /// <summary>The canonical URL segment for a mode.</summary>
-    public static string ToSlug(GameMode mode) => mode switch
-    {
-        GameMode.Multiplayer => MultiplayerSlug,
-        GameMode.Demo => DemoSlug,
-        _ => OnePlayerSlug,
-    };
-
     /// <summary>Short label for the mode button on the home page.</summary>
     public static string ToLabel(GameMode mode) => mode switch
     {
@@ -63,22 +55,4 @@ public static class GameModes
         _ => "1 player vs CPU",
     };
 
-    /// <summary>
-    /// Long-form mode name for a page heading (<c>Connect Five · 1 Player</c>).
-    /// </summary>
-    /// <remarks>
-    /// Distinct from <see cref="ToLabel"/>, which is the terse button label on the home page
-    /// ("1P") and is sized for a button, not a title. Every game title should compose
-    /// through this so the mode is readable in the top bar: a heading that names the
-    /// game but not the mode cannot tell a player which of the Connect Five
-    /// routes a shared link dropped them into. It exists because the pages had started
-    /// inventing their own headings — "Voxel Strike · Co-op", "PoEcosystem · A living
-    /// island" — which left twelve of sixteen games with no mode in the title at all.
-    /// </remarks>
-    public static string ToHeading(GameMode mode) => mode switch
-    {
-        GameMode.Multiplayer => "Multiplayer",
-        GameMode.Demo => "Demo",
-        _ => "1 Player",
-    };
 }

@@ -20,7 +20,7 @@ public sealed class LobbyClient<TPlayer> : IAsyncDisposable where TPlayer : ILob
     private bool _isGuest = true;
     private bool _needsRejoin;
 
-    /// <param name="hubPath">Hub path relative to the API base, e.g. <c>poracer/lobby-hub</c>.</param>
+    /// <param name="hubPath">Hub path relative to the API base, e.g. <c>hubs/poracer/lobby</c>.</param>
     public LobbyClient(ApiEndpoints endpoints, string hubPath)
     {
         _endpoints = endpoints;

@@ -330,27 +330,11 @@ public sealed class UiFeedbackService : IAsyncDisposable
         await CrystalPingAsync();
     }
 
-    /// <summary>Crisp dual-micro-click for switches and pill controls.</summary>
-    public async ValueTask MagneticSnapAsync() => await CueAsync("ui", "magneticSnap", HapticClick);
-
     /// <summary>Soft fluid frequency sweep for ripples, drops, and selections.</summary>
     public async ValueTask FluidRippleAsync() => await CueAsync("ui", "fluidRipple", HapticTap);
 
     /// <summary>Resonant crystal glass wine-rim shimmer for dashboard overlays.</summary>
     public async ValueTask GlassResonateAsync() => await CueAsync("ui", "glassResonate", HapticTap);
-
-    /// <summary>Karplus-Strong physical modeling plucked string (pentatonic / ancestor tree).</summary>
-    public async ValueTask PluckAsync(double freq = 440)
-    {
-        if (_disposed) return;
-        try
-        {
-            var module = await _module.Value;
-            await module.InvokeVoidAsync("pluck", freq);
-            await VibrateAsync(HapticTap);
-        }
-        catch { /* best-effort */ }
-    }
 
     /// <summary>
     /// Fire a raw haptic pattern (alternating vibrate/pause milliseconds, e.g.

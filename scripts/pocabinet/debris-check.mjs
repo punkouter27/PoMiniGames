@@ -2,7 +2,7 @@
 // (wwwroot/js/pocabinet/debris-rapier.js), in node, and checks that it behaves:
 //
 //   dotnet run scripts/pocabinet/dump.cs -- artifacts/pocabinet-worlds     (once: the world)
-//   npm ci --prefix scripts/pocabinet                                      (once)
+//   npm ci --prefix scripts                                                (once)
 //   node scripts/pocabinet/debris-check.mjs
 //
 //   1. settle   pieces thrown all round the lap come to rest on the road, between the barriers

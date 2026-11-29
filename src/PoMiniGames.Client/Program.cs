@@ -110,8 +110,6 @@ builder.Services.AddScoped<GameResultService>();
 builder.Services.AddScoped<AchievementService>();
 builder.Services.AddScoped<MatchHistoryService>();
 // Game invites: push opt-in for this device and invite-a-past-opponent.
-builder.Services.AddScoped<InviteService>();
-builder.Services.AddScoped<ActivityFeedService>();
 // The hub's Today card (a daily pick plus a cross-game streak the Profile page also shows) and
 // its memory of pinned games and the last game opened.
 // Native Web Audio micro-feedback — shared across every game so the platform
@@ -152,12 +150,12 @@ builder.Services.AddScoped<AppUpdateService>();
 // across the lifetime of the Blazor session. Fixes the timer-leak /
 // hijack-navigation bug (QA finding #1 + #4).
 builder.Services.AddSingleton<KioskCoordinator>();
-// PoCoupleQuiz Phase 1: SignalR client wrapper for the /couplequiz/hubs/game hub.
+// PoCoupleQuiz Phase 1: SignalR client wrapper for the /hubs/couplequiz/game hub.
 builder.Services.AddScoped<CoupleQuizHubService>();
-// PoFunQuiz Phase 2 follow-up: SignalR client wrapper for /funquiz/gamehub.
+// PoFunQuiz Phase 2 follow-up: SignalR client wrapper for /hubs/funquiz/game.
 builder.Services.AddScoped<FunQuizHubService>();
-// PoVoxelStrike co-op: SignalR client wrapper for /povoxelstrike/lobby-hub +
-// /povoxelstrike/lockstep-hub. Scoped like every other hub service so the connection
+// PoVoxelStrike co-op: SignalR client wrapper for /hubs/povoxelstrike/lobby +
+// /hubs/povoxelstrike/lockstep. Scoped like every other hub service so the connection
 // is bound to the user's Blazor session lifetime.
 builder.Services.AddScoped<PoMiniGames.Client.Features.PoVoxelStrike.Services.PoVoxelStrikeMultiplayerClient>();
 builder.Services.AddScoped<PoEcosystemInteropService>();

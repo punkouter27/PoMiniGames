@@ -8,13 +8,13 @@
 // drum cadence that comes in as the line is leaned on and turns into a snare roll when it is
 // about to break. When the shooting starts in the demo, everything but the drone stops.
 //
-// Tone is a UMD build loaded from the CDN the first time the score is wanted. It is given the
+// Tone is the importmap's `tone` (the same ESM build and SRI hash js/platform/richAudio.js uses),
+// imported the first time the score is wanted. It is given the
 // app's one AudioContext (js/platform/audioBus.js) and plays into the app's music bus, so the
 // music slider, mute and ducking all apply; if Tone cannot share the context, it keeps its own
 // and copies the app's mute and music level onto its output instead.
 import { context, bus, isMuted, getVolume, getBusVolume } from '../platform/audioBus.js';
 
-const TONE_URL = 'https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js';
 
 /** The progression by stage of the afternoon: one chord a bar, looped. */
 const HARMONY = {
@@ -33,10 +33,11 @@ export function createScore() {
     function begin() {
         loading ??= (async () => {
             try {
-                const { loadLibrary } = await import('../platform/engineLoader.js');
-                await loadLibrary(TONE_URL);
+                const mod = await import('tone');
                 if (disposed) return;
-                T = window.Tone;
+                T = mod?.default ?? mod;
+                // index.js reports the score add-on by window.Tone, as the UMD build used to set it.
+                window.Tone ??= T;
                 const ctx = await context();
                 const musicBus = await bus('music');
                 if (ctx && musicBus) {

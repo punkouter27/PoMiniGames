@@ -1,6 +1,6 @@
 // Voices PoCapitol's police loudhailer lines (LINES in js/pocapitol/loudhailer.js) once, offline.
 //
-//   npm ci --prefix scripts/pocapitol         (once; kokoro-js brings Transformers.js and ONNX Runtime)
+//   npm ci --prefix scripts                   (once; kokoro-js brings Transformers.js and ONNX Runtime)
 //   node scripts/pocapitol/voices.mjs          voice the lines that have no clip yet
 //   node scripts/pocapitol/voices.mjs --check  no model: list lines with no clip, exit 1 if any
 //   node scripts/pocapitol/voices.mjs --force  voice every line again

@@ -1,9 +1,10 @@
-using PoMiniGames.Features.Account;
+using PoMiniGames.Shared;
+using PoMiniGames.Features.Account;       // data export / erase, player cards
 using PoMiniGames.Features.Identity;
 using PoMiniGames.Features.Shared.TurnMatch; // ConnectFiveHub + TicTacToeHub (shared turn-match hubs)
 using PoMiniGames.Features.Health;
 using PoMiniGames.Features.Integrity;
-using PoMiniGames.Features.Invites;       // push subscriptions + game invites
+using PoMiniGames.Features.Invites;       // lobby QR code
 using PoMiniGames.Features.PoBrawl;       // 1P ladder, KO board, dossiers, progress
 using PoMiniGames.Features.PoBrawl.Online; // lobby hub + match hub + match ingest
 using PoMiniGames.Features.PoMarbleRace;  // high scores + the 2-player race hub
@@ -18,7 +19,6 @@ using PoMiniGames.Features.PoCapitol;     // after-action report card PNG
 using PoMiniGames.Features.PoCabinet;     // score, lobby + race hubs
 using PoMiniGames.Features.PoVoxelStrike;
 using PoMiniGames.Features.PoMule;
-using PoMiniGames.Features.Mcp;
 using PoMiniGames.Features.Geo;
 
 namespace PoMiniGames.Infrastructure;
@@ -50,8 +50,7 @@ internal static class EndpointRouteExtensions
         app.MapPoLiveness();
         // /api/diag.
         app.MapDiagEndpoints();
-        // Read-only MCP Streamable HTTP endpoint (/mcp) and cached real-world terrain proxy (/api/geo/terrain).
-        app.MapPoMiniGamesMcpEndpoints();
+        // Cached real-world terrain proxy (/api/geo/terrain).
         app.MapGeoTerrainEndpoints();
         // Browser-side error sink (js/platform/errorReporter.js). Deliberately NOT under /api: it is fed
         // by sendBeacon, which cannot carry the antiforgery header that scope requires.
@@ -107,28 +106,28 @@ internal static class EndpointRouteExtensions
         gameApi.MapPoBrawlOnlineMatchEndpoints();
         // PoEcosystem: the caller's three cloud slots and sharing.
         gameApi.MapPoEcosystemEndpoints();
-        // Game invites: push subscriptions, invite-a-past-opponent and the lobby QR code.
+        // The lobby QR code (/api/invites/qr).
         gameApi.MapInviteEndpoints();
 
         // ── SignalR hubs (identity from the playerId/initials query) ──────
-        app.MapHub<CoupleQuizHub>("/couplequiz/hubs/game");
-        app.MapHub<FunQuizHub>("/funquiz/gamehub");
-        app.MapHub<FunQuizLobbyHub>("/funquiz/lobby-hub");
-        app.MapHub<CoupleQuizLobbyHub>("/couplequiz/lobby-hub");
-        app.MapHub<PoRacerLobbyHub>("/poracer/lobby-hub");
-        app.MapHub<PoRacerRaceHub>("/poracer/race-hub");
-        app.MapHub<PoCabinetLobbyHub>("/pocabinet/lobby-hub");
-        app.MapHub<PoCabinetRaceHub>("/pocabinet/race-hub");
-        app.MapHub<PoMiniGames.Features.PoVoxelStrike.PoVoxelStrikeLobbyHub>("/povoxelstrike/lobby-hub");
-        app.MapHub<PoMiniGames.Features.PoVoxelStrike.PoVoxelStrikeLockstepHub>("/povoxelstrike/lockstep-hub");
-        app.MapHub<PoBrawlLobbyHub>("/pobrawl/lobby-hub");
-        app.MapHub<PoBrawlMatchHub>("/pobrawl/match-hub");
-        app.MapHub<ConnectFiveHub>("/connectfive/hub");
-        app.MapHub<TicTacToeHub>("/tictactoe/hub");
-        app.MapHub<ConnectFiveLobbyHub>("/connectfive/lobby-hub");
-        app.MapHub<TicTacToeLobbyHub>("/tictactoe/lobby-hub");
-        app.MapHub<PoMarbleRaceOnlineHub>("/pomarblerace/hub");
-        app.MapHub<PoMarbleRaceLobbyHub>("/pomarblerace/lobby-hub");
+        app.MapHub<CoupleQuizHub>("/" + HubPaths.CoupleQuizGame);
+        app.MapHub<FunQuizHub>("/" + HubPaths.FunQuizGame);
+        app.MapHub<FunQuizLobbyHub>("/" + HubPaths.FunQuizLobby);
+        app.MapHub<CoupleQuizLobbyHub>("/" + HubPaths.CoupleQuizLobby);
+        app.MapHub<PoRacerLobbyHub>("/" + HubPaths.PoRacerLobby);
+        app.MapHub<PoRacerRaceHub>("/" + HubPaths.PoRacerRace);
+        app.MapHub<PoCabinetLobbyHub>("/" + HubPaths.PoCabinetLobby);
+        app.MapHub<PoCabinetRaceHub>("/" + HubPaths.PoCabinetRace);
+        app.MapHub<PoMiniGames.Features.PoVoxelStrike.PoVoxelStrikeLobbyHub>("/" + HubPaths.PoVoxelStrikeLobby);
+        app.MapHub<PoMiniGames.Features.PoVoxelStrike.PoVoxelStrikeLockstepHub>("/" + HubPaths.PoVoxelStrikeLockstep);
+        app.MapHub<PoBrawlLobbyHub>("/" + HubPaths.PoBrawlLobby);
+        app.MapHub<PoBrawlMatchHub>("/" + HubPaths.PoBrawlMatch);
+        app.MapHub<ConnectFiveHub>("/" + HubPaths.ConnectFiveMatch);
+        app.MapHub<TicTacToeHub>("/" + HubPaths.TicTacToeMatch);
+        app.MapHub<ConnectFiveLobbyHub>("/" + HubPaths.ConnectFiveLobby);
+        app.MapHub<TicTacToeLobbyHub>("/" + HubPaths.TicTacToeLobby);
+        app.MapHub<PoMarbleRaceOnlineHub>("/" + HubPaths.PoMarbleRaceRace);
+        app.MapHub<PoMarbleRaceLobbyHub>("/" + HubPaths.PoMarbleRaceLobby);
 
         return app;
     }

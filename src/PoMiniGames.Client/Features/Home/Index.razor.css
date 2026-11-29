@@ -101,10 +101,11 @@
     border-color: var(--color-accent);
 }
 
-/* Plain links (Leaderboards, My stats): no underline; a phone has them in the bottom bar instead. */
+/* Plain links (Continue, Scores): no underline; a phone has Scores in the bottom bar instead,
+   but not Continue, so it stays. */
 .home-tools ::deep .home-action--link { text-decoration: none; }
 @media (max-width: 768px) {
-    .home-tools ::deep .home-action--link { display: none; }
+    .home-tools ::deep .home-action--link:not(.home-action--continue) { display: none; }
 }
 
 /* Running: the solid accent, so "on" is a filled button rather than a brighter tint. */

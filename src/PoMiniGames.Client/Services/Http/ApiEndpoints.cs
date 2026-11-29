@@ -4,6 +4,7 @@ using PoMiniGames.Client.Services.Http;
 using PoMiniGames.Client.Services.Interop;
 using PoMiniGames.Client.Services.Play;
 using PoMiniGames.Client.Services.Ui;
+using PoMiniGames.Shared;
 
 namespace PoMiniGames.Client.Services.Http;
 
@@ -11,7 +12,7 @@ namespace PoMiniGames.Client.Services.Http;
 /// Absolute API endpoints: the base URL SignalR hubs (and any other transport that needs an absolute URL) target.
 /// The app is served same-origin (the API host also serves the client), so the base is the page origin unless
 /// <c>PoMiniGames:ApiBaseAddress</c> overrides it. The resolved base ends with a trailing slash so callers can
-/// append hub paths directly (e.g. <c>Endpoints.ApiBase + "poracer/lobby-hub"</c>).
+/// append hub paths directly (e.g. <c>Endpoints.ApiBase + </c><see cref="HubPaths.PoRacerLobby"/>).
 /// </summary>
 public sealed class ApiEndpoints
 {

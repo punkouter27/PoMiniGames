@@ -61,8 +61,12 @@ jobs:
       - name: Check formatting
         run: dotnet format *.slnx --verify-no-changes --no-restore
 
+      # Only what CI runs: the two test projects (which build the API, Client and Shared they
+      # reference). The E2E projects are local-only, so compiling them here bought nothing.
       - name: Build
-        run: dotnet build *.slnx -c Release --no-restore
+        run: |
+          dotnet build tests/*.Unit/*.csproj -c Release --no-restore
+          dotnet build tests/*.Integration/*.csproj -c Release --no-restore
 
       - name: Unit and Integration tests
         run: |

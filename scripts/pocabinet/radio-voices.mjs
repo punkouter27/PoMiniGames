@@ -3,7 +3,7 @@
 // radio filter (wwwroot/js/pocabinet/audio.js radio()). The lines are scripted and fixed, so the
 // clips are assets like any other: players download no model and nothing is generated at run time.
 //
-//   npm ci --prefix scripts/pocabinet            (once; kokoro-js brings onnxruntime, a few hundred MB)
+//   npm ci --prefix scripts                      (once; kokoro-js brings onnxruntime, a few hundred MB)
 //   node scripts/pocabinet/radio-voices.mjs            voice whatever has no clip yet
 //   node scripts/pocabinet/radio-voices.mjs --force    voice every line again
 //   node scripts/pocabinet/radio-voices.mjs --check    no model: list lines with no clip, exit 1 if any

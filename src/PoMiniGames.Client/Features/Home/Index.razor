@@ -41,15 +41,20 @@
     <PageHeader Title="PoMiniGames" VisuallyHidden="true" />
 
     <div class="home-tools">
-        @* Leaderboards and My stats: on a phone they are in the bottom bar (BottomNav, <= 768px);
-           wider screens have no bottom bar, so they are here. *@
+        @* Continue: the last game page opened (GameShell remembers it), mode included. *@
+        @if (_lastPlayed is { } last)
+        {
+            <a class="home-action home-action--link home-action--continue" href="@last.Url" data-hub-nav
+               aria-label="@($"Continue {last.Title}")">
+                <span class="home-action-icon material-symbols-outlined" aria-hidden="true">@last.Icon</span>
+                <span>Continue: @last.Title</span>
+            </a>
+        }
+        @* Scores (Leaderboards and My stats, as two tabs): on a phone it is in the bottom bar
+           (BottomNav, <= 768px); wider screens have no bottom bar, so it is here. *@
         <a class="home-action home-action--link" href="/leaderboards">
             <span class="home-action-icon material-symbols-outlined" aria-hidden="true">leaderboard</span>
-            <span>Leaderboards</span>
-        </a>
-        <a class="home-action home-action--link" href="/profile">
-            <span class="home-action-icon material-symbols-outlined" aria-hidden="true">person</span>
-            <span>My stats</span>
+            <span>Scores</span>
         </a>
         @* aria-pressed is a literal string, not a bare bool: Blazor renders a
            bool-valued attribute as an HTML boolean attribute, which is not a valid
@@ -143,8 +148,11 @@
                      aria-label="@($"{ModeLabel(m)}: {game.Title}, {ModeDescription(m)} — unavailable offline")"
                      title="Needs a connection — unavailable offline">@ModeLabel(m)</span>;
 
+    private GameStatsService.LastPlayed? _lastPlayed;
+
     protected override void OnInitialized()
     {
+        _lastPlayed = GameStatsService.GetLastPlayed();
         // Subscribe to kiosk state so the Demo button (Start ↔ Stop) updates
         // reactively when the coordinator starts/stops/pauses/advances.
         Kiosk.Changed += OnKioskStateChanged;

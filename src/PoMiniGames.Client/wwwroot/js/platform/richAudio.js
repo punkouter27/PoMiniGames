@@ -5,7 +5,6 @@
 // synthesizer fallback when offline or if the CDN fails. Zero download cost when off.
 
 const RICH_KEY = 'pominigames:rich-audio';
-const TONE_CDN = 'https://cdn.jsdelivr.net/npm/tone@15.0.4/+esm';
 
 let _enabled = readEnabled();
 let _tone = null;
@@ -47,7 +46,7 @@ export function ensureToneLoaded() {
     _toneLoadPromise = (async () => {
         try {
             const mod = await Promise.race([
-                import(TONE_CDN),
+                import('tone'), // the importmap entry in index.html (one version, SRI-checked)
                 new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
             ]);
             _tone = mod?.default ?? mod;

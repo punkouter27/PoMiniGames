@@ -9,7 +9,6 @@
 @inject NavigationManager NavigationManager
 @inject ToastService Toasts
 @inject IJSRuntime JS
-@inject InviteService Invites
 @inject AchievementService Achievements
 @implements IAsyncDisposable
 
@@ -45,7 +44,8 @@ else
        The Gamer Card is the hero. Under it, one strip of headline numbers, one card
        per game the player has touched (its best score, its record and its ratings in
        the same card), the head-to-head tables, and the two charts folded away.
-       "Your data" lives in the settings sheet, with the other account controls. *@
+       "Your data" (export / erase) is the last section. *@
+    <ScoresTabs />
     <PageHeader Title="My Stats" />
 
     @* The card is fetched with the rest of the page (it feeds the Online half of the band
@@ -365,14 +365,14 @@ else
                     {
                         <div class="prf-h2h-col">
                             <h3 class="prf-h2h-mode">👥 2-Player (local)</h3>
-                            @RenderOpponentTable(_localOpponents, false)
+                            @RenderOpponentTable(_localOpponents)
                         </div>
                     }
                     @if (_onlineOpponents.Count > 0)
                     {
                         <div class="prf-h2h-col">
                             <h3 class="prf-h2h-mode">🌐 Online Multiplayer</h3>
-                            @RenderOpponentTable(_onlineOpponents, true)
+                            @RenderOpponentTable(_onlineOpponents)
                         </div>
                     }
                 </div>
@@ -425,6 +425,11 @@ else
             </div>
         </section>
     }
+
+    <section class="prf-section" aria-labelledby="prf-data-title">
+        <h2 class="prf-section-title" id="prf-data-title">Your data</h2>
+        <AccountDataCard />
+    </section>
 }
 </div>
 
@@ -435,7 +440,7 @@ else
     // This one cannot move: a RenderFragment written as inline Razor markup is
     // compiled by the Razor generator, not by csc, so it has to stay in the .razor.
 
-    private RenderFragment RenderOpponentTable(List<OpponentRecord> opponents, bool invitable) => __builder =>
+    private RenderFragment RenderOpponentTable(List<OpponentRecord> opponents) => __builder =>
     {
         @*
             Radzen's grid, like the Brawl HQ and PoMule standings. A player's full head-to-head
@@ -467,19 +472,6 @@ else
                         <RadzenDataGridColumn TItem="OpponentRecord" Title="D" Width="48px" TextAlign="TextAlign.Center">
                             <Template Context="o"><span class="prf-h2h-d" title="Draws">@o.Draws</span></Template>
                         </RadzenDataGridColumn>
-                        @if (invitable)
-                        {
-                            @* Online opponents only: a local 2-player name is whatever was
-                               typed on this device, not someone who can be reached. *@
-                            <RadzenDataGridColumn TItem="OpponentRecord" Title="Invite" Width="90px" TextAlign="TextAlign.Right">
-                                <Template Context="o">
-                                    <PoButton class="app-btn app-btn--secondary app-btn--sm prf-h2h-invite"
-                                            Disabled="@(_inviting == o.Name)"
-                                            aria-label="@($"Invite {o.Name} to play again")"
-                                            Click="() => InviteAsync(o)">Invite</PoButton>
-                                </Template>
-                            </RadzenDataGridColumn>
-                        }
                     </Columns>
                 </RadzenDataGrid>
             }

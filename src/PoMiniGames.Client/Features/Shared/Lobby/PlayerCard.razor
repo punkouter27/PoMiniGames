@@ -1,11 +1,8 @@
 @namespace PoMiniGames.Client.Features.Shared
-@using Microsoft.JSInterop
 @using PoMiniGames.Domain.Models
 @using PoMiniGames.Client.Services.Http
 @using PoMiniGames.Client.Services.Ui
 @inject ApiService ApiService
-@inject ToastService Toasts
-@inject IJSRuntime JS
 
 @if (_loading)
 {
@@ -44,37 +41,14 @@ else if (Card is not null)
             </div>
 
             <div class="tier-rating-panel">
-                <div class="tier-badge-pill">
-                    @if (Ranked)
-                    {
-                        <span class="tier-icon">@Card.TierIcon</span>
-                    }
-                    <span class="tier-name">@(Ranked ? $"{Card.TierName.ToUpperInvariant()} TIER" : "UNRANKED")</span>
-                </div>
                 <div class="mmr-display">
                     <span class="mmr-val">@Card.Mmr.ToString("N0")</span>
                     <span class="mmr-lbl">MMR</span>
                 </div>
-                @if (Ranked)
+                @if (!Ranked)
                 {
-                    <div class="progress-bar-container" title="@($"{Card.TierProgress:P0} to {Card.NextTierName}")">
-                        <div class="progress-bar-fill" style="width: @($"{Math.Clamp(Card.TierProgress * 100, 4, 100):0}%")"></div>
-                    </div>
+                    <div class="progress-bar-sub"><span>Starting rating. Play an online match to rate it.</span></div>
                 }
-                <div class="progress-bar-sub">
-                    @if (!Ranked)
-                    {
-                        <span>Starting rating. Play an online match to earn a tier.</span>
-                    }
-                    else if (!string.IsNullOrEmpty(Card.NextTierName))
-                    {
-                        <span>@($"{Card.TierProgress:P0} to {Card.NextTierName} ({Card.NextTierMinMmr:N0} MMR)")</span>
-                    }
-                    else
-                    {
-                        <span>Max Rank Achieved</span>
-                    }
-                </div>
             </div>
         </div>
 
@@ -101,36 +75,6 @@ else if (Card is not null)
                     </div>
                 }
             </div>
-
-            @if (AllowExport)
-            {
-                @* One Export control with both actions behind it. Two permanent buttons
-                   ("Copy card", "Download card") were the widest thing on a card whose job
-                   is to be looked at, and neither is an everyday action. *@
-                <div class="card-actions">
-                    <PoButton class="app-btn app-btn--secondary app-btn--sm"
-                            popovertarget="player-card-export" aria-haspopup="menu"
-                            aria-label="Export this licence card">
-                        <span class="material-symbols-outlined" aria-hidden="true">ios_share</span>
-                        <span>Export</span>
-                    </PoButton>
-                    <div id="player-card-export" popover="auto" class="card-export-panel"
-                         role="menu" aria-label="Export licence card">
-                        <PoButton role="menuitem" class="card-export-item"
-                                popovertarget="player-card-export" popovertargetaction="hide"
-                                Click="CopySvgAsync">
-                            <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
-                            <span>Copy as SVG</span>
-                        </PoButton>
-                        <PoButton role="menuitem" class="card-export-item"
-                                popovertarget="player-card-export" popovertargetaction="hide"
-                                Click="DownloadSvgAsync">
-                            <span class="material-symbols-outlined" aria-hidden="true">download</span>
-                            <span>Download SVG</span>
-                        </PoButton>
-                    </div>
-                </div>
-            }
         </div>
     </div>
 }
@@ -138,7 +82,6 @@ else if (Card is not null)
 @code {
     [Parameter] public string? PlayerName { get; set; }
     [Parameter] public PlayerCardDto? Card { get; set; }
-    [Parameter] public bool AllowExport { get; set; } = true;
 
     private bool _loading;
 
@@ -154,51 +97,4 @@ else if (Card is not null)
             _loading = false;
         }
     }
-
-    private async Task CopySvgAsync()
-    {
-        try
-        {
-            var svg = await ApiService.GetPlayerCardSvgAsync(PlayerName);
-            if (!string.IsNullOrEmpty(svg))
-            {
-                try
-                {
-                    await JS.InvokeVoidAsync("navigator.clipboard.writeText", svg);
-                }
-                catch
-                {
-                    await JS.InvokeVoidAsync("poCopyToClipboard", svg);
-                }
-                Toasts.Show("Player Card SVG copied to clipboard!", ToastType.Success);
-            }
-            else
-            {
-                Toasts.Show("Could not load SVG for clipboard.", ToastType.Warning);
-            }
-        }
-        catch (Exception ex)
-        {
-            Toasts.Show($"Copy failed: {ex.Message}", ToastType.Error);
-        }
-    }
-
-    private async Task DownloadSvgAsync()
-    {
-        try
-        {
-            var svg = await ApiService.GetPlayerCardSvgAsync(PlayerName);
-            if (!string.IsNullOrEmpty(svg))
-            {
-                var filename = $"playercard-{(string.IsNullOrWhiteSpace(PlayerName) ? "license" : PlayerName.ToLowerInvariant())}.svg";
-                await JS.InvokeVoidAsync("poDownloadTextFile", filename, "image/svg+xml", svg);
-                Toasts.Show("Player card downloaded!", ToastType.Success);
-            }
-        }
-        catch
-        {
-            Toasts.Show("Download failed.", ToastType.Error);
-        }
-    }
 }
-

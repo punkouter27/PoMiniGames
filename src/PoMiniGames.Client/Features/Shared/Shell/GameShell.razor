@@ -258,6 +258,7 @@
         if (Services.Play.GameStatsService.PlayKeyForPath(bare) is { } key)
         {
             Achievements.NoteSession(key);
+            Services.Play.GameStatsService.NoteLastPlayed(bare);
         }
     }
 

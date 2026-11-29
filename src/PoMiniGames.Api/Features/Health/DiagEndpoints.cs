@@ -173,10 +173,9 @@ public static class DiagEndpoints
         var vaultTask = live.KeyVaultAsync(ct);
         var insightsTask = live.AppInsightsAsync(ct);
         var wikiTask = live.WikipediaAsync(ct);
-        var pushTask = live.PushKeysAsync(ct);
         var report = await healthTask;
         var probe = await storageTask;
-        DiagCheckDto[] rows = [await hubsTask, await vaultTask, await insightsTask, await pushTask, await wikiTask];
+        DiagCheckDto[] rows = [await hubsTask, await vaultTask, await insightsTask, await wikiTask];
         var diag = BuildReport(report, services.GetRequiredService<IWebHostEnvironment>(), probe, rows, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         return new HealthSnapshot(report, diag);
     }

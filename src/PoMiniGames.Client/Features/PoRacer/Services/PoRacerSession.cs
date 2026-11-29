@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR.Protocol;
 using PoMiniGames.Shared.Games;
 using PoMiniGames.Client.Services.Http;
 using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Shared;
 
 namespace PoMiniGames.Client.Features.PoRacer;
 
@@ -18,7 +19,7 @@ public sealed class PoRacerSession : GameHubClient
     private bool _asPlayer;
     private bool _ready;
 
-    public PoRacerSession(ApiEndpoints endpoints) : base(endpoints, "poracer/race-hub") { }
+    public PoRacerSession(ApiEndpoints endpoints) : base(endpoints, HubPaths.PoRacerRace) { }
 
     protected override Func<IHubProtocol, IHubProtocol>? ProtocolDecorator => protocol => new PoRacerHubProtocol(protocol);
 

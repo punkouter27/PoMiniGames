@@ -1,4 +1,5 @@
 @page "/pobrawl/multi"
+@using PoMiniGames.Shared
 @using System.Globalization
 @using PoMiniGames.Shared.Games
 @using PoMiniGames.Client.Features.Shared
@@ -93,7 +94,7 @@ else
 
     // The hub refuses a browser whose online version is not the server's (PoBrawlLobbyHub).
     private static readonly string HubPath =
-        $"pobrawl/lobby-hub?v={PoBrawlRollbackSim.WireVersion.ToString(CultureInfo.InvariantCulture)}";
+        $"{HubPaths.PoBrawlLobby}?v={PoBrawlRollbackSim.WireVersion.ToString(CultureInfo.InvariantCulture)}";
 
     private LobbyClient<PoBrawlLobbyPlayer>? _lobby;   // handed out by OnlineLobby
     private string? _failed;   // why the server could not be reached; the retry card shows it

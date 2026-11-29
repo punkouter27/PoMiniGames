@@ -1,6 +1,6 @@
 // Writes PoCapitol's rigged figure to wwwroot/models/pocapitol/figure.glb.
 // Run after changing js/pocapitol/rig.js:  node scripts/content/pocapitol-figure.mjs
-// tests/pocapitol-figure.test.mjs fails if the committed file and rig.js drift apart.
+// Run it again after a rig.js change: nothing checks the committed file against rig.js.
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const wwwroot = new URL('../../src/PoMiniGames.Client/wwwroot/', import.meta.url);

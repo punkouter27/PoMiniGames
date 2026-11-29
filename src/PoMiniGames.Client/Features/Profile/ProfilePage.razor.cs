@@ -200,7 +200,7 @@ public partial class ProfilePage
     private sealed class OpponentRecord
     {
         public string Name { get; init; } = "";
-        /// <summary>The game most recently played against them: where an invite takes both players.</summary>
+        /// <summary>The game most recently played against them.</summary>
         public string LastGame { get; init; } = "";
         public int Wins, Losses, Draws;
         public int Total => Wins + Losses + Draws;
@@ -456,46 +456,6 @@ public partial class ProfilePage
             })
             .OrderByDescending(o => o.Total)
             .ToList();
-    }
-
-
-    // ── Invite a past opponent ───────────────────────────────────
-    private string? _inviting;
-
-    /// <summary>
-    /// Push an invite to someone from the online head-to-head list, for the game last played
-    /// against them. The server only delivers to people who turned invites on, so "sent 0" is
-    /// an ordinary outcome and gets its own wording rather than an error.
-    /// </summary>
-    private async Task InviteAsync(OpponentRecord opponent)
-    {
-        if (_inviting is not null) return;
-        _inviting = opponent.Name;
-        try
-        {
-            var slug = InviteService.SlugFor(opponent.LastGame);
-            var sent = await Invites.InviteAsync(opponent.Name, slug);
-            if (sent is null)
-            {
-                Toasts.Show($"Couldn't invite {opponent.Name}. Try again in a minute.", ToastType.Error);
-            }
-            else if (sent == 0)
-            {
-                Toasts.Show($"{opponent.Name} hasn't turned on invites. Share the lobby link with them instead.", ToastType.Info);
-            }
-            else
-            {
-                Toasts.ShowAction($"Invite sent to {opponent.Name}.", "Open lobby", () =>
-                {
-                    NavigationManager.NavigateTo($"/{slug}/multi");
-                    return Task.CompletedTask;
-                }, ToastType.Success);
-            }
-        }
-        finally
-        {
-            _inviting = null;
-        }
     }
 
     // ── Stats loading ────────────────────────────────────────────

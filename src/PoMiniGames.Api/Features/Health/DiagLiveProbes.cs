@@ -5,7 +5,6 @@ using Azure.Core;
 using Azure.Identity;
 using Azure.Security.KeyVault.Secrets;
 using Microsoft.Extensions.Options;
-using PoMiniGames.Features.Invites;
 using PoMiniGames.Features.PoBrawl;
 using PoMiniGames.Infrastructure;
 using PoMiniGames.Shared.Diagnostics;
@@ -15,8 +14,7 @@ namespace PoMiniGames.Features.Health;
 /// <summary>
 /// The live rows of <c>/api/diag</c> (Po web standard: config-only checks do not count). Every row here makes a
 /// real call: the multiplayer hubs' negotiate round trip on this server, a Key Vault secret listing, the App
-/// Insights ingestion profile, the free web services Brawl and Couple Quiz enrich their content with, and the
-/// push-invite keys in storage. A service this environment switches off on purpose (the test hosts, a missing
+/// Insights ingestion profile, and the free web service Brawl enriches its dossiers with. A service this environment switches off on purpose (the test hosts, a missing
 /// connection string, a feature flag set to false) is reported as <see cref="Off"/>: neutral, never Degraded,
 /// and left out of the overall status.
 /// </summary>
@@ -28,8 +26,7 @@ public sealed class DiagLiveProbes(
     IHttpClientFactory httpFactory,
     IConfiguration configuration,
     IHostEnvironment environment,
-    IOptionsMonitor<PoBrawlDossierOptions> dossier,
-    InviteStore invites)
+    IOptionsMonitor<PoBrawlDossierOptions> dossier)
 {
     /// <summary>The neutral status of a service switched off on purpose.</summary>
     public const string Off = "Off";
@@ -117,19 +114,6 @@ public sealed class DiagLiveProbes(
         ThirdPartyAsync("wikipedia", "Wikipedia", "Enriches Brawl's fighter dossiers with a summary and portrait (static facts otherwise).",
             dossier.CurrentValue.FetchWikipedia, PoBrawlDossierService.HttpClientName, new Uri("page/summary/Abraham_Lincoln", UriKind.Relative),
             json => json.TryGetProperty("title", out _), ct);
-
-    /// <summary>The push-invite key pair is readable from storage (pushes go to each player's browser push service).</summary>
-    public Task<DiagCheckDto> PushKeysAsync(CancellationToken ct) =>
-        CachedAsync("push", CacheFor, async () =>
-        {
-            const string label = "Push invites";
-            const string purpose = "Sends a game invite to a friend's device through their browser's push service.";
-            var started = Stopwatch.GetTimestamp();
-            var keys = await invites.GetVapidKeysAsync(ct);
-            return keys is { PublicKey.Length: > 0 }
-                ? new DiagCheckDto("push", "service", label, "Healthy", purpose, "The signing keys are ready in storage.", Elapsed(started), null)
-                : new DiagCheckDto("push", "service", label, "Degraded", purpose, "The signing keys could not be read.", Elapsed(started), "Invites cannot be pushed until storage answers.");
-        });
 
     private Task<DiagCheckDto> ThirdPartyAsync(string name, string label, string purpose, bool enabled, string client, Uri url,
         Func<JsonElement, bool> looksRight, CancellationToken ct) =>

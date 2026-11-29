@@ -27,6 +27,9 @@ public static class GeoTerrainEndpoints
     public const string HttpClientName = "Geo.Elevation";
     private const int GridSize = 8;
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(24);
+    // The key is caller-chosen (any rounded lat/lon), so the cache is capped: past this many
+    // entries the expired ones go, and if none have, the whole cache starts over.
+    internal const int MaxCacheEntries = 2048;
     private static readonly ConcurrentDictionary<string, (DateTimeOffset At, double[] Elevations)> Cache = new();
 
     public static IEndpointRouteBuilder MapGeoTerrainEndpoints(this IEndpointRouteBuilder app)
@@ -81,7 +84,7 @@ public static class GeoTerrainEndpoints
                 foreach (var pt in results.EnumerateArray())
                     heights[idx++] = pt.TryGetProperty("elevation", out var el) ? el.GetDouble() : 0;
 
-                Cache[key] = (now, heights);
+                Remember(key, now, heights);
                 return Results.Ok(new { lat = rLat, lon = rLon, size = GridSize, source = "open-elevation", elevations = heights });
             }
             catch (Exception) when (!ct.IsCancellationRequested)
@@ -91,9 +94,23 @@ public static class GeoTerrainEndpoints
         })
         .WithTags("Geo")
         .WithName("GetGeoTerrain")
-        .AllowAnonymous();
+        .AllowAnonymous()
+        .RequireRateLimiting("geo-terrain");
 
         return app;
+    }
+
+    internal static int CachedCount => Cache.Count;
+
+    internal static void Remember(string key, DateTimeOffset now, double[] heights)
+    {
+        if (Cache.Count >= MaxCacheEntries)
+        {
+            foreach (var (k, v) in Cache)
+                if (now - v.At >= CacheTtl) Cache.TryRemove(k, out _);
+            if (Cache.Count >= MaxCacheEntries) Cache.Clear();
+        }
+        Cache[key] = (now, heights);
     }
 
     private static double[] SyntheticGrid(double lat, double lon)

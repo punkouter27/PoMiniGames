@@ -1,0 +1,18 @@
+@namespace PoMiniGames.Client.Features.Shared
+@inject NavigationManager Navigation
+
+@* The Scores section's two tabs, on top of /leaderboards and /profile: one place for every
+   score, the world's and your own. The home page and the phone bar each have one "Scores"
+   entry that opens the first tab. Plain links, so each tab keeps its own URL. *@
+<nav class="scores-tabs" aria-label="Scores">
+    <a href="/leaderboards" class="scores-tabs__tab" aria-current="@Current("/leaderboards")">Leaderboards</a>
+    <a href="/profile" class="scores-tabs__tab" aria-current="@Current("/profile")">My stats</a>
+</nav>
+
+@code {
+    /// <summary>Paths of the Scores section, for the phone bar's active state.</summary>
+    public static readonly string[] Paths = ["/leaderboards", "/profile"];
+
+    private string? Current(string path) =>
+        string.Equals(new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/'), path, StringComparison.OrdinalIgnoreCase) ? "page" : null;
+}

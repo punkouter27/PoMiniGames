@@ -1,4 +1,5 @@
 @page "/tictactoe"
+@using PoMiniGames.Shared
 @page "/tictactoe/{Mode}"
 @implements IDisposable;
 @using PoMiniGames.Client.Features.Shared;
@@ -436,11 +437,6 @@
             // must still start here.
             _ = RunDemoLoop(_demoCts.Token);
         }
-        else
-        {
-            // Save last played game (UX 10)
-            _gameStats.SaveLastPlayedGame("tictactoe");
-        }
     }
     
     private async Task RunDemoLoop(CancellationToken ct)
@@ -604,7 +600,7 @@
         _gameId++;
     }
 
-    // ── Online (shared lobby, then /tictactoe/hub) ─────────────────────────────
+    // ── Online (shared lobby, then /hubs/tictactoe/match) ─────────────────────────────
     // OnlineTurnSession owns the whole server conversation; this page only draws and
     // sounds what it is told. Side mapping is fixed: First = X, Second = O — X is the host and always
     // opens.
@@ -625,7 +621,7 @@
     {
         if (_online is null)
         {
-            _online = new OnlineTurnSession(Endpoints, Toasts, MatchHistory, "tictactoe/hub", "tictactoe", P1Name);
+            _online = new OnlineTurnSession(Endpoints, Toasts, MatchHistory, HubPaths.TicTacToeMatch, "tictactoe", P1Name);
             _online.Changed += () => _ = InvokeAsync(StateHasChanged);
             _online.GameStarted += _ => ResetBoardState();
             _online.MoveApplied += OnOnlineMove;

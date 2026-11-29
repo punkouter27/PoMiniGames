@@ -1,6 +1,6 @@
 namespace PoMiniGames.Shared.Games;
 
-// Contracts for the /pomarblerace/hub (race) and /pomarblerace/lobby-hub (shared lobby) SignalR
+// Contracts for the /hubs/pomarblerace/race (race) and /hubs/pomarblerace/lobby (shared lobby) SignalR
 // surfaces: online Marble Race.
 //
 // The race is HOST-AUTHORITATIVE. cannon-es steps with a variable frame dt and its float

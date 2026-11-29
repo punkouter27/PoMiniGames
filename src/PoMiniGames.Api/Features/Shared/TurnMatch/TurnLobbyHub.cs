@@ -64,12 +64,12 @@ public abstract class TurnLobbyHub<TMatchHub> : LobbyHub<TurnLobbyPlayer, TurnLo
             : Clients.Clients(roster.Select(p => p.ConnectionId).ToList()).SendAsync("gameStarted", _startedCode);
 }
 
-/// <summary>Online Connect Five lobby, mapped at <c>/connectfive/lobby-hub</c>.</summary>
+/// <summary>Online Connect Five lobby, mapped at <c>/hubs/connectfive/lobby</c>.</summary>
 public sealed class ConnectFiveLobbyHub(
     TurnLobbyRoom<ConnectFiveHub> lobby, TurnMatchService<ConnectFiveHub> matches, ILogger<ConnectFiveLobbyHub> log)
     : TurnLobbyHub<ConnectFiveHub>(lobby, matches, log);
 
-/// <summary>Online Tic-Tac-Toe lobby, mapped at <c>/tictactoe/lobby-hub</c>.</summary>
+/// <summary>Online Tic-Tac-Toe lobby, mapped at <c>/hubs/tictactoe/lobby</c>.</summary>
 public sealed class TicTacToeLobbyHub(
     TurnLobbyRoom<TicTacToeHub> lobby, TurnMatchService<TicTacToeHub> matches, ILogger<TicTacToeLobbyHub> log)
     : TurnLobbyHub<TicTacToeHub>(lobby, matches, log);

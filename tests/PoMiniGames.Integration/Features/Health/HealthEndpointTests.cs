@@ -90,7 +90,8 @@ public sealed class HealthEndpointTests : IClassFixture<TestWebApplicationFactor
         checks.Should().Contain(c => c!["name"]!.GetValue<string>() == "tables", "the app's tables are listed");
         checks.Should().Contain(c => c!["name"]!.GetValue<string>() == "blob-containers");
         checks.Should().Contain(c => c!["name"]!.GetValue<string>() == "multiplayer"
-            && c!["detail"]!.GetValue<string>().Contains("/connectfive/hub", StringComparison.Ordinal));
+            && c!["detail"]!.GetValue<string>().Contains("/hubs/connectfive/", StringComparison.Ordinal),
+            "the row names the hub it probed (the first by route; every hub lives under /hubs/)");
         // The test host switches Key Vault, App Insights and Wikipedia off on purpose: each is a
         // neutral "Off" row with no problem text, never Degraded (Po standard).
         foreach (var off in new[] { "key-vault", "app-insights", "wikipedia" })
@@ -100,7 +101,7 @@ public sealed class HealthEndpointTests : IClassFixture<TestWebApplicationFactor
             row["problem"].Should().BeNull();
         }
         checks.Should().NotContain(c => c!["name"]!.GetValue<string>() == "datamuse", "Couple Quiz no longer calls any trivia API");
-        checks.Should().Contain(c => c!["name"]!.GetValue<string>() == "push", "the push-invite keys are checked in storage");
+        checks.Should().NotContain(c => c!["name"]!.GetValue<string>() == "push", "push invites were removed (2026-11-29)");
 
         foreach (var leak in new[] { "AccountKey", "devstoreaccount1", "DefaultEndpointsProtocol", "127.0.0.1",
                      "localhost", "vault.azure.net", "core.windows.net", "InstrumentationKey", "StackTrace", "Exception:" })

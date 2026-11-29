@@ -6,10 +6,10 @@ using PoMiniGames.Shared.Games;
 namespace PoMiniGames.Features.PoCoupleQuiz;
 
 /// <summary>
-/// The Couple Quiz room over the shared lobby hub (<c>/couplequiz/lobby-hub</c>). The
+/// The Couple Quiz room over the shared lobby hub (<c>/hubs/couplequiz/lobby</c>). The
 /// game-specific steps: the host's rounds and topic pack, and reserving the match on
 /// <see cref="GameSessionManager"/> the instant the host starts, so both browsers can join the
-/// game hub (<c>/couplequiz/hubs/game</c>) by the internal code <c>gameStarted</c> carries.
+/// game hub (<c>/hubs/couplequiz/game</c>) by the internal code <c>gameStarted</c> carries.
 /// </summary>
 public sealed class CoupleQuizLobbyHub : LobbyHub<CoupleQuizLobbyPlayer, CoupleQuizLobbyRoom>
 {
