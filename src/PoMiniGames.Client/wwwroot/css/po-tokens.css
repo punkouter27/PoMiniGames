@@ -230,7 +230,9 @@ h1, h2, h3, .po-display { font-family: var(--po-font-display); letter-spacing: -
 }
 
 /* ── Shell: /diag status cards ── */
-.po-diag { display: grid; gap: var(--po-space-4); max-width: 960px; margin: 0 auto; padding: var(--po-space-5) var(--po-space-4); }
+/* A screen tall from the first paint: the report arrives all at once, and without the reserve
+   it pushed the footer (and the phone's version stamp) down: LinkAudit's layout-shift check. */
+.po-diag { display: grid; align-content: start; gap: var(--po-space-4); max-width: 960px; min-height: 100dvh; margin: 0 auto; padding: var(--po-space-5) var(--po-space-4); }
 .po-diag__group { display: grid; gap: var(--po-space-2); }
 .po-diag__card {
   display: grid;

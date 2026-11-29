@@ -20,7 +20,7 @@ internal sealed class PoRacerDriver
     {
         page.WebSocket += (_, socket) =>
         {
-            if (!socket.Url.Contains("race-hub", StringComparison.Ordinal)) return;
+            if (!socket.Url.Contains(PoMiniGames.Shared.HubPaths.PoRacerRace, StringComparison.Ordinal)) return;
             socket.FrameReceived += (_, frame) =>
             {
                 foreach (var text in (frame.Text ?? "").Split('\x1e', StringSplitOptions.RemoveEmptyEntries))
