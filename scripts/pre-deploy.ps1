@@ -2,7 +2,8 @@
 # Runs in the deploy job before the package goes up (cwd: the workspace holding ./publish).
 # The F1 plan has 1 GB of disk and 165 MB/day of data out, so this keeps both in budget:
 #   1. clears the Kudu zip-deploy temp folder (local disk);
-#   2. deletes old run-from-package zips in data/SitePackages, keeping the live one (each ~150 MB);
+#   2. deletes old run-from-package zips in data/SitePackages, keeping the live one (each ~150 MB), and the
+#      cached copies on the instance's local disk (C:\local\SitePackages), where Kudu buffers the upload;
 #   3. moves the 3D models (wwwroot/models, ~120 MB incl. the house splat) to the public 'models' blob container and out
 #      of the package. The app then redirects /models/* there (PoMiniGames__Models__BaseUrl), so a
 #      player opening a 3D game downloads them from Storage, not from the F1 data-out quota.
@@ -45,6 +46,18 @@ try {
         Write-Host "Deleted old package $($zip.name) ($([math]::Round($zip.size / 1MB)) MB)."
     }
     Write-Host "Kept the live package $live; removed $($old.Count) old one(s)."
+
+    # The instance caches the package on its small local disk (C:\local\SitePackages), and Kudu buffers the
+    # upload there too; a stale cached copy left the disk full and OneDeploy failing with 500 (2026-11-28).
+    $cacheUrl = "$scmBaseUrl/api/vfs/LocalSiteRoot/SitePackages"
+    foreach ($zip in @(Invoke-RestMethod -Uri "$cacheUrl/" -Headers $kudu -TimeoutSec 60 | Where-Object { $_.name -like '*.zip' })) {
+        try {
+            Invoke-RestMethod -Uri "$cacheUrl/$($zip.name)" -Method Delete -TimeoutSec 60 `
+                -Headers ($kudu + @{ 'If-Match' = '*' }) | Out-Null
+            Write-Host "Deleted cached package $($zip.name) ($([math]::Round($zip.size / 1MB)) MB) from the local disk."
+        }
+        catch { Write-Host "Kept cached package $($zip.name) (in use)." }
+    }
 }
 catch {
     Write-Warning "Could not prune data/SitePackages; old packages keep using disk. $($_.Exception.Message)"
