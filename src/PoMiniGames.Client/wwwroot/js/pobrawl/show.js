@@ -38,8 +38,9 @@
 // Presentation only: handlers use Math.random, never `this.rng` (seeded replays, online lockstep).
 // A throwing handler is logged and skipped, never allowed to take the fight down.
 //
-// Simple vs Full show (PoBrawlShowPrefs.cs). Full is the
-// default. Simple registers only the modules that carry fight information — the sound design, the
+// Simple vs Full show. Every fight is Full since 2026-11-29 (the switch went with the settings
+// sheet, so an old "simple" choice could never be undone); _fullShow() stays the per-engine gate.
+// Simple registered only the modules that carry fight information — the sound design, the
 // fighters' voices and the charge aura. Full adds the dressing: balloons, LED boards, the instant replay and the result
 // glass (plus, elsewhere, the KO shatter and pyro, the comic KO words, the crowd's camera flashes,
 // the belt ceremony and the director's TV cuts — each gated on _fullShow()). A module that never
@@ -71,9 +72,10 @@ function loadFullShow() {
   return fullModules;
 }
 
-/** True unless the player chose the Simple show in the settings sheet: Full is the default. */
+/** Always the Full show. Clears the old pominigames:pobrawl-show choice so nothing reads it again. */
 export function fullShow() {
-  try { return localStorage.getItem('pominigames:pobrawl-show') !== 'simple'; } catch { return true; }
+  try { localStorage.removeItem('pominigames:pobrawl-show'); } catch { /* private mode */ }
+  return true;
 }
 
 function guard(label, fn, ...args) {

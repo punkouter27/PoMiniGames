@@ -1069,18 +1069,11 @@ public partial class PoBrawlPage
         var generation = _ladderRollGeneration;
         var nextP2 = Roster[_ladder].Id;
         _p2Char = nextP2;
-        // The campaign-map interlude is part of the Full show; the Simple one just holds.
-        if (PoBrawlShowPrefs.IsFull)
-        {
-            _campaignBeaten = _ladder;
-            await InvokeAsync(StateHasChanged);
-            await Task.Delay(Math.Max(LadderResultHoldMs, CampaignInterludeMs));
-            if (_campaignBeaten == _ladder) _campaignBeaten = null;
-        }
-        else
-        {
-            await Task.Delay(LadderResultHoldMs);
-        }
+        // The campaign-map interlude between rungs (part of the Full show, which every fight is).
+        _campaignBeaten = _ladder;
+        await InvokeAsync(StateHasChanged);
+        await Task.Delay(Math.Max(LadderResultHoldMs, CampaignInterludeMs));
+        if (_campaignBeaten == _ladder) _campaignBeaten = null;
         if (generation != _ladderRollGeneration || _training)
         {
             await InvokeAsync(StateHasChanged);

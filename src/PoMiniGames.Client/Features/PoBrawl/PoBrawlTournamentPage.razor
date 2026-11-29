@@ -559,7 +559,7 @@
         }
         _playerName = PlayerNameService.GetPlayerName();
         _titles = PoBrawlProgressBook.LoadTitles();
-        _director = PoBrawlShowPrefs.IsFull;
+        _director = true; // the director's TV cuts: part of the Full show, which every fight is
         _cup = PoBrawlTournament.Draw(Roster, new Random(_drawSeed), _ratings);
         // Brawl's slot on the "Watch all demos" reel.
         Kiosk.SetCurrent("pobrawl-demo");
