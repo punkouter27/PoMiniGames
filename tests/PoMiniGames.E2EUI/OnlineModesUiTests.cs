@@ -1,5 +1,4 @@
 using Microsoft.Playwright;
-using Xunit.Abstractions;
 using Xunit.Sdk;
 
 namespace PoMiniGames.E2EUI;

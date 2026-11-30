@@ -90,7 +90,7 @@ public sealed class FunQuizModelsTests
     [InlineData(QuestionCategory.History, 8)]
     public async Task FunQuizQuestionService_ReturnsRequestedCount(QuestionCategory category, int count)
     {
-        var q = await new FunQuizQuestionService().GetQuestionsAsync(category, count);
+        var q = await new FunQuizQuestionService().GetQuestionsAsync(category, count, TestContext.Current.CancellationToken);
         q.Should().HaveCount(count);
         q.Should().AllSatisfy(question =>
         {

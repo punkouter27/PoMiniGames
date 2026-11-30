@@ -92,7 +92,7 @@ public class KestrelServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
     private Process? _published;
     private string? _publishedAddress;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _azuriteConnectionString = await E2EUiAzurite.GetConnectionStringAsync();
         var appDir = Environment.GetEnvironmentVariable(AppDirVariable);
@@ -100,7 +100,7 @@ public class KestrelServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
             _publishedAddress = await StartPublishedAsync(appDir);
     }
 
-    Task IAsyncLifetime.DisposeAsync()
+    public override ValueTask DisposeAsync()
     {
         if (_published is { HasExited: false })
         {
@@ -108,7 +108,8 @@ public class KestrelServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
             _published.WaitForExit(10_000);
         }
         _published?.Dispose();
-        return Task.CompletedTask;
+        GC.SuppressFinalize(this);
+        return base.DisposeAsync();
     }
 
     /// <summary>The base URL Playwright should navigate to (e.g. http://127.0.0.1:51234).</summary>

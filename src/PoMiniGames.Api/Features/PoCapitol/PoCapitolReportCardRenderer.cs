@@ -1,14 +1,14 @@
 using System.Globalization;
+using System.Numerics;
 using System.Reflection;
 using PoMiniGames.Shared.Games;
-using Silk.NET.Maths;
 using SkiaSharp;
 
 namespace PoMiniGames.Features.PoCapitol;
 
 /// <summary>
 /// Draws the after-action report card with SkiaSharp. The route strip projects campus world
-/// coordinates onto the card with a Silk.NET.Maths <see cref="Matrix3X2{T}"/>.
+/// coordinates onto the card with a System.Numerics <see cref="Matrix3x2"/>.
 /// </summary>
 internal static class PoCapitolReportCardRenderer
 {
@@ -138,15 +138,15 @@ internal static class PoCapitolReportCardRenderer
 
     /// <summary>
     /// World (x, z) to card pixels: z runs left to right from the lawn to the House corridor and
-    /// x runs down the strip. Built as rotate-scale-translate matrix from Silk.NET.Maths.
+    /// x runs down the strip. Built as rotate-scale-translate matrix from System.Numerics.
     /// </summary>
-    internal static Matrix3X2<float> RouteTransform(SKRect strip)
+    internal static Matrix3x2 RouteTransform(SKRect strip)
     {
         const float zLawn = 108f, zHouse = -53f, halfX = 38f;
         var sz = strip.Width / (zLawn - zHouse);
         var sx = strip.Height / (2 * halfX);
         // Row-vector convention: card.x = -z * sz, card.y = x * sx.
-        return new Matrix3X2<float>(0f, sx, -sz, 0f, strip.Left + zLawn * sz, strip.Top + halfX * sx);
+        return new Matrix3x2(0f, sx, -sz, 0f, strip.Left + zLawn * sz, strip.Top + halfX * sx);
     }
 
     private static void DrawRoute(SKCanvas c, PoCapitolReportCardRequest r, SKRect box)
@@ -156,7 +156,7 @@ internal static class PoCapitolReportCardRenderer
         var m = RouteTransform(strip);
         SKPoint P(float x, float z)
         {
-            var v = Vector2D.Transform(new Vector2D<float>(x, z), m);
+            var v = Vector2.Transform(new Vector2(x, z), m);
             return new SKPoint(v.X, v.Y);
         }
 

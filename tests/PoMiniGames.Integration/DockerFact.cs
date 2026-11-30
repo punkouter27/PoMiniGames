@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Diagnostics;
 
 namespace PoMiniGames.Integration;
@@ -52,7 +53,8 @@ internal static class DockerProbe
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class DockerFactAttribute : FactAttribute
 {
-    public DockerFactAttribute()
+    public DockerFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (!DockerProbe.IsAvailable)
         {
@@ -65,7 +67,8 @@ public sealed class DockerFactAttribute : FactAttribute
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class DockerTheoryAttribute : TheoryAttribute
 {
-    public DockerTheoryAttribute()
+    public DockerTheoryAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (!DockerProbe.IsAvailable)
         {

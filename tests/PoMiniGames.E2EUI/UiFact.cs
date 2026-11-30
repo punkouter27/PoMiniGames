@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Diagnostics;
 
 namespace PoMiniGames.E2EUI;
@@ -78,7 +79,8 @@ internal static class UiEnvironment
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class UiFactAttribute : FactAttribute
 {
-    public UiFactAttribute()
+    public UiFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (UiEnvironment.SkipReason is { } reason)
         {
@@ -91,7 +93,8 @@ public sealed class UiFactAttribute : FactAttribute
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class UiTheoryAttribute : TheoryAttribute
 {
-    public UiTheoryAttribute()
+    public UiTheoryAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (UiEnvironment.SkipReason is { } reason)
         {

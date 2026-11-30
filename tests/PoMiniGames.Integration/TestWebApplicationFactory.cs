@@ -24,7 +24,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
     /// storage (rather than treating it as best-effort) guard on this.</summary>
     public bool DockerAvailable => _azuriteConnectionString is not null;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         try
         {
@@ -41,8 +41,13 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         }
     }
 
-    Task IAsyncLifetime.DisposeAsync() =>
-        _azurite is null ? Task.CompletedTask : _azurite.DisposeAsync().AsTask();
+    public override async ValueTask DisposeAsync()
+    {
+        if (_azurite is not null)
+            await _azurite.DisposeAsync();
+        await base.DisposeAsync();
+        GC.SuppressFinalize(this);
+    }
 
     // Captured at app-configuration time so it reflects the FINAL resolved environment, even when
     // a test overrides it to Production via WithWebHostBuilder(builder => builder.UseEnvironment(...)).

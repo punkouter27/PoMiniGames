@@ -4,4 +4,4 @@ using Xunit;
 // instance, and waits for the Blazor WASM runtime to download and start. Running the two
 // collections (default + mock-data) in parallel starves CPU/Docker and makes WASM-boot
 // waits flaky. Serialize the whole assembly so each test gets the full machine.
-[assembly: CollectionBehavior(DisableTestParallelization = true)]
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]

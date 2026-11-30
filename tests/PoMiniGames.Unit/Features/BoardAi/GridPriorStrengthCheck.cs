@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using PoMiniGames.Client.Features.BoardAi;
 using PoMiniGames.Client.Features.ConnectFive;
-using Xunit.Abstractions;
 
 namespace PoMiniGames.Unit.Features.BoardAi;
 

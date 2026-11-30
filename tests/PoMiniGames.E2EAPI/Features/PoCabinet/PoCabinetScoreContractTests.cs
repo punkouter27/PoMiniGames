@@ -36,7 +36,7 @@ public sealed class PoCabinetScoreContractTests
             FinalPosition = 1,
             AchievedAtUtc = DateTimeOffset.UtcNow,
         };
-        var badLapPost = await client.PostAsJsonAsync("/api/pocabinet/scores", badLap);
+        var badLapPost = await client.PostAsJsonAsync("/api/pocabinet/scores", badLap, TestContext.Current.CancellationToken);
         badLapPost.StatusCode.Should().Match(s =>
             s == HttpStatusCode.BadRequest
                 || s == HttpStatusCode.Unauthorized
