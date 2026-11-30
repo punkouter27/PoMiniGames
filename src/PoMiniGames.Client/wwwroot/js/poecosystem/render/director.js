@@ -8,6 +8,7 @@
 // a time limit so a quiet island still cuts around. Any real input hands control back.
 import { FRAME } from '../sim/frame.js';
 import { GOAL, GOAL_NAMES } from '../sim/behavior/utility.js';
+import { lerpAngle } from '../../platform/math.js';
 
 const TAU = Math.PI * 2;
 export const DIRECTOR = Object.freeze({
@@ -31,7 +32,6 @@ const PRIORITY = {
   [GOAL.FOLLOW_PARENT]: 2, [GOAL.EAT]: 1, [GOAL.DRINK]: 1,
 };
 
-const lerpAngle = (a, b, t) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return a + d * t; };
 
 export function createDirector({ onSubject = () => {}, onCaption = () => {}, random = Math.random } = {}) {
   let enabled = false;

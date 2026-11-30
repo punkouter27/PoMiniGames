@@ -23,6 +23,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, Mesh, MeshBasicNodeMaterial } from 'three-eco/webgpu';
 import { float, length, smoothstep, uniform, uv, vec3 } from 'three-eco/tsl';
 import { VIEW_ONLY_LAYER } from './materials.js';
+import { mulberry32 } from '../../platform/rng.js';
 
 const POOL = 3;
 const CLOUD_Y = 92;            // just under sky.js's cloud plane
@@ -33,16 +34,6 @@ const MAX_SEGMENTS = (1 << MAIN_STEPS) + MAX_FORKS * FORK_SEGMENTS;
 const GLOW_RADIUS = 70;
 const LIFE = 0.36;
 const CALM_LIFE = 0.6;
-
-function mulberry(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** The bolt's brightness at `t` seconds into a strike: stroke, dip, return stroke, afterglow. */
 export function boltLevel(t, calm = false) {
@@ -61,7 +52,7 @@ export function boltLevel(t, calm = false) {
  * Pure, so the shape can be checked without a GPU.
  */
 export function boltPath(x, y, z, seed) {
-  const rnd = mulberry(seed);
+  const rnd = mulberry32(seed);
   const top = [x + (rnd() - 0.5) * 30, CLOUD_Y, z + (rnd() - 0.5) * 30];
   let path = [top, [x, y, z]];
   let sway = 9;

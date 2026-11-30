@@ -17,6 +17,8 @@
 // the app's three builds can use it. tierCap() is pure, for tests.
 
 /** Share of a pool's capacity that may be visible at each PoQuality tier. */
+import { liveTier } from './prefs.js';
+
 export const TIER_SHARE = Object.freeze({ low: 0.25, medium: 0.6, high: 1 });
 
 /** Visible slots for `capacity` at `tier`, never below 1 for a non-empty pool. */
@@ -25,10 +27,6 @@ export function tierCap(capacity, tier) {
     if (c === 0) return 0;
     const share = TIER_SHARE[tier] ?? 1;
     return Math.max(1, Math.floor(c * share));
-}
-
-function liveTier() {
-    try { return (typeof window !== 'undefined' && window.PoQuality?.tier?.()) || 'high'; } catch { return 'high'; }
 }
 
 export class InstancedPool {

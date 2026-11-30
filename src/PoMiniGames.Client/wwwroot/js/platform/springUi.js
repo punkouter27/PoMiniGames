@@ -32,6 +32,7 @@
 // Exposed as window.PoSpring and as ES exports (springStep is pure, for tests).
 
 import { pressTarget } from './uiTargets.js';
+import { motionReduced } from './prefs.js';
 
 /** Spring constants: snappy press, a little overshoot on release. */
 export const SPRING = Object.freeze({ stiffness: 520, damping: 26 });
@@ -66,13 +67,6 @@ export function atRest(s, target) {
 export function rubberBand(dx, max = DRAG_MAX_PX, resist = DRAG_RESIST) {
     const d = dx * resist;
     return max * Math.tanh(d / max);
-}
-
-function motionReduced() {
-    try {
-        if (document.documentElement.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch { return false; }
 }
 
 function finePointer() {

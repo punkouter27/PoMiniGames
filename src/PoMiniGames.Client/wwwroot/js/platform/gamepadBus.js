@@ -18,6 +18,8 @@
 // controller never fetches it. Engines that import it directly share the same module instance.
 
 /** Standard-mapping button indices (https://w3c.github.io/gamepad/#remapping). */
+import { motionReduced } from './prefs.js';
+
 export const BUTTONS = Object.freeze({
   south: 0, east: 1, west: 2, north: 3, lb: 4, rb: 5, lt: 6, rt: 7,
   select: 8, start: 9, ls: 10, rs: 11, up: 12, down: 13, left: 14, right: 15,
@@ -190,9 +192,6 @@ let activePadIndex = -1;
 const edges = new Map();       // pad index → ButtonEdges
 let heldDir = null, heldSince = 0, lastRepeat = 0;
 
-const reducedMotion = () => document.documentElement.dataset.motion === 'reduce'
-  || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
 function visible(el) {
   const r = el.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) return false;
@@ -223,7 +222,7 @@ function candidates(scope) {
 
 function focusEl(el) {
   try { el.focus({ preventScroll: true }); } catch { el.focus(); }
-  el.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  el.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: motionReduced() ? 'auto' : 'smooth' });
 }
 
 /**
@@ -263,7 +262,7 @@ function move(dir, scope) {
   if (best) focusEl(best);
   else if (!horizontal && scope === (document.querySelector('main') || document.body)) {
     // Nothing further that way: scroll a long page instead.
-    window.scrollBy({ top: sign * 240, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    window.scrollBy({ top: sign * 240, behavior: motionReduced() ? 'auto' : 'smooth' });
   }
 }
 

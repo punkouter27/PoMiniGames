@@ -15,6 +15,7 @@
 // reduced motion keeps only the lights.
 
 import { createParticles2D } from '../platform/2d/particles2d.js';
+import { liveTier, motionReduced } from '../platform/prefs.js';
 
 /** How each kind of blow throws sparks. Pure data (tests read it). */
 export const PROFILES = Object.freeze({
@@ -34,10 +35,6 @@ export function profileFor(e, final = false) {
 const LIGHT_LIFE = 0.32;
 const MAX_DROPS = 48;
 const MAX_DUST = 60;
-const reduced = () => document.documentElement.dataset.motion === 'reduce'
-    || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const tier = () => document.documentElement.dataset.gfx ?? 'high';
-
 export function createFightFx({ ground }) {
     const sparks = createParticles2D(360);
     const dust = [];     // soft round puffs: { x, y, vx, vy, r, grow, life, max }
@@ -57,8 +54,8 @@ export function createFightFx({ ground }) {
             const p = profileFor(e, final);
             lights.push({ x: e.x, y: e.y, k: p.light, life: LIGHT_LIFE * (final ? 2 : 1) });
             if (lights.length > 6) lights.shift();
-            if (reduced()) return;
-            sparks.setTier(tier());
+            if (motionReduced()) return;
+            sparks.setTier(liveTier());
             const angle = dir > 0 ? -0.2 : Math.PI + 0.2;   // along the blow, a little upward
             sparks.burst(e.x, e.y, { n: p.n, speed: p.speed, spread: p.spread, angle, life: p.life,
                 size: p.size, gravity: 900, drag: 2.5, color: p.colors });
@@ -72,8 +69,8 @@ export function createFightFx({ ground }) {
 
         /** A dust puff at the feet (x on the floor); strength 0..1; push: the way it is thrown. */
         puff(x, strength = 0.5, push = 0) {
-            if (reduced()) return;
-            const n = Math.round((tier() === 'low' ? 3 : 5) + 7 * strength);
+            if (motionReduced()) return;
+            const n = Math.round((liveTier() === 'low' ? 3 : 5) + 7 * strength);
             for (let i = 0; i < n && dust.length < MAX_DUST; i++) {
                 const side = push ? Math.sign(push) : (i % 2 ? 1 : -1);
                 const s = (60 + 150 * strength) * (0.4 + 0.6 * Math.random());
@@ -149,7 +146,7 @@ export function createFightFx({ ground }) {
                 ctx.fillRect(-300, -300, 600, 600);
                 ctx.restore();
             }
-            if (!reduced() && tier() !== 'low') {
+            if (!motionReduced() && liveTier() !== 'low') {
                 ctx.fillStyle = '#cfe0ff';
                 for (const m of motes) {
                     ctx.globalAlpha = 0.18 + 0.14 * Math.sin(t * 1.3 + m.ph);

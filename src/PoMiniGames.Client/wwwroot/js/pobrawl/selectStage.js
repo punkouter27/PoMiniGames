@@ -35,6 +35,8 @@ import { Animator } from './animation.js';
 import * as Quality from './quality.js';
 import { configureRenderer } from '../platform/3d/renderer.js';
 import { disposeRenderer } from '../platform/3d/dispose.js';
+import { motionReduced } from '../platform/prefs.js';
+import { lerpAngle } from '../platform/math.js';
 
 const IDLE_MS = 15000;
 const SPIN = 0.5;            // turntable rad/s
@@ -45,14 +47,7 @@ const RIM_TILE = 0x9cc4ff;
 const RIM_P1 = 0x22c55e;
 const RIM_P2 = 0xef4444;
 
-const reduced = () => document.documentElement.getAttribute('data-motion') === 'reduce';
 const cue = (name, opts) => { try { window.PoCue?.fire('pobrawl', name, opts); } catch { /* best-effort */ } };
-const lerpAngle = (a, b, t) => {
-  let d = (b - a) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return a + d * t;
-};
 
 let stage = null;
 
@@ -84,7 +79,7 @@ class SelectStage {
     this.canvasKey = '';
     this.layoutKey = '';
     this.rr = 0;
-    this.reduced = reduced();
+    this.reduced = motionReduced();
     const tier = Quality.tier();
     this.frameMs = tier === 'high' ? 0 : 1000 / 30;
     this.budget = tier === 'high' ? 5 : 3;
@@ -566,7 +561,7 @@ export function versus(hostOrId) {
   // No live stage (low tier): the sting and slash are DOM-only and still play.
   cue('selectVs', { fx: false });
   const host = typeof hostOrId === 'string' ? document.getElementById(hostOrId) : hostOrId;
-  return host && !reduced() ? slash(host) : Promise.resolve(true);
+  return host && !motionReduced() ? slash(host) : Promise.resolve(true);
 }
 
 export function unmount() {

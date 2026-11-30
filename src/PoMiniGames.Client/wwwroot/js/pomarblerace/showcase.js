@@ -17,6 +17,7 @@ import { marbleColor } from './marbles.js';
 import { rumble } from './gamepad.js';
 import { winChances } from './winprob.js';
 import { GUEST_COLOR, FINAL_STRETCH } from './tuning.js';
+import { motionReduced } from '../platform/prefs.js';
 
 const FLY_HOLD = 0.85;      // s on the high shot of the whole course
 const FLY_DIVE = 1.75;      // s diving from it to the grid
@@ -38,9 +39,6 @@ const _pipPos = new THREE.Vector3();
 
 const smooth = (t) => t * t * (3 - 2 * t);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const reducedMotion = () =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 export class ShowcaseMixin {
   // ── lifecycle ──
   _showcaseTrack() {
@@ -53,7 +51,7 @@ export class ShowcaseMixin {
       this._gantry = null;
     }
     this._flyT = 0;
-    this._flyDone = this.demo || reducedMotion();
+    this._flyDone = this.demo || motionReduced();
     this._flySpans = null;
     this._history = [];
     this._historyActs = [];

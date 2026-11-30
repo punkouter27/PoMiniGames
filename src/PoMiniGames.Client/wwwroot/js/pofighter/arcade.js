@@ -16,13 +16,13 @@ import { loadAllFighters, PALETTES } from './art.js';
 import { runVersus } from './demo.js';
 import { createInput } from './input.js';
 import { loadWeights } from './mirror.js';
+import { esc } from '../platform/html.js';
 
 const LADDER_SECONDS = 3;
 const wait = (session, s) => new Promise(r => {
     const id = setTimeout(r, s * 1000);
     session.cleanup.push(() => { clearTimeout(id); r(); });
 });
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** The arcade ladder for a pick: the others by Elo (lowest first, then by name), then the Shadow. */
 export function ladderFor(all, pickId, ratings = {}) {

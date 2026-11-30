@@ -12,6 +12,7 @@
 // reduced flashing (data-reduce-flashing) halves the bloom.
 
 import { createShaderQuad } from '../platform/2d/shaderQuad.js';
+import { liveTier, motionReduced } from '../platform/prefs.js';
 
 const FRAG = `#version 300 es
 precision mediump float;
@@ -54,10 +55,6 @@ void main() {
     outColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
-const tier = () => document.documentElement.dataset.gfx ?? 'high';
-const reduced = () => document.documentElement.dataset.motion === 'reduce'
-    || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
 /**
  * Lays the pass over `source` (the fight's 2D canvas). Returns { present(now), kick(amount),
  * dispose() }: present() after each 2D frame, kick() on a heavy blow (0..1).
@@ -92,7 +89,7 @@ export function createPostPass(source) {
     return {
         /** Draws the post-processed frame, or hides the overlay when the pass is off. */
         present(now) {
-            const on = tier() === 'high' && !failed && source.width > 0 && (quad || init());
+            const on = liveTier() === 'high' && !failed && source.width > 0 && (quad || init());
             if (!on || quad.lost) { overlay.hidden = true; return; }
             const gl = quad.gl;
             if (overlay.width !== source.width || overlay.height !== source.height) {
@@ -102,7 +99,7 @@ export function createPostPass(source) {
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
             quad.texture(0, 'uTex', texture(gl));
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-            const calm = reduced();
+            const calm = motionReduced();
             const soft = document.documentElement.hasAttribute('data-reduce-flashing');
             quad.set('uTexel', 1 / source.width, 1 / source.height);
             quad.set('uTime', calm ? 0 : (now % 100));

@@ -23,6 +23,8 @@
 // surface, one pointermove listener coalesced into a single rAF write. Nothing
 // runs when nothing is hovered.
 
+import { motionReduced } from './prefs.js';
+
 const DEFAULT_MAX_DEG = 8;
 
 let active = null;          // the element currently being tracked
@@ -30,15 +32,6 @@ let maxDeg = DEFAULT_MAX_DEG;
 let pendingX = 0;
 let pendingY = 0;
 let rafId = 0;
-
-function motionReduced() {
-    try {
-        if (document.documentElement.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {
-        return false;
-    }
-}
 
 /** Low-tier hardware skips the tilt entirely; it is pure polish. */
 function tierAllows() {

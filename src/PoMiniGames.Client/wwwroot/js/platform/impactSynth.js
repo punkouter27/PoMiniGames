@@ -27,6 +27,7 @@ import * as AudioBus from './audioBus.js';
 import { signature, material, MATERIALS } from './impactMaterials.js';
 import { dopplerRatio } from './acoustics.js';
 import { clamp } from './math.js';
+import { liveTier } from './prefs.js';
 
 /** Base pitch (Hz) of the first mode for a "typical" object of each material. */
 export const BASE_HZ = Object.freeze({
@@ -122,10 +123,6 @@ const _lastAt = new Map();
 const _noise = new Map();
 let _noiseRate = 0;
 
-function tier() {
-    try { return document.documentElement.getAttribute('data-gfx') || 'high'; } catch { return 'high'; }
-}
-
 function noiseBuffer(ctx, color) {
     if (_noiseRate !== ctx.sampleRate) { _noise.clear(); _noiseRate = ctx.sampleRate; }
     let buf = _noise.get(color);
@@ -164,7 +161,7 @@ function claimSlot(now, energy) {
         release(v);
         return false;
     });
-    const cap = MAX_VOICES[tier()] || MAX_VOICES.high;
+    const cap = MAX_VOICES[liveTier()] || MAX_VOICES.high;
     if (_voices.length < cap) return true;
     let soft = 0;
     for (let i = 1; i < _voices.length; i++) if (_voices[i].energy < _voices[soft].energy) soft = i;

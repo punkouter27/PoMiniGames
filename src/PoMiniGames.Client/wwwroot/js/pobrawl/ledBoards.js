@@ -15,6 +15,7 @@
 
 import * as THREE from 'three-eco/webgpu';
 import { MAX_HP } from './constants.js';
+import { motionReduced } from '../platform/prefs.js';
 
 const TIME_LIMIT = 60;         // game.js TIME_LIMIT
 
@@ -23,8 +24,6 @@ const WAVE_LAPS = 1.35;
 const WAVE_RISE = 0.45;        // metres a seat lifts at the crest
 const WAVE_W = 0.36;           // band half-width (radians)
 const WAVE_CD = 13;            // seconds between waves
-
-const reducedMotion = () => document.documentElement.getAttribute('data-motion') === 'reduce';
 
 class LedBoardsMethods {
   _initLedBoards() {
@@ -53,7 +52,7 @@ class LedBoardsMethods {
 
     this._led = {
       group, hotMat,
-      reduce: reducedMotion(),
+      reduce: motionReduced(),
       deficit: [0, 0], comebackDone: [false, false], last10: false, upsetArmed: true,
       // Beat (fallback clock when the audio show has not published this.beat).
       fbT: 0, pulse: 0, energy: 0, phase: 0, beatN: 0,
@@ -131,7 +130,7 @@ class LedBoardsMethods {
     L.tickT = (L.tickT || 0) + dt;
     if (L.tickT >= 0.3) {
       L.tickT = 0;
-      L.reduce = reducedMotion();
+      L.reduce = motionReduced();
       this._ledTick();
     }
 

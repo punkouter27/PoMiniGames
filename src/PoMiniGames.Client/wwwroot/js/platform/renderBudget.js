@@ -32,6 +32,8 @@
  * its shadow reach; `staticShadows` means the shadow map updates every few frames, not
  * every frame; `tier` is the engine-level name the rung belongs to.
  */
+import { liveTier } from './prefs.js';
+
 export const LADDER = Object.freeze([
     Object.freeze({ tier: 'low',    maxDpr: 2,   resScale: 1,    particles: 0.25, shadowDistance: 0.5, staticShadows: true,  ao: false, post: false }),
     Object.freeze({ tier: 'low',    maxDpr: 2,   resScale: 1,    particles: 0.35, shadowDistance: 0.6, staticShadows: true,  ao: false, post: true }),
@@ -160,13 +162,6 @@ export function stepBudget(s, frameMs, tier) {
         s.slowReads = 0; s.fastReads = 0;
     }
     return changed;
-}
-
-function liveTier() {
-    try {
-        const t = typeof window !== 'undefined' ? window.PoQuality?.tier?.() : null;
-        return TIER_TOP[t] !== undefined ? t : 'high';
-    } catch { return 'high'; }
 }
 
 /**

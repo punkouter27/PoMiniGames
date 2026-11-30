@@ -20,6 +20,8 @@
 // pushFactor() and cardDepths() are pure, for tests.
 
 /** How much of the air a push at `dist` from its centre has removed, `age` seconds after the blast. */
+import { motionReduced } from './prefs.js';
+
 export function pushFactor(dist, radius, age, refill = 2.5) {
     if (!(radius > 0) || age < 0) return 0;
     const inside = Math.max(0, 1 - dist / radius);
@@ -35,10 +37,6 @@ export function cardDepths(count, near, far) {
     const r = Math.pow(far / near, 1 / (n - 1));
     for (let i = 0; i < n; i++) out[i] = near * Math.pow(r, i);
     return out;
-}
-
-function reducedMotion() {
-    try { return document.documentElement.dataset.motion === 'reduce'; } catch { return false; }
 }
 
 function softTexture(THREE, size = 128, seed = 1) {
@@ -126,7 +124,7 @@ export class FogCards {
      */
     update(dt, camera, air = {}) {
         if (!this.enabled || !camera) return;
-        const calm = reducedMotion();
+        const calm = motionReduced();
         const density = Math.max(0, Math.min(1, air.density ?? 0.3));
         if (air.color) this.color.copy(air.color);
         const wx = air.windX ?? 0, wz = air.windZ ?? 0;
@@ -310,7 +308,7 @@ export function createVolumetricFog(opts) {
         setDensity(d) { uniforms.uDensity.value = Math.max(0, d); },
         setSize(w, h) { rt.setSize(Math.max(1, Math.floor(w * scale)), Math.max(1, Math.floor(h * scale))); },
         render(dt, target = null) {
-            if (!reducedMotion()) time += dt;
+            if (!motionReduced()) time += dt;
             uniforms.uTime.value = time;
             uniforms.uCamera.value.copy(camera.position);
             uniforms.uInvViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();

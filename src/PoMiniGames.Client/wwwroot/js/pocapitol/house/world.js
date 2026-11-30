@@ -19,6 +19,7 @@
 import { segmentCircle, knockback, blastFalloff, slide } from '../physics.js';
 import { createHarm, applyInjury } from '../harm.js';
 import { EYE, CEILING } from './nav.js';
+import { mulberry32 } from '../../platform/rng.js';
 
 /**
  * Per difficulty: how well the raiders shoot (`hit`, at close range), how hard, how fast they
@@ -47,17 +48,6 @@ const WAVE_AFTER = 4.5, WAVE_EVERY = 1.5, WAVE_HOLD = 9;
 /** Ids the raiders wear. crowd.js gives every twelfth person a flag on a 3 m pole: not indoors. */
 const RAIDER_IDS = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23];
 
-function mulberry(seed) {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6D2B79F5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
 const headingTo = (dx, dz) => Math.atan2(-dx, -dz);
 const turnToward = (from, to, max) => from + Math.max(-max, Math.min(max, Math.atan2(Math.sin(to - from), Math.cos(to - from))));
 
@@ -69,7 +59,7 @@ const turnToward = (from, to, max) => from + Math.max(-max, Math.min(max, Math.a
  */
 export function createHouseAttempt(nav, difficulty = 'standard', seed = 1) {
     if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw new RangeError('Unknown difficulty.');
-    const random = mulberry(seed);
+    const random = mulberry32(seed);
     let next = 0;
     const companions = [];
     const rooms = nav.rooms.map(room => {

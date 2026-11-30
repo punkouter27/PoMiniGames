@@ -19,6 +19,8 @@
 //     sim calls hitstop(name), which goes through impactBus and is gated there.
 
 /** Camera shake, in seconds of decay (`t`) and world units at full strength (`amp`). */
+import { motionReduced } from './prefs.js';
+
 export const SHAKE = Object.freeze({
     whiff: Object.freeze({ t: 0.08, amp: 0.05 }),
     jab:   Object.freeze({ t: 0.14, amp: 0.06 }),
@@ -32,17 +34,6 @@ export const HITSTOP_FRAMES = Object.freeze({ jab: 3, kick: 5, clash: 6, ko: 8 }
 
 /** The same freeze in ms, for loops without a fixed step (impactBus.hitstop). */
 const HITSTOP_MS = Object.freeze({ jab: 50, kick: 83, clash: 100, ko: 133 });
-
-export function motionReduced() {
-    if (typeof document === 'undefined') return false;
-    try {
-        const root = document.documentElement;
-        if (root.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {
-        return false;
-    }
-}
 
 /** Shake amplitude scale for the quality tier — impactBus's tierScale(), kept in step. */
 export function tierScale() {

@@ -1,11 +1,4 @@
-/** Shortest-arc angle interpolation. Plain lerp spins a car the long way round
- *  whenever its heading crosses ±π, which is once per lap on most corners. */
-function lerpAngle(a, b, t) {
-    let d = b - a;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    return a + d * t;
-}
+import { lerpAngle } from '../platform/math.js';
 
 /**
  * Build the car array for a point in time between two snapshots.

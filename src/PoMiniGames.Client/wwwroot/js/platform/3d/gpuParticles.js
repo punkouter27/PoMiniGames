@@ -49,6 +49,7 @@ import {
 } from 'three-eco/tsl';
 import { createDepthGrid } from './depthGrid.js';
 import { createWebgl2GpuParticles } from './gpuParticlesWebgl2.js';
+import { liveTier } from '../prefs.js';
 
 export const PRESETS = Object.freeze({ sparks: 0, debris: 1, dust: 2, snow: 3 });
 const CAPACITY = Object.freeze({ high: 65536, medium: 32768, low: 16384 });
@@ -71,10 +72,6 @@ const PRESET_ROWS = [
   [[1.7, 1.1, 0, 1], [4, 8, 0.05, 0.11], [0, 0.06, 0, 2.4], [1, 0.8, 0.95, 0]],
 ];
 const DEFAULT_COLOUR = [[1, 0.72, 0.28], [0.42, 0.38, 0.34], [0.72, 0.68, 0.6], [0.95, 0.97, 1]];
-
-function liveTier() {
-  try { return (typeof window !== 'undefined' && window.PoQuality?.tier?.()) || 'high'; } catch { return 'high'; }
-}
 
 /**
  * @param renderer an initialised WebGPURenderer

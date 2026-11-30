@@ -36,6 +36,7 @@
 
 import * as AudioBus from './audioBus.js';
 import { clamp } from './math.js';
+import { liveTier } from './prefs.js';
 
 const WORKLET_URL = '/js/worklets/contactVoice.js';
 const SLOTS = 8;
@@ -49,10 +50,6 @@ export const MATERIAL_INDEX = Object.freeze({
     paint: 1, flesh: 4, water: 5,
 });
 
-
-function tier() {
-    try { return document.documentElement.getAttribute('data-gfx') || 'high'; } catch { return 'high'; }
-}
 
 /**
  * The engine: one AudioWorkletNode plus the slot table. Exported so a test can drive it on an
@@ -72,7 +69,7 @@ export async function createContactEngine(ctx, destination) {
     const slots = new Array(SLOTS).fill(null);
     const freeAt = new Array(SLOTS).fill(-1);
 
-    function cap() { return Math.min(SLOTS, CAPS[tier()] || CAPS.high); }
+    function cap() { return Math.min(SLOTS, CAPS[liveTier()] || CAPS.high); }
 
     /** Give `voice` a slot, stealing the quietest one if the loudness warrants it. */
     function claim(voice, level) {

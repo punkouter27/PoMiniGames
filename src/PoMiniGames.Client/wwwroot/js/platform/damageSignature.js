@@ -17,6 +17,7 @@
 
 import { signature } from './impactMaterials.js';
 import { createPoolRegistry } from './instancedPool.js';
+import { liveTier } from './prefs.js';
 
 /** Decal colour per kind (dark marks on a lit surface). */
 const DECAL_TINT = Object.freeze({
@@ -79,10 +80,6 @@ export function hemisphereDir(nx, ny, nz, k, spread, out) {
     const dl = Math.hypot(dx, dy, dz) || 1;
     out[0] = dx / dl; out[1] = dy / dl; out[2] = dz / dl;
     return out;
-}
-
-function liveTier() {
-    try { return (typeof window !== 'undefined' && window.PoQuality?.tier?.()) || 'high'; } catch { return 'high'; }
 }
 
 /**

@@ -22,15 +22,13 @@ import {
   Fn, float, vec2, vec3, vec4, uv, uniform, rtt, convertToTexture, texture,
   smoothstep, clamp, mix, dot, max, min, abs, exp, length, normalize, select,
 } from 'three-eco/tsl';
+import { motionReduced } from '../platform/prefs.js';
 
 const DROPS = 18;          // lens drops alive at once
 const RIPPLES = 4;         // shockwaves alive at once
 const BLUR_TAPS = 6;       // motion-blur samples per pixel
 const RAY_TAPS = 28;       // light-shaft samples per (half-res) pixel
 const PIP_W = 384, PIP_H = 216;   // leader-cam target, 16:9
-
-const reducedMotion = () =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * @param {{ stack: object|null, tier: string, heavy: boolean }} opts the shared post stack (for the
@@ -189,7 +187,7 @@ export function createLens({ stack, tier, heavy }) {
 
   /** Throw `n` drops on the lens (the camera just came out of the water). */
   function splash(n = 14) {
-    if (reducedMotion()) return;
+    if (motionReduced()) return;
     for (let k = 0; k < n; k++) {
       const d = drops.find((x) => x.a <= 0.01) || drops.reduce((a, b) => (a.life < b.life ? a : b));
       d.x = 0.06 + Math.random() * 0.88;
@@ -205,7 +203,7 @@ export function createLens({ stack, tier, heavy }) {
 
   /** A shockwave at a screen position (uv, 0..1 top-left) with strength 0..1. */
   function shockwave(x, y, k = 1) {
-    if (reducedMotion() || x < -0.2 || x > 1.2 || y < -0.2 || y > 1.2) return;
+    if (motionReduced() || x < -0.2 || x > 1.2 || y < -0.2 || y > 1.2) return;
     const r = ripples.reduce((a, b) => (a.age > b.age ? a : b));
     r.age = 0; r.k = Math.min(1, k);
     r.u.value.set(x, y, 0, r.k);
@@ -217,7 +215,7 @@ export function createLens({ stack, tier, heavy }) {
    */
   function update(dt, s) {
     clock += dt;
-    const rm = reducedMotion();
+    const rm = motionReduced();
     uRes.value.set(s.w, s.h);
     uAspect.value = s.w / Math.max(1, s.h);
     const ease = (cur, to, rate) => cur + (to - cur) * (1 - Math.exp(-rate * dt));

@@ -54,6 +54,7 @@ import { Show, SHOW_MODULES } from './show.js';
 import { ReactiveArena } from './reactiveArena.js';
 import { Lighting } from './lighting.js';
 import { HudFeedback } from './hudFeedback.js';
+import { motionReduced } from '../platform/prefs.js';
 
 const MAX_FRAME_DT = 0.05;
 
@@ -66,14 +67,6 @@ const KO_DOF_MUL = 0.6;
 // The app-wide reduced-motion flag (user toggle OR OS preference), stamped by
 // appPrefs.js on <html data-motion="reduce">. The only comfort switch: gore is
 // always on and the calm presentation follows this alone.
-function motionReduced() {
-  try {
-    return document.documentElement.getAttribute('data-motion') === 'reduce';
-  } catch {
-    return false;
-  }
-}
-
 
 // How close the two health bars have to be at TIME! for the decision to be a
 // draw rather than a win, in HP points out of MAX_HP (100) — so this reads as

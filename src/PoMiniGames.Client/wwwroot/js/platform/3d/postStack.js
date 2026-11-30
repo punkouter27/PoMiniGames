@@ -44,6 +44,7 @@
 // need a sampleable depth); shadow maps are never resized here; a pass output sampled by a later
 // stage goes through convertToTexture; THREE and TSL are passed in, never imported.
 import { RenderBudget, percentile as percentileOf } from '../renderBudget.js';
+import { motionReduced } from '../prefs.js';
 
 const NONE = Object.freeze({ traa: false, exposure: false, flare: false, streak: false, ssgi: false, ssr: false, dynres: false });
 const BY_TIER = {
@@ -81,9 +82,6 @@ export function featuresFor(tier, overrides = {}, off = []) {
     return f;
 }
 
-const reducedMotion = () => {
-    try { return matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce'; } catch { return false; }
-};
 const reduceFlashing = () => { try { return !!window.PoQuality?.reduceFlashing?.(); } catch { return false; } };
 
 /**
@@ -387,7 +385,7 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
     out.active = !!(feat.traa || feat.exposure || feat.flare || feat.streak || feat.ssgi || feat.ssr);
     /** Drive per-frame gameplay post uniforms (vignette 0..1, danger 0..1, bloomBoost 0..0.35). */
     out.setGameplayFx = ({ vignette, danger, bloomBoost } = {}) => {
-        const calm = reduceFlashing() || reducedMotion();
+        const calm = reduceFlashing() || motionReduced();
         if (Number.isFinite(vignette)) uVignette.value = Math.max(0, Math.min(0.85, vignette));
         if (Number.isFinite(danger)) uDanger.value = Math.max(0, Math.min(1, calm ? danger * 0.45 : danger));
         if (Number.isFinite(bloomBoost)) uBloomBoost.value = Math.max(0, Math.min(0.35, calm ? bloomBoost * 0.25 : bloomBoost));
@@ -395,7 +393,7 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
     /** Apply an Anticipation.sample() envelope directly onto this stack. */
     out.applyAnticipation = (env) => {
         if (!env || !env.active) { uBloomBoost.value = 0; return; }
-        const calm = reduceFlashing() || reducedMotion();
+        const calm = reduceFlashing() || motionReduced();
         uBloomBoost.value = Math.max(0, Math.min(0.35, (env.bloom || 0) * (calm ? 0.12 : 0.28)));
     };
 
@@ -408,7 +406,7 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
         else { try { renderer.setPixelRatio(baseDpr * s); } catch { /* lost context */ } }
         out.scale = s;
     };
-    if (feat.dynres && !reducedMotion()) {
+    if (feat.dynres && !motionReduced()) {
         budget = opts.budget ?? new RenderBudget({
             tier: () => tier,
             onChange: (rung) => {
@@ -509,7 +507,7 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
             }).catch((e) => { m.err = String(e?.message || e); }).finally(() => { m.busy = false; });
         }
         // Eye adaptation: brightening (goal > now) is slower than the pupil closing on a flash.
-        const calm = reducedMotion() ? 0.35 : 1;
+        const calm = motionReduced() ? 0.35 : 1;
         const rate = (m.goal < out.exposureNow ? m.down : m.up) * calm;
         out.exposureNow += (m.goal - out.exposureNow) * (1 - Math.exp(-rate * dt));
         uExposure.value = out.exposureNow;

@@ -37,6 +37,8 @@
 // a promise (one frame at most) so the frost is ready before the card paints.
 // The ceremony CSS lives in css/game-shell.css next to the rest of .gps-modal.
 
+import { motionReduced } from './prefs.js';
+
 export const BEATS = Object.freeze(['freeze', 'headline', 'rank', 'record', 'action']);
 
 /**
@@ -61,13 +63,6 @@ export function schedule(o = {}) {
 /** Tick pitch per beat (Hz) — rising, so the sequence reads as a climb. */
 const TICK = { headline: 523.25, rank: 659.25, action: 880 };
 const RECORD_CHORD = [783.99, 987.77, 1174.66];
-
-function motionReduced() {
-    try {
-        if (document.documentElement.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch { return false; }
-}
 
 function lowTier() {
     return document.documentElement.getAttribute('data-gfx') === 'low';
