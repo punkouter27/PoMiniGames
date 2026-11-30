@@ -25,10 +25,10 @@ public class HomeSmokeTests
     {
         using var client = _factory.CreateClient();
         // /  -> SPA shell (index.html) which bootstraps the Blazor WASM client
-        var response = await client.GetAsync("/");
+        var response = await client.GetAsync("/", TestContext.Current.CancellationToken);
 
         response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         body.Should().Contain("<!DOCTYPE html", "the BFF must serve the WASM shell at the root");
         body.Should().Contain("PoMiniGames");
     }
@@ -40,10 +40,10 @@ public class HomeSmokeTests
         // Client-side routes fall through to the SPA shell; the host does not
         // own these paths but must still serve index.html so the WASM router
         // can take over.
-        var response = await client.GetAsync("/single-player");
+        var response = await client.GetAsync("/single-player", TestContext.Current.CancellationToken);
 
         response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         body.Should().Contain("<!DOCTYPE html");
     }
 }

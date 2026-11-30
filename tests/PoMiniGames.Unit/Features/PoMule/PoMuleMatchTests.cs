@@ -59,16 +59,29 @@ public sealed class PoMuleMatchTests
 
     /// <summary>Pins one whole match, so an accidental rules change shows up as a diff.</summary>
     [Fact]
-    public Task Seed42_DemoMatch_FinalStandings()
+    public void Seed42_DemoMatch_FinalStandings()
     {
         var match = PoMuleMatch.RunToEnd(42);
-        return Verifier.Verify(new
-        {
-            Standings = PoMuleScoring.Standings(match.State).Select(s => $"{s.Rank}. {s.Name} {s.NetWorth}"),
-            match.State.CrisisMonths,
-            StoreMules = match.State.Store.Mules,
-            StorePrices = match.State.Store.Price,
-        });
+        PoMuleScoring.Standings(match.State).Select(s => $"{s.Rank}. {s.Name} {s.NetWorth}").Should().Equal(
+            "1. Prospector III 26450",
+            "2. Gambler 24602",
+            "3. Gambler II 24385",
+            "4. Industrialist II 22779",
+            "5. Industrialist 22761",
+            "6. Speculator 22611",
+            "7. Hoarder 22608",
+            "8. Agitator II 21571",
+            "9. Prospector 20727",
+            "10. Agitator 20360",
+            "11. Gambler III 19562",
+            "12. Farmer II 18869",
+            "13. Speculator II 18148",
+            "14. Farmer 16227",
+            "15. Hoarder II 15857",
+            "16. Prospector II 15042");
+        match.State.CrisisMonths.Should().Be(2);
+        match.State.Store.Mules.Should().Be(0);
+        match.State.Store.Price.Should().Equal(43, 15, 250, 85);
     }
 
     private static void ASaveTakenAtTheStartOfAMonth_RestoresItExactly_AndPlaysOnIdentically()

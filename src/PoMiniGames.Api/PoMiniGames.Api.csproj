@@ -97,11 +97,10 @@
          so it costs the WASM bundle nothing. -->
     <PackageReference Include="QRCoder" />
     <!-- PoCapitol report card (Features/PoCapitol): the PNG is drawn server-side with SkiaSharp and
-         projected with Silk.NET.Maths. The Windows native lib ships inside SkiaSharp itself (App
+         projected with System.Numerics. The Windows native lib ships inside SkiaSharp itself (App
          Service is win-x64); the Linux assets keep tests and CI on ubuntu working. -->
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
-    <PackageReference Include="Silk.NET.Maths" />
     <!-- Logging / Telemetry -->
     <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" />
     <PackageReference Include="Serilog.AspNetCore" />
@@ -114,7 +113,7 @@
 
   <!-- Blazor WASM hosting glue: pull the Client's static web assets (the
        `wwwroot/_framework/` directory produced at build time) into the host's
-       own `bin/Debug/net10.0/wwwroot/` so `UseBlazorFrameworkFiles()` and
+       own `bin/Debug/net10.0/wwwroot/` so `UseBlazorFrameworkFiles()`
        `UseStaticFiles()` can serve them in `dotnet run` (F5) as well as in
        `dotnet publish`. The SDK normally does this at publish time, but the
        `dotnet run` pipeline skips the file-system copy in some environments —
@@ -128,7 +127,7 @@
     Stage the Client's wwwroot output into the host's wwwroot at build time.
     This is the safety net: even if the static-web-assets manifest pipeline
     is bypassed (e.g. when running with no-build), the framework files
-    (blazor.webassembly.js, dotnet.runtime.*.js, the .wasm payload and
+    (blazor.webassembly.js, dotnet.runtime.*.js, the .wasm payload
     the SRI-bearing blazor.boot.json shim) are present on disk so
     UseBlazorFrameworkFiles() and UseStaticFiles() can find them.
 

@@ -71,7 +71,7 @@ public class TurnMatchClockAndEloTests
 
         var dropped = svc.Disconnected("c2")!;
         dropped.TurnMsLeft.Should().BeNull("the clock stands still inside the grace window");
-        await Task.Delay(Clock + TimeSpan.FromMilliseconds(300));
+        await Task.Delay(Clock + TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
         hub.States.Should().BeEmpty("no auto-move while a seat is away");
 
         var back = svc.Rejoin("c2b", token)!;
@@ -87,7 +87,7 @@ public class TurnMatchClockAndEloTests
         var svc = new TurnMatchService<ConnectFiveHub>(ConnectFiveRules.Instance, hub, NullLogger<TurnMatchService<ConnectFiveHub>>.Instance);
         var pairing = Pair(svc);
         pairing.State.TurnMsLeft.Should().BeNull();
-        await Task.Delay(Clock + TimeSpan.FromMilliseconds(300));
+        await Task.Delay(Clock + TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
         hub.States.Should().BeEmpty();
     }
 
@@ -120,7 +120,7 @@ public class TurnMatchClockAndEloTests
 
         // A later leave on the finished match must not score it again.
         svc.Leave("c2");
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
         sink.Results.Should().ContainSingle();
     }
 

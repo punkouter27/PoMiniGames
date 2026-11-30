@@ -25,7 +25,7 @@ public class DeploymentSmokeTests
     public async Task PublicProbe_Is2xx(string path)
     {
         using var client = _factory.CreateClient();
-        var response = await client.GetAsync(path);
+        var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
     }
 }

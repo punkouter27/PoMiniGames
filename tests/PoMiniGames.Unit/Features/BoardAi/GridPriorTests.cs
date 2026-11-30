@@ -149,7 +149,7 @@ public sealed class GridPriorTests
         var board = new ConnectFiveBoard();
         var rung = new AiRung(120, 8, 0, 100_000, 1, 0, 0, 0.0, UseMcts: true);
 
-        var (row, col) = await ai.GetMoveAsync(board, Player.Red, rung, () => Task.Delay(1));
+        var (row, col) = await ai.GetMoveAsync(board, Player.Red, rung, () => Task.Delay(1), TestContext.Current.CancellationToken);
 
         col.Should().BeInRange(0, ConnectFiveBoard.Cols - 1);
         row.Should().Be(board.GetTargetRow(col));
@@ -157,7 +157,7 @@ public sealed class GridPriorTests
         cache.Cached.Should().BeGreaterThan(0);
 
         ai.Priors = null; // back to playouts only
-        var (_, again) = await ai.GetMoveAsync(board, Player.Red, rung with { BudgetMs = 20 }, () => Task.Delay(1));
+        var (_, again) = await ai.GetMoveAsync(board, Player.Red, rung with { BudgetMs = 20 }, () => Task.Delay(1), TestContext.Current.CancellationToken);
         again.Should().BeInRange(0, ConnectFiveBoard.Cols - 1);
     }
 

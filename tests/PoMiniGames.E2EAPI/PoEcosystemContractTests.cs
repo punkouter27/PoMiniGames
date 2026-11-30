@@ -36,12 +36,12 @@ public class PoEcosystemContractTests
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (method is "POST" or "PUT") request.Content = JsonContent.Create(new EcoShareRequest(true));
 
-        using var response = await client.SendAsync(request);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(expected);
         if (expected == HttpStatusCode.OK)
         {
-            var rows = await response.Content.ReadFromJsonAsync<List<EcoSharedWorld>>();
+            var rows = await response.Content.ReadFromJsonAsync<List<EcoSharedWorld>>(TestContext.Current.CancellationToken);
             rows.Should().NotBeNull("the gallery is anonymous and must always return an array, empty when storage is down");
         }
     }

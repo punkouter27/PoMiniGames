@@ -16,7 +16,7 @@ public sealed class AzuriteHealthIntegrationTests : IAsyncLifetime
 
     private bool _dockerAvailable = true;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         try
         {
@@ -31,7 +31,7 @@ public sealed class AzuriteHealthIntegrationTests : IAsyncLifetime
         }
     }
 
-    public Task DisposeAsync() => _azurite is null ? Task.CompletedTask : _azurite.DisposeAsync().AsTask();
+    public ValueTask DisposeAsync() => _azurite is null ? ValueTask.CompletedTask : _azurite.DisposeAsync();
 
     [DockerFact]
     public async Task RootHealthEndpoint_ReturnsHealthy_WhenAzuriteTableIsConfigured()

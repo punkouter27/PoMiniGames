@@ -18,7 +18,7 @@ public sealed class PoCabinetRaceHubContractTests(PoMiniGamesE2EFixture fixture)
     public async Task HubNegotiate_IsMapped(string negotiateUrl)
     {
         using var client = fixture.CreateClient();
-        var negotiate = await client.PostAsync(negotiateUrl, content: null);
+        var negotiate = await client.PostAsync(negotiateUrl, content: null, TestContext.Current.CancellationToken);
         negotiate.StatusCode.Should().Be(HttpStatusCode.OK, $"the {negotiateUrl} endpoint must exist");
     }
 }

@@ -1,6 +1,5 @@
 using FluentAssertions;
 using PoMiniGames.Shared.Games.PoMule;
-using Xunit.Abstractions;
 
 namespace PoMiniGames.Unit;
 

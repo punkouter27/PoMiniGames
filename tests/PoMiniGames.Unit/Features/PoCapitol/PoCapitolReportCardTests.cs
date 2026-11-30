@@ -91,8 +91,8 @@ public sealed class PoCapitolReportCardTests
     public void Route_transform_puts_the_lawn_left_and_the_house_right()
     {
         var m = PoCapitolReportCardRenderer.RouteTransform(new SKRect(0, 0, 1000, 100));
-        var lawn = Silk.NET.Maths.Vector2D.Transform(new Silk.NET.Maths.Vector2D<float>(0, 108), m);
-        var house = Silk.NET.Maths.Vector2D.Transform(new Silk.NET.Maths.Vector2D<float>(0, -53), m);
+        var lawn = System.Numerics.Vector2.Transform(new System.Numerics.Vector2(0, 108), m);
+        var house = System.Numerics.Vector2.Transform(new System.Numerics.Vector2(0, -53), m);
         lawn.X.Should().BeApproximately(0, 0.01f);
         house.X.Should().BeApproximately(1000, 0.01f);
         lawn.Y.Should().BeApproximately(50, 0.01f);

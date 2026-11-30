@@ -3,7 +3,6 @@ using PoMiniGames.Features.PoRacer;
 using PoMiniGames.Shared.Games;
 using System.Diagnostics;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace PoMiniGames.Unit.Features.PoRacer;
 
