@@ -22,7 +22,7 @@ import { createDebris } from './debris.js';
 import { createNearCascade } from './cascade.js';
 // Deck #4 fallback: below the top post level the ray-marched lit air (volumetric.js) is off,
 // so depth-tested fog cards carry the haze instead, drifting with the wind and thinned by blasts.
-import { FogCards } from '../platform/volumetricFog.js';
+import { FogCards } from './volumetricFog.js';
 import { createStage } from '../platform/stage/stage.js';
 import { createRenderer, attachRenderer, webgpuAvailable } from '../platform/3d/renderer.js';
 

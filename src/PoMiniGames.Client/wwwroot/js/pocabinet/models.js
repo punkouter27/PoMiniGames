@@ -37,7 +37,7 @@ import { wallFace } from './terrain.js';
 import * as TSL from 'three-eco/tsl';
 import { loadSplat } from '../platform/3d/splats.js';
 import { getKtx2Loader } from '../platform/3d/textureLoader.js';
-import { getGltfLoader } from '../platform/3d/gltfLoader.js';
+import { getGltfLoader } from './gltfLoader.js';
 
 export const COURT = {
     url: 'models/court.glb',

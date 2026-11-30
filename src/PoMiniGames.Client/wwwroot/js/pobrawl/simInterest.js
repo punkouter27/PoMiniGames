@@ -1,4 +1,4 @@
-// simInterest.js — interest management for simulation (deck idea #12).
+// simInterest.js — interest management for simulation.
 //
 // Not every body deserves a full step every frame. Balloons resting on the far apron, a
 // spectator in the back row, a scenic car on the other side of the track: run them at

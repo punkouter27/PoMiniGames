@@ -366,7 +366,7 @@ export async function pluck(freq, opts) {
     return Dsp.playPluck(freq, o.dur || 0.8, o.gain || 0.25, o.damp || 0.7, 'ui');
 }
 
-// ── Spatial menu + event sonification (deck idea #16) ─────────────────────
+// ── Spatial menu + event sonification ─────────────────────
 //
 // Navigation, countdowns, rank changes and notifications each get a distinct sound that
 // still says something with no visual motion at all:
@@ -509,7 +509,7 @@ function onActivate(e) {
     navCue({ index: sonifyIndex(el), x: r.left + r.width / 2, kind: 'select' });
 }
 
-// ── Delegated press cue (deck idea #17) ───────────────────────────────────────
+// ── Delegated press cue ───────────────────────────────────────
 // Every shared control (uiTargets.js) answers a press with the ui scope's soft cue, panned by
 // where the control sits: 'confirm' for primary actions, 'back' for the end card's exit and
 // anything marked data-press-cue="back", 'tap' otherwise. Hover stays silent on purpose (see

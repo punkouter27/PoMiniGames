@@ -192,6 +192,10 @@ sign-in: a player is a random browser id plus three initials.
 - **GFX / physics / audio layer (2026-11-17).**
   All of these are in `wwwroot/js/platform/` and are lazy-imported by engines, except `springUi`, `framePacing`
   and `resultCeremony`, which load globally from `index.html`.
+    Single-game modules live with their game: `pobrawl/` (`debrisField`, `softChain`, `ragdollBlend`, `simInterest`,
+    `feelPresets`, `warmup`), `poecosystem/` (`ambisonics`, `geoTerrain`), `pocabinet/` (`diegeticBoard`, `gltfLoader`),
+    `pofighter/` (`poseInput`, `particles2d`), `povoxelstrike/` (`damageSignature`), `pocapitol/` (`volumetricFog`).
+    Shared motion/tier reads are `platform/prefs.js` (`motionReduced`, `liveTier`).
   - **Shared table:** `impactMaterials.js` is one table (metal, wood, stone, glass, rubber, paint, flesh, dirt,
     water) that drives the hit decals and particles (`damageSignature.js`), the debris (`debrisField.js`) and the
     synthesized hit sound (`impactSynth.js`).

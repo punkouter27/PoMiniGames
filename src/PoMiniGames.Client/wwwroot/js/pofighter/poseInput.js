@@ -1,4 +1,4 @@
-// platform/poseInput.js — live MediaPipe PoseLandmarker webcam controller for PoFighter & PoBrawl.
+// poseInput.js — live MediaPipe PoseLandmarker webcam controller for PoFighter & PoBrawl.
 // Reuses the exact @mediapipe/tasks-vision@0.10.18 + pose_landmarker_lite.task already pinned in
 // pofighter/studio.js. Maps real-time body gestures to combat inputs (local 1P/Training only).
 const MEDIAPIPE_ESM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/+esm';

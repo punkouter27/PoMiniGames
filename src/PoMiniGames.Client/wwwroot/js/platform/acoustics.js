@@ -143,7 +143,7 @@ const SPACES = {
     },
 };
 
-// ── Acoustic zones (deck idea #14) ─────────────────────────────────────────
+// ── Acoustic zones ─────────────────────────────────────────
 //
 // A game's SPACE (above) is one reverb for the whole route. A ZONE is a region inside a
 // game — the grandstand straight, the tunnel, the garage — and the player moves between

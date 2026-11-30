@@ -1,9 +1,9 @@
-// platform/3d/gltfLoader.js — shared GLTF/GLB loader with MeshoptDecoder + KTX2Loader.
+// gltfLoader.js — shared GLTF/GLB loader with MeshoptDecoder + KTX2Loader.
 // Supports CC0 asset packs (Kenney, Quaternius, Poly Haven) hosted locally or in Blob Storage
 // behind ModelsBaseUrl, with per-URL caching and automatic clone on reuse.
 import { GLTFLoader } from 'three-eco/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three-eco/addons/libs/meshopt_decoder.module.js';
-import { getKtx2Loader } from './textureLoader.js';
+import { getKtx2Loader } from '../platform/3d/textureLoader.js';
 
 const _loaderByRenderer = new WeakMap();
 const _gltfCache = new Map();

@@ -1,4 +1,4 @@
-// impactSynth.js — procedural material impact synthesis (deck idea #13).
+// impactSynth.js — procedural material impact synthesis.
 //
 // One hit, one voice, built from what collided rather than picked from a sample:
 //

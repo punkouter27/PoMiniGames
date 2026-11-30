@@ -19,7 +19,7 @@
 //     sim calls hitstop(name), which goes through impactBus and is gated there.
 
 /** Camera shake, in seconds of decay (`t`) and world units at full strength (`amp`). */
-import { motionReduced } from './prefs.js';
+import { motionReduced } from '../platform/prefs.js';
 
 export const SHAKE = Object.freeze({
     whiff: Object.freeze({ t: 0.08, amp: 0.05 }),
@@ -74,7 +74,7 @@ export function hitstop(name, scale = 1) {
     window.PoImpact?.hitstop?.(ms);
 }
 
-// ── Impulse coupling (deck idea #8) ───────────────────────────────────────────────
+// ── Impulse coupling ───────────────────────────────────────────────
 //
 // A collision already knows how hard it was and which way it went. Instead of every
 // engine picking a shake, a freeze, a blur, a crowd reaction and a rumble separately

@@ -1,4 +1,4 @@
-// renderBudget.js — adaptive cinematic render budget (deck idea #1).
+// renderBudget.js — adaptive cinematic render budget.
 //
 // qualityTiers.js (window.PoQuality) decides the CEILING: the device guess, the battery cap,
 // the player's own choice in Settings. visualRuntime.js walks the DOM chrome under it. What

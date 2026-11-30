@@ -19,7 +19,7 @@ import * as VisualRuntime from '../platform/visualRuntime.js';
 import * as Quality from './quality.js';
 import { applyFighterFx, inkHandles } from './fighterFx.js';
 import { createArenaStage, bindView, sampleGpuTime } from './stageHost.js';
-import { warmup } from '../platform/3d/warmup.js';
+import { warmup } from './warmup.js';
 import { AudioBus } from './audio.js';
 import { CannonRagdoll } from './ragdollPhysics.js';
 import {

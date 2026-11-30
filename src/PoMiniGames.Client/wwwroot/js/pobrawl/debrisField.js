@@ -1,4 +1,4 @@
-// debrisField.js — directed rigid-body debris (deck idea #10).
+// debrisField.js — directed rigid-body debris.
 //
 // A generic "chunks fly everywhere" burst throws away the one thing the player just
 // saw: which way the hit went. Here every chunk's launch velocity is built from
@@ -13,8 +13,8 @@
 // or a test sees exactly the burst the player saw. No three.js — engines copy x/y/z and
 // the angular velocity onto their own meshes.
 
-import { material } from './impactMaterials.js';
-import { mulberry32 as rngMulberry32 } from './rng.js';
+import { material } from '../platform/impactMaterials.js';
+import { mulberry32 as rngMulberry32 } from '../platform/rng.js';
 
 // A zero seed would stall some generators; keep the historic fallback.
 const mulberry32 = (seed) => rngMulberry32((seed >>> 0) || 0x9e3779b9);

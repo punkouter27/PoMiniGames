@@ -57,11 +57,11 @@
 // coordinates. What the shared stack IS consulted for is mute and volume: this context
 // follows the player's app-wide setting for both (see syncGlobalMute).
 import { assignSlots } from './fireClusters.js';
-import { createAmbisonicBed } from '../../platform/ambisonics.js';
+import { createAmbisonicBed } from '../ambisonics.js';
 import { createAcousticProbe, heightfieldRaycaster } from '../../platform/acousticProbe.js';
 import { createEarlyTaps } from '../../platform/acoustics.js';
 
-// GFX/audio pass: the ambience is a first-order AMBISONIC bed (platform/ambisonics.js) and the
+// GFX/audio pass: the ambience is a first-order AMBISONIC bed (ambisonics.js) and the
 // room around the listener is MEASURED (platform/acousticProbe.js).
 //
 //   AMBIENCE  wind (four decorrelated sources round the horizon), surf (toward the nearest sea,

@@ -1444,7 +1444,7 @@ body:has(.pm-root) .gps-stats-toggle {
 }
 .gps-error { color: #fca5a5; font-weight: 600; }
 
-/* ── Result ceremony (js/platform/resultCeremony.js, deck idea #19) ───────────
+/* ── Result ceremony (js/platform/resultCeremony.js) ───────────
    While the ceremony runs the dialog carries data-ceremony, and data-beats grows
    "freeze headline rank record action" as each beat lands. Only opacity and translate
    move: every line stays in the accessibility tree and the footer is never hidden, so a
@@ -1479,7 +1479,7 @@ body:has(.pm-root) .gps-stats-toggle {
   animation: gps-ceremony-action 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) 1;
 }
 
-/* Stagger (deck idea #19): the stat grid and the board stay put and their cells rise in one after
+/* Stagger: the stat grid and the board stay put and their cells rise in one after
    another (resultCeremony.js writes --i on each). The Back button fades and rises last; it never
    drops below 30% opacity and stays focusable, so the one action is always reachable. */
 .gps-modal[data-ceremony] .gps-modal-stats,

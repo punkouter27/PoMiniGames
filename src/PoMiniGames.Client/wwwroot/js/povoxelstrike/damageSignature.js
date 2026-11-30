@@ -1,4 +1,4 @@
-// damageSignature.js — material-true damage at the exact contact point (deck idea #3).
+// damageSignature.js — material-true damage at the exact contact point.
 //
 // A generic debris burst says "something was hit". A signature says WHAT: steel throws hot
 // sparks and leaves a dent, stone cracks and smokes with dust, wood chips, glass glitters,
@@ -15,9 +15,9 @@
 // planSignature() is the pure half (numbers in, numbers out) for tests; createDamageSignature()
 // wires it to three.js. Counts follow the quality tier and are capped per hit.
 
-import { signature } from './impactMaterials.js';
-import { createPoolRegistry } from './instancedPool.js';
-import { liveTier } from './prefs.js';
+import { signature } from '../platform/impactMaterials.js';
+import { createPoolRegistry } from '../platform/instancedPool.js';
+import { liveTier } from '../platform/prefs.js';
 
 /** Decal colour per kind (dark marks on a lit surface). */
 const DECAL_TINT = Object.freeze({

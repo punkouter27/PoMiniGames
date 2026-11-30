@@ -1,4 +1,4 @@
-// resultCeremony.js — the end-of-game card as a five-beat sequence (deck idea #19).
+// resultCeremony.js — the end-of-game card as a five-beat sequence.
 //
 //   1 freeze    the card lands; only the title shows (GameOverModal's hitstop and
 //               outcome cue are already playing — this adds nothing on top)
@@ -17,7 +17,7 @@
 //   • Reduced motion (OS or <html data-motion="reduce">): no ceremony at all — start()
 //     returns false and the card shows everything immediately, as before.
 //
-// ALSO IN THE END CARD (deck idea #19 polish)
+// ALSO IN THE END CARD (polish)
 //   roll    score/stat numbers roll up like an odometer: one damped spring drives the value,
 //           so the high digits move slowly and the low digits blur, and the soft ticks rise
 //           with progress. Written into Blazor's own text node (never replaced), and the

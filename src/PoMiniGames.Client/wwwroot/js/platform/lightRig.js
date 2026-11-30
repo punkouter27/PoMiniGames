@@ -1,5 +1,5 @@
 import { lerp } from './math.js';
-// lightRig.js — dynamic world lighting and weather (deck idea #6).
+// lightRig.js — dynamic world lighting and weather.
 //
 // Engines own their lights; what they lacked was a shared vocabulary for "the light changed
 // because the game did": a storm rolling in, the floodlights coming up, a wreck putting

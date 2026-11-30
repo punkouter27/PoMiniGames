@@ -1,4 +1,4 @@
-// springUi.js — physics-based micro-interactions for opt-in controls (deck idea #17).
+// springUi.js — physics-based micro-interactions for opt-in controls.
 //
 // Opt in from markup:
 //   data-spring            spring press: the control sinks on press and overshoots
@@ -24,7 +24,7 @@
 //   • One rAF loop, running only while a spring is still moving. An idle page costs a
 //     single delegated pointerdown/pointerover listener.
 //
-// DEFAULT ON (deck idea #17): the opt-in attribute is no longer required for the shared
+// DEFAULT ON: the opt-in attribute is no longer required for the shared
 // controls. uiTargets.js lists the classes (.app-btn, segmented buttons, bottom nav, catalog
 // card heads and chips, intro tabs, Radzen buttons, buttons inside .gps-modal) that spring
 // without markup; data-spring="off" opts a control out.

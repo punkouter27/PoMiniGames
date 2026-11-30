@@ -63,7 +63,7 @@ import { Foliage } from './foliage.js';
 import { AcousticProbe } from './acousticsProbe.js';
 // Material-true damage (deck #3) in pooled InstancedMeshes (deck #5): chips, sparks and dust
 // thrown along the surface normal, plus the decal, from platform/impactMaterials.js.
-import { createDamageSignature } from '../platform/damageSignature.js';
+import { createDamageSignature } from './damageSignature.js';
 
 const CAM_DISTANCE = 7;
 // How close the chase camera may be pushed by a wall before the avatar is hidden — inside

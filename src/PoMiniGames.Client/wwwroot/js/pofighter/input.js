@@ -12,7 +12,7 @@
 
 import { BUTTONS, ButtonEdges, activePad, connectedPads, pressed, stick, rumble } from '../platform/gamepadBus.js';
 import { vibrate } from '../platform/impactBus.js';
-import { startPoseController } from '../platform/poseInput.js';
+import { startPoseController } from './poseInput.js';
 
 const MOVE_KEYS = {
     wasd: { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down' },

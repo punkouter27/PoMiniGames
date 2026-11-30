@@ -14,7 +14,7 @@
 // Everything is pooled or capped (the shared particles2d pool follows the quality tier) and
 // reduced motion keeps only the lights.
 
-import { createParticles2D } from '../platform/2d/particles2d.js';
+import { createParticles2D } from './particles2d.js';
 import { liveTier, motionReduced } from '../platform/prefs.js';
 
 /** How each kind of blow throws sparks. Pure data (tests read it). */

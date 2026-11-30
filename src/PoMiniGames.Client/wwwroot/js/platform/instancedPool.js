@@ -1,4 +1,4 @@
-// instancedPool.js — fixed GPU pools for recurring bursts (deck idea #5).
+// instancedPool.js — fixed GPU pools for recurring bursts.
 //
 // Sparks, chips, grit, tyre spray: every engine spawns these by the hundred, and the
 // expensive way is a Mesh (or a Points buffer re-uploaded whole) per burst, plus a few

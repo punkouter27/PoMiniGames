@@ -1,4 +1,4 @@
-// volumetricFog.js — ray-marched environmental atmosphere, with a cheap fallback (deck idea #4).
+// volumetricFog.js — ray-marched environmental atmosphere, with a cheap fallback.
 //
 // Two ways to put air in a scene, chosen by the quality tier:
 //
@@ -20,7 +20,7 @@
 // pushFactor() and cardDepths() are pure, for tests.
 
 /** How much of the air a push at `dist` from its centre has removed, `age` seconds after the blast. */
-import { motionReduced } from './prefs.js';
+import { motionReduced } from '../platform/prefs.js';
 
 export function pushFactor(dist, radius, age, refill = 2.5) {
     if (!(radius > 0) || age < 0) return 0;

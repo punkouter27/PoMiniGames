@@ -21,7 +21,7 @@ import { NONE } from './sim/core/entities.js';
 import { BIOME, MAP_LAYERS, rgb } from './render/minimap.js';
 import { generateIsland } from './sim/terrain/island.js';
 import { unpackSnapshot } from './sim/persistence/codec.js';
-import { fetchGeoHeightmap } from '../platform/geoTerrain.js';
+import { fetchGeoHeightmap } from './geoTerrain.js';
 import { debugHooksOn } from '../platform/debugHooks.js';
 
 let engine = null;

@@ -1,4 +1,4 @@
-// anticipation.js — the one-second pre-impact light bloom (deck idea #2).
+// anticipation.js — the one-second pre-impact light bloom.
 //
 // A crash, a knockout, a photo finish: the sound lands on the frame of contact, and so does
 // every effect the engines already had (shake, flash, sparks). Nothing told the eye it was
