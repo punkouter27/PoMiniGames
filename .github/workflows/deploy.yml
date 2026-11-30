@@ -1,6 +1,6 @@
 name: Build & Deploy
 
-# The only workflow in this repo (Po web standard, AGENTS.md): check formatting, build, run the Unit and
+# The only workflow in this repo (Po web standard, AGENTS.md): check formatting and lint CSS/JS, build, run the Unit and
 # Integration tiers, publish, deploy to App Service, confirm the new build is the one answering. A red check
 # stops the deploy and the live site keeps its last good build. E2E tiers and Bicep run locally, not here.
 #
@@ -60,6 +60,14 @@ jobs:
 
       - name: Check formatting
         run: dotnet format *.slnx --verify-no-changes --no-restore
+
+      # The other two AGENTS.md gates: stylesheet structure (a cut comment swallows live rules
+      # silently) and undefined identifiers in the client JS engines. Both take seconds.
+      - name: Lint CSS and JS
+        run: |
+          pwsh scripts/ci/css-lint.ps1
+          npm ci --prefix scripts/ci/js-lint --no-audit --no-fund
+          npm run lint --prefix scripts/ci/js-lint
 
       # Only what CI runs: the two test projects (which build the API, Client and Shared they
       # reference). The E2E projects are local-only, so compiling them here bought nothing.

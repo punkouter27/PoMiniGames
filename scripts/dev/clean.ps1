@@ -12,6 +12,9 @@
       <repo>/App_Data/             the PoVoxelStrike scaffold recreated when the host is
                                    launched with the repo root as its working directory
 
+    -IncludeArtifacts also empties the gitignored artifacts/ folder (it reached 2.3 GB on
+    2026-11-30), keeping any git worktree checked out inside it.
+
     All three are gitignored, so this script is about disk and about not leaving key
     material lying around — not about keeping the index clean.
 
@@ -20,6 +23,8 @@
 
 .EXAMPLE
     pwsh scripts/dev/clean.ps1
+.EXAMPLE
+    pwsh scripts/dev/clean.ps1 -IncludeArtifacts
 #>
 [CmdletBinding()]
 param(
@@ -37,7 +42,22 @@ $targets = [System.Collections.Generic.List[string]]@(
     (Join-Path $repoRoot 'scripts/pofighter/__pycache__')
 )
 if ($IncludeArtifacts) {
-    $targets.Add((Join-Path $repoRoot 'artifacts'))
+    # artifacts/ is scratch space (captures, harness output, half-done work), but a session may
+    # have a git worktree checked out in it (e.g. artifacts/push-wt). Deleting one of those
+    # breaks `git worktree list` and loses its uncommitted work, so they are kept.
+    $worktrees = @(git -C $repoRoot worktree list --porcelain |
+        Where-Object { $_ -like 'worktree *' } |
+        ForEach-Object { [IO.Path]::GetFullPath($_.Substring(9)) })
+    $artifacts = Join-Path $repoRoot 'artifacts'
+    if (Test-Path -LiteralPath $artifacts) {
+        foreach ($child in Get-ChildItem -LiteralPath $artifacts -Force) {
+            if ($worktrees -contains [IO.Path]::GetFullPath($child.FullName)) {
+                Write-Host ("kept artifacts/{0} (git worktree)" -f $child.Name)
+                continue
+            }
+            $targets.Add($child.FullName)
+        }
+    }
 }
 
 $freed = 0
