@@ -354,7 +354,10 @@ export function createPolycarbonateMaterial({ color = '#c4e0ea', opacity = 0.42,
  */
 export function addSubsurfaceScattering(material, { wrap = 0.38, scatterColor = '#d95a42', scatterIntensity = 0.45 } = {}) {
     const sun = sssSun;
-    const color = TSL.uniform(new THREE.Color(scatterColor));
+    // A constant, not a uniform. As a uniform it made a third vec3 in a row in the per-object block,
+    // just ahead of the model matrix, and on WebGPU (three r186) the crowd's skinned bodies then drew
+    // nowhere: only their hats, which are separate meshes, were left.
+    const color = TSL.color(new THREE.Color(scatterColor));
     material.emissiveNode = TSL.Fn(() => {
         const sssDot = TSL.dot(TSL.normalViewGeometry, sun.dirView);
         const wrapVal = TSL.max(0, sssDot.add(wrap).div(1 + wrap));
@@ -370,6 +373,8 @@ export function addSubsurfaceScattering(material, { wrap = 0.38, scatterColor = 
 /**
  * The sun, as the subsurface term reads it: its direction in view space, colour and intensity.
  * scene.js feeds it once a frame (`sssSun.set(light, camera)`); with no sun the term is off.
+ * They stay in the default (object) group: moving them to the render group shifts the camera
+ * matrices in that one shader's render block, and three shares that block between pipelines.
  */
 export const sssSun = {
     dirView: TSL.uniform(new THREE.Vector3(0, 1, 0)), color: TSL.uniform(new THREE.Color(1, 1, 1)), on: TSL.uniform(0),
