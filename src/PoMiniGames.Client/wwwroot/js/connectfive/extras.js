@@ -28,6 +28,7 @@
 
 import * as Dsp from '../platform/dsp.js';
 import { springStep } from '../platform/springUi.js';
+import { liveTier, motionReduced } from '../platform/prefs.js';
 
 const COLS = 9;
 const ROWS = 7;
@@ -38,15 +39,6 @@ const NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783
 const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
 
 // ─── Gates ───────────────────────────────────────────────────────────────
-function motionReduced() {
-    try {
-        if (document.documentElement.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch { return false; }
-}
-function tier() {
-    try { return document.documentElement.getAttribute('data-gfx') || 'high'; } catch { return 'high'; }
-}
 function muted() {
     try { return !!window.PoAudioBus?.isMuted?.(); } catch { return false; }
 }
@@ -339,7 +331,7 @@ function bigBlock(p, color) {
 
 // ─── Drain: a cleared board's discs fall out of the bottom ───────────────
 function drain(before) {
-    if (motionReduced() || tier() === 'low' || boardIs3d()) return;
+    if (motionReduced() || liveTier() === 'low' || boardIs3d()) return;
     const g = geometry();
     if (!g) return;
     const discs = [];
@@ -756,7 +748,7 @@ const gpu = (() => {
     let dirty = true;
 
     function wanted() {
-        return !failed && !!navigator.gpu && tier() !== 'low' && !!_board && !boardIs3d();
+        return !failed && !!navigator.gpu && liveTier() !== 'low' && !!_board && !boardIs3d();
     }
 
     async function boot() {
@@ -847,7 +839,7 @@ const gpu = (() => {
         const reduce = motionReduced();
         u[0] = w; u[1] = h; u[2] = (now / 1000) % 3600; u[3] = dpr;
         u[4] = px(g.x0); u[5] = py(g.y0); u[6] = g.sx * dpr; u[7] = g.sy * dpr;
-        u[8] = g.size * dpr; u[9] = activeSide(); u[10] = 0; u[11] = !reduce && tier() === 'high' ? 1 : 0;
+        u[8] = g.size * dpr; u[9] = activeSide(); u[10] = 0; u[11] = !reduce && liveTier() === 'high' ? 1 : 0;
         // The disc in flight: the physics clone, else the cell's own (keyframe-dropping) disc.
         u[12] = 0; u[13] = 0; u[14] = 0; u[15] = 0;
         if (_fall && now - _fall.since < 1100) {

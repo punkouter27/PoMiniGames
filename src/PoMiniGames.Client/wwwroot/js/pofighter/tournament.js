@@ -12,6 +12,7 @@ import { createBracket, nextBout, recordResult, ROUND_NAMES, SIZE } from './brac
 import { ROSTER, isBuiltIn, loadAllFighters } from './art.js';
 import { runVersus } from './demo.js';
 import { resume } from '../platform/audioBus.js';
+import { esc } from '../platform/html.js';
 
 const BRACKET_SECONDS = 3.5;      // the bracket stays up this long before a bout
 const CHAMPION_SECONDS = 5;
@@ -27,10 +28,6 @@ export function slots(customs = []) {
     return Array.from({ length: SIZE }, (_, i) => entrants[i]
         ? entrants[i]
         : { id: `empty-${i + 1}`, name: 'BYE', empty: true });
-}
-
-function esc(s) {
-    return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }
 
 function renderBracket(el, bracket, current, championId) {

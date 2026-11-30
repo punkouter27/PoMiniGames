@@ -92,7 +92,7 @@ export function speakQuestion(question, options) {
 }
 
 /**
- * Pure: one short spoken sentence for a finished game (deck idea #16 — the result is
+ * Pure: one short spoken sentence for a finished game (the result is
  * available by ear as well as by eye). Only the fields given are spoken.
  * @param {{ game?: string, outcome?: 'win'|'lose'|'draw'|string, score?: number,
  *           rank?: number, of?: number, best?: boolean }} r

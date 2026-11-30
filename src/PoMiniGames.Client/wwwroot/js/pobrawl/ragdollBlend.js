@@ -1,5 +1,5 @@
-import { clamp01 } from './math.js';
-// ragdollBlend.js — ragdolls that settle, not flop (deck idea #9).
+import { clamp01 } from '../platform/math.js';
+// ragdollBlend.js — ragdolls that settle, not flop.
 //
 // A physics ragdoll reads badly at its two ends: the HANDOFF (an authored pose snaps
 // into a limp body) and the REST (a body that is nearly still keeps micro-jittering as

@@ -1,4 +1,4 @@
-// resultCeremony.js — the end-of-game card as a five-beat sequence (deck idea #19).
+// resultCeremony.js — the end-of-game card as a five-beat sequence.
 //
 //   1 freeze    the card lands; only the title shows (GameOverModal's hitstop and
 //               outcome cue are already playing — this adds nothing on top)
@@ -17,7 +17,7 @@
 //   • Reduced motion (OS or <html data-motion="reduce">): no ceremony at all — start()
 //     returns false and the card shows everything immediately, as before.
 //
-// ALSO IN THE END CARD (deck idea #19 polish)
+// ALSO IN THE END CARD (polish)
 //   roll    score/stat numbers roll up like an odometer: one damped spring drives the value,
 //           so the high digits move slowly and the low digits blur, and the soft ticks rise
 //           with progress. Written into Blazor's own text node (never replaced), and the
@@ -36,6 +36,8 @@
 // GameOverModal calls PoCeremony.start(dialog, newBest) just before showModal(); it now returns
 // a promise (one frame at most) so the frost is ready before the card paints.
 // The ceremony CSS lives in css/game-shell.css next to the rest of .gps-modal.
+
+import { motionReduced } from './prefs.js';
 
 export const BEATS = Object.freeze(['freeze', 'headline', 'rank', 'record', 'action']);
 
@@ -61,13 +63,6 @@ export function schedule(o = {}) {
 /** Tick pitch per beat (Hz) — rising, so the sequence reads as a climb. */
 const TICK = { headline: 523.25, rank: 659.25, action: 880 };
 const RECORD_CHORD = [783.99, 987.77, 1174.66];
-
-function motionReduced() {
-    try {
-        if (document.documentElement.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch { return false; }
-}
 
 function lowTier() {
     return document.documentElement.getAttribute('data-gfx') === 'low';

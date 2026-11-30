@@ -25,6 +25,7 @@
 // tempo, one phrase every two bars, so the motif is always a voice in the piece rather
 // than a second piece playing over it.
 import { ROOT_HZ, SCALES } from './music.js';
+import { mulberry32 } from '../../platform/rng.js';
 
 const LOOKAHEAD_MS = 150;
 const SCHEDULE_AHEAD = 0.6;
@@ -34,12 +35,6 @@ const LEVEL = 0.09;
 // Per species: octave offset (semitones above the score's root), and a voice builder.
 const REGISTER = [24, 12, 0, 12];
 
-const mulberry = (seed) => () => {
-  let t = (seed += 0x6d2b79f5);
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 const quantKey = (traits, steps) => traits.reduce((h, v) => (h * 31 + Math.round(Math.max(0, Math.min(1, v)) * steps)) | 0, 7);
 
 /**
@@ -48,8 +43,8 @@ const quantKey = (traits, steps) => traits.reduce((h, v) => (h * 31 + Math.round
  */
 export function composeMotif(species, traits) {
   const [bold, social, curious, greed, diligent] = traits;
-  const contour = mulberry(quantKey(traits, 3) ^ (species * 7919));
-  const ornament = mulberry(quantKey(traits, 10) ^ (species * 104729));
+  const contour = mulberry32(quantKey(traits, 3) ^ (species * 7919));
+  const ornament = mulberry32(quantKey(traits, 10) ^ (species * 104729));
   const length = 4 + Math.round(curious * 3);
   const maxStep = 1 + Math.round(bold * 3);
   const RHYTHMS = curious > 0.6 ? [0.5, 0.5, 1, 0.75, 0.25, 1] : curious > 0.3 ? [1, 0.5, 0.5, 1] : [1, 1];

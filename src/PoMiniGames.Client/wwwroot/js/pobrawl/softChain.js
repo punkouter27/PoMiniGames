@@ -1,4 +1,4 @@
-// softChain.js — soft objects and simple cloth (deck idea #11).
+// softChain.js — soft objects and simple cloth.
 //
 // Banners, flags, netting, loose cables: things that should swing when something
 // happens near them, then come back to how they hang. A plain sine sway never answers a

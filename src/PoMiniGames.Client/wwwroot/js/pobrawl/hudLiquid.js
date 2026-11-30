@@ -23,6 +23,7 @@
 import { createShaderQuad } from '../platform/2d/shaderQuad.js';
 import { debugHooksOn } from '../platform/debugHooks.js';
 import { clamp01 } from '../platform/math.js';
+import { motionReduced } from '../platform/prefs.js';
 const MAX_DPR = 2;
 const PAD_CSS = 5;          // glow / drips / sparks margin around each tube, in CSS px
 const CHIP_HOLD_MS = 450;   // the old CSS ghost's delay
@@ -226,8 +227,6 @@ void main() {
 
 const root = document.documentElement;
 const lowTier = () => root.getAttribute('data-gfx') === 'low';
-const reducedMotion = () => root.getAttribute('data-motion') === 'reduce';
-
 /** '#rgb', '#rrggbb' or 'rgb(a)(…)' → [r, g, b] in 0..1; null when it cannot tell. */
 function parseColor(s) {
     s = (s || '').trim();
@@ -335,7 +334,7 @@ class LiquidHud {
             }
             b.target = t;
         }
-        if (this.live && (reducedMotion() || !this.raf)) this.drawStatic();
+        if (this.live && (motionReduced() || !this.raf)) this.drawStatic();
     }
 
     // ── Gates: tier, motion, WebGL2, visibility ──────────────────────────────
@@ -349,7 +348,7 @@ class LiquidHud {
             this.hud.toggleAttribute('data-liquid', live);
             if (live) { this.readColors(); this.measure(); }
         }
-        const run = live && this.visible && !document.hidden && !reducedMotion();
+        const run = live && this.visible && !document.hidden && !motionReduced();
         if (run && !this.raf) { this.last = 0; this.raf = requestAnimationFrame(this.onFrame); }
         else if (!run && this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
         if (live && !run) this.drawStatic();

@@ -46,7 +46,7 @@
 // Presentation on top (never the sim): a pre-impact light swell when the focus car is about
 // to hit another (platform/anticipation.js), the light rig for lightning and wreck beacons
 // (platform/lightRig.js), and an in-world race-order board whose text is mirrored in a flat
-// HUD fallback (platform/diegeticBoard.js).
+// HUD fallback (diegeticBoard.js).
 //
 // Weather (setWeather, from environment.js) is the scene's: fog, sky and light, the wet
 // asphalt and run-off, the falling-rain streaks and the lens drops (fx.rain). `raining` is
@@ -90,7 +90,7 @@ import { POST_LIB } from '../platform/3d/postAddons.js';
 import { applySunShadows } from '../platform/3d/shadows.js';
 import { Anticipation, closestApproach } from '../platform/anticipation.js';
 import { LightRig } from '../platform/lightRig.js';
-import { DiegeticBoard } from '../platform/diegeticBoard.js';
+import { DiegeticBoard } from './diegeticBoard.js';
 
 const SUN_BASE = 3.2;
 const HEMI_BASE = 0.7;

@@ -26,6 +26,7 @@
 // stop() by reset()/Dispose. stop() undoes every observer, timer, overlay and the 3D stage.
 
 import * as Dsp from '../platform/dsp.js';
+import { liveTier, motionReduced } from '../platform/prefs.js';
 
 const BOARD_KEY = 'pominigames:connectfive:board';   // '2d' | '3d'
 const CSS_HREF = 'css/connectfive-fx.css';
@@ -43,15 +44,6 @@ const CELEBRATE_AFTER_PHYS_MS = 560;
 const CELEBRATION_MS = 3400;
 
 // ─── Gates ───────────────────────────────────────────────────────────────
-function motionReduced() {
-    try {
-        if (document.documentElement.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch { return false; }
-}
-function tier() {
-    try { return document.documentElement.getAttribute('data-gfx') || 'high'; } catch { return 'high'; }
-}
 function muted() {
     try { return !!window.PoAudioBus?.isMuted?.(); } catch { return false; }
 }
@@ -161,7 +153,7 @@ function cellCenter(el) {
 function physicsOwnsDrops() {
     try {
         if (!window.PoConnectFive?.isAvailable?.()) return false;
-        if (motionReduced() || tier() === 'low') return false;
+        if (motionReduced() || liveTier() === 'low') return false;
         return !_board?.classList.contains('cf-board--3d');
     } catch { return false; }
 }
@@ -208,7 +200,7 @@ export function landed({ col, row, color, h, x, y, silent } = {}) {
     }
 
     // Dust and sparks in the disc's own colour at the landing cell, on the shared GPU particle layer.
-    if (!motionReduced() && tier() !== 'low' && window.PoFx?.burst) {
+    if (!motionReduced() && liveTier() !== 'low' && window.PoFx?.burst) {
         let px = x;
         let py = y;
         if (px == null || py == null) {
@@ -223,7 +215,7 @@ export function landed({ col, row, color, h, x, y, silent } = {}) {
                 x: px, y: py, preset: 'dust', color: discRgb(color, 'mid'),
                 count: Math.round(7 + 8 * fall), scale: 0.5 + 0.35 * fall, angle: -Math.PI / 2, spread: Math.PI * 1.1,
             });
-            if (tier() === 'high') {
+            if (liveTier() === 'high') {
                 window.PoFx.burst({
                     x: px, y: py, preset: 'sparks', color: discRgb(color, 'lit'),
                     count: Math.round(3 + 6 * fall), scale: 0.3 + 0.2 * fall, angle: -Math.PI / 2, spread: Math.PI * 0.9,
@@ -493,7 +485,7 @@ export function setBoardMode(mode) {
 
 /** Can this device draw the 3D board at all? WebGPU or WebGL, on a tier above low. */
 async function canUse3d() {
-    if (tier() === 'low') return false;
+    if (liveTier() === 'low') return false;
     try {
         if (navigator.gpu && await navigator.gpu.requestAdapter()) return true;
     } catch { /* fall through to WebGL */ }
@@ -522,7 +514,7 @@ export async function refresh() {
         const ctl = await mod.mount(board, {
             landed,
             reduced: motionReduced,
-            tier,
+            tier: liveTier,
             onFail: (tierDrop) => { if (tierDrop) _tierLatched = true; if (_b3d === ctl) fall2d(); },
         });
         if (!_started || _board !== board || !wanted3d()) { ctl.dispose(); return; }

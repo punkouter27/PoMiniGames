@@ -23,7 +23,7 @@
 import * as CANNON from '../platform/physics/cannonCompat.js';
 import * as THREE from 'three-eco/webgpu';
 import { G_ROOT, G_RAGDOLL, G_ARENA, G_PROP } from './physics.js';
-import { createSettler } from '../platform/ragdollBlend.js';
+import { createSettler } from './ragdollBlend.js';
 
 // Body parts: box half-extent source sizes (full w/h/d, scaled by the
 // fighter's heightScale), the rig joint that anchors them, the offset from
@@ -115,7 +115,7 @@ export class CannonRagdoll {
     this.rig = rig;
     this.bodies = null;      // part name -> CANNON.Body
     this.constraints = null;
-    // Settle, not flop (platform/ragdollBlend.js): a speed-gated low-pass on the
+    // Settle, not flop (ragdollBlend.js): a speed-gated low-pass on the
     // VISUAL joint rotations, so a nearly-still pile stops shivering under solver
     // jitter. Reads body speed only (never frame dt) and never writes a body, so the
     // cannon sim — and anything replay/netplay compares — is untouched.

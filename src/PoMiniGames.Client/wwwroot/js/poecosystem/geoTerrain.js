@@ -1,4 +1,4 @@
-// platform/geoTerrain.js — client helper for /api/geo/terrain (real-world elevation heightmaps).
+// geoTerrain.js — client helper for /api/geo/terrain (real-world elevation heightmaps).
 // Fetches an 8x8 cached elevation sample and bilinearly upsamples it to any target resolution
 // (e.g. 64x64 for PoEcosystem islands or spline elevation profiles for PoMarbleRace / PoCabinet).
 

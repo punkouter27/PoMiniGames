@@ -30,6 +30,7 @@ import { record as recordSkill, reactionScale } from '../platform/skillRating.js
 import { createFightFx } from './fx.js';
 import { createFightAudio, createFoley } from './sfx.js';
 import { createPostPass } from './post.js';
+import { motionReduced } from '../platform/prefs.js';
 
 const VIEW = { width: ARENA.width, height: 620 };
 const FONT = "'Arial Black', Impact, system-ui, sans-serif";
@@ -38,9 +39,6 @@ const easeOut = k => 1 - (1 - k) ** 3;
 // The K.O. finish, in real seconds from the knockout: slow motion until KO_SLOW_END, and a
 // camera push toward the last hit that eases out by KO_ZOOM_END.
 const KO_SLOW_END = 0.9, KO_ZOOM_END = 1.4, KO_ZOOM = 0.2;
-const reducedMotion = () => document.documentElement.dataset.motion === 'reduce'
-    || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
 /** Loads the built-in fighters: [{ id, name, data, sheet }], or null if one failed. */
 export async function loadRoster() {
     const loaded = await Promise.all(ROSTER.map(f => loadFighter(f.id)));
@@ -127,7 +125,7 @@ export function runVersus(root, session, fighters, opts = {}) {
     const stage = createStage({
         canvas, maxDpr: 2, maxDt: 0.05, pauseOn: humans ? ['hidden', 'blur'] : ['hidden'],
         // The shared hitstop freezes a landed hit for a beat; a knockout plays in slow motion.
-        timeScale: () => getTimeScale() * (koAge() < KO_SLOW_END && !reducedMotion() ? 0.35 : 1),
+        timeScale: () => getTimeScale() * (koAge() < KO_SLOW_END && !motionReduced() ? 0.35 : 1),
         onStep: dt => step(dt),
         onFrame: () => { stage.render(draw); post.present(performance.now() / 1000); },
     });
@@ -405,7 +403,7 @@ export function runVersus(root, session, fighters, opts = {}) {
         for (const f of match.fighters) {
             const foe = match.fighters[1 - f.index];
             const lethal = match.phase === 'fight' && isAttack(f.move)
-                && foe.hp <= MOVES[f.move].damage && !reducedMotion();
+                && foe.hp <= MOVES[f.move].damage && !motionReduced();
             if (!lethal) continue;
             const k = Math.min(1, f.t / 0.2);
             const g = ctx.createRadialGradient(foe.x, ARENA.ground - 220, 20, foe.x, ARENA.ground - 220, 300);
@@ -502,7 +500,7 @@ export function runVersus(root, session, fighters, opts = {}) {
             ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, f.flash * 4)})`;
             ctx.fill();
         }
-        if (low && !reducedMotion()) {
+        if (low && !motionReduced()) {
             shape(x, x + w);
             ctx.strokeStyle = `rgba(255,90,60,${0.45 + 0.45 * Math.sin(t * 9)})`;
             ctx.lineWidth = 4;
@@ -555,7 +553,7 @@ export function runVersus(root, session, fighters, opts = {}) {
         // The combo callout: "3 HITS", popping in under the bar, gone a second after the last hit.
         const c = callouts[side];
         if (c && c.t < 1.1) {
-            const k = reducedMotion() ? 1 : Math.min(1, 0.5 + c.t * 6);
+            const k = motionReduced() ? 1 : Math.min(1, 0.5 + c.t * 6);
             ctx.save();
             ctx.globalAlpha = Math.min(1, (1.1 - c.t) * 4);
             ctx.translate(side === 0 ? x + 80 : x + w - 80, y + h + 72);
@@ -577,7 +575,7 @@ export function runVersus(root, session, fighters, opts = {}) {
         const [a, b] = match.fighters;
         for (const [f, side] of [[a, 0], [b, 1]]) {
             // A heavy hit knocks the bar about for a beat.
-            const s = reducedMotion() ? 0 : bars[side].shake;
+            const s = motionReduced() ? 0 : bars[side].shake;
             ctx.save();
             if (s > 0) ctx.translate(Math.sin(t * 90) * 7 * s, Math.cos(t * 70) * 4 * s);
             healthBar(f, side, t);
@@ -598,7 +596,7 @@ export function runVersus(root, session, fighters, opts = {}) {
         ctx.strokeStyle = secs <= 10 ? `rgba(255,107,90,${0.6 + 0.4 * Math.sin(t * 10)})` : 'rgba(255,210,63,0.85)';
         ctx.stroke();
         // In the last ten seconds each new second pops in big and settles.
-        const pop = secs <= 10 && !reducedMotion() && secsPop < 0.25 ? 1 + 0.45 * (1 - easeOut(secsPop / 0.25)) : 1;
+        const pop = secs <= 10 && !motionReduced() && secsPop < 0.25 ? 1 + 0.45 * (1 - easeOut(secsPop / 0.25)) : 1;
         ctx.save();
         ctx.translate(cx, cy + 2);
         ctx.scale(pop, pop);
@@ -610,7 +608,7 @@ export function runVersus(root, session, fighters, opts = {}) {
             if (room >= 40) text(label, VIEW.width / 2, -Math.min(room, 110) / 2, 26, '#ffd23f', 'center', 6);
             else text(label, VIEW.width / 2, 108, 20, '#ffd23f', 'center', 5);
         }
-        if (loop && match.phase !== 'ko' && (reducedMotion() || Math.floor(t * 1.6) % 2 === 0)) {
+        if (loop && match.phase !== 'ko' && (motionReduced() || Math.floor(t * 1.6) % 2 === 0)) {
             text('DEMO', VIEW.width / 2, VIEW.height - 28, 26, '#ffffff', 'center', 6);   // the arcade's flashing tag
         }
     }
@@ -620,7 +618,7 @@ export function runVersus(root, session, fighters, opts = {}) {
     // Banners sit above the fighters' heads (a standing body reaches ~190 under the floor line).
     const BANNER_Y = 135;
     function banner(str, color, size = 96, s = 1) {
-        const still = reducedMotion();
+        const still = motionReduced();
         const k = still ? 1 : Math.min(1, s / 0.22);
         const grow = still ? 1 : k < 1 ? 2.4 - 1.5 * easeOut(k) : 0.9 + 0.1 * easeOut(Math.min(1, (s - 0.22) / 0.18));
         const band = still ? 1 : easeOut(Math.min(1, s / 0.3));
@@ -641,7 +639,7 @@ export function runVersus(root, session, fighters, opts = {}) {
 
     // The round wipe: a two-tone diagonal sweeps across the stage as a round starts.
     function drawWipe(t) {
-        if (reducedMotion() || t > 0.45) return;
+        if (motionReduced() || t > 0.45) return;
         const k = t / 0.45, H = VIEW.height;
         const x = -VIEW.width * 0.7 + easeOut(k) * VIEW.width * 2.4;
         ctx.save();
@@ -666,7 +664,7 @@ export function runVersus(root, session, fighters, opts = {}) {
             const [a, b] = match.fighters;
             const called = match.endReason === 'time' ? 'TIME OVER' : a.hp <= 0 && b.hp <= 0 ? 'DOUBLE K.O.' : 'K.O.';
             // A perfect round: the banner turns into a colour-cycling PERFECT after a beat.
-            if (perfect && t > 1.2) banner('PERFECT', `hsl(${reducedMotion() ? 48 : Math.round(t * 360) % 360}, 100%, 65%)`, 110, pop(t - 1.2));
+            if (perfect && t > 1.2) banner('PERFECT', `hsl(${motionReduced() ? 48 : Math.round(t * 360) % 360}, 100%, 65%)`, 110, pop(t - 1.2));
             else banner(called, '#ff3b3b', called === 'K.O.' ? 130 : 100, pop(t));
             if (t > 1.2) {   // on the floor, under the fighters' feet
                 const w = match.roundWinner;
@@ -721,14 +719,14 @@ export function runVersus(root, session, fighters, opts = {}) {
     }
 
     function drawQuote(s) {
-        const fade = reducedMotion() ? 1 : Math.min(1, s / 0.3);
+        const fade = motionReduced() ? 1 : Math.min(1, s / 0.3);
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.fillStyle = 'rgba(6,8,22,0.94)';
         ctx.fillRect(-4000, -4000, 8000 + VIEW.width, 8000);
         const wi = quote.winner.index, li = quote.loser.index;
         const color = wi === 0 ? P1_COLOR : P2_COLOR;
-        const slide = reducedMotion() ? 0 : (1 - easeOut(Math.min(1, s / 0.35))) * 300;
+        const slide = motionReduced() ? 0 : (1 - easeOut(Math.min(1, s / 0.35))) * 300;
         portraitBox(portraits[wi], quote.winner, 120 - slide, 70, 250, false);
         ctx.strokeStyle = color;
         ctx.lineWidth = 4;
@@ -741,7 +739,7 @@ export function runVersus(root, session, fighters, opts = {}) {
         if (eloText(quote.winner.id)) text(eloText(quote.winner.id), 420 - slide * 0.5, 230, 26, color, 'left', 5);
         if (eloText(quote.loser.id)) text(eloText(quote.loser.id), VIEW.width - 215 + slide, 350, 22, '#bbbbbb', 'center', 4);
         // The line, typed out.
-        const shown = reducedMotion() ? quote.text : quote.text.slice(0, Math.floor(Math.max(0, s - 0.3) * 45));
+        const shown = motionReduced() ? quote.text : quote.text.slice(0, Math.floor(Math.max(0, s - 0.3) * 45));
         const box = { x: 100, y: 370, w: VIEW.width - 200, h: 170 };
         ctx.fillStyle = 'rgba(23,28,56,0.95)';
         ctx.fillRect(box.x, box.y, box.w, box.h);
@@ -756,7 +754,7 @@ export function runVersus(root, session, fighters, opts = {}) {
         const t = match.phaseT;
         ctx.fillStyle = 'rgba(8,10,28,0.88)';
         ctx.fillRect(-4000, -4000, 8000 + VIEW.width, 8000);
-        const slide = reducedMotion() ? 0 : Math.max(0, 1 - t * 2.5) * 500;
+        const slide = motionReduced() ? 0 : Math.max(0, 1 - t * 2.5) * 500;
         // Two diagonal panels in the corner colours slide in from each side and meet at the VS.
         const mid = VIEW.width / 2, H = VIEW.height;
         for (const [side, color] of [[0, 'rgba(255,210,63,0.16)'], [1, 'rgba(79,195,255,0.16)']]) {
@@ -779,8 +777,8 @@ export function runVersus(root, session, fighters, opts = {}) {
             text(f.name.toUpperCase(), x, 568, 48, i === 0 ? P1_COLOR : P2_COLOR);
         });
         // The announcer between the fighters, the VS mark under him.
-        announcer.draw(ctx, VIEW.width / 2, 430, 300, reducedMotion());
-        const vs = reducedMotion() ? 1 : Math.min(1, Math.max(0, (t - 0.35) * 4));
+        announcer.draw(ctx, VIEW.width / 2, 430, 300, motionReduced());
+        const vs = motionReduced() ? 1 : Math.min(1, Math.max(0, (t - 0.35) * 4));
         if (vs > 0) {
             ctx.save();
             ctx.translate(VIEW.width / 2, 470);
@@ -801,12 +799,12 @@ export function runVersus(root, session, fighters, opts = {}) {
         // The K.O. push: the world zooms toward the last hit and eases back; the HUD stays put.
         const age = koAge();
         let z = 1;
-        if (age < KO_ZOOM_END && !reducedMotion()) {
+        if (age < KO_ZOOM_END && !motionReduced()) {
             z = 1 + KO_ZOOM * (age < 0.15 ? easeOut(age / 0.15) : age < KO_SLOW_END ? 1
                 : 1 - easeOut((age - KO_SLOW_END) / (KO_ZOOM_END - KO_SLOW_END)));
         }
         const hx = lastHit.x, hy = Math.min(lastHit.y, ARENA.ground - 120);
-        const still = reducedMotion();
+        const still = motionReduced();
         const shift = still ? 0 : pan;
         // The world on a camera zoomed by zz and drifted by `by` world units.
         const world = (zz, by) => stage.setTransform(cam.scale * zz,
@@ -845,7 +843,7 @@ export function runVersus(root, session, fighters, opts = {}) {
 
     // The match opens with an iris: a circle of picture growing out of black.
     function drawIris(s) {
-        if (reducedMotion() || s > 0.45) return;
+        if (motionReduced() || s > 0.45) return;
         const r = easeOut(s / 0.45) * VIEW.width * 0.8;
         ctx.save();
         ctx.fillStyle = '#05060f';

@@ -13,6 +13,7 @@ import { startInput, stopInput, setInputEnabled, pollPad } from './input.js';
 import { encodeTrack, resample, sampleAt as sampleGhostAt, unwrap, loadGhost, saveGhost } from '../platform/ghostTrack.js';
 import '../platform/weather.js';
 import { createStage } from '../platform/stage/stage.js';
+import { motionReduced } from '../platform/prefs.js';
 
 // Rivals are drawn this far behind the newest snapshot, so there is always a pair of
 // snapshots to interpolate between (two intervals, less one frame of jitter).
@@ -105,9 +106,6 @@ const profile = { rafFrames: 0, renderedFrames: 0, interpolationMs: 0, renderMs:
 let lastProfile = null;
 
 // <html data-motion> is the OS preference OR the player's own switch in the settings sheet.
-const reducedMotion = () => document.documentElement.dataset.motion === 'reduce'
-    || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
 function clock(seconds) {
     const s = Math.max(0, seconds);
     return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (Math.floor((s % 60) * 10) / 10).toFixed(1);
@@ -273,7 +271,7 @@ window.PoRacer = {
         // directly above the track canvas, under the HUD. With motion reduced there is no overlay;
         // the HUD's weather chip still says what the road is like.
         const track = document.getElementById(mainId);
-        if (track && !reducedMotion()) {
+        if (track && !motionReduced()) {
             window.PoWeather?.apply({ type: weather || 'clear', after: track });
         }
     },
@@ -383,7 +381,7 @@ window.PoRacer = {
      */
     finish() {
         Audio.stop();
-        if (reducedMotion() || !buf.length) return 0;
+        if (motionReduced() || !buf.length) return 0;
         finishing = true;
         Render.finish(true);
         return 2600;
@@ -396,7 +394,7 @@ window.PoRacer = {
      */
     async reveal(reference) {
         const show = () => reference.invokeMethodAsync('RevealResults');
-        if (!document.startViewTransition || reducedMotion()) { await show(); return; }
+        if (!document.startViewTransition || motionReduced()) { await show(); return; }
         document.documentElement.classList.add('racer-vt');
         try {
             await document.startViewTransition(async () => { await show(); await new Promise(r => setTimeout(r, 60)); }).finished;

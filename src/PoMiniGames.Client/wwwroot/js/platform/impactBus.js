@@ -33,6 +33,8 @@
 // The loop only runs while something is actually decaying. An idle page costs
 // zero — no rAF is scheduled at all.
 
+import { motionReduced } from './prefs.js';
+
 const HAPTICS_KEY = 'pominigames:haptics';
 
 // Per-kind presets. Tuned so `light` is felt-but-not-noticed and `heavy` is
@@ -91,11 +93,10 @@ const _root = typeof document !== 'undefined' ? document.documentElement : null;
  * OS setting can both change mid-session, and a stale read would keep shaking
  * the screen for someone who just asked it to stop.
  */
-function motionReduced() {
+/** Reduced-effects state: the racer's own "reduced effects" flag on top of the shared motion preference. */
+function effectsReduced() {
     try {
-        if (document.querySelector('.racer-root[data-reduced-effects="true"]')) return true;
-        if (_root && _root.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return !!document.querySelector('.racer-root[data-reduced-effects="true"]') || motionReduced();
     } catch {
         return false;
     }
@@ -144,7 +145,7 @@ function ensureShockwaveLayer() {
  * @param {number} [strength=1.0] Amplitude scale
  */
 export function shockwave(x, y, strength = 1.0) {
-    if (motionReduced() || tierScale() < 0.5) return;
+    if (effectsReduced() || tierScale() < 0.5) return;
     const cx = x != null ? x : (typeof window !== 'undefined' ? window.innerWidth / 2 : 300);
     const cy = y != null ? y : (typeof window !== 'undefined' ? window.innerHeight / 2 : 300);
     const maxR = Math.min(window.innerWidth, window.innerHeight) * (0.35 + strength * 0.25);
@@ -167,7 +168,7 @@ export function shockwave(x, y, strength = 1.0) {
  * @param {number} [damping=16]
  */
 export function spring(el, targetScale = 1.35, stiffness = 240, damping = 16) {
-    if (!el || motionReduced()) return;
+    if (!el || effectsReduced()) return;
     let pos = 1.0;
     let vel = (targetScale - 1.0) * 14.0;
     const target = 1.0;
@@ -329,7 +330,7 @@ export function unregisterStage(el) {
 export function impact(kind, scale) {
     const p = PRESETS[kind] || PRESETS.light;
     const s = Math.max(0, Math.min(2.5, scale == null ? 1 : scale));
-    const reduced = motionReduced();
+    const reduced = effectsReduced();
 
     // Trauma accumulates rather than overwrites, so a flurry of hits builds —
     // but it saturates at 1, so it can never run away.
@@ -352,7 +353,7 @@ export function impact(kind, scale) {
 
 /** Add trauma directly, for engines that already compute their own hit weight. */
 export function addTrauma(amount) {
-    if (motionReduced()) return;
+    if (effectsReduced()) return;
     _trauma = Math.min(1, _trauma + Math.max(0, amount));
     ensureRunning();
 }
@@ -362,7 +363,7 @@ export function addTrauma(amount) {
  * their integration step — this sets the value, it cannot pause anyone's loop.
  */
 export function hitstop(ms) {
-    if (motionReduced()) return;
+    if (effectsReduced()) return;
     const until = (typeof performance !== 'undefined' ? performance.now() : 0) + Math.max(0, ms);
     if (until > _stopUntil) _stopUntil = until;
     ensureRunning();
@@ -433,7 +434,7 @@ function hapticsAllowed() {
 export function gateRumble(key, strong, weak, ms, opts = {}) {
     if (!hapticsAllowed()) return null;
     let s = clamp01(strong), w = clamp01(weak), d = Math.max(0, Math.min(HAPTIC_MAX_MS, Number(ms) || 0));
-    if (motionReduced()) {
+    if (effectsReduced()) {
         if (opts.ambient) return null;
         s *= 0.5; w *= 0.5; d *= 0.75;
     }
@@ -500,7 +501,7 @@ export function vibrate(pattern, opts = {}) {
     try {
         if (!hapticsAllowed()) return;
         let pat = Array.isArray(pattern) ? pattern.slice(0, 9) : [Number(pattern) || 0];
-        if (motionReduced()) {
+        if (effectsReduced()) {
             if (opts.ambient) return;
             pat = [Math.round((pat[0] || 0) * 0.6)];
         }
@@ -642,7 +643,7 @@ function isOnKioskRoute() {
  * @param {HTMLElement} el
  */
 export function pop(el) {
-    if (!el || motionReduced()) return;
+    if (!el || effectsReduced()) return;
     el.classList.remove('fx-pop');
     void el.offsetWidth;
     el.classList.add('fx-pop');
@@ -673,7 +674,7 @@ export function popSelector(selector) {
  * @param {HTMLElement} root
  */
 export function countUp(root) {
-    if (!root || !root.querySelectorAll || motionReduced()) return;
+    if (!root || !root.querySelectorAll || effectsReduced()) return;
     let order = 0;
     for (const el of root.querySelectorAll('.gps-stat-value')) {
         const node = el.firstChild;

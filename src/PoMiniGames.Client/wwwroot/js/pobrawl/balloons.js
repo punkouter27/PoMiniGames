@@ -22,7 +22,7 @@
 // only: Math.random, never the match RNG. Reduced motion: half the balloons, slower, no kicks.
 import * as THREE from 'three-eco/webgpu';
 import * as Quality from './quality.js';
-import { createInterest } from '../platform/simInterest.js';
+import { createInterest } from './simInterest.js';
 
 const NET_Y = 7.7;            // the net's floor, above the fight framing
 const NET_R = 3.7;            // radius of the net's footprint over the ring
@@ -287,7 +287,7 @@ class BalloonsMethods {
     const b = this._bal;
     const damp1 = Math.exp(-b.drag * dt);
     const rest1 = Math.exp(-1.6 * dt);
-    // Interest management (platform/simInterest.js): a balloon near the camera, or
+    // Interest management (simInterest.js): a balloon near the camera, or
     // moving where the camera can see it, steps every frame; a still one in view steps
     // every other frame at 2 × dt; a still one out of view sleeps until something
     // (a fighter, the KO blast) gives it velocity again. Presentation-only bodies —

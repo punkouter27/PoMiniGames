@@ -1,4 +1,4 @@
-// tensionMixer.js — adaptive musical tension engine (deck idea #15).
+// tensionMixer.js — adaptive musical tension engine.
 //
 // musicLayers.js plays the stems; this decides how much of each to play. A game reports
 // what is happening as a handful of 0..1 DRIVERS, and the mixer turns them into one tension

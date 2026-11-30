@@ -7,8 +7,8 @@ import {
   texture, uniform, vec2, vec3, vec4, viewportDepthTexture,
 } from 'three-eco/tsl';
 import { RectAreaLightTexturesLib } from 'three-eco/addons/lights/RectAreaLightTexturesLib.js';
-import { createSoftGrid } from '../platform/softChain.js';
-import { spawnBatch } from '../platform/debrisField.js';
+import { createSoftGrid } from './softChain.js';
+import { spawnBatch } from './debrisField.js';
 import { createClothGrid, createImpactSoftBody } from '../platform/3d/softBody.js';
 
 export const RING_HALF = 5.2; // playable clamp radius (ring is 12x12, keep a margin)
@@ -505,7 +505,7 @@ export function twangRope(arena, clampAxis, sign, power = 1) {
 
 // ── Banner ripple: a driven traveling wave, amplitude growing toward the free
 // bottom edge (top hem pinned). No solver.
-// Each banner is a soft grid (platform/softChain.js) matching its 5 × 13 vertex layout:
+// Each banner is a soft grid (softChain.js) matching its 5 × 13 vertex layout:
 // pinned along the top, shape memory pulling it back to hanging straight. The old sine
 // sway stays as the idle draft; `kick` (a one-shot from the shared impulse profile — a
 // KO, a heavy hit) gusts every banner outward and the soft grid carries the swing and
@@ -1148,7 +1148,7 @@ export function crowdReact(crowd, x, z, power = 1) {
 const _debrisGeo = new THREE.BoxGeometry(0.18, 0.06, 0.18);
 const _debrisMat = new THREE.MeshStandardNodeMaterial({ color: 0x8a92c9, roughness: 0.6 });
 // `blast` (optional): { dir: {x,y,z}, momentum: {x,y,z}, seed } — the chunks leave in the
-// direction the fighter hit the post and carry the fighter's momentum (platform/debrisField.js),
+// direction the fighter hit the post and carry the fighter's momentum (debrisField.js),
 // instead of a random spray. Seeded, so the same break throws the same chunks.
 export function damagePost(post, dmg, scene, blast = null) {
   if (!post || !post.userData.breakable) return [];

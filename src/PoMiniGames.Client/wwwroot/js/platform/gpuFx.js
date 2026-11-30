@@ -45,6 +45,8 @@
 // joins the top layer itself as a manual popover, so the celebration is drawn over the
 // modal's backdrop rather than dimmed under it.
 
+import { motionReduced } from './prefs.js';
+
 const MAX_PARTICLES = 2400;
 const FLOATS_PER_PARTICLE = 15;
 const MAX_RECTS = 8;
@@ -302,15 +304,6 @@ function qualityScale() {
         return Number.isFinite(n) && n > 0 ? n : 1;
     } catch {
         return 1;
-    }
-}
-
-function motionReduced() {
-    try {
-        if (document.documentElement.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {
-        return false;
     }
 }
 

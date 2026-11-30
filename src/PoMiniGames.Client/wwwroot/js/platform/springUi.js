@@ -1,4 +1,4 @@
-// springUi.js — physics-based micro-interactions for opt-in controls (deck idea #17).
+// springUi.js — physics-based micro-interactions for opt-in controls.
 //
 // Opt in from markup:
 //   data-spring            spring press: the control sinks on press and overshoots
@@ -24,7 +24,7 @@
 //   • One rAF loop, running only while a spring is still moving. An idle page costs a
 //     single delegated pointerdown/pointerover listener.
 //
-// DEFAULT ON (deck idea #17): the opt-in attribute is no longer required for the shared
+// DEFAULT ON: the opt-in attribute is no longer required for the shared
 // controls. uiTargets.js lists the classes (.app-btn, segmented buttons, bottom nav, catalog
 // card heads and chips, intro tabs, Radzen buttons, buttons inside .gps-modal) that spring
 // without markup; data-spring="off" opts a control out.
@@ -32,6 +32,7 @@
 // Exposed as window.PoSpring and as ES exports (springStep is pure, for tests).
 
 import { pressTarget } from './uiTargets.js';
+import { motionReduced } from './prefs.js';
 
 /** Spring constants: snappy press, a little overshoot on release. */
 export const SPRING = Object.freeze({ stiffness: 520, damping: 26 });
@@ -66,13 +67,6 @@ export function atRest(s, target) {
 export function rubberBand(dx, max = DRAG_MAX_PX, resist = DRAG_RESIST) {
     const d = dx * resist;
     return max * Math.tanh(d / max);
-}
-
-function motionReduced() {
-    try {
-        if (document.documentElement.getAttribute('data-motion') === 'reduce') return true;
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch { return false; }
 }
 
 function finePointer() {

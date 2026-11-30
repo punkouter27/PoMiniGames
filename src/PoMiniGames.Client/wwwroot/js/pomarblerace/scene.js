@@ -22,6 +22,7 @@ import { createCaustics } from './caustics.js';
 import { buildBackdrop } from './backdrop.js';
 import { readPref } from './store.js';
 import { createLens } from './lens.js';
+import { motionReduced } from '../platform/prefs.js';
 
 const BG = 0x0f172a;            // cyberpunk dark slate
 // Broadcast-style chase cam: higher and further back for a cleaner, more
@@ -312,9 +313,6 @@ export function createScene(container, renderer, stage) {
   }
   // GPU colliding particles (fx-race.js -> platform/3d/gpuParticles.js) reproject into this depth.
   raceFx.attachGpu?.({ renderer, camera, depth: stack?.depthNode ?? null });
-
-  const reducedMotion = () =>
-    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ── Per-map theme ─────────────────────────────────────────────────────
   // Each map in maps.js may carry a `theme`: background (which is also the fog colour, so the
@@ -802,7 +800,7 @@ export function createScene(container, renderer, stage) {
     setBoosting(b) { raceFx.setBoosting(b); },
     /** #26 swing the camera round the winner at the line. Skipped on Lite and under reduced motion. */
     finishSwoop() {
-      if (effects === 'lite' || reducedMotion()) return;
+      if (effects === 'lite' || motionReduced()) return;
       swoopDir = Math.random() < 0.5 ? -1 : 1;
       swoopT = SWOOP_TIME;
     },

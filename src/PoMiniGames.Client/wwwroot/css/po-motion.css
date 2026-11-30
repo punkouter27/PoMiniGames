@@ -57,7 +57,7 @@
   animation: none;
 }
 
-/* Shared launch choreography (deck idea #18). js/platform/app.js names the top bar `po-hud`
+/* Shared launch choreography. js/platform/app.js names the top bar `po-hud`
    for the length of a hub launch, so the one HUD surface both pages share holds still
    instead of cross-fading with itself, and sets data-hero-dir so the new page wipes in from
    the edge nearest the pressed card while that card flies into the title. Reduced motion and

@@ -6,16 +6,12 @@
 // postFx.js re-exports everything here, so the WebGL games import it as they always did.
 
 import * as Impact from './impactBus.js';
+import { liveTier } from './prefs.js';
 
 /** Current adaptive-quality tier, as published by visualRuntime.js. */
-export function tier() {
-    if (typeof document === 'undefined') return 'high';
-    return document.documentElement.getAttribute('data-gfx') || 'high';
-}
-
 /** Convenience: is this machine allowed the expensive effects? */
 export function allowHeavy() {
-    return tier() === 'high';
+    return liveTier() === 'high';
 }
 
 /**

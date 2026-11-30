@@ -6,7 +6,7 @@
 // stepper unless the current track segment keys that leg.
 
 import * as THREE from 'three-eco/webgpu';
-import { clamp } from '../platform/math.js';
+import { clamp, lerp } from '../platform/math.js';
 
 const GUARD = {
   torso: { x: 0.06, y: 0.18, z: 0 },
@@ -413,10 +413,6 @@ const ENTRANCES = {
   ],
 };
 
-function lerpAngle(cur, target, k) {
-  return cur + (target - cur) * k;
-}
-
 // Per-character stance offsets, partial { jointName: {x?,y?,z?} }, added to GUARD.
 function personalizeGuard(offsets) {
   if (!offsets) return GUARD;
@@ -686,9 +682,9 @@ export class Animator {
       const r = this.reactions[name];
       if (r) { px += r.ox; py += r.oy; pz += r.oz; }
 
-      joint.rotation.x = lerpAngle(joint.rotation.x, px, k);
-      joint.rotation.y = lerpAngle(joint.rotation.y, py, k);
-      joint.rotation.z = lerpAngle(joint.rotation.z, pz, k);
+      joint.rotation.x = lerp(joint.rotation.x, px, k);
+      joint.rotation.y = lerp(joint.rotation.y, py, k);
+      joint.rotation.z = lerp(joint.rotation.z, pz, k);
       if (name === 'hips') {
         joint.position.y = 1.0 + bob - DOWN_DROP * this._drop;
         joint.position.x = Math.sin(this.walkPhase) * 0.05 * ctx.speed;
@@ -804,12 +800,12 @@ export class Animator {
       - (this.joints.hips ? this.joints.hips.rotation.z : 0);
 
     const kIK = Math.min(1, dt * 22);
-    hipJ.rotation.x = lerpAngle(hipJ.rotation.x, clamp(hipRx, -1.7, 1.0), kIK);
-    hipJ.rotation.z = lerpAngle(hipJ.rotation.z, clamp(hipRz, -0.5, 0.5), kIK);
-    hipJ.rotation.y = lerpAngle(hipJ.rotation.y, 0, kIK);
-    kneeJ.rotation.x = lerpAngle(kneeJ.rotation.x, clamp(kneeBend, 0.02, 2.2), kIK);
-    kneeJ.rotation.y = lerpAngle(kneeJ.rotation.y, 0, kIK);
-    kneeJ.rotation.z = lerpAngle(kneeJ.rotation.z, 0, kIK);
+    hipJ.rotation.x = lerp(hipJ.rotation.x, clamp(hipRx, -1.7, 1.0), kIK);
+    hipJ.rotation.z = lerp(hipJ.rotation.z, clamp(hipRz, -0.5, 0.5), kIK);
+    hipJ.rotation.y = lerp(hipJ.rotation.y, 0, kIK);
+    kneeJ.rotation.x = lerp(kneeJ.rotation.x, clamp(kneeBend, 0.02, 2.2), kIK);
+    kneeJ.rotation.y = lerp(kneeJ.rotation.y, 0, kIK);
+    kneeJ.rotation.z = lerp(kneeJ.rotation.z, 0, kIK);
   }
 
   // Apply a hit-lean impulse (radians, world-space). Decays internally next tick.

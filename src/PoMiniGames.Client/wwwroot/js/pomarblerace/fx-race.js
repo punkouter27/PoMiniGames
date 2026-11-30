@@ -15,9 +15,7 @@
 import * as THREE from 'three-eco/webgpu';
 import * as TSL from 'three-eco/tsl';
 import { createGpuParticles } from '../platform/3d/gpuParticles.js';
-
-const reducedMotion = () =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { motionReduced } from '../platform/prefs.js';
 
 const POOL = 8192;
 const GRAVITY = 26;
@@ -232,7 +230,7 @@ export function createRaceFx({ scene, level = 'full' }) {
     /** scene.js: renderer, the camera, and the scene pass's depth node (optional: without it particles do not collide). */
     attachGpu(args) { gpuArgs = args; gpuTried = 0; bindGpu(); },
     burst(kind, pos, dir, big) {
-      if (!enabled || reducedMotion()) return;
+      if (!enabled || motionReduced()) return;
       if (gpuBurst(kind, pos, dir, big)) return;
       if (kind === 'debris' || kind === 'dust' || kind === 'snow') return;   // GPU-only kinds
       bursts.spawn(kind === 'shatter' ? 'pop' : kind, pos, dir, big);   // no compute: a pop stands in
@@ -249,7 +247,7 @@ export function createRaceFx({ scene, level = 'full' }) {
     get time() { return clock; },
     update(dt, speed) {
       clock += dt;
-      if (!enabled || reducedMotion()) {
+      if (!enabled || motionReduced()) {
         streakVal = 0;
         return;
       }

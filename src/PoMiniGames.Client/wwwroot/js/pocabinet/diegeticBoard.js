@@ -1,5 +1,4 @@
 // diegeticBoard.js — cinematic in-world overlays with a flat HUD that never goes away
-// (deck idea #7).
 //
 // Standings, sector gaps and event cards read best when they live IN the world — a big
 // screen over the start straight, an arena board — lit and framed by the same camera as

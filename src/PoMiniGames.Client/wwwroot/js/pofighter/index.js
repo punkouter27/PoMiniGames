@@ -36,6 +36,7 @@ import { createPostPass } from './post.js';
 import { startDemo as runDemo } from './demo.js';
 import { startTournament as runTournament } from './tournament.js';
 import { startArcade as runArcade, startVersus as runVersus2p } from './arcade.js';
+import { motionReduced } from '../platform/prefs.js';
 
 const KEYS = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -50,9 +51,6 @@ const PAD_ATTACKS = {
 };
 /** The move strip folds into its "?" pill after this long without input. */
 const IDLE_FOLD_MS = 5000;
-const reducedMotion = () => document.documentElement.dataset.motion === 'reduce'
-    || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
 let run = null;
 
 async function start(root, fighterId = 'p1') {
@@ -170,7 +168,7 @@ async function start(root, fighterId = 'p1') {
     }
 
     function drawStage(t) {
-        const still = reducedMotion();
+        const still = motionReduced();
         if (!still) setKeyLight(-1 + 0.22 * Math.sin(t * 0.13), -0.8 + 0.08 * Math.sin(t * 0.29));
         drawWall(ctx, WORLD.width, WORLD.ground, still ? 0 : t);
         drawFloor(ctx, WORLD.width, WORLD.ground, WORLD.height);
@@ -182,7 +180,7 @@ async function start(root, fighterId = 'p1') {
         ctx.save();
         ctx.translate(WORLD.bagX, top);
         // Reduced motion: the bag still flashes on a hit but does not swing.
-        ctx.rotate(reducedMotion() ? 0 : -state.bagSwing * 0.12);
+        ctx.rotate(motionReduced() ? 0 : -state.bagSwing * 0.12);
         ctx.strokeStyle = '#9aa0b4';
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -244,7 +242,7 @@ async function start(root, fighterId = 'p1') {
             shownHits = state.hits;
             if (hitsEl) {
                 hitsEl.textContent = String(state.hits);
-                if (landed && !reducedMotion()) {
+                if (landed && !motionReduced()) {
                     hitsEl.animate([{ transform: 'scale(1.7)', color: '#ffffff' }, { transform: 'scale(1)' }],
                         { duration: 260, easing: 'cubic-bezier(.3,1.6,.5,1)' });
                 }
