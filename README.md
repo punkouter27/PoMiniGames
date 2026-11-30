@@ -45,8 +45,8 @@ The long version is [docs/overview.md](docs/overview.md).
   Choose 1P, 2P, Online or Demo on the main menu; intro modals do not repeat mode selection.
 - During gameplay, **Tab toggles stats**, and **Esc closes them**. Shift+Tab, forms and
   dialogs retain normal focus navigation. The visible Stats control supports touch. The
-  panel's **pop out** button opens `debug-window.html`, a separate developer window fed live
-  over a `BroadcastChannel` (frame rate graph, viewport, heap, the game's own rows). Tab is not claimed on
+  panel's **pop out** button opens `po-dev.html`, a separate developer window (also reachable from the **Live debug window** button on `/diag`) fed live
+  over a `BroadcastChannel` (frame rate graph, viewport, heap, long tasks, recent errors, the game's own rows); nothing is measured until the panel or window is opened. Tab is not claimed on
   non-game pages, where it stays the keyboard's focus mover (WCAG 2.1.1).
   Ecosystem retains its observation dashboard and does not open a second generic panel. Marble's physics/render metrics join the shared
   stats panel instead of using a separate F3 overlay.

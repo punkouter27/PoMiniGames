@@ -319,6 +319,7 @@ main {
 /* ── /diag: "System status" — banner, then API, Data, Services; one card per check ── */
 .po-diag__head { display: flex; align-items: center; justify-content: space-between; gap: var(--po-space-3); flex-wrap: wrap; }
 .po-diag__head h1 { margin: 0; font-size: var(--po-text-2xl); color: var(--po-text); }
+.po-diag__actions { display: flex; gap: var(--po-space-2); flex-wrap: wrap; }
 .po-diag__banner {
   display: grid;
   gap: var(--po-space-1);

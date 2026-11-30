@@ -30,9 +30,18 @@
         return text.length > max ? text.slice(0, max) : text;
     }
 
+    // The last 50 failures, kept in memory only so the developer window (game-debug.js) can
+    // show history it was not open for. Written before the dedupe/cap below: those limit what
+    // is sent to the server, not what a developer can see.
+    var log = window.__poErrorLog = [];
+
     function report(kind, message, source, stack) {
         try {
             message = clip(message, 500);
+            if (message) {
+                log.push({ at: new Date().toISOString(), msg: kind + ': ' + clip(message, 300) });
+                if (log.length > 50) log.shift();
+            }
             var key = kind + '|' + message;
             if (!message || seen[key] || sent >= MAX_PER_PAGE) return;
             seen[key] = true;

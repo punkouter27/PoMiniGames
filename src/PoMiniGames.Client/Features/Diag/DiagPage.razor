@@ -6,13 +6,17 @@
 @using System.Globalization
 @using PoMiniGames.Shared.Diagnostics
 @inject ApiService ApiService
+@inject IJSRuntime JS
 
 <PageTitle>System status</PageTitle>
 
 <div class="po-diag" data-testid="diag">
     <div class="po-diag__head">
         <h1>System status</h1>
-        <PoButton class="po-link-btn outlined small" Disabled="@_loading" Click="LoadAsync">@(_loading ? "Checking…" : "Check again")</PoButton>
+        <div class="po-diag__actions">
+            <PoButton class="po-link-btn outlined small" Click="OpenDebugWindowAsync">Live debug window</PoButton>
+            <PoButton class="po-link-btn outlined small" Disabled="@_loading" Click="LoadAsync">@(_loading ? "Checking…" : "Check again")</PoButton>
+        </div>
     </div>
 
     @if (_error is not null)
@@ -49,6 +53,20 @@
     private readonly Dictionary<string, List<LatencyPoint>> _history = new(StringComparer.Ordinal);
 
     protected override Task OnInitializedAsync() => LoadAsync();
+
+    // The pop-out developer window (po-dev.html) is owned by js/platform/game-debug.js, loaded only now.
+    private async Task OpenDebugWindowAsync()
+    {
+        try
+        {
+            await JS.InvokeAsync<IJSObjectReference>("import", "./js/platform/game-debug.js");
+            await JS.InvokeAsync<bool>("poGameDebug.popout");
+        }
+        catch (JSException)
+        {
+            // Blocked pop-ups and offline module loads leave the page as it was.
+        }
+    }
 
     private async Task LoadAsync()
     {

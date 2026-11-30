@@ -1,6 +1,6 @@
 // fxBootstrap.js — the always-on GFX/Sound bootstrap.
 //
-// Loaded as a classic module script from index.html BEFORE Blazor boots, so
+// Imported by boot.js (the start-up module) before any game page mounts, so
 // the quality tier is decided before the first game asks for it and the palette
 // follows the route from the first paint.
 //

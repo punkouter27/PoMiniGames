@@ -1,6 +1,7 @@
-// po-dev.js — drives po-dev.html, this app's consolidated developer window.
-// Polls the server every 2 s, reads the opener page's live stats (window.__poStats),
-// and listens on BroadcastChannel('po-debug') for per-game frame samples.
+// po-dev.js — drives po-dev.html, this app's developer window (pop-out of the game Stats
+// panel, or /diag's "Live debug window"). Polls the server every 2 s and listens on
+// BroadcastChannel('po-debug') for the samples game-debug.js posts: frame rate, heap,
+// long tasks, errors, route, the game's own rows.
 // Uses safe DOM APIs (no innerHTML).
 (function () {
   var DIAG_CANDIDATES = ['/api/diag', '/health'];
@@ -94,29 +95,24 @@
     }
   }
 
-  function readOpener() {
-    var o = null;
-    try { o = window.opener && !window.opener.closed ? window.opener : null; } catch (_) { }
-    var s = o && o.__poStats;
-    if (!s) { $('route').textContent = 'The app window is closed, so page stats are paused.'; return; }
-    try {
-      var title = o.document.title;
-      $('app').textContent = title ? title + ' · developer view' : 'Developer view';
-      document.title = $('app').textContent;
-      var stamp = o.document.querySelector('.po-version');
-      $('build').textContent = stamp ? stamp.textContent.trim() : '–';
-      $('route').textContent = 'Route ' + o.location.pathname + ' · ' + s.navigations + ' navigations';
-      var mem = o.performance && o.performance.memory;
-      $('mem').textContent = mem ? (mem.usedJSHeapSize / 1048576).toFixed(1) : 'n/a';
-    } catch (_) { }
-    $('fps').textContent = s.fps;
-    $('longtasks').textContent = s.longTasks;
-    var secs = Math.round((Date.now() - s.startedAt) / 1000);
+  // Page stats arrive with each sample from the page that opened this window (game-debug.js).
+  var lastSampleAt = 0;
+  function showPage(m) {
+    lastSampleAt = Date.now();
+    $('app').textContent = m.title ? m.title + ' · developer view' : 'Developer view';
+    document.title = $('app').textContent;
+    $('build').textContent = m.build ? m.build.trim() : '–';
+    $('route').textContent = 'Route ' + m.route + ' · ' + (m.navigations || 0) + ' navigations';
+    var env = m.env || {};
+    $('mem').textContent = env.heapMb >= 0 ? env.heapMb.toFixed(1) : 'n/a';
+    $('longtasks').textContent = m.longTasks || 0;
+    var secs = Math.round((m.uptimeMs || 0) / 1000);
     $('uptime').textContent = secs < 120 ? secs + 's' : Math.round(secs / 60) + 'm';
+    var errs = m.errors || [];
     var errEl = $('errors');
-    if (s.errors.length) {
+    if (errs.length) {
       var frag = document.createDocumentFragment();
-      s.errors.slice(-15).reverse().forEach(function (e) {
+      errs.slice(-15).reverse().forEach(function (e) {
         var li = document.createElement('li');
         li.textContent = e.at.slice(11, 19) + ' ' + e.msg;
         frag.appendChild(li);
@@ -128,6 +124,10 @@
       empty.style.marginLeft = '-18px';
       errEl.replaceChildren(empty);
     }
+  }
+
+  function checkOpener() {
+    if (Date.now() - lastSampleAt > 4000) $('route').textContent = 'Waiting for the app window: page stats are paused.';
   }
 
   // Live per-game telemetry over BroadcastChannel('po-debug') (formerly debug-window.js).
@@ -164,6 +164,7 @@
     channel.onmessage = function (e) {
       var m = e.data;
       if (!m || m.type !== 'sample') return;
+      showPage(m);
       if (m.fps != null) {
         $('fps').textContent = m.fps.toFixed(0);
         fpsHistory.push(m.fps);
@@ -200,11 +201,7 @@
     window.addEventListener('pagehide', function () { channel.postMessage({ type: 'bye' }); });
   }
 
-  function loop() {
-    readOpener();
-    pollServer().finally(function () { $('updated').textContent = 'updated ' + new Date().toLocaleTimeString(); });
-  }
-  loop();
-  setInterval(readOpener, 1000);
+  pollServer().finally(function () { $('updated').textContent = 'updated ' + new Date().toLocaleTimeString(); });
+  setInterval(checkOpener, 1000);
   setInterval(function () { pollServer().finally(function () { $('updated').textContent = 'updated ' + new Date().toLocaleTimeString(); }); }, 2000);
 })();

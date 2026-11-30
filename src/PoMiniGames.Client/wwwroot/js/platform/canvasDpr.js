@@ -21,7 +21,7 @@
 //  proportioned — clamping one axis stretches the image, which is a distortion
 //  rather than a cap.
 //
-//  Loaded as a classic script (window.PoCanvasDpr) rather than an ES module
+//  Imported by boot.js (window.PoCanvasDpr) rather than exported as a module
 //  because racingInterop.js is a classic script and cannot import; the ES
 //  modules read the same global, so there is still exactly one policy.
 // =============================================================

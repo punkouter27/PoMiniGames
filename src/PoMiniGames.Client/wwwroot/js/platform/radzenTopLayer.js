@@ -2,7 +2,7 @@
 // cards are modal <dialog>s in the browser's top layer, and a <body> child always paints under the top layer, so a
 // dropdown on a card (GameIntro's map picker) opened its list behind the card. When the popup's anchor sits inside
 // an open modal dialog, the popup is lifted into the top layer as a manual popover, at the same viewport position.
-// Loaded as a classic script right after Radzen's own (index.html).
+// Imported by js/platform/boot.js, after Radzen's own script (index.html) has defined window.Radzen.
 (function () {
   const R = window.Radzen;
   if (!R || typeof R.openPopup !== 'function' || !('showPopover' in HTMLElement.prototype)) return;
