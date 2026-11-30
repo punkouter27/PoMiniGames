@@ -13,7 +13,7 @@ namespace PoMiniGames.Unit.Features.PoCabinet;
 /// <remarks>In the time-budget collection: its full-field replays and laps load the machine for
 /// seconds, and the board AI's tests there time their moves (BoardAiTests.HardBeatsEasy failed
 /// beside them about one run in three).</remarks>
-[Collection(PoMiniGames.Unit.Features.BoardAi.TimeBudgetGroup.Name)]
+[Collection(PoMiniGames.Unit.Services.BoardAi.TimeBudgetGroup.Name)]
 public class PoCabinetTests
 {
     private static readonly string[] ExpectedMoments = ["finish", "lead", "passed", "preRace"];

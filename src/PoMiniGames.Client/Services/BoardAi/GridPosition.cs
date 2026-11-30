@@ -1,4 +1,4 @@
-namespace PoMiniGames.Client.Features.BoardAi;
+namespace PoMiniGames.Client.Services.BoardAi;
 
 /// <summary>
 /// Mutable make/undo board for the search engines (the immutable game boards allocate on

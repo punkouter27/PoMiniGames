@@ -1,4 +1,4 @@
-namespace PoMiniGames.Client.Features.BoardAi;
+namespace PoMiniGames.Client.Services.BoardAi;
 
 /// <summary>
 /// The non-blocking bridge between <see cref="GridMcts.PriorEvaluator"/> and an asynchronous

@@ -85,10 +85,10 @@
                             else
                             {
                                 <div class="mr-prerace mr-prerace--center" role="status">
-                                    <QuickMatchPanel Phase="@QuickPhase"
+                                    <MatchStatusCard Phase="@QuickPhase"
                                                      OpponentName="@_opponentName"
                                                      OpponentGone="@(_onlinePhase == OnlinePhase.PeerLeft)"
-                                                     SearchingHint="Joining the race with the other player…"
+                                                     JoiningHint="Joining the race with the other player…"
                                                      OnCancel="LeaveOnline"
                                                      OnRetry="ReturnToLobbyAsync"
                                                      OnFindAnother="ReturnToLobbyAsync" />

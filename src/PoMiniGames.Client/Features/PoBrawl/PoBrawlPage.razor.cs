@@ -20,7 +20,7 @@ public partial class PoBrawlPage
     /// owns every accepted spelling and legacy form — see GameMode.cs.</summary>
     [Parameter] public string? Mode { get; set; }
     /// <summary>Online: the fight's internal match code (from the lobby's start, or a refresh).</summary>
-    [SupplyParameterFromQuery(Name = "code")] public string? CodeQuery { get; set; }
+    [Parameter] public string? CodeQuery { get; set; }
 
     // 1-player ladder: PoBrawlRoster.Fighters in ladder order — most recent president first,
     // marching back in time to Hoover. Rung index doubles as the CPU difficulty level (index + 1
@@ -249,8 +249,8 @@ public partial class PoBrawlPage
 
     protected override void OnInitialized()
     {
-        // /pobrawl/demo (the Cup), /pobrawl/multi (the lobby) and /pobrawl/hq are their own
-        // pages' literal routes, so only 1P and online land here.
+        // PoBrawlEntry sends demo (the Cup), multi (the lobby), ffa and hq to their own pages,
+        // so only 1P and online land here.
         _mode = "1p";
         // /pobrawl/online?code=… — the lobby's fight. Not a GameModes slug: it is not a way to
         // START a game (that is /pobrawl/multi), only where a started one is played or watched.

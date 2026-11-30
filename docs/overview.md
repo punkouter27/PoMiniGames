@@ -241,7 +241,7 @@ sign-in: a player is a random browser id plus three initials.
   initials; there is no Player table.
 - **Computer opponents are hand-written rules, not trained models.** Difficulty is a table of
   numbers in source. No LLM and no AI service; all of it is classic game AI (2026-11-18):
-  - **Connect Five / Tic-Tac-Toe** share one k-in-a-row engine (`Client/Features/BoardAi/`):
+  - **Connect Five / Tic-Tac-Toe** share one k-in-a-row engine (`Client/Services/BoardAi/`):
     time-budgeted iterative deepening (Easy 5 ms, Medium 40 ms, Hard 150 ms), a Zobrist
     transposition table, TT/killer/history move ordering, a gravity-aware VCF threat search, an
     opening book, shape-based evaluation, and MCTS (Connect Five Hard and top rungs). Weak rungs

@@ -249,7 +249,7 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* The slot above the board: the shared QuickMatchPanel (online) and the shared
+/* The slot above the board: the shared MatchStatusCard (online) and the shared
    TurnStrip. It only sizes them to the board, so it repeats the board's geometry
    tokens; the two colours are here because the strip's swatches read them. */
 .ttt-slot {

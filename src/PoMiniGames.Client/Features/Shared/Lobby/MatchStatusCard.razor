@@ -2,26 +2,25 @@
 @using PoMiniGames.Client.Services.Play
 @inject UiFeedbackService Feedback
 
-@* The quick-match status card: connecting, searching, a dropped opponent, a lost
+@* The online match status card: connecting, joining, a dropped opponent, a lost
    connection. Renders nothing while there is nothing to say, so a page
-   can leave it mounted above its board. Shared by Connect Five, Tic-Tac-Toe and
-   Marble Race. *@
+   can leave it mounted above its board. Shown by OnlineLobby (Connect Five, Tic-Tac-Toe) and Marble Race. *@
 @if (Visible)
 {
     <div class="qm" role="status">
-        @if (Phase == QuickMatchPhase.Connecting)
+        @if (Phase == MatchPhase.Connecting)
         {
             <div class="app-loading"><span class="app-loading__spinner" aria-hidden="true"></span><span>Connecting…</span></div>
         }
-        else if (Phase == QuickMatchPhase.Searching)
+        else if (Phase == MatchPhase.Joining)
         {
-            <div class="app-loading"><span class="app-loading__spinner" aria-hidden="true"></span><span>Looking for an opponent…</span></div>
-            <p class="qm__note">@SearchingHint</p>
+            <div class="app-loading"><span class="app-loading__spinner" aria-hidden="true"></span><span>Joining the match…</span></div>
+            <p class="qm__note">@JoiningHint</p>
             <div class="qm__actions">
                 <PoButton class="app-btn app-btn--secondary" Click="OnCancel">Cancel</PoButton>
             </div>
         }
-        else if (Phase == QuickMatchPhase.Error)
+        else if (Phase == MatchPhase.Error)
         {
             <p>Lost the connection to the game server.</p>
             <div class="qm__actions">
@@ -29,7 +28,7 @@
                 <PoButton class="app-btn app-btn--secondary" Click="OnCancel">Back</PoButton>
             </div>
         }
-        else if (Phase == QuickMatchPhase.Playing)
+        else if (Phase == MatchPhase.Playing)
         {
             <div class="app-loading"><span class="app-loading__spinner" aria-hidden="true"></span><span>@(Reconnecting ? "Reconnecting…" : $"{OpponentName} lost their connection — holding the game for {GraceSeconds} seconds…")</span></div>
         }
@@ -37,7 +36,7 @@
         {
             <p>@OpponentName has left.</p>
             <div class="qm__actions">
-                <PoButton class="app-btn app-btn--primary" Click="OnFindAnother">Find another opponent</PoButton>
+                <PoButton class="app-btn app-btn--primary" Click="OnFindAnother">Back to the lobby</PoButton>
                 <PoButton class="app-btn app-btn--secondary" Click="OnCancel">Back</PoButton>
             </div>
         }
@@ -45,20 +44,20 @@
 }
 
 @code {
-    [Parameter] public QuickMatchPhase Phase { get; set; }
+    [Parameter] public MatchPhase Phase { get; set; }
     [Parameter] public string OpponentName { get; set; } = "Opponent";
     [Parameter] public bool Reconnecting { get; set; }
     [Parameter] public bool OpponentConnected { get; set; } = true;
     [Parameter] public bool OpponentGone { get; set; }
     /// <summary>How long the server holds a dropped seat; mirrors TurnMatchService.DisconnectGrace.</summary>
     [Parameter] public int GraceSeconds { get; set; } = 30;
-    [Parameter] public string SearchingHint { get; set; } = "You'll be paired with the next player who picks Online.";
+    [Parameter] public string JoiningHint { get; set; } = "The other player is joining from the lobby.";
 
-    /// <summary>Cancel the search / go back.</summary>
+    /// <summary>Leave the match / go back.</summary>
     [Parameter] public EventCallback OnCancel { get; set; }
     /// <summary>Reconnect after a lost connection.</summary>
     [Parameter] public EventCallback OnRetry { get; set; }
-    /// <summary>Give up on this opponent and queue again.</summary>
+    /// <summary>Leave this opponent and go back to the lobby.</summary>
     [Parameter] public EventCallback OnFindAnother { get; set; }
 
     /// <summary>Convenience: bind every state field from a session in one go.</summary>
@@ -79,18 +78,18 @@
     // The search ending, the opponent dropping and coming back, and the turn passing to
     // this player are text changes on a card that hides itself while play is fine, so
     // each gets a cue. Edges only, so a re-render with nothing new is silent.
-    private QuickMatchPhase _lastPhase;
+    private MatchPhase _lastPhase;
     private bool _opponentHere = true, _myTurn;
     private string? _cue;
 
     private void NoteMoments(OnlineTurnSession session)
     {
-        var playing = session.Phase == QuickMatchPhase.Playing;
-        var wasPlaying = _lastPhase == QuickMatchPhase.Playing;
+        var playing = session.Phase == MatchPhase.Playing;
+        var wasPlaying = _lastPhase == MatchPhase.Playing;
         var here = session.OpponentConnected;
         var myTurn = playing && session.IsMyTurn;
 
-        if (playing && _lastPhase is QuickMatchPhase.Searching or QuickMatchPhase.Connecting) _cue = "join";
+        if (playing && _lastPhase is MatchPhase.Joining or MatchPhase.Connecting) _cue = "join";
         else if (playing && wasPlaying && here != _opponentHere) _cue = here ? "confirm" : "error";
         else if (myTurn && !_myTurn && wasPlaying) _cue = "crystalPing";
 
@@ -108,9 +107,9 @@
 
     private bool Visible => Phase switch
     {
-        QuickMatchPhase.Connecting or QuickMatchPhase.Searching or QuickMatchPhase.Error => true,
-        QuickMatchPhase.Playing => Reconnecting || !OpponentConnected,
-        QuickMatchPhase.Over => OpponentGone,
+        MatchPhase.Connecting or MatchPhase.Joining or MatchPhase.Error => true,
+        MatchPhase.Playing => Reconnecting || !OpponentConnected,
+        MatchPhase.Over => OpponentGone,
         _ => false,
     };
 }

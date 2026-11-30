@@ -18,7 +18,7 @@ using PoMiniGames.Shared.Diagnostics;
 namespace PoMiniGames.Features.Health;
 
 /// <summary>
-/// <c>GET /api/diag</c>: the data behind the /diag "System status" page (Features/Health/DiagPage.razor), in the
+/// <c>GET /api/diag</c>: the data behind the /diag "System status" page (Features/Diag/DiagPage.razor), in the
 /// Po web standard shape (<see cref="DiagReportDto"/>, AGENTS.md).
 /// </summary>
 /// <remarks>

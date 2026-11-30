@@ -98,13 +98,13 @@ public partial class PoMarbleRacePage
     private int _opponentPlace;
     private bool _onlineResultKnown;
     private Task _applyFrameInFlight = Task.CompletedTask;
-    private QuickMatchPhase QuickPhase => _onlinePhase switch
+    private MatchPhase QuickPhase => _onlinePhase switch
     {
-        OnlinePhase.Connecting => QuickMatchPhase.Connecting,
-        OnlinePhase.Searching => QuickMatchPhase.Searching,
-        OnlinePhase.PeerLeft => QuickMatchPhase.Over,
-        OnlinePhase.Error => QuickMatchPhase.Error,
-        _ => QuickMatchPhase.Idle,
+        OnlinePhase.Connecting => MatchPhase.Connecting,
+        OnlinePhase.Searching => MatchPhase.Joining,
+        OnlinePhase.PeerLeft => MatchPhase.Over,
+        OnlinePhase.Error => MatchPhase.Error,
+        _ => MatchPhase.Idle,
     };
     private bool IsOnlineHost => _online && _onlinePhase == OnlinePhase.Racing && _onlineRole == MarbleRaceRole.Host;
     private bool IsOnlineGuest => _online && _onlinePhase == OnlinePhase.Racing && _onlineRole == MarbleRaceRole.Guest;

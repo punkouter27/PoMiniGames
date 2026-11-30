@@ -140,10 +140,16 @@ public static class GameCatalog
                 ChipLabel = "Demo · FFA",
                 ChipDescription = "8-president free-for-all exhibition",
             },
-            new(GameMode.OnePlayer, "/pobrawl/ffa/play")
+            new(GameMode.OnePlayer, "/pobrawl/ffa-play")
             {
                 ChipLabel = "1P · FFA",
                 ChipDescription = "Play Bob versus 16 CPU presidents",
+            },
+            // Everything Brawl keeps about a player: ladder, boards, Cup titles.
+            new(GameMode.OnePlayer, "/pobrawl/hq")
+            {
+                ChipLabel = "HQ",
+                ChipDescription = "Brawl HQ: your ladder, records and Cup titles",
             },
         ]),
 

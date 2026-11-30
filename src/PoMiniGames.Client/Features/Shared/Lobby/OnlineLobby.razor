@@ -29,15 +29,17 @@
    with the one button that fixes it, in place of a "couldn't reach the lobby" toast beside a
    green "connected" pill. Nothing rejoins by itself: there are no queues, the player presses.
    ───────────────────────────────────────────────────────────────────────── *@
+@if (InLobby)
+{
 <LobbyPanel TPlayer="TPlayer"
             State="@_client?.State"
             LocalConnectionId="@(_client?.ConnectionId ?? "")"
             ConnectionState="@(_client?.ConnectionState ?? HubConnectionState.Connecting)"
-            Hint="@Hint"
-            MaxPlayersHint="@MaxPlayersHint"
-            StartLabel="@StartLabel"
+            Hint="@(Hint ?? (Session is null ? "One shared room — the first to arrive hosts." : "First in hosts and moves first."))"
+            MaxPlayersHint="@(MaxPlayersHint ?? 2)"
+            StartLabel="@(StartLabel ?? (Session is null ? "Start" : "Start game"))"
             CanStart="@CanStart"
-            MinPlayers="@MinPlayers"
+            MinPlayers="@(MinPlayers ?? (Session is null ? 1 : 2))"
             WaitingHint="@WaitingHint"
             CanReady="@CanReady"
             HostReadies="@HostReadies"
@@ -60,16 +62,33 @@
             OnStart="StartAsync"
             OnLeave="LeaveAsync"
             OnReconnect="ReconnectAsync" />
+}
+@if (Session is not null)
+{
+    <MatchStatusCard Session="@Session" OnCancel="@OnLeave" OnRetry="@OnRetry" OnFindAnother="@OnBackToLobby" />
+}
 
 @code {
     /// <summary>The game's lobby hub, relative to the API base (e.g. <c>hubs/poracer/lobby</c>).</summary>
-    [Parameter, EditorRequired] public string HubPath { get; set; } = "";
-    [Parameter, EditorRequired] public string StartLabel { get; set; } = "Start";
-    [Parameter] public string Hint { get; set; } = "One shared room — the first to arrive hosts.";
-    [Parameter] public int MaxPlayersHint { get; set; } = 2;
+    [Parameter] public string? HubPath { get; set; }
+    [Parameter] public string? StartLabel { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public int? MaxPlayersHint { get; set; }
+
+    /// <summary>
+    /// The turn games' (Connect Five, Tic-Tac-Toe) slot: the lobby shows while the session is in
+    /// its lobby phase (hub path, two seats, start-hand-off all defaulted from it), and the
+    /// shared status card (connecting, dropped opponent, lost connection) takes its place for
+    /// the rest of the match. The host's start joins the session to the reserved match.
+    /// </summary>
+    [Parameter] public OnlineTurnSession? Session { get; set; }
+    /// <summary>Session mode: reconnect after a lost connection.</summary>
+    [Parameter] public EventCallback OnRetry { get; set; }
+    /// <summary>Session mode: leave a dropped opponent and go back to the lobby.</summary>
+    [Parameter] public EventCallback OnBackToLobby { get; set; }
     [Parameter] public bool? CanStart { get; set; }
     /// <summary>Seats that must be filled before Start is offered (LobbyPanel.MinPlayers).</summary>
-    [Parameter] public int MinPlayers { get; set; } = 1;
+    [Parameter] public int? MinPlayers { get; set; }
     [Parameter] public string WaitingHint { get; set; } = "Waiting for everyone to mark Ready…";
     [Parameter] public bool CanReady { get; set; } = true;
     [Parameter] public bool HostReadies { get; set; }
@@ -99,7 +118,7 @@
     /// <summary>Every roster/state broadcast (a page mirrors the host's picks from it).</summary>
     [Parameter] public EventCallback<LobbyState<TPlayer>> OnStateChanged { get; set; }
     /// <summary>The host started: the internal match code and whether this browser hosted.</summary>
-    [Parameter, EditorRequired] public EventCallback<OnlineLobbyStart> OnGameStarted { get; set; }
+    [Parameter] public EventCallback<OnlineLobbyStart> OnGameStarted { get; set; }
     /// <summary>The player left the lobby (after the seat is given up). Default: the page decides.</summary>
     [Parameter] public EventCallback OnLeave { get; set; }
 
@@ -228,10 +247,44 @@
         StateHasChanged();
     }
 
+    private bool InLobby => Session is null || Session.Phase == MatchPhase.Lobby;
+    private bool _rendered;
+
+    protected override void OnParametersSet()
+    {
+        if (Session is { } s && !ReferenceEquals(s, _watched))
+        {
+            if (_watched is not null) _watched.Changed -= OnSessionChanged;
+            _watched = s;
+            s.Changed += OnSessionChanged;
+        }
+    }
+
+    private OnlineTurnSession? _watched;
+
+    // The session leaves the lobby when the match starts and may come back to it: the seat is
+    // held only while the lobby shows, and a return takes a fresh one.
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        if (_disposed || !_rendered) return;
+        if (InLobby && _client is null) await ConnectAsync();
+        else if (!InLobby && _client is not null) await TearDownAsync();
+        StateHasChanged();
+    });
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        _client = new LobbyClient<TPlayer>(Endpoints, HubPath);
+        _rendered = true;
+        if (InLobby) await ConnectAsync();
+    }
+
+    private async Task ConnectAsync()
+    {
+        _started = false;
+        _notice = null;
+        _wasSeated = false;
+        _client = new LobbyClient<TPlayer>(Endpoints, HubPath ?? Session?.LobbyHubPath ?? throw new InvalidOperationException("OnlineLobby needs a HubPath or a Session."));
         _client.StateChanged += s => _ = InvokeAsync(async () => { TrackSeat(s); await OnStateChanged.InvokeAsync(s); StateHasChanged(); });
         _client.ConnectionChanged += state => _ = InvokeAsync(StateHasChanged);
         _client.GameStarted += code => _ = InvokeAsync(() => HandleStartedAsync(code));
@@ -244,6 +297,15 @@
         });
         await OnClient.InvokeAsync(_client);
         await JoinAsync();
+    }
+
+    private async Task TearDownAsync()
+    {
+        var client = _client;
+        _client = null;
+        if (client is null) return;
+        if (!_started) await client.LeaveLobbyAsync();
+        await client.DisposeAsync();
     }
 
     private async Task JoinAsync()
@@ -266,7 +328,9 @@
     {
         if (_started || _disposed) return;
         _started = true;
-        await OnGameStarted.InvokeAsync(new OnlineLobbyStart(code, _client?.IsHost == true));
+        var start = new OnlineLobbyStart(code, _client?.IsHost == true);
+        if (Session is not null && !OnGameStarted.HasDelegate) await Session.JoinMatchAsync(start.MatchCode, start.WasHost);
+        else await OnGameStarted.InvokeAsync(start);
     }
 
     private Task ReadyAsync() => _client?.ToggleReadyAsync() ?? Task.CompletedTask;
@@ -297,12 +361,9 @@
     {
         if (_disposed) return;
         _disposed = true;
-        var client = _client;
-        _client = null;
-        if (client is null) return;
+        if (_watched is not null) _watched.Changed -= OnSessionChanged;
         // Leaving before a start gives the seat back at once; after a start the room has
         // already ended and the hub's disconnect does the rest.
-        if (!_started) await client.LeaveLobbyAsync();
-        await client.DisposeAsync();
+        await TearDownAsync();
     }
 }
