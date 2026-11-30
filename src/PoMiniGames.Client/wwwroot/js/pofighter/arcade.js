@@ -15,6 +15,7 @@ import { resume } from '../platform/audioBus.js';
 import { loadAllFighters, PALETTES } from './art.js';
 import { runVersus } from './demo.js';
 import { createInput } from './input.js';
+import { loadWeights } from './mirror.js';
 
 const LADDER_SECONDS = 3;
 const wait = (session, s) => new Promise(r => {
@@ -62,8 +63,11 @@ export async function startArcade(root, dotnetRef, opts, session) {
             board.hidden = true;
             const foe = stages[cleared];
             const final = cleared === stages.length - 1;
+            // The final opponent fights with the player's own habits once enough were seen
+            // (mirror.js); the caption says so.
+            const mirror = final ? loadWeights() : null;
             const result = await runVersus(root, session, [{ ...me, input }, foe],
-                { label: final ? 'FINAL STAGE' : `STAGE ${cleared + 1}`, final, difficulty });
+                { label: final ? (mirror ? 'FINAL STAGE · MIRROR' : 'FINAL STAGE') : `STAGE ${cleared + 1}`, final, difficulty, mirror });
             if (!result || session.stopped) return;
             if (result.winnerIndex === 0) cleared++;
             else if (result.winnerIndex === 1) break;

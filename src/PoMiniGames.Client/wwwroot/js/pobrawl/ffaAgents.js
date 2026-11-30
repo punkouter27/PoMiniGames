@@ -141,3 +141,112 @@ export function isValidFfaAgentReport(report, characterIds) {
 export function createFfaAgentState() {
   return { version: FFA_AGENT_REVISION, incumbents: {}, report: null };
 }
+
+// ── Attack tokens ──────────────────────────────────────────────────────────────
+// In a crowded ring every CPU would pile onto the same weak fighter and the fight reads as a gang
+// beating. A token is the right to swing at one target: at most MAX_ATTACKERS_PER_TARGET agents hold
+// a token on the same target. The rest keep their guard up, circle and feint (ffaMode.js strips their
+// swing intent) and the target picker counts a full target as expensive, so they drift to someone else.
+//
+// Leases: granted at 10 Hz to agents that are in striking range, they run for LEASE_SECS and are
+// released on the earliest of: the swing resolving (hit, block or whiff: the agent leaves
+// punch/kick), the agent being staggered/downed/KO'd, its target dying or changing, or the timer
+// running out unused (then a short cooldown lets someone else have a turn).
+//
+// Deterministic and allocation-free per tick: typed arrays only, no rng (the grant order rotates with
+// the decision counter), so a seeded FFA replays identically.
+export const FFA_TOKEN_REVISION = 1;
+export const MAX_ATTACKERS_PER_TARGET = 2;
+const DECISION_SECS = 0.1;      // 10 Hz
+const LEASE_SECS = 1.4;
+const DENY_COOLDOWN = 0.5;
+const STRIKE_RANGE = 2.4;       // metres: within this of its target an agent may ask for a token
+
+export class FfaAttackTokens {
+  /** @param {number} size fighters in the ring (indices are positions in game.fighters). */
+  constructor(size, maxPerTarget = MAX_ATTACKERS_PER_TARGET) {
+    this.size = size;
+    this.max = maxPerTarget;
+    this.holds = new Int8Array(size).fill(-1);      // target index this agent holds a token on, -1 none
+    this.lease = new Float32Array(size);            // seconds of lease left
+    this.cooldown = new Float32Array(size);         // seconds before a denied/expired agent may ask again
+    this.count = new Uint8Array(size);              // tokens currently out on each target
+    this.swung = new Uint8Array(size);              // agent was mid-swing at the last decision
+    this.denied = new Uint8Array(size);             // agent asked and was refused at the last decision
+    this._acc = 0;
+    this._turn = 0;
+  }
+
+  reset() {
+    this.holds.fill(-1); this.lease.fill(0); this.cooldown.fill(0);
+    this.count.fill(0); this.swung.fill(0); this.denied.fill(0);
+    this._acc = 0; this._turn = 0;
+  }
+
+  /** May agent `i` swing right now? Humans and agents with no target are never gated by the caller. */
+  has(i) { return this.holds[i] >= 0; }
+
+  /** Is this target already at its attacker limit? Used to steer target choice. */
+  full(target) { return this.count[target] >= this.max; }
+
+  /** Last decision refused agent `i` (it should feint and look elsewhere). */
+  wasDenied(i) { return this.denied[i] === 1; }
+
+  release(i) {
+    const t = this.holds[i];
+    if (t < 0) return;
+    this.holds[i] = -1;
+    this.lease[i] = 0;
+    if (this.count[t] > 0) this.count[t]--;
+  }
+
+  /**
+   * Advance by `dt` and, every 0.1 s, release/grant. `fighters` are the game's fighters in a fixed
+   * order; a fighter is gated only if it is not `human`. Reads: alive, human, state, target,
+   * rig.root.position. No allocation.
+   */
+  step(dt, fighters) {
+    for (let i = 0; i < this.size; i++) {
+      if (this.lease[i] > 0) this.lease[i] -= dt;
+      if (this.cooldown[i] > 0) this.cooldown[i] -= dt;
+    }
+    this._acc += dt;
+    if (this._acc < DECISION_SECS) return;
+    this._acc -= DECISION_SECS;
+    const n = Math.min(this.size, fighters.length);
+    // 1. Releases.
+    for (let i = 0; i < n; i++) {
+      const f = fighters[i];
+      const swinging = f.state === 'punch' || f.state === 'kick' || f.state === 'charge';
+      if (this.holds[i] >= 0) {
+        const t = this.holds[i];
+        const target = fighters[t];
+        const gone = !f.alive || !target?.alive || f.target !== target;
+        const hurt = f.state === 'hitstun' || f.state === 'down' || f.state === 'ko' || f.state === 'getup';
+        const finished = this.swung[i] === 1 && !swinging;            // hit, blocked or whiffed
+        if (gone || hurt || finished) { this.release(i); this.cooldown[i] = finished ? 0.25 : 0.1; }
+        else if (this.lease[i] <= 0 && !swinging) { this.release(i); this.cooldown[i] = DENY_COOLDOWN; }
+      }
+      this.swung[i] = swinging ? 1 : 0;
+    }
+    // 2. Grants. The starting agent rotates so no seat order is favoured; ties in range go in turn.
+    this._turn = (this._turn + 1) % n;
+    for (let k = 0; k < n; k++) {
+      const i = (this._turn + k) % n;
+      const f = fighters[i];
+      this.denied[i] = 0;
+      if (!f.alive || f.human || this.holds[i] >= 0) continue;
+      const target = f.target;
+      if (!target?.alive || this.cooldown[i] > 0) continue;
+      const t = fighters.indexOf(target);
+      if (t < 0 || t >= this.size) continue;
+      const p = f.rig.root.position, q = target.rig.root.position;
+      const dx = q.x - p.x, dz = q.z - p.z;
+      if (dx * dx + dz * dz > STRIKE_RANGE * STRIKE_RANGE) continue;
+      if (this.count[t] >= this.max) { this.denied[i] = 1; continue; }
+      this.holds[i] = t;
+      this.lease[i] = LEASE_SECS;
+      this.count[t]++;
+    }
+  }
+}

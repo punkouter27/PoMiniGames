@@ -24,6 +24,9 @@ import { STAGES, stageFor, drawStageWall, drawStageFloor, cheer as crowdCheer } 
 import { loadQuotes, pickQuote } from './quotes.js';
 import { say, loadManifest } from './voice.js';
 import { createAnnouncer } from './announcer.js';
+import { MarkovPredictor } from './predictor.js';
+import { createLog, fitAndStore } from './mirror.js';
+import { record as recordSkill, reactionScale } from '../platform/skillRating.js';
 import { createFightFx } from './fx.js';
 import { createFightAudio, createFoley } from './sfx.js';
 import { createPostPass } from './post.js';
@@ -44,11 +47,17 @@ export async function loadRoster() {
     return loaded.some(f => !f) ? null : ROSTER.map((f, i) => ({ ...f, ...loaded[i] }));
 }
 
+/** The player's 3 initials (A-Z only), kept by the shell in localStorage; '' when skipped. */
+function readInitials() {
+    try { return (localStorage.getItem('pominigames:initials') ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); } catch { return ''; }
+}
+
 /**
  * Plays a match on root's canvas. fighters: two loaded fighters (the first starts left), each
  * optionally with { palette, input } — an input (input.js createInput) makes that corner human.
  * opts: { loop (rematch forever), exitRef, label (a caption under the timer, e.g. "FINAL"),
  *         final (louder celebration), difficulty (the CPU's: easy | normal | hard),
+ *         mirror (Mirror CPU weights, mirror.js: the right corner plays the human's habits),
  *         onMatch (result, matchNo) → Promise<[winnerElo, winnerDelta, loserElo, loserDelta] | null>:
  *         called once per completed match; its numbers go on the win card }.
  * Resolves with { winnerId, loserId, isDraw, winnerIndex } when a single match ends (never when
@@ -64,9 +73,20 @@ export function runVersus(root, session, fighters, opts = {}) {
     const sheets = new Map(fighters.map(f => [f.data, f.sheet]));
     const inputs = fighters.map(f => f.input ?? null);
     const humans = inputs.some(Boolean);
+    // One human against the CPU (the arcade): the CPU reads the human's play (Markov, predictor.js),
+    // its reaction time is nudged ±15 % inside the picked difficulty by the rating
+    // (platform/skillRating.js), the human's choices are logged for the Mirror CPU (mirror.js), and
+    // the player's initials are spelled by the announcer.
+    const solo = inputs.filter(Boolean).length === 1 && fighters.length === 2;
+    const predictor = solo ? (session.pfPredictor ??= new MarkovPredictor()) : null;
+    const mirrorLog = solo ? createLog() : null;
+    const mirror = solo && opts.mirror ? opts.mirror : null;
+    const initials = solo ? readInitials() : '';
     const match = createMatch(fighters.map(f => ({ id: f.id, name: f.name, data: f.data,
         palette: f.palette ?? 0, control: f.input ? 'human' : 'cpu' })),
-        (Math.random() * 2 ** 31) | 0, { rematch: loop, difficulty });
+        (Math.random() * 2 ** 31) | 0, { rematch: loop, difficulty, predictor, mirror,
+            reaction: solo ? reactionScale('pofighter') : 1,
+            onAct: mirrorLog ? (feat, sym) => mirrorLog.add(feat, sym) : null });
     session.state = match;
 
     const canvas = root.querySelector('[data-pf-canvas]');
@@ -198,7 +218,7 @@ export function runVersus(root, session, fighters, opts = {}) {
             case 'combo': if (e.count >= 3) announcer.announce(`${e.count} hit combo!`, 1.15); break;
             case 'ko': announcer.announce(e.double ? 'Double K.O.!' : e.perfect ? 'K.O.! Perfect!' : 'K.O.!', 1); break;
             case 'time': announcer.announce(e.perfect ? 'Time over! Perfect!' : 'Time over!', 1.05); break;
-            case 'match': announcer.announce(e.winner === -1 ? 'Draw game!' : `${name(e.winner)} wins!`, 1); break;
+            case 'match': announcer.announce(e.winner === -1 ? 'Draw game!' : `${name(e.winner)} wins!`, 1, inputs[e.winner] ? initials : ''); break;
         }
     }
 
@@ -234,7 +254,7 @@ export function runVersus(root, session, fighters, opts = {}) {
             const [a, b] = match.fighters;
             arena = stageFor(b.id);
             quote = null;
-            announcer.announce(`${a.name}! Versus... ${b.name}!`);
+            announcer.announce(`${a.name}! Versus... ${b.name}!`, 1, initials);
             held = 0;
         }
         shownPhase = match.phase;
@@ -260,6 +280,10 @@ export function runVersus(root, session, fighters, opts = {}) {
             } else if (e.type === 'match' && e.winner >= 0) {
                 const w = match.fighters[e.winner], l = match.fighters[1 - e.winner];
                 quote = { text: pickQuote(w.id, l.name, Math.random()), winner: w, loser: l, said: false };
+            }
+            if (e.type === 'match' && solo) {
+                recordSkill('pofighter', e.winner === -1 ? 0.5 : inputs[e.winner] ? 1 : 0, difficulty);
+                fitAndStore(mirrorLog).catch(() => { });
             }
             if (e.type === 'match' && onMatch && !rated.has(match.matchNo)) {
                 rated.add(match.matchNo);

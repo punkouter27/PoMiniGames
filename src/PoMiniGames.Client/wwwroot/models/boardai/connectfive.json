@@ -1,0 +1,22 @@
+{
+ "game": "connectfive",
+ "rows": 7,
+ "cols": 9,
+ "input": "own stones then opponent stones, row-major, 126 floats",
+ "policy": "9 column logits",
+ "value": "tanh, side to move",
+ "trainedOn": 60995,
+ "valueUsable": false,
+ "epochKept": 24,
+ "hidden": [
+  64,
+  32
+ ],
+ "heldOut": {
+  "top1": 0.3521311475409836,
+  "policyCe": 1.8174558403102734,
+  "uniformCe": 1.867853931091098,
+  "valueMse": 0.8052165266340083,
+  "signAccuracy": 0.635896337545513
+ }
+}

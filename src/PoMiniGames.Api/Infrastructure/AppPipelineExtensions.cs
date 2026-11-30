@@ -294,6 +294,9 @@ internal static class AppPipelineExtensions
         contentTypeProvider.Mappings[".gltf"] = "model/gltf+json";
         // PoCabinet draws its scanned court as a Gaussian splat (wwwroot/models/court.ksplat).
         contentTypeProvider.Mappings[".ksplat"] = "application/octet-stream";
+        // Small ONNX nets run in the browser (wwwroot/models/boardai, models/pobrawl); without a
+        // mapping the static file middleware answers 404 for an unknown extension.
+        contentTypeProvider.Mappings[".onnx"] = "application/octet-stream";
 
         app.UseStaticFiles(new StaticFileOptions
         {

@@ -1,29 +1,66 @@
-// pobrawl/onnxPredictor.js — WebGPU/WASM ONNX Runtime Web neural intent predictor (#11).
-// Evaluates a compact (8 -> 16 -> 6) action-intent policy over fight state features with:
-//   - executionProviders: ['webgpu', 'wasm'] (free client-side inference)
-//   - single-slot conflating async queue (drops stale frames while inference is in flight)
-//   - 150 ms prediction cache so combat frames never stall
-//   - seamless fallback to predictor.js's n-gram table when no ONNX session is loaded.
-const ACTIONS = ['jab', 'cross', 'kick', 'grab', 'guard', 'taunt'];
+// pobrawl/onnxPredictor.js — tiny neural intent predictor (#11): an 8 -> 16 -> 6 policy over fight
+// state features, trained offline by scripts/pobrawl/train-intent.mjs.
+//   - /models/pobrawl/intent-v1.onnx is the model of record (a few KB, Gemm/Relu/Gemm/Softmax). It
+//     runs on ONNX Runtime Web when a page already exposes `globalThis.ort`; nothing here downloads a
+//     runtime for a 1 KB net.
+//   - intent-v1.weights.json carries the same weights; without ORT the forward pass runs in plain JS
+//     (about 250 multiply-adds), so the path is live on every page.
+//   - platform/inferQueue.js keeps it off the 60 Hz critical path: one request in flight, a 150 ms
+//     cache, and the caller gets the last distribution (or null -> predictor.js n-gram) at once.
+import { createInferQueue } from '../platform/inferQueue.js';
+
+export const ACTIONS = ['jab', 'cross', 'kick', 'grab', 'guard', 'taunt'];
 const DEFAULT_MODEL_URL = '/models/pobrawl/intent-v1.onnx';
 const CACHE_TTL_MS = 150;
 
-let _sessionPromise = null;
-let _inFlight = false;
-let _cachedProbs = null;
-let _cachedAt = 0;
+let _modelPromise = null;
 
-async function loadSession(url = DEFAULT_MODEL_URL) {
-  _sessionPromise ??= (async () => {
-    const res = await fetch(url, { method: 'HEAD' });
+/** @returns {Promise<null | ((features: Float32Array) => Promise<ArrayLike<number>>)>} */
+async function loadModel(url = DEFAULT_MODEL_URL) {
+  _modelPromise ??= (async () => {
+    const head = await fetch(url, { method: 'HEAD' });
+    if (!head.ok) return null;
+    const ort = globalThis.ort;
+    if (ort?.InferenceSession) {
+      const providers = (typeof navigator !== 'undefined' && navigator.gpu) ? ['webgpu', 'wasm'] : ['wasm'];
+      const session = await ort.InferenceSession.create(url, { executionProviders: providers });
+      return async (features) => {
+        const input = new ort.Tensor('float32', features, [1, 8]);
+        const out = await session.run({ [session.inputNames[0]]: input });
+        return out[session.outputNames[0]].data;
+      };
+    }
+    const res = await fetch(url.replace(/\.onnx$/, '.weights.json'));
     if (!res.ok) return null;
-    const tf = await import('transformers');
-    const ort = tf.onnxruntime || globalThis.ort;
-    if (!ort?.InferenceSession) return null;
-    const providers = (typeof navigator !== 'undefined' && navigator.gpu) ? ['webgpu', 'wasm'] : ['wasm'];
-    return ort.InferenceSession.create(url, { executionProviders: providers });
+    return mlp(await res.json());
   })().catch(() => null);
-  return _sessionPromise;
+  return _modelPromise;
+}
+
+/** The same net as the ONNX graph: softmax(W2 relu(W1 x + b1) + b2), W stored [out][in]. */
+export function mlp({ w1, b1, w2, b2 }) {
+  const hidden = new Float32Array(b1.length);
+  const out = new Float32Array(b2.length);
+  return async (x) => {
+    for (let j = 0; j < hidden.length; j++) {
+      let s = b1[j];
+      const row = w1[j];
+      for (let i = 0; i < row.length; i++) s += row[i] * x[i];
+      hidden[j] = s > 0 ? s : 0;
+    }
+    let max = -Infinity;
+    for (let k = 0; k < out.length; k++) {
+      let s = b2[k];
+      const row = w2[k];
+      for (let j = 0; j < row.length; j++) s += row[j] * hidden[j];
+      out[k] = s;
+      if (s > max) max = s;
+    }
+    let sum = 0;
+    for (let k = 0; k < out.length; k++) { out[k] = Math.exp(out[k] - max); sum += out[k]; }
+    for (let k = 0; k < out.length; k++) out[k] /= sum;
+    return out;
+  };
 }
 
 /**
@@ -35,7 +72,8 @@ export function extractIntentFeatures(ctx) {
     Math.min(1, (ctx.distance ?? 2) / 5),
     ctx.selfHp ?? 1,
     ctx.opponentHp ?? 1,
-    ctx.opponentEnergy ?? 1,
+    // fighterTick's ctx has no opponent bar, only the gassed flag.
+    ctx.opponentEnergy ?? (ctx.opponentExhausted ? 0.1 : 1),
     ctx.opponentState === 'block' ? 1 : 0,
     ctx.opponentRecover ? 1 : 0,
     Math.min(1, (ctx.backRoom ?? 3) / 5),
@@ -43,54 +81,50 @@ export function extractIntentFeatures(ctx) {
   ]);
 }
 
+/** Model output (probabilities from the graph's Softmax, or logits from an older export) -> { action: p }. */
+function toProbs(raw) {
+  const n = ACTIONS.length;
+  let sum = 0, min = Infinity, max = -Infinity;
+  for (let i = 0; i < n; i++) { sum += raw[i]; if (raw[i] < min) min = raw[i]; if (raw[i] > max) max = raw[i]; }
+  const probs = {};
+  if (min >= 0 && Math.abs(sum - 1) < 1e-3) {
+    for (let i = 0; i < n; i++) probs[ACTIONS[i]] = raw[i];
+    return probs;
+  }
+  let total = 0;
+  for (let i = 0; i < n; i++) total += Math.exp(raw[i] - max);
+  for (let i = 0; i < n; i++) probs[ACTIONS[i]] = Math.exp(raw[i] - max) / (total || 1);
+  return probs;
+}
+
+const _queue = createInferQueue({
+  ttlMs: CACHE_TTL_MS,
+  run: ({ ctx, modelUrl }) => predictIntentOnnx(ctx, modelUrl),
+  fallback: null,
+});
+
 /**
  * Non-blocking cached read for the 60 Hz loop: returns the freshest cached distribution
- * within CACHE_TTL_MS and kicks off a background inference if idle. Never awaits.
+ * within two cache lifetimes and kicks off a background inference if idle. Never awaits.
  */
-export function pollIntentOnnx(ctx, modelUrl = DEFAULT_MODEL_URL) {
-  const now = performance.now();
-  if (!_inFlight && now - _cachedAt >= CACHE_TTL_MS) {
-    _inFlight = true;
-    predictIntentOnnx(ctx, modelUrl)
-      .then((probs) => {
-        if (probs) {
-          _cachedProbs = probs;
-          _cachedAt = performance.now();
-        }
-      })
-      .finally(() => {
-        _inFlight = false;
-      });
-  }
-  return now - _cachedAt <= CACHE_TTL_MS * 2 ? _cachedProbs : null;
+export function pollIntentOnnx(ctx, key = 'intent', modelUrl = DEFAULT_MODEL_URL) {
+  return _queue.poll(key, { ctx, modelUrl });
 }
 
 /**
- * Predict the opponent's next action distribution. Returns null when ONNX weights are not present
+ * Predict the opponent's next action distribution. Returns null when the model is not present
  * so tactics.js uses its deterministic n-gram predictor.
  */
 export async function predictIntentOnnx(ctx, modelUrl = DEFAULT_MODEL_URL) {
-  const session = await loadSession(modelUrl);
-  if (!session) return null;
+  const run = await loadModel(modelUrl);
+  if (!run) return null;
   try {
-    const ort = globalThis.ort;
-    const input = new ort.Tensor('float32', extractIntentFeatures(ctx), [1, 8]);
-    const out = await session.run({ [session.inputNames[0]]: input });
-    const logits = out[session.outputNames[0]].data;
-    let maxL = -Infinity;
-    for (let i = 0; i < ACTIONS.length; i++) if (logits[i] > maxL) maxL = logits[i];
-    const probs = {};
-    let sum = 0;
-    for (let i = 0; i < ACTIONS.length; i++) sum += Math.exp(logits[i] - maxL);
-    for (let i = 0; i < ACTIONS.length; i++) probs[ACTIONS[i]] = Math.exp(logits[i] - maxL) / (sum || 1);
-    return probs;
+    return toProbs(await run(extractIntentFeatures(ctx)));
   } catch {
     return null;
   }
 }
 
 export function resetOnnxPredictorCache() {
-  _cachedProbs = null;
-  _cachedAt = 0;
-  _inFlight = false;
+  _queue.reset();
 }

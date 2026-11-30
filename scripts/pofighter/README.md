@@ -138,3 +138,21 @@ In the crouch/jump stretch (frames 898–908) the performer squats right in fron
 YOLO counts it as body, and it is no darker than the trousers in shadow, so neither the models nor
 a brightness cut can drop it. `crouch` therefore uses the wind-up of a dive (968–982), and `jump`
 starts at 910 with `refFrame` 914 (an upright picture sets its size).
+
+## The CPU's read of you, and the announcer's letters
+
+All in the browser, nothing sent anywhere, no new switches (`wwwroot/js/pofighter/`):
+
+- `predictor.js`: an order-2 Markov read of the player's next choice (punch, kick, jump, crouch,
+  walk in, walk back, stand). `versus.js think()` counters it, scaled by the picked difficulty
+  (`DIFFICULTY.<d>.read`: easy barely listens). It only picks among the existing moves.
+- `platform/skillRating.js`: a Glicko-lite rating per game in localStorage, updated at match end.
+  It nudges the CPU's reaction time by at most ±15 % inside the picked difficulty.
+- `mirror.js` / `mirrorWorker.js`: the player's choices (situation → action) go into a 400-sample
+  ring in localStorage; at match end a logistic regression is fitted in a worker. Once 150 samples
+  exist, the arcade's final opponent plays 55 % of its decisions from the player's own habits (the
+  caption reads "FINAL STAGE · MIRROR").
+- `node scripts/pofighter/voice-letters.mjs` voices A-Z with Kokoro-82M (same toolchain as
+  `scripts/pocapitol/voices.mjs`; `--check`, `--force`) into `wwwroot/audio/pofighter/letters/` plus
+  `letters.json`. The announcer spells the player's initials after the VS line and a human win; with
+  no clips the browser voice spells them instead.

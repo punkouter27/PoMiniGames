@@ -51,7 +51,7 @@ public sealed class MatchState
     public const sbyte Nobody = -1;
 
     /// <summary>Bump when a rules change makes older saved matches unplayable; they are then discarded.</summary>
-    public const int CurrentVersion = 3; // 3: 24x9 planet for sixteen seats
+    public const int CurrentVersion = 4; // 4: AI land bids by Monte Carlo rollouts; 3: 24x9 planet for sixteen seats
 
     public int Version { get; set; } = CurrentVersion;
     public ulong Seed { get; set; }
@@ -113,6 +113,10 @@ public sealed class MatchState
     /// <summary>Plot on the auction block, or -1 when no auction is open.</summary>
     public int AuctionPlot { get; set; } = -1;
     public int HighBid { get; set; }
+
+    /// <summary>Test knob, not saved: seats (bit per seat) that bid with the old flat-share rule instead of the rollouts.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int LegacyBidMask { get; set; }
     public sbyte HighBidder { get; set; } = Nobody;
 
     /// <summary>The <see cref="Good"/> on the trading floor, or <see cref="Nobody"/>.</summary>

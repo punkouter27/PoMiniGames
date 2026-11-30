@@ -170,6 +170,8 @@ public sealed class PoMuleAiTests
         var match = Match(Archetype.Speculator);
         match.Players[2].Archetype = Archetype.Farmer;
         match.Players[2].Cash = 1000;
+        // The flat cash-share limits are the personalities' own rule, and what the rollout bidders model their rivals with.
+        match.LegacyBidMask = (1 << Ai) | (1 << 2);
         PoMuleLand.OpenAuction(match, PoMuleLand.PickAuctionPlots(match)[0]);
 
         PoMuleAi.AuctionInput(match, Ai).Should().Be(1, "it walks up to the opening bid");

@@ -251,3 +251,5 @@ the script prints.
 `scene.js` loads the splat through `gaussian-splats-3d` (pinned 0.4.7 in the `index.html` import
 map, which works with the three r165 PoCabinet uses). The shader patch in `models.js` matches that
 version's text; a different version is drawn unpatched (uncropped), so re-check it on an upgrade.
+
+- `winprob-train.mjs collect <trackId> <fromSeed> <toSeed>` / `fit <samples...>` fits the timing tower's leader win-chance weights (`js/pocabinet/winprob.js`) from headless solo races (needs `artifacts/pocabinet-worlds` from `dump.cs`).

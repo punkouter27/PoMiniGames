@@ -74,7 +74,7 @@ public static class PoMuleAi
     }
 
     /// <summary>Crystite a M.U.L.E. would dig here as far as this colonist can tell: craters are a good bet.</summary>
-    private static int ExpectedYield(MatchState match, int seat, int plot, Good good)
+    internal static int ExpectedYield(MatchState match, int seat, int plot, Good good)
     {
         var tile = match.Map.Plots[plot];
         if (good == Good.Crystite && !PoMuleDevelopment.CanSeeCrystite(match, seat, plot))
@@ -482,8 +482,19 @@ public static class PoMuleAi
         return Math.Sign(target - here);
     }
 
-    /// <summary>The most this colonist will pay for the plot on the block: a share of its cash, more for land it likes.</summary>
-    public static int AuctionLimit(MatchState match, int seat)
+    /// <summary>
+    /// The most this colonist will pay for the plot on the block: Monte Carlo rollouts of the
+    /// auction (<see cref="PoMuleBidding"/>), or the old flat share of cash for a seat in
+    /// <see cref="MatchState.LegacyBidMask"/> (head-to-head tests).
+    /// </summary>
+    public static int AuctionLimit(MatchState match, int seat) =>
+        (match.LegacyBidMask >> seat & 1) != 0 ? LegacyAuctionLimit(match, seat) : PoMuleBidding.Limit(match, seat);
+
+    /// <summary>The first bid rule: a share of cash, more for land the personality likes.</summary>
+    public static int LegacyAuctionLimit(MatchState match, int seat) => LegacyAuctionLimit(match, seat, match.AuctionPlot);
+
+    /// <summary>The first bid rule for any plot (rivals are modelled with it).</summary>
+    public static int LegacyAuctionLimit(MatchState match, int seat, int plot)
     {
         var player = match.Players[seat];
         var percent = player.Archetype switch
@@ -494,7 +505,7 @@ public static class PoMuleAi
             _ => 30,
         };
         // Terrain appeal runs 20–100: land this personality lives on is worth up to a fifth more.
-        var appeal = match.AuctionPlot < 0 ? 20 : Appeal(player.Archetype, match.Map.Plots[match.AuctionPlot].Terrain);
+        var appeal = plot < 0 ? 20 : Appeal(player.Archetype, match.Map.Plots[plot].Terrain);
         return player.Cash * percent / 100 * (100 + appeal / 5) / 100;
     }
 

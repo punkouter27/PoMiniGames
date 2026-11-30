@@ -97,7 +97,7 @@ public sealed class PoMuleMatchTests
 
         PoMuleSave.FromJson(null).Should().BeNull();
         PoMuleSave.FromJson("{ not json").Should().BeNull();
-        PoMuleSave.FromJson(json.Replace("\"Version\":3", "\"Version\":2")).Should().BeNull("an older rules version is discarded");
+        PoMuleSave.FromJson(json.Replace("\"Version\":4", "\"Version\":2")).Should().BeNull("an older rules version is discarded");
     }
 
     private static void OverAHundredSeededMatches_NothingGoesNegative_TheStoreKeepsMules_AndNoPersonalityDominates()

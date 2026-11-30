@@ -23,6 +23,10 @@ public sealed class GridMcts
     private const double RaveEquivalence = 48.0;
     private const int PlayoutCap = 48;
 
+    /// <summary>PUCT constant when priors are present (values are in 0..1, so larger than the UCT constant).</summary>
+    private const double PriorExploration = 2.0;
+    private const double PriorFloor = 1e-3;
+
     private sealed class Node(int move, int mover, Node? parent, double prior = 0.0)
     {
         public readonly int Move = move;
@@ -36,6 +40,8 @@ public sealed class GridMcts
         public int AmafVisits;
         public double AmafWins;
         public double Prior = prior;
+        /// <summary>Policy priors for this node's children (indexed by cell), once the evaluator has them.</summary>
+        public double[]? Priors;
         public bool Terminal;
     }
 
@@ -49,8 +55,11 @@ public sealed class GridMcts
     private ulong _cachedHash;
 
     /// <summary>
-    /// Optional non-blocking neural policy/value prior evaluator (#15). When set and non-null,
-    /// priors bias PUCT selection at root/expanded nodes; when null, pure UCT+RAVE runs.
+    /// Optional non-blocking neural policy/value prior evaluator (#15). It must answer from a cache and
+    /// return null at once when it has nothing for the position: Priors are indexed by cell (legal cells
+    /// sum to 1), Value is the win chance of player 1 (0..1), or NaN for "no opinion". A node whose evaluation is available
+    /// gets PUCT selection biased by the priors (the root is asked on every slice until it answers);
+    /// everywhere else, and always while this is null, pure UCT+RAVE with playouts runs.
     /// </summary>
     public Func<GridPosition, (double[] Priors, double Value)?>? PriorEvaluator { get; set; }
 
@@ -109,7 +118,14 @@ public sealed class GridMcts
         }
         var root = new Node(-1, 3 - pos.ToMove, null);
         Expand(root, pos);
+        TryRootPriors(root, pos);
         return root;
+    }
+
+    private void TryRootPriors(Node root, GridPosition pos)
+    {
+        if (root.Priors is not null || PriorEvaluator is null) return;
+        if (PriorEvaluator(pos) is { } neural) ApplyPriors(root, neural.Priors);
     }
 
     /// <summary>Selection, expansion, playout and RAVE+UCT backpropagation until the deadline.</summary>
@@ -118,6 +134,7 @@ public sealed class GridMcts
         int ran = 0;
         while (iterations < maxIterations && (ran < minIterations || Stopwatch.GetTimestamp() < deadline))
         {
+            if (root.Priors is null && (ran & 31) == 0) TryRootPriors(root, pos);
             ran++;
             iterations++;
             int stamp = ++_stamp;
@@ -148,7 +165,7 @@ public sealed class GridMcts
                     var won = pos.Make(move);
                     RecordSeen(move, mover, stamp);
                     made++;
-                    var child = new Node(move, mover, node) { Terminal = won };
+                    var child = new Node(move, mover, node) { Terminal = won, Prior = PriorOf(node, move) };
                     node.Children.Add(child);
                     node = child;
                     if (!won) Expand(node, pos);
@@ -163,7 +180,8 @@ public sealed class GridMcts
                     if (neural.HasValue)
                     {
                         ApplyPriors(node, neural.Value.Priors);
-                        value = 0.5 * neural.Value.Value + 0.5 * Playout(pos, stamp);
+                        // A net whose value head is no better than a coin flip says NaN: the playout stands alone.
+                        value = double.IsNaN(neural.Value.Value) ? Playout(pos, stamp) : 0.5 * neural.Value.Value + 0.5 * Playout(pos, stamp);
                     }
                     else
                     {
@@ -205,16 +223,13 @@ public sealed class GridMcts
         else _p2Seen[move] = stamp;
     }
 
+    private static double PriorOf(Node parent, int move) =>
+        parent.Priors is { } p && move >= 0 && move < p.Length ? Math.Max(p[move], PriorFloor) : 0.0;
+
     private static void ApplyPriors(Node node, double[] priors)
     {
-        for (int i = 0; i < node.Children.Count; i++)
-        {
-            var c = node.Children[i];
-            if (c.Move >= 0 && c.Move < priors.Length)
-            {
-                c.Prior = priors[c.Move];
-            }
-        }
+        node.Priors = priors;
+        for (int i = 0; i < node.Children.Count; i++) node.Children[i].Prior = PriorOf(node, node.Children[i].Move);
     }
 
     private static MctsResult Collect(Node root, int iterations)
@@ -289,7 +304,7 @@ public sealed class GridMcts
                 q = (1.0 - beta) * q + beta * amafQ;
             }
             double explore = c.Prior > 0.0
-                ? Exploration * c.Prior * sqrtParent / (1.0 + c.Visits)
+                ? PriorExploration * c.Prior * sqrtParent / (1.0 + c.Visits)
                 : Exploration * Math.Sqrt(logN / (c.Visits + 1e-9));
             var v = q + explore;
             if (v > bestValue)

@@ -245,23 +245,47 @@ sign-in: a player is a random browser id plus three initials.
     time-budgeted iterative deepening (Easy 5 ms, Medium 40 ms, Hard 150 ms), a Zobrist
     transposition table, TT/killer/history move ordering, a gravity-aware VCF threat search, an
     opening book, shape-based evaluation, and MCTS (Connect Five Hard and top rungs). Weak rungs
-    make plausible mistakes by softmax over the top moves instead of random moves.
+    make plausible mistakes by softmax over the top moves instead of random moves. The top rung
+    (Hard, Elo 1700+) of both games also plays a generated deep opening book (about 1,500 and 1,000
+    positions, the first 8 plies along the best and plausible replies; `GridOpeningBook`, the
+    `*DeepBook.g.cs` files, rewritten by the skipped `Generate_DeepOpeningBooks` test): a hit
+    plays the stored move at once, a miss searches as before. Connect Five's MCTS rungs can also
+    take policy priors from a 42 KB net (`wwwroot/models/boardai/connectfive.onnx`, 126-64-32-9,
+    trained by `scripts/boardai/train.mjs` on MCTS self-play from the skipped
+    `Generate_ConnectFiveSelfPlay` test). It runs in a worker with ONNX Runtime Web (WebGPU, else
+    WASM; `js/boardai/priors.js`); `GridPriorCache` answers from memory, keeps one request in
+    flight and returns nothing until the net has answered, so the search never waits and falls
+    back to playouts alone. Only the policy is used (its value head is no better than chance).
   - **Brawl** (`js/pobrawl/`): a cross-session habit profile (`playerProfile.js`, localStorage key
     `pomini_pobrawl_profile`), an n-gram predictor of the player's next action (`predictor.js`),
     utility scoring of tactics under per-archetype behaviour trees (`tactics.js`: aggressor,
     counter-puncher, turtle) and bait-and-punish. `scripts/dev/selfplay-brawl.mjs` runs headless
     CPU-vs-CPU ladders; its proposed rung table is in `rungTuning.json` and is opt-in, not applied.
+    `scripts/pobrawl/tune-rungs.mjs` Bayesian-tunes the rungs against a cloned-player bot toward a falling
+    human-win curve (about 85% at rung 1 to 35% at rung 16); it writes `rungTuning.json` only when the
+    validated curve is sane. A tiny 8->16->6 intent net (`models/pobrawl/intent-v1.onnx` + `.weights.json`,
+    1.3 KB + 2.9 KB, trained offline by `scripts/pobrawl/train-intent.mjs` on simulated fights) feeds
+    `onnxPredictor.js` (plain-JS forward pass, or ORT when a page exposes it) through the shared
+    `platform/inferQueue.js` (one request in flight per key, TTL cache, fallback, never blocks) and
+    blends into the swing read at rung 10 and up. In the free-for-all, `ffaAgents.js` attack tokens
+    let at most two CPUs attack one target at once (10 Hz leases, released on hit/whiff/stagger/death);
+    the rest circle and pick another target. Ringside commentary draws from a ~200-line bank
+    (`commentaryLines.js`) with a recent-history no-repeat picker; lines are captions, read aloud only
+    through the existing opt-in browser voice.
   - **Racer** (`Api/Features/PoRacer/PoRacerRacingLine.cs`): a per-track braking/acceleration
     speed profile and apex line, one-move defending and committed overtakes, rubber-banding capped
     at ±4% (solo only, off on the final lap), and bots that learn braking points from the fastest
     human lap (in memory only).
   - **Mule** (`Shared/Games/PoMule/PoMuleAi.cs`): goal planning per colonist (secure food/energy,
     mine, corner a good, cash out) and next-month price forecasts for buying and selling, still
-    deterministic so the server's replay check matches.
+    deterministic so the server's replay check matches. Land-auction bids (`PoMuleBidding`) come
+    from 64 seeded Monte Carlo outcomes per candidate bid (plot value, noisy rival limits, the
+    real auction rule, a quarter-deviation risk term), integer-only and seeded from the match seed,
+    so they replay identically; the saved-match version went to 4.
 - **No AI services.** PoFunQuiz and PoCoupleQuiz pick random questions from JSON banks
   (`Features/PoFunQuiz/Data/questions.json`, `Features/PoCoupleQuiz/Data/questions.json`)
   loaded into memory once at startup; PoCoupleQuiz matches answers with free fuzzy matching
-  (`AnswerMatcher`). Ecosystem, Brawl and Cabinet commentary is scripted. Cabinet's radio lines
+  (`AnswerMatcher`). Question choice is shared by the room, so nothing adapts per player. Ecosystem, Brawl and Cabinet commentary is scripted. Cabinet's radio lines
   are also spoken: each scripted line was voiced once, on a developer machine, by
   `scripts/pocabinet/radio-voices.mjs` (a local text-to-speech model) and ships as an MP3, so no
   model runs in the browser or on the server. PoEcosystem's creature thoughts and the narrator

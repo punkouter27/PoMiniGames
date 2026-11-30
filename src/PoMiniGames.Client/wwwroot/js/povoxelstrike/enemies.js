@@ -22,6 +22,8 @@
 
 import * as THREE from 'three-eco/webgpu';
 import { createActorMaterial } from './materials.js';
+import { InfluenceField } from './influence.js';
+import { AimPredictor } from './aim.js';
 
 const ARCHETYPES = {
   swarmer: {
@@ -42,6 +44,27 @@ const ARCHETYPES = {
 const CRUSH_MIN_SPEED = 5;
 const FLEE_PROBE_RADIUS = 10;
 
+// Intensity director (see _tickDirector). Phases: build -> peak -> relax, plus a push when
+// the player has been coasting. Multipliers act on the continuous escalation curve and are
+// bounded, so the long-run curve (interval floor, alive cap) still holds.
+const DIRECTOR_HZ = 2;
+const DIRECTOR_WINDOW_S = 10;
+const PEAK_ENTER = 0.7;
+const PEAK_MAX_S = 14;
+const RELAX_S = 7;
+const RELAX_COOLDOWN_S = 18;
+const LOW_ENTER = 0.15;
+const LOW_SUSTAIN_S = 9;
+const NEAR_MISS_M = 2.6;
+const RING = 32;
+
+// Spitter aim (aim.js): lead strength and scatter by escalation, so a fresh run is forgiving.
+const AIM_RAMP_S = 600;
+const LEAD_MIN = 0.45;
+const LEAD_MAX = 0.9;
+const SCATTER_MAX = 2.2; // metres of aim error at the start of a run
+const SCATTER_MIN = 0.6; // and after AIM_RAMP_S
+
 export class EnemyManager {
   /**
    * @param opts { enabled, demo, onPlayerDamage(amount), onKill(type, byCrush),
@@ -57,6 +80,22 @@ export class EnemyManager {
     this.enemies = [];   // { type, def, mesh, hp, attackClock, carveClock, spitClock, flash }
     this.projectiles = []; // { mesh, vel, life }
     this.spawnClock = 3;   // grace period before the first spawn
+    this.clock = 0;        // run seconds the horde has been live (director + aim ramp)
+    this.aiMs = 0;         // smoothed main-thread cost of the AI per frame (debug)
+    // Notices the player's hurts and escapes for the director without game.js knowing.
+    const hurt = opts.onPlayerDamage;
+    this.opts = { ...opts, onPlayerDamage: (amount) => { this._note(this.dmgRing, amount); hurt(amount); } };
+    this.dmgRing = makeRing(); this.killRing = makeRing(); this.missRing = makeRing();
+    this.director = {
+      phase: 'build', intensity: 0, phaseT: 0, lowT: 0, sinceRelax: RELAX_COOLDOWN_S,
+      intervalMul: 1, aliveBonus: 0, tickClock: 0,
+    };
+    // Influence map (worker) and the spitter aim net. Both optional at runtime: a missing
+    // worker leaves `field.ready` false and every consumer below falls back.
+    this.field = opts.enabled ? new InfluenceField(structures, terrain) : null;
+    this.aim = new AimPredictor();
+    this._s = { threat: 0, attract: 0, gx: 0, gz: 0 };
+    this._lead = { x: 0, y: 0, z: 0 };
     this.geometries = {
       swarmer: new THREE.BoxGeometry(1.1, 1.1, 1.1),
       brute: new THREE.BoxGeometry(2.2, 2.6, 2.2),
@@ -70,11 +109,16 @@ export class EnemyManager {
 
   updateSpawning(dt, elapsed, playerPos, cameraForward) {
     if (!this.opts.enabled) return;
+    this.clock += dt;
+    this._tickDirector(dt);
     this.spawnClock -= dt;
     if (this.spawnClock > 0) return;
-    const maxAlive = Math.min(40, 6 + elapsed / 15);
-    if (this.enemies.length >= maxAlive) { this.spawnClock = 0.5; return; }
-    this.spawnClock = Math.max(1.1, 5 - elapsed / 45);
+    const d = this.director;
+    const maxAlive = Math.min(40, 6 + elapsed / 15) + d.aliveBonus;
+    if (d.phase === 'relax' || this.enemies.length >= maxAlive) { this.spawnClock = 0.5; return; }
+    // The curve sets the floor/ceiling of the pace; the director leans on it. The multiplier
+    // is bounded, and the 0.8 s floor keeps the push from running away.
+    this.spawnClock = Math.max(0.8, Math.max(1.1, 5 - elapsed / 45) * d.intervalMul);
 
     // Mix hardens over time: spitters join at 20 s, brutes at 45 s.
     const roll = Math.random();
@@ -82,6 +126,52 @@ export class EnemyManager {
     if (elapsed > 45 && roll < 0.18) type = 'brute';
     else if (elapsed > 20 && roll < 0.42) type = 'spitter';
     this.spawn(type, playerPos, cameraForward);
+  }
+
+  _note(ring, value = 1) {
+    ring.t[ring.i] = this.clock; ring.v[ring.i] = value;
+    ring.i = (ring.i + 1) % RING;
+  }
+
+  _sum(ring, window) {
+    let sum = 0;
+    for (let k = 0; k < RING; k++) if (ring.v[k] > 0 && this.clock - ring.t[k] <= window) sum += ring.v[k];
+    return sum;
+  }
+
+  /**
+   * Intensity director, 2 Hz. Intensity is how hot the last ten seconds were (damage taken,
+   * kills, near misses), 0..1. Phases: build (the curve as it was) -> peak (intensity high:
+   * hold the pace, do not pile on) -> relax (a brief breather: spawns paused) -> build. When
+   * intensity stays low for a while the director pushes: shorter intervals, a few extra bodies.
+   */
+  _tickDirector(dt) {
+    const d = this.director;
+    d.tickClock += dt;
+    if (d.tickClock < 1 / DIRECTOR_HZ) return;
+    const step = d.tickClock; d.tickClock = 0;
+    d.phaseT += step; d.sinceRelax += step;
+    const raw = this._sum(this.dmgRing, DIRECTOR_WINDOW_S) * 0.025
+      + this._sum(this.killRing, DIRECTOR_WINDOW_S) * 0.09
+      + this._sum(this.missRing, DIRECTOR_WINDOW_S) * 0.14;
+    const target = 1 - Math.exp(-raw);
+    d.intensity += (target - d.intensity) * 0.5;
+
+    if (d.phase === 'build') {
+      if (d.intensity >= PEAK_ENTER) { d.phase = 'peak'; d.phaseT = 0; }
+    } else if (d.phase === 'peak') {
+      if (d.phaseT > PEAK_MAX_S || (d.phaseT > 3 && d.intensity < PEAK_ENTER * 0.6)) {
+        // Only breathe if one has not just happened; otherwise drop straight back to build.
+        d.phase = d.sinceRelax >= RELAX_COOLDOWN_S ? 'relax' : 'build'; d.phaseT = 0;
+        if (d.phase === 'relax') d.sinceRelax = 0;
+      }
+    } else if (d.phase === 'relax' && d.phaseT > RELAX_S) {
+      d.phase = 'build'; d.phaseT = 0;
+    }
+    d.lowT = d.intensity < LOW_ENTER && d.phase === 'build' ? d.lowT + step : 0;
+    const pushing = d.lowT > LOW_SUSTAIN_S;
+    d.intervalMul = d.phase === 'peak' ? 1.3 : d.phase === 'relax' ? 2.5 : pushing ? 0.6 : 1;
+    d.aliveBonus = pushing ? 3 : 0;
   }
 
   spawn(type, playerPos, cameraForward) {
@@ -113,7 +203,13 @@ export class EnemyManager {
 
   // ── Frame update ───────────────────────────────────────────────────────
 
-  update(dt, playerPos) {
+  update(dt, playerPos, aimDir) {
+    const t0 = performance.now();
+    this.aim.push(dt, playerPos.x, playerPos.y, playerPos.z);
+    if (this.field) {
+      const a = aimDir && (aimDir.x !== 0 || aimDir.z !== 0) ? aimDir : null;
+      this.field.update(dt, { player: playerPos, aim: a, debris: this.debris.pieces, enemies: this.enemies });
+    }
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       e.attackClock -= dt; e.carveClock -= dt; e.spitClock -= dt;
@@ -138,6 +234,7 @@ export class EnemyManager {
       e.mesh.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
     }
     this._updateProjectiles(dt, playerPos);
+    this.aiMs += (performance.now() - t0 - this.aiMs) * 0.05;
   }
 
   _updateMelee(e, playerPos, toPlayer, dist, dt) {
@@ -150,6 +247,7 @@ export class EnemyManager {
       return;
     }
     const dir = toPlayer.normalize();
+    if (e.type === 'swarmer' && dist > 6 && this.field?.ready) this._biasByField(e, dir, dist);
     const moved = this._steerMove(e, dir, dt, 1);
     // A brute that cannot route around what blocks it goes THROUGH it.
     if (!moved && e.type === 'brute' && e.carveClock <= 0) {
@@ -166,6 +264,7 @@ export class EnemyManager {
     const dir = toPlayer.clone().normalize();
     if (dist < near) this._steerMove(e, dir.clone().negate(), dt, 1);
     else if (dist > far) this._steerMove(e, dir, dt, 1);
+    else if (this.field?.ready) this._spitterWithSpot(e, playerPos, dir, dt);
     else {
       // Hold the band; strafe when the shot is blocked to reacquire line of sight.
       if (!this._hasLineOfSight(e, playerPos)) {
@@ -178,8 +277,67 @@ export class EnemyManager {
     }
   }
 
+  /**
+   * Influence-map spitter: every ~2 s rank a ring of candidate firing spots around the
+   * player by threat (low is good), keep the best two that have line of sight, and walk to
+   * the winner. Falls back to the plain strafe-for-LOS behaviour when none qualifies.
+   */
+  _spitterWithSpot(e, playerPos, dir, dt) {
+    e.spotClock = (e.spotClock ?? 0) - dt;
+    if (e.spotClock <= 0) {
+      e.spotClock = 1.6 + Math.random() * 0.8;
+      e.spot = this._pickSpot(e, playerPos);
+    }
+    const los = this._hasLineOfSight(e, playerPos);
+    if (e.spot) {
+      const to = new THREE.Vector3(e.spot.x - e.mesh.position.x, 0, e.spot.z - e.mesh.position.z);
+      if (to.lengthSq() > 2.25) this._steerMove(e, to.normalize(), dt, 0.9);
+    } else if (!los) {
+      this._steerMove(e, new THREE.Vector3(-dir.z, 0, dir.x), dt, 0.8);
+    }
+    if (los && e.spitClock <= 0) { e.spitClock = e.def.spitInterval; this._spit(e, playerPos); }
+  }
+
+  _pickSpot(e, playerPos) {
+    const [near, far] = e.def.preferredRange;
+    const r = (near + far) / 2;
+    const base = Math.random() * Math.PI * 2;
+    const cands = [];
+    for (let k = 0; k < 8; k++) {
+      const a = base + k * Math.PI / 4;
+      const x = THREE.MathUtils.clamp(playerPos.x + Math.cos(a) * r, -86, 86);
+      const z = THREE.MathUtils.clamp(playerPos.z + Math.sin(a) * r, -86, 86);
+      if (this.field.isSolid(x, z) || !this.field.sample(x, z, this._s)) continue;
+      const travel = Math.hypot(x - e.mesh.position.x, z - e.mesh.position.z);
+      cands.push({ x, z, score: -this._s.threat * 2 - travel * 0.012 });
+    }
+    cands.sort((p, q) => q.score - p.score);
+    for (let k = 0; k < Math.min(2, cands.length); k++) {
+      const c = cands[k];
+      const from = new THREE.Vector3(c.x, this.terrain.heightAt(c.x, c.z) + e.def.height * 0.8, c.z);
+      if (this._clearBetween(from, playerPos)) return c;
+    }
+    return null;
+  }
+
+  /** Bend a swarmer heading by the influence gradient: flank and take cover, not a straight line. */
+  _biasByField(e, dir, dist) {
+    const p = e.mesh.position;
+    if (!this.field.sample(p.x, p.z, this._s)) return;
+    const s = this._s, g = Math.hypot(s.gx, s.gz);
+    if (g < 1e-4) return;
+    // Stronger when standing in the line of fire; fades out on the final approach.
+    const w = Math.min(1, g * 10) * (0.6 + s.threat) * THREE.MathUtils.clamp((dist - 6) / 10, 0, 1);
+    dir.x += s.gx / g * w; dir.z += s.gz / g * w;
+    dir.normalize();
+  }
+
   _hasLineOfSight(e, playerPos) {
     const from = e.mesh.position.clone(); from.y += e.def.height * 0.3;
+    return this._clearBetween(from, playerPos);
+  }
+
+  _clearBetween(from, playerPos) {
     const to = playerPos.clone(); to.y += 0.3;
     const dir = to.clone().sub(from);
     const dist = dir.length();
@@ -193,13 +351,43 @@ export class EnemyManager {
 
   _spit(e, playerPos) {
     const from = e.mesh.position.clone(); from.y += e.def.height * 0.3;
-    const target = playerPos.clone(); target.y += 0.2;
+    const target = this._aimPoint(from, playerPos, e.def.spitSpeed);
     const vel = target.sub(from).normalize().multiplyScalar(e.def.spitSpeed);
     const mesh = new THREE.Mesh(this.projectileGeometry, this.projectileMaterial);
     mesh.position.copy(from);
     this.scene.add(mesh);
     this.projectiles.push({ mesh, vel, life: 4, damage: e.def.spitDamage });
     this.opts.fx?.spit(from);
+  }
+
+  /**
+   * Where to throw: the player's predicted position at the projectile flight time
+   * (MLP over the last ten velocity samples, linear lead as the fallback), scaled by a lead
+   * factor and perturbed by an aim error that both ease with escalation. Never perfect:
+   * the error floor and the 0.9 lead cap keep a moving player beatable.
+   */
+  _aimPoint(from, playerPos, speed) {
+    const esc = Math.min(1, this.clock / AIM_RAMP_S);
+    const lead = LEAD_MIN + (LEAD_MAX - LEAD_MIN) * esc;
+    const scatter = SCATTER_MAX + (SCATTER_MIN - SCATTER_MAX) * esc;
+    const target = playerPos.clone(); target.y += 0.2;
+    let tf = target.distanceTo(from) / speed;
+    for (let it = 0; it < 2; it++) { // flight time depends on where we aim: two passes settle it
+      this.aim.predict(tf, this._lead);
+      const px = target.x + this._lead.x * lead - from.x, pz = target.z + this._lead.z * lead - from.z;
+      tf = Math.min(2, Math.hypot(px, pz, target.y + this._lead.y - from.y) / speed);
+    }
+    this.aim.predict(tf, this._lead);
+    target.x += this._lead.x * lead + (Math.random() + Math.random() - 1) * scatter;
+    target.z += this._lead.z * lead + (Math.random() + Math.random() - 1) * scatter;
+    target.y += this._lead.y * lead * 0.5;
+    // Clamp total error: never aim further than the player could have got in flight.
+    const off = Math.hypot(target.x - playerPos.x, target.z - playerPos.z), cap = 16 * tf + scatter;
+    if (off > cap) {
+      target.x = playerPos.x + (target.x - playerPos.x) * cap / off;
+      target.z = playerPos.z + (target.z - playerPos.z) * cap / off;
+    }
+    return target;
   }
 
   _updateProjectiles(dt, playerPos) {
@@ -210,15 +398,21 @@ export class EnemyManager {
       let dead = p.life <= 0
         || p.mesh.position.y < this.terrain.heightAt(p.mesh.position.x, p.mesh.position.z);
 
-      if (!dead && p.mesh.position.distanceTo(playerPos) < 1.1) {
+      const dp = p.mesh.position.distanceTo(playerPos);
+      p.closest = Math.min(p.closest ?? Infinity, dp);
+      if (!dead && dp < 1.1) {
         this.opts.onPlayerDamage(p.damage);
+        p.closest = 0;
         dead = true;
       }
       if (!dead) {
         const s = this.structures.find(st => st.solidAtWorld(p.mesh.position));
         if (s) { this._carve(s, p.mesh.position, 0.9); dead = true; } // spit carves a nick (PRD §F6)
       }
-      if (dead) { this.scene.remove(p.mesh); this.projectiles.splice(i, 1); }
+      if (dead) {
+        if (p.closest >= 1.1 && p.closest < NEAR_MISS_M) this._note(this.missRing); // it flew past
+        this.scene.remove(p.mesh); this.projectiles.splice(i, 1);
+      }
     }
   }
 
@@ -314,6 +508,7 @@ export class EnemyManager {
     this.opts.fx?.enemyDeath(enemy.type, enemy.mesh.position);
     this.scene.remove(enemy.mesh);
     enemy.mesh.material.dispose();
+    this._note(this.killRing);
     this.opts.onKill(enemy.type, byCrush);
   }
 
@@ -335,7 +530,10 @@ export class EnemyManager {
     for (const g of Object.values(this.geometries)) g.dispose();
     this.projectileGeometry.dispose();
     this.projectileMaterial.dispose();
+    this.field?.dispose();
   }
 }
+
+function makeRing() { return { t: new Float32Array(RING), v: new Float32Array(RING), i: 0 }; }
 
 const UP = new THREE.Vector3(0, 1, 0);

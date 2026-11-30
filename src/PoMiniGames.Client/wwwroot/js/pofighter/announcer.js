@@ -11,8 +11,17 @@
 // real speech; when it does not, or speech is muted, blocked (no user gesture yet, as in the
 // attract demo) or unsupported, the same plan runs on its own clock, so the face still "talks".
 // Nothing here is sent anywhere: speechSynthesis runs in the browser.
+//
+// Initials: announce(line, rate, initials) follows the line with the player's initials spelled
+// letter by letter, "A. B. C.", from the clips scripts/pofighter/voice-letters.mjs voices
+// (audio/pofighter/letters.json, one small MP3 per letter). Without the clips (or if they fail to
+// load) the letters are simply added to the spoken line, so the browser's voice spells them.
 
-import { isAudible, getVolume } from '../platform/audioBus.js';
+import { isAudible, getVolume, contextSync, busSync } from '../platform/audioBus.js';
+
+const LETTERS = 'audio/pofighter/';
+const LETTER_GAP = 0.14;   // seconds between letters
+const lettersOf = text => String(text ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
 
 const BASE = 'data/pofighter/announcer';
 const SYLLABLE_SECONDS = 0.2;
@@ -69,6 +78,50 @@ export function createAnnouncer() {
     let meta = null;
     fetch(`${BASE}.json`).then(r => (r.ok ? r.json() : null)).then(m => { meta = m; }).catch(() => { });
 
+    // The letter clips: { A: 'letters/A-….mp3' }, null until letters.json loads (or when it is missing).
+    let letterFiles = null;
+    const letterBuffers = new Map();   // letter → Promise<AudioBuffer|null>
+    fetch(`${LETTERS}letters.json`).then(r => (r.ok ? r.json() : null)).then(m => { letterFiles = m?.letters ?? null; }).catch(() => { });
+    let spoken = [];            // the letters waiting for the line to end
+    let lettersUntil = 0;       // performance.now() until which the letters are sounding
+    let letterNodes = [];
+    let letterTimer = 0;
+    let lineSeconds = 0;        // how long the plain line's plan runs
+
+    function loadLetter(ctx, letter) {
+        let b = letterBuffers.get(letter);
+        if (!b) {
+            b = fetch(LETTERS + letterFiles[letter]).then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a)).catch(() => null);
+            letterBuffers.set(letter, b);
+        }
+        return b;
+    }
+
+    /** Plays the waiting letters one after another; the jaw follows on the silent clock. */
+    async function spell() {
+        const letters = spoken;
+        spoken = [];
+        const ctx = contextSync(), out = busSync('sfx');
+        if (!letters.length || !ctx || !out || ctx.state !== 'running') { finish(); return; }
+        const buffers = await Promise.all(letters.map(l => loadLetter(ctx, l)));
+        if (!plan || doneAt || buffers.some(b => !b)) { finish(); return; }
+        anchor = null;
+        startAt = performance.now() - lineSeconds * 1000;
+        let at = ctx.currentTime + 0.05;
+        for (const buf of buffers) {
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.playbackRate.value = 1.05;
+            src.connect(out);
+            src.start(at);
+            letterNodes.push(src);
+            at += buf.duration / 1.05 + LETTER_GAP;
+        }
+        const ms = (at - ctx.currentTime) * 1000;
+        lettersUntil = performance.now() + ms;
+        letterTimer = setTimeout(finish, ms);
+    }
+
     let plan = null;
     let shownAt = 0;      // performance.now() of announce()
     let startAt = 0;      // when the speech (or the silent clock) started
@@ -82,15 +135,26 @@ export function createAnnouncer() {
 
     return {
         /** Calls the line; the face appears with it. rate: the voice's speed (fight calls run quicker). */
-        announce(line, rate = 1) {
+        announce(line, rate = 1, initials = '') {
             this.stop();
-            plan = mouthPlan(line, rate);
+            const letters = lettersOf(initials).split('');
+            const clips = letters.length > 0 && !!letterFiles && letters.every(l => letterFiles[l]);
+            // No clips: the browser's voice spells them as part of the line.
+            const said = letters.length && !clips ? `${line} ${letters.join('. ')}.` : line;
+            plan = mouthPlan(said, rate);
+            lineSeconds = clips ? mouthPlan(line, rate).duration : 0;
+            if (clips) {
+                const tail = mouthPlan(letters.join('. ') + '.', rate);
+                plan.words.push(...tail.words.map(w => ({ ...w, at: w.at + lineSeconds, char: w.char + line.length + 1 })));
+                plan.duration = lineSeconds + tail.duration;
+            }
+            spoken = clips ? letters : [];
             shownAt = startAt = performance.now();
             anchor = null;
             doneAt = 0;
             const synth = globalThis.speechSynthesis;
             if (!synth || typeof SpeechSynthesisUtterance === 'undefined' || !isAudible('sfx')) return;
-            const u = new SpeechSynthesisUtterance(line);
+            const u = new SpeechSynthesisUtterance(said === line || clips ? line : said);   // with clips the letters follow the line
             u.rate = rate;
             u.pitch = 0.85;
             u.volume = Math.max(0, Math.min(1, getVolume()));
@@ -100,7 +164,7 @@ export function createAnnouncer() {
             u.onboundary = e => {
                 if (e.name === 'word' || e.name === undefined) anchor = { index: wordAt(plan.words, e.charIndex), at: performance.now() };
             };
-            u.onend = finish;
+            u.onend = () => { if (spoken.length) spell(); else finish(); };
             u.onerror = finish;
             utterance = u;
             synth.cancel();
@@ -111,6 +175,7 @@ export function createAnnouncer() {
         get busy() {
             if (!plan || doneAt) return false;
             const age = (performance.now() - startAt) / 1000;
+            if (performance.now() < lettersUntil) return true;
             // No voice, or one that never started: the silent clock decides.
             if (!utterance || !globalThis.speechSynthesis?.speaking) {
                 if (age > plan.duration + 0.2) finish();
@@ -204,6 +269,10 @@ export function createAnnouncer() {
         },
 
         stop() {
+            spoken = [];
+            lettersUntil = 0;
+            clearTimeout(letterTimer);
+            for (const n of letterNodes.splice(0)) { try { n.stop(); } catch { /* already ended */ } }
             if (utterance) {
                 utterance.onend = utterance.onerror = utterance.onboundary = utterance.onstart = null;
                 globalThis.speechSynthesis?.cancel?.();

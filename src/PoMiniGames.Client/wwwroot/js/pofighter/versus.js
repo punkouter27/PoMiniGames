@@ -32,6 +32,8 @@
 
 import { frameAt } from './sim.js';
 import { MOVES, isAttack, attackOf, clipFor, frameData } from './moves.js';
+import { SYM_OF, PLAN_OF } from './predictor.js';
+import { NF, sample as sampleMirror } from './mirror.js';
 
 export const ARENA = { width: 1100, ground: 560, minX: 90, maxX: 1010, startGap: 420, minGap: 120 };
 export const MAX_HP = 100;
@@ -51,10 +53,12 @@ export const JUMP = { T: 0.72, h: 130, vx: 210 };   // the computed jump (and th
 const LANDING_LAG = 0.06;
 export const KNOCKDOWN = { fall: 0.5, floor: 0.45 };   // a knocked-down fighter's fall, then time on the floor
 export const DIFFICULTY = {
-    easy: { think: 1.8, block: 0.3, attack: 0.6 },
-    normal: { think: 1, block: 1, attack: 1 },
-    hard: { think: 0.6, block: 1.9, attack: 1 },
+    // read: how much the CPU acts on the Markov read of the player's next move (predictor.js).
+    easy: { think: 1.8, block: 0.3, attack: 0.6, read: 0.12 },
+    normal: { think: 1, block: 1, attack: 1, read: 0.5 },
+    hard: { think: 0.6, block: 1.9, attack: 1, read: 1 },
 };
+const MIRROR_MIX = 0.55;   // how often the Mirror CPU plays the player's own habit instead of the normal CPU
 
 /** Mulberry32: a small seeded generator, so a match replays the same from the same seed. */
 export function rng(seed) {
@@ -94,7 +98,7 @@ function fighter(index, entry, x, dir) {
         move: 'idle', t: 0, hp: MAX_HP, shownHp: MAX_HP, wins: 0,
         hitDone: false, stun: 0, slide: 0, flash: 0, blocked: false,
         air: null, lag: 0, invuln: 0, guard: null, crouchBack: false,
-        think: 0, plan: 'idle', planLeft: 0,
+        think: 0, plan: 'idle', planLeft: 0, sym: 6,
         reach: { punchMid: reachOf(data, 'punchMid'), kick: reachOf(data, 'kick') },
     };
 }
@@ -105,12 +109,17 @@ function fighter(index, entry, x, dir) {
  * Two entries with the same fighter and palette (a mirror match) get the second one's palette
  * switched to an alternate, so the two can be told apart.
  */
-export function createMatch(roster, seed = 1, { rematch = true, difficulty = 'normal' } = {}) {
+export function createMatch(roster, seed = 1, { rematch = true, difficulty = 'normal', reaction = 1, predictor = null,
+    mirror = null, onAct = null } = {}) {
     if (roster[0].id === roster[1].id && (roster[0].palette ?? 0) === (roster[1].palette ?? 0)) {
         roster = [roster[0], { ...roster[1], palette: (roster[0].palette ?? 0) === 1 ? 2 : 1 }];
     }
-    const cpu = DIFFICULTY[difficulty] ?? DIFFICULTY.normal;
-    const m = { roster, seed, rematch, cpu, random: rng(seed), matchNo: 0, fighters: null, time: 0 };
+    // `reaction` (platform/skillRating.js) nudges the CPU's reaction time within the picked
+    // difficulty, never beyond ±15 %; predictor / mirror / onAct only matter with a human corner.
+    const base = DIFFICULTY[difficulty] ?? DIFFICULTY.normal;
+    const cpu = { ...base, think: base.think * Math.min(1.15, Math.max(0.85, reaction)) };
+    const m = { roster, seed, rematch, cpu, random: rng(seed), matchNo: 0, fighters: null, time: 0,
+        predictor, mirror, onAct, feat: new Float32Array(NF) };
     startMatch(m);
     return m;
 }
@@ -205,7 +214,9 @@ function think(m, f, foe) {
     const kickReach = f.reach.kick + 20, punchReach = f.reach.punchMid + 20;
     const lowHp = f.hp < 35;
     const cpu = m.cpu;
-    if (isAttack(foe.move) && d < reachOf(foe.data, foe.move) + 60 && r < (lowHp ? 0.35 : 0.2) * cpu.block) {
+    if (counter(m, f, foe, d, kickReach)) {
+        // the read of the player's next move decided the plan
+    } else if (isAttack(foe.move) && d < reachOf(foe.data, foe.move) + 60 && r < (lowHp ? 0.35 : 0.2) * cpu.block) {
         f.plan = m.random() < 0.5 ? 'block' : 'blockLow';   // either guard stops both attacks
         f.planLeft = 0.45;
     } else if (d <= punchReach && r < 0.8 * cpu.attack) {
@@ -228,7 +239,85 @@ function think(m, f, foe) {
         f.plan = 'crouch';
         f.planLeft = 0.3 + 0.4 * m.random();
     }
+    if (m.mirror && foe.control === 'human' && f.plan !== 'block' && f.plan !== 'blockLow') mirrorPlan(m, f, foe, d);
     f.think = (0.08 + 0.2 * m.random()) * cpu.think;
+}
+
+/** How the chooser `f` sees the fight, as the features of mirror.js (written into m.feat). */
+function fillFeatures(m, f, foe) {
+    const o = m.feat, d = gap(m);
+    o.fill(0);
+    o[0] = Math.min(1, d / ARENA.width);
+    o[1] = d <= f.reach.punchMid + 20 ? 1 : 0;
+    o[2] = d <= f.reach.kick + 20 ? 1 : 0;
+    o[3] = f.hp / MAX_HP;
+    o[4] = foe.hp / MAX_HP;
+    o[5] = isAttack(foe.move) ? 1 : 0;
+    o[6] = crouching(foe) ? 1 : 0;
+    o[7] = foe.air ? 1 : 0;
+    const behind = f.dir > 0 ? f.x - ARENA.minX : ARENA.maxX - f.x;
+    o[8] = Math.min(1, Math.max(0, behind / (ARENA.width / 2)));
+    o[9] = m.clock / ROUND_SECONDS;
+    o[10] = 1;
+    o[11 + f.sym] = 1;
+    return o;
+}
+
+// The human's next choice, read from their last two (predictor.js), and a counter to it. How
+// readily the CPU trusts the read is the picked difficulty's `read`, so easy stays easy.
+function counter(m, f, foe, d, kickReach) {
+    const pr = m.predictor;
+    if (!pr || foe.control !== 'human') return false;
+    const p = pr.predict();
+    if (!p || p.conf < 0.3 || m.random() >= m.cpu.read * Math.min(1, p.conf * 1.6)) return false;
+    switch (p.sym) {
+        case 0: case 1:   // an attack is coming: guard early
+            if (d >= f.reach.kick + 90) return false;
+            f.plan = m.random() < 0.5 ? 'block' : 'blockLow';
+            f.planLeft = 0.45;
+            return true;
+        case 2:   // a jump: hit them in the air
+            if (d > kickReach + 40) return false;
+            f.plan = 'kick';
+            return true;
+        case 3:   // a crouch ducks the punch: kick
+            if (d > kickReach) return false;
+            f.plan = 'kick';
+            return true;
+        case 4:   // they walk in: meet them
+            if (d > kickReach + 70) return false;
+            f.plan = 'kick';
+            return true;
+        case 5:   // they back off: follow
+            f.plan = 'approach';
+            f.planLeft = 0.3;
+            return true;
+        default:
+            return false;
+    }
+}
+
+// The Mirror CPU: now and then, plays what the player would do here (mirror.js weights).
+function mirrorPlan(m, f, foe, d) {
+    if (m.random() >= MIRROR_MIX) return;
+    const c = sampleMirror(m.mirror, fillFeatures(m, f, foe), m.random);
+    const plan = PLAN_OF[c];
+    if ((c === 0 && d > f.reach.punchMid + 60) || (c === 1 && d > f.reach.kick + 60)) return;   // keep the normal plan rather than whiff from afar
+    if (c === 2 && d >= 460) return;
+    f.plan = plan;
+    if (c >= 3) f.planLeft = 0.25 + 0.3 * m.random();
+}
+
+// A human's action choice, seen from the stream of their moves: feeds the Markov read and the
+// Mirror log (only when it was theirs to choose: a fight in progress, not stunned).
+function watchHuman(m, f, foe, free) {
+    const s = SYM_OF[f.move];
+    if (s === undefined || s === f.sym) return;
+    if (free && f.stun <= 0 && f.lag <= 0) {
+        m.predictor?.push(s);
+        if (m.onAct) m.onAct(fillFeatures(m, f, foe), s);
+    }
+    f.sym = s;
 }
 
 /**
@@ -345,6 +434,8 @@ function stepFighter(m, f, foe, dt, free) {
         else if (f.planLeft <= 0 && !isAttack(f.plan)) f.plan = 'idle';
         act(m, f);
     }
+    if (f.control === 'human') watchHuman(m, f, foe, free);
+    else if (SYM_OF[f.move] !== undefined) f.sym = SYM_OF[f.move];
     // The guard: walking back or crouching back (kept through block stun).
     if (f.stun <= 0) f.guard = f.move === 'walkB' ? 'high' : f.move === 'crouch' && f.crouchBack ? 'low' : null;
 

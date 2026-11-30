@@ -1423,6 +1423,7 @@ export class BrawlGame {
       const opp = this._opponentOf(f);
       const ctx = this._aiContext(f, opp, dt);
       let intent = f.controller.update(ctx);
+      if (this.ffa) intent = this._ffaGateIntent(f, intent);
       if (f.blockStunT > 0) {
         intent = { ...intent, punch: false, kick: false, block: false, side: 0, taunt: false };
       }

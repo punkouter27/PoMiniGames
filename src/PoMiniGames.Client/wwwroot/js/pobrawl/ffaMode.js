@@ -18,7 +18,7 @@ import { MAX_HP, TIME_LIMIT } from './constants.js';
 import { CHARACTERS } from './fighters.js';
 import { createRetiredBody } from './physics.js';
 import { FfaSeason, FFA_PROFILES } from './ffaSeason.js';
-import { getFfaAgentStrategy, getFfaAgentPresets } from './ffaAgents.js';
+import { getFfaAgentStrategy, getFfaAgentPresets, FfaAttackTokens } from './ffaAgents.js';
 import { createWikimediaFacts } from './ffaFacts.js';
 import { FfaSim } from './ffaSim.js';
 
@@ -129,6 +129,7 @@ class FfaModeMethods {
     f.id = entry.id;
     f.ffaName = entry.name;
     f.human = this.ffaHuman && entry.id === 'bob';
+    f.ffaIdx = this.fighters.indexOf(f);
     f.target = null;
     f.retargetIn = this.rng.random() * 0.4;
     f.alive = true;
@@ -174,6 +175,7 @@ class FfaModeMethods {
     this.ffaFocusHold = 0;
     this.ffaResultPending = false;
     this.ffaRingCalled = false;
+    this.ffaTokens?.reset();
     this._ffaNotify('OnFfaPaused', false);
     this._ffaNotify('OnFfaRoundStarted', this.ffaRound, this.ffaRoundId);
     this._ffaPublishDashboard();
@@ -201,10 +203,33 @@ class FfaModeMethods {
     for (const o of this.fighters) {
       if (o === f || !o.alive) continue;
       const q = o.rig.root.position;
-      const s = Math.hypot(q.x - p.x, q.z - p.z) * (0.85 + (this._hp(o) / MAX_HP) * weak);
+      let s = Math.hypot(q.x - p.x, q.z - p.z) * (0.85 + (this._hp(o) / MAX_HP) * weak);
+      // A rival already facing its quota of attackers is a worse pick (ffaAgents.js attack tokens).
+      const tk = this.ffaTokens;
+      if (tk && tk.full(o.ffaIdx) && tk.holds[f.ffaIdx] !== o.ffaIdx) s *= 1.4;
       if (s < score) { score = s; best = o; }
     }
     return best;
+  }
+
+  /** Attack tokens at 10 Hz (ffaAgents.js): who may swing at whom; refused agents re-think their target soon. */
+  _ffaTokens(dt) {
+    const tk = this.ffaTokens ??= new FfaAttackTokens(this.fighters.length);
+    tk.step(dt, this.fighters);
+    for (const f of this.fighters) if (f.alive && tk.wasDenied(f.ffaIdx) && f.retargetIn > 0.25) f.retargetIn = 0.25;
+  }
+
+  /**
+   * Swing intents of an agent without a token are traded for circling: no punch, kick or coil, and no
+   * walking into the crowd once close. Humans are never gated. Called from game.js with the AI's intent.
+   */
+  _ffaGateIntent(f, intent) {
+    const tk = this.ffaTokens;
+    if (!tk || f.human || !(intent.punch || intent.kick) || tk.has(f.ffaIdx)) return intent;
+    const o = f.target;
+    const close = o && f.rig.root.position.distanceToSquared(o.rig.root.position) < 2.25;
+    return { ...intent, punch: false, kick: false, punchHeld: false, kickHeld: false,
+      move: close ? 0 : intent.move, side: close ? ((f.ffaIdx & 1) ? 1 : -1) : intent.side };
   }
 
   /** Re-aim everybody whose target fell or whose re-think timer ran out. Once per tick. */
@@ -362,6 +387,7 @@ class FfaModeMethods {
     this.ffaFocusHold = Math.max(0, this.ffaFocusHold - dt);
     if (this.phase === 'fighting') {
       this._ffaRetarget(dt);
+      this._ffaTokens(dt);
       this._ffaCloseRing(dt);
     }
     this._ffaRetireBodies();

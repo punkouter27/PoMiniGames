@@ -19,7 +19,7 @@ public class ConnectFiveAI
 
     public ConnectFiveAI(Random? rng = null)
     {
-        _engine = new GridAiEngine(Geometry, rng, ConnectFiveOpeningBook.Lookup, ttSizeLog2: 16);
+        _engine = new GridAiEngine(Geometry, rng, ConnectFiveOpeningBook.Lookup, ttSizeLog2: 16, deepBook: ConnectFiveDeepBook.Book.Value);
     }
 
     /// <summary>
@@ -29,6 +29,22 @@ public class ConnectFiveAI
     /// so the lower rungs keep negamax, whose exact scores also suit softmax mistakes.
     /// </summary>
     public bool UseMcts { get; set; }
+
+    private GridPriorCache? _priors;
+
+    /// <summary>
+    /// Optional policy/value net for the MCTS rungs (<see cref="GridMcts.PriorEvaluator"/>). Null, the default,
+    /// leaves the search on playouts alone; while the net has not answered yet it behaves the same.
+    /// </summary>
+    public GridPriorCache? Priors
+    {
+        get => _priors;
+        set
+        {
+            _priors = value;
+            _engine.Mcts.PriorEvaluator = value is null ? null : value.Evaluate;
+        }
+    }
 
     public (int Row, int Col) GetMove(ConnectFiveBoard board, Player player, Difficulty difficulty) =>
         GetMove(board, player, RungForDifficulty(difficulty));
@@ -64,7 +80,9 @@ public class ConnectFiveAI
     {
         if (UseMcts) rung = rung with { UseMcts = true };
         var pos = ToPosition(board, player);
-        var cell = await _engine.ChooseAsync(pos, rung, SliceMs, yieldAsync, ct);
+        var priors = _priors;
+        var slice = priors is null ? yieldAsync : async () => { priors.Pump(); await yieldAsync(); };
+        var cell = await _engine.ChooseAsync(pos, rung, SliceMs, slice, ct);
         if (cell < 0) return (0, 0);
         return (cell / ConnectFiveBoard.Cols, cell % ConnectFiveBoard.Cols);
     }
@@ -92,13 +110,13 @@ public class ConnectFiveAI
         < 1350 => new AiRung(20, 5, 120, 8000, 4, 3, 2, 0.90),
         < 1500 => new AiRung(40, 7, 60, 20000, 3, 5, 3, 0.97),
         < 1700 => new AiRung(90, 10, 60, 50000, 2, 7, 4, 1.0, UseMcts: true),
-        _ => new AiRung(150, 14, 0, 100000, 1, 9, 4, 1.0, UseMcts: true),
+        _ => new AiRung(150, 14, 0, 100000, 1, 9, 4, 1.0, UseMcts: true, DeepBook: true),
     };
 
     public static AiRung RungForDifficulty(Difficulty difficulty) => difficulty switch
     {
         Difficulty.Easy => new AiRung(5, 3, 300, 2500, 5, 0, 0, 0.4),
-        Difficulty.Hard => new AiRung(150, 14, 0, 100000, 1, 8, 4, 1.0, UseMcts: true),
+        Difficulty.Hard => new AiRung(150, 14, 0, 100000, 1, 8, 4, 1.0, UseMcts: true, DeepBook: true),
         _ => new AiRung(40, 7, 50, 20000, 3, 5, 3, 0.97),
     };
 

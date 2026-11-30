@@ -12,6 +12,7 @@ namespace PoMiniGames.Client.Features.BoardAi;
 /// <param name="BookPlies">Use the opening book while fewer than this many discs/marks are down.</param>
 /// <param name="TacticChance">Chance the CPU notices an immediate win or a single immediate loss to block.</param>
 /// <param name="UseMcts">Pick with Monte Carlo tree search instead of negamax.</param>
+/// <param name="DeepBook">Top rung only: consult the generated deep opening book (a stored best move) before any search.</param>
 public readonly record struct AiRung(
     int BudgetMs,
     int MaxDepth,
@@ -21,7 +22,8 @@ public readonly record struct AiRung(
     int VcfDepth,
     int BookPlies,
     double TacticChance,
-    bool UseMcts = false);
+    bool UseMcts = false,
+    bool DeepBook = false);
 
 /// <summary>
 /// Shared CPU brain for the k-in-a-row grid games. Order of play: opening book, immediate
@@ -37,17 +39,20 @@ public sealed class GridAiEngine
     private readonly GridThreatSearch _threats;
     private readonly GridMcts _mcts;
     private readonly Func<GridPosition, int[]>? _book;
+    private readonly GridOpeningBook? _deepBook;
 
-    public GridAiEngine(GridGeometry geometry, Random? rng = null, Func<GridPosition, int[]>? book = null, int ttSizeLog2 = 16)
+    public GridAiEngine(GridGeometry geometry, Random? rng = null, Func<GridPosition, int[]>? book = null, int ttSizeLog2 = 16, GridOpeningBook? deepBook = null)
     {
         _g = geometry;
         _rng = rng ?? Random.Shared;
         _book = book;
+        _deepBook = deepBook;
         _search = new GridSearch(geometry, ttSizeLog2);
         _threats = new GridThreatSearch(geometry);
         _mcts = new GridMcts(geometry, _rng);
     }
 
+    public GridMcts Mcts => _mcts;
     public GridSearch Search => _search;
     public GridThreatSearch Threats => _threats;
 
@@ -92,6 +97,8 @@ public sealed class GridAiEngine
         var n = pos.GenMoves(buf);
         if (n == 0) return -1;
         if (n == 1) return buf[0];
+
+        if (rung.DeepBook && _deepBook is not null && _deepBook.TryGet(pos, out var bookCell)) return bookCell;
 
         if (_book is not null && rung.BookPlies > pos.Count)
         {

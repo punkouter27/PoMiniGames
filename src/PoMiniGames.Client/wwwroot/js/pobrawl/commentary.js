@@ -13,12 +13,13 @@
 // pile up: one at most every MIN_GAP seconds and a cooldown per kind.
 
 import { HEAVY_HIT_DMG } from './constants.js';
+import { MORE_LINES, mergeLines, createLinePicker } from './commentaryLines.js';
 
 const MIN_GAP = 3.2;        // seconds between any two commentary lines
 const KIND_COOLDOWN = 9;    // seconds before the same kind of line repeats
 const CAPTION_SECS = 3.2;
 
-const LINES = {
+const BASE_LINES = {
   combo: [
     '{A} is putting together a {N}-hit combination!',
     '{N} in a row from {A} — {B} cannot find the exit!',
@@ -72,8 +73,12 @@ const LINES = {
   ],
 };
 
+// The original lines plus the larger bank (commentaryLines.js); the picker never repeats a line it said recently.
+const LINES = mergeLines(BASE_LINES, MORE_LINES);
+
 class CommentaryMethods {
   _initCommentary() {
+    this._picker = createLinePicker(LINES);
     this._cc = { lastAt: -99, kindAt: {}, clockSaid: false, danger: new Set(), leader: 0, deficitSeen: 0 };
     const el = document.createElement('div');
     el.className = 'pb-caption';
@@ -121,10 +126,11 @@ class CommentaryMethods {
     if (!cc || this.training || this.phase !== 'fighting' || !a) return false;
     const now = this.atmoT;
     if (now - cc.lastAt < MIN_GAP || now - (cc.kindAt[kind] ?? -99) < KIND_COOLDOWN) return false;
-    const pool = LINES[kind];
-    if (!pool) return false;
+    if (!LINES[kind]) return false;
     const name = (f) => (f?.rig?.config?.name || f?.charId || 'The fighter');
-    const line = pool[Math.floor(this.rng.random() * pool.length)]
+    const picked = this._picker.pick(kind, () => this.rng.random(), !!b);
+    if (!picked) return false;
+    const line = picked
       .replaceAll('{A}', name(a)).replaceAll('{B}', name(b)).replaceAll('{N}', String(n));
     cc.lastAt = now;
     cc.kindAt[kind] = now;

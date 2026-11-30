@@ -149,7 +149,7 @@ export function createHud(container) {
       const nm = it.name;
       if (r.name.textContent !== nm) r.name.textContent = nm;
       r.dot.style.setProperty('--dot', hexCss(it.color));
-      const g = it.place === 1 ? 'LEAD' : it.finished ? 'FIN' : `+${it.gap.toFixed(1)}`;
+      const g = it.place === 1 ? (it.win >= 0 ? `LEAD ${it.win}%` : 'LEAD') : it.finished ? 'FIN' : `+${it.gap.toFixed(1)}`;
       if (r.text !== g) { r.text = g; r.gap.textContent = g; }
       slot++;
     }

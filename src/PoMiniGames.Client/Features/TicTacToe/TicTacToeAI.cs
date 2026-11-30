@@ -21,7 +21,7 @@ public class TicTacToeAI
 
     public TicTacToeAI(Random? rng = null)
     {
-        _engine = new GridAiEngine(Geometry, rng, TicTacToeOpeningBook.Lookup, ttSizeLog2: 15);
+        _engine = new GridAiEngine(Geometry, rng, TicTacToeOpeningBook.Lookup, ttSizeLog2: 15, deepBook: TicTacToeDeepBook.Book.Value);
     }
 
     /// <summary>
@@ -65,13 +65,13 @@ public class TicTacToeAI
         < 1350 => new AiRung(25, 6, 170, 6000, 4, 3, 2, 0.90),
         < 1500 => new AiRung(40, 8, 120, 8000, 3, 4, 3, 0.95),
         < 1700 => new AiRung(90, 10, 80, 10000, 3, 5, 3, 0.98),
-        _ => new AiRung(150, 14, 55, 12000, 3, 6, 3, 1.0),
+        _ => new AiRung(150, 14, 55, 12000, 3, 6, 3, 1.0, DeepBook: true),
     };
 
     public static AiRung RungForDifficulty(Difficulty difficulty) => difficulty switch
     {
         Difficulty.Easy => new AiRung(5, 3, 350, 2500, 5, 0, 0, 0.4),
-        Difficulty.Hard => new AiRung(150, 14, 55, 12000, 3, 6, 3, 1.0),
+        Difficulty.Hard => new AiRung(150, 14, 55, 12000, 3, 6, 3, 1.0, DeepBook: true),
         _ => new AiRung(40, 8, 120, 8000, 3, 4, 3, 0.95),
     };
 

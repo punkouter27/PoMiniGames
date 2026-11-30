@@ -20,6 +20,13 @@
 
 self.onmessage = (e) => {
   const job = e.data;
+  // The influence field (influence.js) runs its own instance of this worker, so its jobs
+  // never queue behind a structural solve.
+  if (job.kind === 'influence') {
+    const { threat, attract } = influence(job);
+    self.postMessage({ kind: 'influence', threat, attract }, [threat.buffer, attract.buffer]);
+    return;
+  }
   const { failing, stressedIdx, stressedRatio } = solve(job);
   // Everything is transferred, not copied: a tower coming down is tens of thousands of
   // indices and this runs on every shot.
@@ -138,4 +145,117 @@ function solve({ dims, cells, grounded, stepCost, crushStress, voxelWeight, scal
   }
 
   return { failing: Int32Array.from(failing), stressedIdx, stressedRatio };
+}
+
+// ── Influence maps (influence.js) ──────────────────────────────────────────
+//
+// A coarse IN_N x IN_N grid over the arena, two layers: THREAT (where being is a bad idea:
+// falling-debris impact zones and the player's line-of-fire cone, cut short by the first
+// solid it meets) and ATTRACTION (where an enemy wants to be: the player's flanks and the
+// cover beside them). Each tick the new splats are max-merged over the decayed previous
+// field and blurred, so the maps move smoothly at the 5 Hz the main thread feeds us.
+const IN_N = 128;
+const IN_HALF = 90;
+const IN_CELL = IN_HALF * 2 / IN_N;
+const IN_DECAY = 0.65;
+let prevThreat = null;
+let prevAttract = null;
+
+function inCell(v) { return Math.max(0, Math.min(IN_N - 1, Math.floor((v + IN_HALF) / IN_CELL))); }
+
+/** Tent splat, max-merged: amplitude `amp` at (x,z) falling to 0 at radius `r` metres. */
+function splat(arr, x, z, r, amp) {
+  const x0 = inCell(x - r), x1 = inCell(x + r), z0 = inCell(z - r), z1 = inCell(z + r);
+  for (let cz = z0; cz <= z1; cz++) {
+    const dz = (cz + 0.5) * IN_CELL - IN_HALF - z;
+    for (let cx = x0; cx <= x1; cx++) {
+      const dx = (cx + 0.5) * IN_CELL - IN_HALF - x;
+      const d = Math.sqrt(dx * dx + dz * dz);
+      if (d >= r) continue;
+      const v = amp * (1 - d / r);
+      const i = cx + cz * IN_N;
+      if (v > arr[i]) arr[i] = v;
+    }
+  }
+}
+
+/** 3x3 box blur, separable, in place (scratch is one row/column). */
+function blur(arr) {
+  const line = new Float32Array(IN_N);
+  for (let z = 0; z < IN_N; z++) {
+    const o = z * IN_N;
+    for (let x = 0; x < IN_N; x++) {
+      line[x] = (arr[o + Math.max(0, x - 1)] + arr[o + x] + arr[o + Math.min(IN_N - 1, x + 1)]) / 3;
+    }
+    for (let x = 0; x < IN_N; x++) arr[o + x] = line[x];
+  }
+  for (let x = 0; x < IN_N; x++) {
+    for (let z = 0; z < IN_N; z++) {
+      line[z] = (arr[Math.max(0, z - 1) * IN_N + x] + arr[z * IN_N + x] + arr[Math.min(IN_N - 1, z + 1) * IN_N + x]) / 3;
+    }
+    for (let z = 0; z < IN_N; z++) arr[z * IN_N + x] = line[z];
+  }
+}
+
+function influence({ solid, player, debris, enemies }) {
+  const threat = new Float32Array(IN_N * IN_N);
+  const attract = new Float32Array(IN_N * IN_N);
+  if (!prevThreat) { prevThreat = new Float32Array(IN_N * IN_N); prevAttract = new Float32Array(IN_N * IN_N); }
+
+  // Debris still falling fast: its ground shadow is where it will land.
+  for (let i = 0; i + 2 < debris.length; i += 3) {
+    splat(threat, debris[i], debris[i + 1], 5, Math.min(1, debris[i + 2] / 14));
+  }
+
+  const { x: px, z: pz, ax, az } = player;
+  const aimLen = Math.hypot(ax, az);
+  const hasAim = aimLen > 0.1;
+  if (hasAim) {
+    // Line-of-fire cone: widens with distance, ends at the first solid cell.
+    const dx = ax / aimLen, dz = az / aimLen;
+    for (let d = 2; d < 60; d += IN_CELL) {
+      const cx = px + dx * d, cz = pz + dz * d;
+      if (Math.abs(cx) > IN_HALF || Math.abs(cz) > IN_HALF) break;
+      if (solid[inCell(cx) + inCell(cz) * IN_N]) break;
+      const hw = 1 + d * 0.2, amp = 0.7 * (1 - d / 75);
+      for (let w = -hw; w <= hw; w += IN_CELL) {
+        const i = inCell(cx - dz * w) + inCell(cz + dx * w) * IN_N;
+        const v = amp * (1 - 0.5 * Math.abs(w) / hw);
+        if (v > threat[i]) threat[i] = v;
+      }
+    }
+    // Flanks: either side of the aim line, a little behind the player.
+    for (const s of [-1, 1]) splat(attract, px - dz * s * 8 - dx * 2, pz + dx * s * 8 - dz * 2, 7, 1);
+  }
+  splat(attract, px, pz, 26, 0.35); // a weak pull inward so the swarm still converges
+
+  // Cover: open cells that touch a solid, near the player and out of the line of fire.
+  const c0x = inCell(px - 18), c1x = inCell(px + 18), c0z = inCell(pz - 18), c1z = inCell(pz + 18);
+  for (let cz = Math.max(1, c0z); cz <= Math.min(IN_N - 2, c1z); cz++) {
+    for (let cx = Math.max(1, c0x); cx <= Math.min(IN_N - 2, c1x); cx++) {
+      const i = cx + cz * IN_N;
+      if (solid[i] || threat[i] > 0.3) continue;
+      if (solid[i - 1] || solid[i + 1] || solid[i - IN_N] || solid[i + IN_N]) attract[i] += 0.35;
+    }
+  }
+  // Crowding: do not all want the same cell.
+  for (let i = 0; i + 1 < enemies.length; i += 2) {
+    const cx = inCell(enemies[i]), cz = inCell(enemies[i + 1]);
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const x = cx + dx, z = cz + dz;
+        if (x >= 0 && z >= 0 && x < IN_N && z < IN_N) attract[x + z * IN_N] -= 0.06;
+      }
+    }
+  }
+
+  for (let i = 0; i < threat.length; i++) {
+    const t = Math.max(threat[i], prevThreat[i] * IN_DECAY);
+    const a = Math.max(0, attract[i]) + prevAttract[i] * IN_DECAY * 0.5;
+    threat[i] = Math.min(1, t);
+    attract[i] = solid[i] ? 0 : Math.min(1.5, a);
+  }
+  blur(threat); blur(attract);
+  prevThreat.set(threat); prevAttract.set(attract);
+  return { threat, attract };
 }

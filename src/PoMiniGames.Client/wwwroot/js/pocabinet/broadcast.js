@@ -21,6 +21,7 @@
 // Blazor.
 
 import * as ph from './physics.js';
+import { winShares } from './winprob.js';
 
 const COUNTDOWN = 3;            // race.js: the race clock runs this long before GO
 const CHECKPOINTS = 40;         // timing lines per lap
@@ -311,6 +312,12 @@ export class Broadcast {
         setText(d.lap, elapsed < 0 ? 'Starting grid'
             : this.flagged ? 'Chequered flag'
                 : `Lap ${Math.min(r.totalLaps, (leader?.lapsDone ?? 0) + 1)}/${r.totalLaps}`);
+        // The leader's chance of winning (winprob.js), recomputed twice a second while nobody has finished.
+        if (now - (this.winAt ?? -1e9) >= 500) {
+            this.winAt = now;
+            const live = leader && !leader.finished && elapsed > 0 && !leader.body.wrecked;
+            this.winPct = live ? Math.round(winShares(order, r.totalLaps * this.L, order.filter(c => !c.body.wrecked).length)[0] * 100) : -1;
+        }
         const shown = order.slice(0, TOWER_ROWS);
         const extra = focus && focus.position > TOWER_ROWS ? focus : null;
         const rows = d.rows;
@@ -353,6 +360,7 @@ export class Broadcast {
             gapText = gap !== null ? '+' + formatGap(floor) : this.gapText(car, leader, elapsed);
             setText(row.pos, String(car.position));
             setText(row.code, nameOf(car));
+            if (car === leader && this.winPct >= 0 && gapText === 'Leader') gapText = `Leader ${this.winPct}%`;
             setText(row.gap, gapText);
             if (row.chip.dataset.c !== car.color) { row.chip.dataset.c = car.color; row.chip.style.background = car.color; }
             setData(row.li, 'focus', car === focus || car === sh?.rival ? 'on' : 'off');

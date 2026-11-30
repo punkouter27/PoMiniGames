@@ -767,9 +767,9 @@ export class Engine {
       if (this.weapon.locked && !this._prevLocked) this.audio?.lockout();
       this._prevLocked = this.weapon.locked;
       this.debris.update(sdt);
-      if (playing) this.enemies.updateSpawning(
-        dt, this.elapsed, this.player.position, this.camera.getWorldDirection(new THREE.Vector3()));
-      this.enemies.update(sdt, this.player.position);
+      const aimDir = this.camera.getWorldDirection(this._aimDir ??= new THREE.Vector3());
+      if (playing) this.enemies.updateSpawning(dt, this.elapsed, this.player.position, aimDir);
+      this.enemies.update(sdt, this.player.position, aimDir);
       this.enemies.checkCrush(this.debris.pieces);
       // Velocity is differenced, not integrated: _move() writes the position directly, so
       // this is the only honest source for the turrets' lead calculation. Differenced

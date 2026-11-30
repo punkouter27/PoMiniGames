@@ -15,6 +15,7 @@ import * as THREE from 'three-eco/webgpu';
 import { createGantry } from './gantry.js';
 import { marbleColor } from './marbles.js';
 import { rumble } from './gamepad.js';
+import { winChances } from './winprob.js';
 import { GUEST_COLOR, FINAL_STRETCH } from './tuning.js';
 
 const FLY_HOLD = 0.85;      // s on the high shot of the whole course
@@ -239,10 +240,16 @@ export class ShowcaseMixin {
   _feedTower(order, me) {
     if (!order.length) return;
     const lead = order[0];
+    // The leader's chance of winning (winprob.js), recomputed twice a second.
+    if (this.raceClock - (this._winAt ?? -1) >= 0.5 || this.raceClock < (this._winAt ?? 0)) {
+      this._winAt = this.raceClock;
+      this._win = order.length > 1 ? Math.round(winChances(order, this.track.finishS, order.length)[0] * 100) : 100;
+    }
     const leadSpeed = Math.max(18, lead.speed || 0);
     const row = (m, place) => ({
       index: m.index, place, name: this._nameOf(m), color: this._colorOf(m), me: m === me,
       finished: m.finished && m !== lead,
+      win: m === lead && !m.finished ? this._win : -1,
       gap: m.finished && lead.finished ? Math.max(0, (m.finishTime || 0) - (lead.finishTime || 0)) : Math.max(0, (lead.s - m.s) / leadSpeed),
     });
     const list = [];

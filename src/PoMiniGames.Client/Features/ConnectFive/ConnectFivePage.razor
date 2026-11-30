@@ -5,6 +5,7 @@
 @using PoMiniGames.Client.Features.Shared;
 @using PoMiniGames.Client.Models;
 @using PoMiniGames.Client.Features.ConnectFive;
+@using PoMiniGames.Client.Features.BoardAi;
 @using PoMiniGames.Client.Services;
 @using PoMiniGames.Shared.Games;
 @inject NavigationManager Navigation;
@@ -605,11 +606,36 @@
     /// </summary>
     private static Task AiYield() => Task.Delay(1);
 
+    // The Connect Five policy/value net (js/boardai/priors.js, a worker) for the MCTS rungs. It loads in
+    // the background; until it answers, and if it never does, the search runs on playouts as before.
+    private IJSObjectReference? _priorNet;
+
+    private async Task StartPriorNetAsync()
+    {
+        try
+        {
+            _priorNet = await JS.InvokeAsync<IJSObjectReference>("import", "./js/boardai/priors.js");
+            if (!await _priorNet.InvokeAsync<bool>("warm", "connectfive")) return;
+            _ai.Priors = new GridPriorCache(ConnectFiveAI.Geometry, FetchPriorsAsync, useValue: false);
+        }
+        catch
+        {
+            // No net: the CPU plays exactly as it did before it existed.
+        }
+    }
+
+    private async Task<float[]?> FetchPriorsAsync(byte[] cells, int toMove)
+    {
+        var net = _priorNet;
+        return net is null ? null : await net.InvokeAsync<float[]?>("evaluate", "connectfive", cells, toMove);
+    }
+
     // Lazy-load the matter.js physics engine on first render. Failure is
     // silent — the CSS keyframe drop is the fallback in every error case.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _engineReady) return;
+        _ = StartPriorNetAsync();
         // Landing feel, win celebration and the optional 3D board (js/connectfive/fx.js). It
         // watches this board and needs no matter.js, so it starts before the physics engine does.
         try
@@ -662,6 +688,11 @@
         _demoCts?.Cancel();
         _aiMoveCts?.Cancel();
         _aiMoveCts?.Dispose();
+        if (_priorNet is not null)
+        {
+            try { _ = _priorNet.InvokeVoidAsync("stop"); }
+            catch { /* page is going away */ }
+        }
         if (_fxReady)
         {
             try { _ = JS.InvokeVoidAsync("PoConnectFiveFx.stop"); }

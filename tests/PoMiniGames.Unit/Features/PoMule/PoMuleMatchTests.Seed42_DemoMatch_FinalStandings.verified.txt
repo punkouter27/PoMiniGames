@@ -1,27 +1,27 @@
 ﻿{
   Standings: [
-    1. Gambler III 24650,
-    2. Speculator 24211,
-    3. Hoarder II 23421,
-    4. Agitator 22617,
-    5. Industrialist II 22288,
-    6. Prospector 21168,
-    7. Speculator II 20315,
-    8. Agitator II 20136,
-    9. Hoarder 18865,
-    10. Prospector III 17430,
-    11. Farmer II 17259,
-    12. Industrialist 17082,
-    13. Gambler II 16464,
-    14. Gambler 16230,
-    15. Farmer 15875,
-    16. Prospector II 7824
+    1. Prospector III 26450,
+    2. Gambler 24602,
+    3. Gambler II 24385,
+    4. Industrialist II 22779,
+    5. Industrialist 22761,
+    6. Speculator 22611,
+    7. Hoarder 22608,
+    8. Agitator II 21571,
+    9. Prospector 20727,
+    10. Agitator 20360,
+    11. Gambler III 19562,
+    12. Farmer II 18869,
+    13. Speculator II 18148,
+    14. Farmer 16227,
+    15. Hoarder II 15857,
+    16. Prospector II 15042
   ],
   CrisisMonths: 2,
   StorePrices: [
-    50,
+    43,
     15,
     250,
-    62
+    85
   ]
 }

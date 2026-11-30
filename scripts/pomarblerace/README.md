@@ -21,3 +21,6 @@ node scripts/pomarblerace/tune-stall.mjs all 1,2       # sweep tuning.js STALL_*
   tuning.js constants), which `loader.mjs` writes into tuning.js as it loads. It never edits
   tuning.js itself.
 - The browser equivalent is the E2EUI `MarbleRaceMapCertificationTests`.
+
+- `census.mjs <mapId|all> <seed[,seed...]>` runs the full field to the end (the race is not cut at the winner) and prints stalls over 8 s, longest stall and finish spread per seed; `PMR_ENGINE=<older engine dir>` compares two revisions.
+- `winprob-train.mjs collect <fromSeed> <toSeed>` / `fit <samples...>` fits the standings tower's win-chance weights (`js/pomarblerace/winprob.js`) from headless races.
