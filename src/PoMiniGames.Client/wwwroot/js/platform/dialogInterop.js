@@ -1,6 +1,6 @@
 // PoDialogInterop — minimal <dialog> helpers for Blazor interop (Option #9).
 //
-// Loaded as a classic module from index.html before Blazor boots. Both
+// Imported by boot.js (the start-up module), before any page renders a dialog. Both
 // functions are no-ops if the referenced element is not a <dialog>, which
 // keeps the call sites safe in prerender / disconnected states.
 //

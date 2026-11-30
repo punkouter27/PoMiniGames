@@ -86,7 +86,8 @@
 
     <link rel="modulepreload" href="_framework/blazor.webassembly.js" />
 
-    <!-- Motion and colour-safe resolution, render-blocking external script (no inline script for CSP). -->
+    <!-- Motion and colour-safe preferences: the only start-up script that must block, because it sets
+         data-motion / data-colorsafe before first paint (external file, so CSP needs no inline hash). -->
     <script src="js/platform/bootPrefs.js"></script>
 
     <!-- Radzen's theme loads once, FIRST, before any app stylesheet (Po standard, Profile A): the app's CSS
@@ -154,29 +155,6 @@
          but a render-blocking load also avoids a flash of unglassed chrome. -->
     <link rel="stylesheet" href="css/glass.css" />
 
-    <!-- Shared canvas resolution policy (audit #8). Not deferred and listed
-         first among the game scripts: the racing renderer and the engine modules
-         read window.PoCanvasDpr during their own setup. -->
-    <script src="js/platform/canvasDpr.js"></script>
-    <!-- Records which canvases got a WebGPU / WebGL context, for the top-nav FPS pill.
-         Must run before any game script creates a context. -->
-    <script src="js/platform/gpuBackend.js"></script>
-    <!-- Reports uncaught errors, console.error and lost WebGL contexts to the server
-         log (POST /client-errors). Must stay ABOVE consoleFilter.js: the filter then
-         wraps this file's console.error, so the noise it drops is never reported. -->
-    <script src="js/platform/errorReporter.js"></script>
-    <!-- Kiosk reel polish: filter the harmless "AudioContext closed" warnings
-         that print on every demo transition. Loaded eagerly so it wraps
-         console.warn/error before the game audio modules install their paths.
-         The original methods are stashed on window.__poConsole for debugging. -->
-    <script src="js/platform/consoleFilter.js"></script>
-    <!-- View Transitions + App enhancements (Suggestion #5) -->
-    <script src="js/platform/app.js" defer></script>
-    <!-- AppErrorBoundary fallback clipboard helper (non-secure-context safe) -->
-    <script src="js/platform/appErrorBoundary.js" defer></script>
-    <!-- Po standard: Tab with nothing focused opens /po-dev.html (live diagnostics) in a new
-         tab of the same browser window. A plain external script. -->
-    <script src="js/po-devwindow.js"></script>
 </head>
 
 <body>
@@ -197,80 +175,12 @@
          game pages, start cards and lobbies call it on first render. js/platform/radzenTheme.js finds it loaded and
          adds nothing; the same URL keeps one cache entry (service-worker.published.js allowlists it). -->
     <script src="_content/Radzen.Blazor/Radzen.Blazor.js?v=12.2.0"></script>
-    <script src="js/platform/radzenTopLayer.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
 
-    <!-- ── Game engines: route-gated, NOT loaded here ──────────────────────────
-         marblerace, pobrawl and poracer used to be eager <script>
-         tags at this position. Together with their three.js / cannon-es imports
-         that is ~24,600 lines of JavaScript parsed on first paint to render a
-         menu, and almost no session opens more than one game.
-
-         They are now pulled in by js/platform/engineLoader.js when a game page actually
-         mounts. The interop contract is unchanged — each engine still registers
-         its window.PoBrawl / window.PoMarbleRace / … global, and pages still call
-         through it; the page just awaits `loadEngine('<name>')` first.
-
-         PoRacer's input, renderer, interpolation and compositor are imported
-         explicitly by js/poracer/index.js. -->
-    <script type="module" src="js/platform/engineLoader.js"></script>
-
-    <!-- §GFX/SOUND platform runtime (2026-07-29).
-         audioBus.js owns the app's ONE AudioContext and the master/music/sfx/ui
-         mix graph; five modules used to construct a context each. It must be
-         imported before any module that plays a sound, hence its position here.
-         visualRuntime.js runs the single rAF loop that publishes both the
-         reactive bands (--audio-*, from cues and the pointer) and the adaptive-quality tier (data-gfx). -->
-    <script type="module" src="js/platform/audioBus.js"></script>
-    <script type="module" src="js/platform/richAudio.js"></script>
-    <script type="module" src="js/platform/speechBus.js"></script>
-    <!-- uiAudio.js binds the keyboard-only data-sonify listener (menu focus/select cues) at load;
-         without this tag it only arrived with the first game that imported it, so the hub was silent. -->
-    <script type="module" src="js/platform/uiAudio.js"></script>
-    <script type="module" src="js/platform/visualRuntime.js"></script>
-    <!-- §GFX-10 synthesis moved to an AudioWorklet; dsp.js is the main-thread
-         front end and acoustics.js owns the per-game reverb spaces. Both are
-         inert until first use — the worklet module is fetched lazily on the
-         first cue, not here, because addModule() needs a live AudioContext and
-         that only exists after a user gesture. -->
-    <script type="module" src="js/platform/dsp.js"></script>
-    <script type="module" src="js/platform/acoustics.js"></script>
-    <!-- §GFX-11 the sound vocabulary. Imports dsp/impact/gpuFx and is what call
-         sites should use: one fire() gets audio, screen feel and particles. -->
-    <script type="module" src="js/platform/gameCues.js"></script>
-    <!-- §GFX-7/8 shared feel layer. Both are inert on load: impactBus.js only
-         appends its flash div, gpuFx.js does not touch WebGL until the first
-         burst. Loading them here rather than lazily means a game's first hit
-         does not pay a module fetch at the exact frame it needs to be smooth. -->
-    <script type="module" src="js/platform/impactBus.js"></script>
-    <script type="module" src="js/platform/gpuFx.js"></script>
-    <!-- §GFX-6 pointer-tracked tilt for [data-fx-tilt] surfaces. One delegated
-         listener; idle until something is hovered. -->
-    <script type="module" src="js/platform/fxTilt.js"></script>
-    <!-- Spring press / hover parallax for [data-spring] and [data-magnetic] controls
-         (deck #17), and the five-beat end-of-game ceremony GameOverModal starts (deck #19).
-         Both are delegated listeners or idle functions until used. -->
-    <script type="module" src="js/platform/springUi.js"></script>
-    <script type="module" src="js/platform/resultCeremony.js"></script>
-    <!-- Controllers: gamepadBus.js (D-pad focus navigation, pad rumble for impactBus haptics) is
-         fetched on the first gamepadconnected only, so a player without a pad pays nothing. -->
-    <script type="module">addEventListener('gamepadconnected', () => import('./js/platform/gamepadBus.js').then((m) => m.startNav()), { once: true });</script>
-    <!-- §GFX-12…21 the quality/palette/sound bootstrap. Decides the device's
-         quality tier BEFORE any game asks for it, owns the dynamic accent
-         palette, and
-         background-probes WebGPU for the particle backend. Everything heavier
-         (glass captures, weather, props) stays lazy in the games that use it. -->
-    <script src="js/platform/fxBootstrap.js" defer></script>
-    <!-- Native <dialog> interop (Option #9). showModal / close are HTMLDialogElement
-         methods Blazor's ElementReference doesn't bind directly, so a tiny shim
-         exposes them on `window.PoDialogInterop`. Must be present BEFORE the
-         GameOverModal renders; defer keeps it off the critical render path. -->
-    <script src="js/platform/dialogInterop.js" defer></script>
-    <!-- PWA: service worker registration + connectivity signals. Registration is
-         kicked off from MainLayout (not here) so the update toast has a live Blazor
-         renderer to display into. -->
-    <!-- PWA: service worker registration + connectivity signals -->
-    <script src="js/platform/pwa.js" defer></script>
+    <!-- Everything else that runs on every page is one module: js/platform/boot.js (platform globals,
+         shell helpers, audio/visual runtime, quality bootstrap, PWA signals; its header lists the order).
+         Games' engines are not in it: js/platform/engineLoader.js loads them when a game page mounts. -->
+    <script type="module" src="js/platform/boot.js"></script>
 </body>
 
 </html>

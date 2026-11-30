@@ -5,7 +5,7 @@
 // so a WebGPURenderer that fell back to WebGL reports WebGL 2, not WebGPU. A canvas counts only while it
 // is in the document, so a throwaway feature-detection canvas or a game left behind does not.
 //
-// Must load before any game script: a classic, non-deferred <script> in index.html.
+// Imported by boot.js before any engine loads (engines are route-gated, so none has made a context yet).
 
 (function () {
   const proto = window.HTMLCanvasElement && HTMLCanvasElement.prototype;

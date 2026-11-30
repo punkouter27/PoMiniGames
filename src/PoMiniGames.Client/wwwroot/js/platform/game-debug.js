@@ -3,17 +3,18 @@
 // <GameDebugOverlay /> (rendered by GameShell) calls start(ref). From then on:
 //   • Tab toggles the panel — but only while the player is IN the game. While a
 //     dialog, the intro card or a form control has focus, Tab stays the browser's
-//     focus mover, so keyboard navigation is never swallowed.
-//     With nothing focused, Tab opens the estate developer window instead
-//     (js/po-devwindow.js); the panel then opens from its pill.
+//     focus mover, so keyboard navigation is never swallowed. On every other page this
+//     module is not even loaded, so Tab is always the browser's focus mover there.
 //   • Escape closes it.
-//   • While open, a rAF loop measures frame rate and reports it back once per
-//     ~500 ms so the panel can show live numbers without one interop call per frame.
+//   • While open (or while a pop-out watches), a rAF loop measures frame rate and reports it
+//     back once per ~500 ms; long-task and navigation counters start with it. Nothing is
+//     measured for a visitor who never opens the panel. The only always-on piece is the small
+//     error ring in errorReporter.js (window.__poErrorLog).
 //
 // Single instance: the game shell unmounts before the next one mounts, and
 // start() simply adopts the newest owner.
 //
-// Pop-out: popout() opens debug-window.html, a separate developer window. Each sample is also
+// Pop-out: popout() opens po-dev.html, a separate developer window. Each sample is also
 // posted on the 'po-debug' BroadcastChannel; while a pop-out says hello (every second) the
 // sampler keeps running even with the in-page panel closed. It needs no game: /diag opens it
 // too, and then it shows the page's own frame rate and environment.
@@ -37,7 +38,18 @@
 
   function watched() { return watcherSeenAt > 0 && Date.now() - watcherSeenAt < WATCHER_TTL_MS; }
   function sampling() { return open || watched(); }
-  function ensureLoop() { if (sampling() && !raf) { last = 0; raf = requestAnimationFrame(tick); } }
+  function ensureLoop() { if (sampling() && !raf) { last = 0; startCollectors(); raf = requestAnimationFrame(tick); } }
+
+  // Counters that only exist once somebody looks (the first open or pop-out).
+  const stats = { longTasks: 0, navigations: 0, route: location.pathname, collecting: false };
+  function startCollectors() {
+    if (stats.collecting) return;
+    stats.collecting = true;
+    try {
+      new PerformanceObserver((list) => { stats.longTasks += list.getEntries().length; })
+        .observe({ type: 'longtask', buffered: true });
+    } catch { /* longtask is Chromium-only */ }
+  }
 
   if (channel) {
     channel.onmessage = (e) => {
@@ -67,7 +79,11 @@
         type: 'sample', fps, frameMs, env: env(),
         route: location.pathname + location.search,
         title: document.title, online: navigator.onLine,
-        gameKey: info.gameKey, items: info.items
+        gameKey: info.gameKey, items: info.items,
+        longTasks: stats.longTasks, navigations: stats.navigations,
+        uptimeMs: Math.round(performance.now()),
+        build: (document.querySelector('.po-version') || {}).textContent || '',
+        errors: window.__poErrorLog || []
       });
     } catch { /* a detail that cannot be cloned: skip this sample */ }
   }
@@ -89,6 +105,7 @@
 
   function tick(now) {
     if (!sampling()) { raf = 0; return; }
+    if (location.pathname !== stats.route) { stats.route = location.pathname; stats.navigations++; }
     if (last) {
       const delta = now - last;
       if (delta < 1000) { // ignore the gap left by a hidden tab
@@ -127,11 +144,8 @@
   function onKeyDown(e) {
     if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
     if (e.defaultPrevented) return; // a game already claimed Tab (PoEcosystem)
-    // Po standard (2026-11-18): Tab with nothing focused belongs to the estate developer
-    // window (js/po-devwindow.js, /po-dev.html). This panel then opens from its pill, or
-    // with Tab once the pill or the panel has focus.
-    const a = document.activeElement;
-    if (window.poOpenDevWindow && (!a || a === document.body || a === document.documentElement)) return;
+    // PoEcosystem keeps Tab for its own observation dashboard and marks the page.
+    if (document.documentElement.hasAttribute('data-po-owns-tab')) return;
     if (!isPlaying()) return;
     e.preventDefault();
     setOpen(!open);
@@ -167,7 +181,7 @@
     setInfo(gameKey, items) {
       info = { gameKey: gameKey || null, items: Array.isArray(items) ? items : [] };
     },
-    // The separate developer window (consolidated into po-dev.html). Returns false when blocked.
+    // The separate developer window (po-dev.html), also opened by /diag. Returns false when blocked.
     popout() {
       const w = window.open('po-dev.html', 'po-dev-window', 'popup,width=460,height=680');
       if (!w) return false;

@@ -10,7 +10,7 @@
 // every audio path goes through audioBus.js's single shared context. We own
 // the cleanup, the warnings add noise to DevTools without value.
 //
-// Loaded eagerly in index.html so it applies before the game audio modules
+// Imported by boot.js ahead of the game audio modules, so it applies before they
 // install their node-creation paths. The original console methods are kept
 // on `window.__poConsole` so tests / debugging can restore them.
 //

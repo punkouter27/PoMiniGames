@@ -217,8 +217,8 @@ export function createInput(canvas, { onAction = () => {}, onLook = () => {}, bi
     }
   };
 
-  // Tab is this game's observation dashboard: tell the estate dev-window opener
-  // (js/po-devwindow.js) to leave it alone while the game is up.
+  // Tab is this game's observation dashboard: tell the shared stats panel
+  // (js/platform/game-debug.js) to leave it alone while the game is up.
   document.documentElement.setAttribute('data-po-owns-tab', '');
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
