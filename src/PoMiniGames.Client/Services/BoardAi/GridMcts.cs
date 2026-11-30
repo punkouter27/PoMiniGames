@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace PoMiniGames.Client.Features.BoardAi;
+namespace PoMiniGames.Client.Services.BoardAi;
 
 public sealed class MctsResult
 {

@@ -1,5 +1,18 @@
+@inject NavigationManager Nav
+@using PoMiniGames.Client.Services.Ui
+
 <div class="app-notfound">
     <h1 class="app-notfound__title">Page not found</h1>
     <p class="app-fallback--plain">Sorry, there's nothing at this address.</p>
     <a class="app-notfound__link" href="/"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Back to all games</a>
 </div>
+
+@code {
+    // A renamed address (see LegacyRoutes) goes to its new home, query and all.
+    protected override void OnInitialized()
+    {
+        var uri = new Uri(Nav.Uri);
+        if (LegacyRoutes.TryResolve(uri.AbsolutePath, out var target))
+            Nav.NavigateTo(target + uri.Query, replace: true);
+    }
+}

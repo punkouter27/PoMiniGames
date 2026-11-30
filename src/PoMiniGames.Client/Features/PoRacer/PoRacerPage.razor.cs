@@ -12,6 +12,9 @@ namespace PoMiniGames.Client.Features.PoRacer;
 
 public partial class PoRacerPage
 {
+    /// <summary>The route's mode segment (1player, multi, demo); <see cref="ApplyRouteAsync"/> reads the mode from the address itself.</summary>
+    [Parameter] public string? Mode { get; set; }
+
     /// <summary>
     /// The online race in the address (<c>?code=</c>), read from the URL by <see cref="ApplyRouteAsync"/>.
     /// Not a [SupplyParameterFromQuery] parameter: see that method for why the page cannot wait

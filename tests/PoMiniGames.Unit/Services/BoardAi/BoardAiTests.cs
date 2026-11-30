@@ -1,11 +1,11 @@
 using FluentAssertions;
 using System.Diagnostics;
-using PoMiniGames.Client.Features.BoardAi;
+using PoMiniGames.Client.Services.BoardAi;
 using PoMiniGames.Client.Features.ConnectFive;
 using PoMiniGames.Client.Features.TicTacToe;
 using PoMiniGames.Client.Models;
 
-namespace PoMiniGames.Unit.Features.BoardAi;
+namespace PoMiniGames.Unit.Services.BoardAi;
 
 /// <summary>
 /// The shared grid engine behind the Connect Five and TicTacToe CPUs: threat-space search,

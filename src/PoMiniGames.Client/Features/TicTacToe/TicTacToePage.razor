@@ -56,8 +56,7 @@
     <div class="ttt-slot">
         @if (IsOnline)
         {
-            <TurnLobbyPanel Session="@_online" HowTo="@HowToPlayContent" OnLeave="LeaveOnline" />
-            <QuickMatchPanel Session="@_online" OnCancel="LeaveOnline" OnRetry="RetryOnlineAsync" OnFindAnother="ReturnToLobbySafeAsync" />
+            <OnlineLobby TPlayer="TurnLobbyPlayer" Session="@_online" HowTo="@HowToPlayContent" OnLeave="LeaveOnline" OnRetry="RetryOnlineAsync" OnBackToLobby="ReturnToLobbySafeAsync" />
         }
         @* The turn strip, in every mode. Outside online play the turn used to be spoken
            (GameShell's live region) and shown to nobody; Connect Five, the same kind of
@@ -200,13 +199,13 @@
     private bool IsXTurn => _gameResult == GameResult.InProgress && PlayMode switch
     {
         "demo" => false,
-        "online" => _online is { Phase: QuickMatchPhase.Playing, Turn: TurnMatchSide.First },
+        "online" => _online is { Phase: MatchPhase.Playing, Turn: TurnMatchSide.First },
         _ => !_isAiTurn,
     };
     private bool IsOTurn => _gameResult == GameResult.InProgress && PlayMode switch
     {
         "demo" => false,
-        "online" => _online is { Phase: QuickMatchPhase.Playing, Turn: TurnMatchSide.Second },
+        "online" => _online is { Phase: MatchPhase.Playing, Turn: TurnMatchSide.Second },
         _ => _isAiTurn,
     };
 
@@ -609,7 +608,7 @@
     private bool IsOnline => PlayMode == "online";
     private bool IsMyOnlineTurn => _online?.IsMyTurn ?? false;
     // No opponent yet (in the lobby, or the connection is gone): the card stands alone.
-    private bool OnlineWaiting => IsOnline && _online?.Phase is not (QuickMatchPhase.Playing or QuickMatchPhase.Over);
+    private bool OnlineWaiting => IsOnline && _online?.Phase is not (MatchPhase.Playing or MatchPhase.Over);
     private TurnMatchSide _mySide => _online?.MySide ?? TurnMatchSide.First;
     private string OpponentName => _online?.OpponentName ?? "Opponent";
     private TurnMatchEndReason OnlineEndReason => _online?.EndReason ?? TurnMatchEndReason.None;

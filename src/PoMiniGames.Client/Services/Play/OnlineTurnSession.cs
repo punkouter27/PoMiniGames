@@ -7,12 +7,12 @@ using PoMiniGames.Client.Services.Ui;
 
 namespace PoMiniGames.Client.Services.Play;
 
-/// <summary>Where an online session is, from the player's point of view. <c>QuickMatchPanel</c> draws the non-lobby states; the lobby is drawn by <c>TurnLobbyPanel</c> (the shared <c>OnlineLobby</c>).</summary>
-public enum QuickMatchPhase
+/// <summary>Where an online session is, from the player's point of view. <c>MatchStatusCard</c> (inside <c>OnlineLobby</c>) draws the non-lobby states; the lobby is drawn by the shared <c>OnlineLobby</c> (given the session).</summary>
+public enum MatchPhase
 {
     Idle,
     Connecting,
-    Searching,
+    Joining,
     /// <summary>In the shared lobby: roster, Ready, Start.</summary>
     Lobby,
     Playing,
@@ -72,7 +72,7 @@ public sealed class OnlineTurnSession : IAsyncDisposable
 
     public static string LobbyPathFor(string matchHubPath) =>
         matchHubPath[..matchHubPath.LastIndexOf('/')] + "/lobby";
-    public QuickMatchPhase Phase { get; private set; } = QuickMatchPhase.Idle;
+    public MatchPhase Phase { get; private set; } = MatchPhase.Idle;
     public TurnMatchStart? Seat { get; private set; }
     public TurnMatchSide MySide { get; private set; } = TurnMatchSide.First;
     public int GameNumber { get; private set; }
@@ -97,7 +97,7 @@ public sealed class OnlineTurnSession : IAsyncDisposable
     public TurnRatingChange? OpponentRating => Ratings is { } r ? (MySide == TurnMatchSide.First ? r.Second : r.First) : null;
 
     public bool IsMyTurn =>
-        Phase == QuickMatchPhase.Playing && Result == GameResult.InProgress
+        Phase == MatchPhase.Playing && Result == GameResult.InProgress
         && Turn == MySide && !AwaitingServer && !Reconnecting;
 
     /// <summary>Display name for a side, marked "(you)" for the local seat; the fallbacks show before pairing.</summary>
@@ -111,9 +111,9 @@ public sealed class OnlineTurnSession : IAsyncDisposable
     /// <summary>One status line for the visible turn bar and the screen-reader announcement.</summary>
     public string StatusText => Phase switch
     {
-        QuickMatchPhase.Idle or QuickMatchPhase.Connecting => "Connecting…",
-        QuickMatchPhase.Searching or QuickMatchPhase.Lobby => "Waiting in the lobby…",
-        QuickMatchPhase.Error => "Connection lost",
+        MatchPhase.Idle or MatchPhase.Connecting => "Connecting…",
+        MatchPhase.Joining or MatchPhase.Lobby => "Waiting in the lobby…",
+        MatchPhase.Error => "Connection lost",
         _ when Result == GameResult.Win => EndReason switch
         {
             TurnMatchEndReason.Forfeit => $"{OpponentName} left — you win",
@@ -135,7 +135,7 @@ public sealed class OnlineTurnSession : IAsyncDisposable
     public Task StartAsync()
     {
         Reconnecting = false;
-        Phase = QuickMatchPhase.Lobby;
+        Phase = MatchPhase.Lobby;
         Changed?.Invoke();
         return Task.CompletedTask;
     }
@@ -149,8 +149,8 @@ public sealed class OnlineTurnSession : IAsyncDisposable
     /// <summary>The lobby's host started: claim a seat in the reserved match by its internal code. The host moves first.</summary>
     public async Task JoinMatchAsync(string code, bool asHost)
     {
-        if (Phase != QuickMatchPhase.Lobby) return;
-        Phase = QuickMatchPhase.Connecting;
+        if (Phase != MatchPhase.Lobby) return;
+        Phase = MatchPhase.Connecting;
         Changed?.Invoke();
         try
         {
@@ -170,7 +170,7 @@ public sealed class OnlineTurnSession : IAsyncDisposable
             // go back to the lobby instead of waiting on a card that never changes.
             _joinWatch?.Cancel();
             _joinWatch = new CancellationTokenSource();
-            _ = MatchJoinGuard.WatchAsync(() => Phase == QuickMatchPhase.Connecting && Seat is null, async () =>
+            _ = MatchJoinGuard.WatchAsync(() => Phase == MatchPhase.Connecting && Seat is null, async () =>
             {
                 _toasts.Show("The other player didn't join. Back to the lobby.", ToastType.Warning);
                 await ReturnToLobbySafeAsync();
@@ -179,7 +179,7 @@ public sealed class OnlineTurnSession : IAsyncDisposable
         }
         catch (Exception)
         {
-            Phase = QuickMatchPhase.Error;
+            Phase = MatchPhase.Error;
             _toasts.Show("Couldn't start the game.", ToastType.Error);
             Changed?.Invoke();
         }
@@ -205,7 +205,7 @@ public sealed class OnlineTurnSession : IAsyncDisposable
         try { await ReturnToLobbyAsync(); }
         catch (Exception)
         {
-            Phase = QuickMatchPhase.Error;
+            Phase = MatchPhase.Error;
             Changed?.Invoke();
         }
     }
@@ -264,7 +264,7 @@ public sealed class OnlineTurnSession : IAsyncDisposable
         MySide = start.YourSide;
         GameNumber = start.GameNumber;
         OpponentName = (start.YourSide == TurnMatchSide.First ? start.Second : start.First).DisplayName;
-        Phase = QuickMatchPhase.Playing;
+        Phase = MatchPhase.Playing;
         OpponentGone = false;
         OpponentConnected = true;
         EndReason = TurnMatchEndReason.None;
@@ -313,20 +313,20 @@ public sealed class OnlineTurnSession : IAsyncDisposable
                 TurnMatchStatus.FirstWon => MySide == TurnMatchSide.First ? GameResult.Win : GameResult.Loss,
                 _ => MySide == TurnMatchSide.Second ? GameResult.Win : GameResult.Loss,
             };
-            Phase = QuickMatchPhase.Over;
+            Phase = MatchPhase.Over;
             RecordResult();
             GameEnded?.Invoke(Result, state.WinCells);
         }
-        if (Phase == QuickMatchPhase.Over && !opponent.Connected) OpponentGone = true;
+        if (Phase == MatchPhase.Over && !opponent.Connected) OpponentGone = true;
         Changed?.Invoke();
     }
 
     private void OnConnection(HubConnectionState state)
     {
         Reconnecting = state == HubConnectionState.Reconnecting;
-        if (state == HubConnectionState.Disconnected && Phase is not (QuickMatchPhase.Idle or QuickMatchPhase.Error or QuickMatchPhase.Lobby))
+        if (state == HubConnectionState.Disconnected && Phase is not (MatchPhase.Idle or MatchPhase.Error or MatchPhase.Lobby))
         {
-            Phase = QuickMatchPhase.Error;
+            Phase = MatchPhase.Error;
         }
         Changed?.Invoke();
     }

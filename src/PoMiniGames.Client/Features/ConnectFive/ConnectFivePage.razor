@@ -5,7 +5,7 @@
 @using PoMiniGames.Client.Features.Shared;
 @using PoMiniGames.Client.Models;
 @using PoMiniGames.Client.Features.ConnectFive;
-@using PoMiniGames.Client.Features.BoardAi;
+@using PoMiniGames.Client.Services.BoardAi;
 @using PoMiniGames.Client.Services;
 @using PoMiniGames.Shared.Games;
 @inject NavigationManager Navigation;
@@ -58,8 +58,7 @@
         @if (IsOnline)
         {
             <div class="cf-online-slot">
-                <TurnLobbyPanel Session="@_online" HowTo="@HowToPlayContent" OnLeave="LeaveOnline" />
-                <QuickMatchPanel Session="@_online" OnCancel="LeaveOnline" OnRetry="RetryOnlineAsync" OnFindAnother="ReturnToLobbySafeAsync" />
+                <OnlineLobby TPlayer="TurnLobbyPlayer" Session="@_online" HowTo="@HowToPlayContent" OnLeave="LeaveOnline" OnRetry="RetryOnlineAsync" OnBackToLobby="ReturnToLobbySafeAsync" />
             </div>
         }
         @* Online, before there is an opponent (connecting, searching, connection lost),
@@ -895,9 +894,9 @@
 
     private bool IsOnline => PlayMode == "online";
     private bool IsMyOnlineTurn => _online?.IsMyTurn ?? false;
-    private bool OnlinePlaying => _online?.Phase == QuickMatchPhase.Playing;
+    private bool OnlinePlaying => _online?.Phase == MatchPhase.Playing;
     // No opponent yet (in the lobby, or the connection is gone): the card stands alone.
-    private bool OnlineWaiting => IsOnline && _online?.Phase is not (QuickMatchPhase.Playing or QuickMatchPhase.Over);
+    private bool OnlineWaiting => IsOnline && _online?.Phase is not (MatchPhase.Playing or MatchPhase.Over);
     private TurnMatchSide _mySide => _online?.MySide ?? TurnMatchSide.First;
     private TurnMatchSide OnlineTurn => _online?.Turn ?? TurnMatchSide.First;
     private string OpponentName => _online?.OpponentName ?? "Opponent";

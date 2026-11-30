@@ -1,4 +1,4 @@
-using PoMiniGames.Client.Features.BoardAi;
+using PoMiniGames.Client.Services.BoardAi;
 using PoMiniGames.Client.Models;
 
 namespace PoMiniGames.Client.Features.TicTacToe;

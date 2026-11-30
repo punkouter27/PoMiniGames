@@ -124,7 +124,7 @@
     private void OnMatchStarted(OnlineLobbyStart start)
     {
         Hub.PendingMatch = new CoupleQuizPendingMatch(start.MatchCode, _lobby?.Me?.DisplayName ?? _playerName);
-        Navigation.NavigateTo("/couplequiz/game");
+        Navigation.NavigateTo("/couplequiz/online");
     }
 
     private void Leave() => Navigation.NavigateTo("/");

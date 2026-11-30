@@ -1,10 +1,10 @@
 using System.Runtime.CompilerServices;
 using FluentAssertions;
-using PoMiniGames.Client.Features.BoardAi;
+using PoMiniGames.Client.Services.BoardAi;
 using PoMiniGames.Client.Features.ConnectFive;
 using PoMiniGames.Client.Models;
 
-namespace PoMiniGames.Unit.Features.BoardAi;
+namespace PoMiniGames.Unit.Services.BoardAi;
 
 /// <summary>
 /// The policy/value prior hook of <see cref="GridMcts"/> (#15) and the cache that feeds it from an

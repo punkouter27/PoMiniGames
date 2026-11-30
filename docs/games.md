@@ -38,7 +38,7 @@ grabs, daze, personalities, crowd, PA, director camera and KO ragdolls. On top o
   shadows, which keeps the draw calls level with a 1v1 bout.
 - The champion holds the ring for five seconds, then the next round spawns.
 
-**1P · FFA** (`/pobrawl/ffa/play`, also **Play as Bob** inside the exhibition) adds
+**1P · FFA** (`/pobrawl/ffa-play`, also **Play as Bob** inside the exhibition) adds
 human-controlled Bob alongside seven CPU presidents: eight entrants total. Bob uses the 1v1
 controls (keyboard, pad or touch) and fights his nearest rival; P/Esc pauses. If Bob is out, the
 camera follows the most endangered survivor. Human matches have their own browser-local

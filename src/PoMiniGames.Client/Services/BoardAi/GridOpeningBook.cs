@@ -1,4 +1,4 @@
-namespace PoMiniGames.Client.Features.BoardAi;
+namespace PoMiniGames.Client.Services.BoardAi;
 
 /// <summary>
 /// A generated opening book: Zobrist position key to one best cell. Built offline by the skipped

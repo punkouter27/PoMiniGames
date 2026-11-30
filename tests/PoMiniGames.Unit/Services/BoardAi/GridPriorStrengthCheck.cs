@@ -1,10 +1,10 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using PoMiniGames.Client.Features.BoardAi;
+using PoMiniGames.Client.Services.BoardAi;
 using PoMiniGames.Client.Features.ConnectFive;
 using Xunit.Abstractions;
 
-namespace PoMiniGames.Unit.Features.BoardAi;
+namespace PoMiniGames.Unit.Services.BoardAi;
 
 /// <summary>
 /// Offline strength check for the Connect Five net: plays MCTS with the net's priors against plain MCTS at

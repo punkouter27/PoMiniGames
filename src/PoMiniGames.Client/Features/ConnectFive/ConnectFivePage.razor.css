@@ -29,7 +29,7 @@
 }
 
 /* ── Online quick-match slot ───────────────────────────────────────────────
-   The shared QuickMatchPanel fills this; the slot only sizes it to the board. */
+   The shared MatchStatusCard fills this; the slot only sizes it to the board. */
 .cf-online-slot {
   width: calc(var(--cf-cell) * 9 + 3px * 8 + 20px);
   max-width: 100%;

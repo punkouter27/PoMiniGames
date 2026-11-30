@@ -1,4 +1,4 @@
-namespace PoMiniGames.Client.Features.BoardAi;
+namespace PoMiniGames.Client.Services.BoardAi;
 
 /// <summary>
 /// Threat-space search (VCF: victory by continuous fours). The attacker may only play moves

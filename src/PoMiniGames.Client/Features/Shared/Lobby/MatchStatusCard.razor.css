@@ -1,4 +1,4 @@
-/* ── QuickMatchPanel — the quick-match status card ──
+/* ── MatchStatusCard — the online match status card ──
    Fills whatever slot the page gives it (the board games size that slot to their board;
    Marble Race drops it inside its overlay card). Tokens only, so it follows light/dark. */
 .qm {

@@ -1,4 +1,4 @@
-namespace PoMiniGames.Client.Features.BoardAi;
+namespace PoMiniGames.Client.Services.BoardAi;
 
 public enum BoundKind : byte
 {

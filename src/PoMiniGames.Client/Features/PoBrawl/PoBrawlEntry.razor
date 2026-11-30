@@ -1,0 +1,34 @@
+@page "/pobrawl"
+@page "/pobrawl/{Mode}"
+@using PoMiniGames.Client.Models
+@* Brawl's one route pair, /pobrawl and /pobrawl/{Mode}, like every other game. The mode picks
+   the screen: 1player (the ladder, the default), multi (the online lobby), online (a lobby's
+   fight, ?code=), demo (the Cup), ffa and ffa-play (the free-for-all, watched or played as Bob)
+   and hq (everything Brawl keeps about a player). The Home tile's chips link to these. *@
+@switch (Mode?.ToLowerInvariant())
+{
+    case "hq":
+        <PoBrawlHqPage />
+        break;
+    case "multi":
+        <PoBrawlOnlineLobbyPage />
+        break;
+    case "demo":
+    case "tournament":
+        <PoBrawlTournamentPage />
+        break;
+    case "ffa":
+        <PoBrawlFfaPage />
+        break;
+    case "ffa-play":
+        <PoBrawlFfaPage Mode="play" />
+        break;
+    default:
+        <PoBrawlPage Mode="@Mode" CodeQuery="@Code" />
+        break;
+}
+
+@code {
+    [Parameter] public string? Mode { get; set; }
+    [SupplyParameterFromQuery(Name = "code")] public string? Code { get; set; }
+}

@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
-using PoMiniGames.Client.Features.BoardAi;
+using PoMiniGames.Client.Services.BoardAi;
 using PoMiniGames.Client.Features.ConnectFive;
 
-namespace PoMiniGames.Unit.Features.BoardAi;
+namespace PoMiniGames.Unit.Services.BoardAi;
 
 /// <summary>
 /// Offline data generator for the Connect Five policy/value net (scripts/boardai/train.mjs). A
