@@ -1,7 +1,7 @@
 // scripts/boardai/train.mjs: trains the Connect Five policy/value net from MCTS self-play and
 // exports it as ONNX for the browser (wwwroot/models/boardai/connectfive.onnx).
 //
-//   1. dotnet test tests/PoMiniGames.Unit --filter Generate_ConnectFiveSelfPlay   (remove its Skip first)
+//   1. dotnet test tests/PoMiniGames.Unit --filter-method "*Generate_ConnectFiveSelfPlay"  (remove its Skip first)
 //      writes artifacts/boardai/cf-selfplay.bin: 63 cells, side to move, 9 policy floats, result.
 //   2. node scripts/boardai/train.mjs [--epochs 40] [--hidden 128,64]
 //

@@ -40,7 +40,7 @@ After a change to the knots, run the Cabinet unit tests (they lap every official
 server physics and check the features the circuit ships with):
 
 ```powershell
-dotnet test tests/PoMiniGames.Unit --filter "FullyQualifiedName~PoCabinet"
+dotnet test tests/PoMiniGames.Unit --filter-class "*PoCabinet*"
 ```
 
 ## Crash debris
