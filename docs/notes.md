@@ -85,7 +85,7 @@ stops the site (`QuotaExceeded`, deploys get a 403). So:
 - Release publishes Brotli copies only (`Directory.Build.props`), not gzip as well.
 - Pushes that touch only root `*.md` files or `SCREENSHOTS/` do not build or deploy.
 
-**Local verification & UNITE pointers.**
+**Local verification.**
 - Quick gates (warnings are errors): `dotnet format PoMiniGames.slnx --verify-no-changes`, `dotnet build PoMiniGames.slnx -c Release`, `pwsh scripts/ci/css-lint.ps1`, `npm run lint --prefix scripts/ci/js-lint`.
 - Test tiers in `tests/`: `.Unit`, `.Integration`, `.E2EAPI`, `.E2EUI` (run trimmed E2E UI via `pwsh scripts/run-e2eui.ps1`, or run everything with `pwsh scripts/verify.ps1 -Full`).
-- For UNITE model and brain work, follow the shared guidance in `../PoPunkouterSoftware/docs/unite/docs/AGENTS-SECTION.md`.
+- UNITE is not used in this repo: it comes from PoPunkouterSoftware, where all UNITE training is done; Unreal apps use it, Unity apps and this web app do not (AGENTS.md).
