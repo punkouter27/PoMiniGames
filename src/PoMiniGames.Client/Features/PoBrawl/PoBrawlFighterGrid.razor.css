@@ -64,15 +64,39 @@
     text-overflow: ellipsis;
 }
 
-.pb-select-tile--bye {
+.pb-select-tile--bye,
+.pb-select-tile--empty {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 2.6rem;
+    min-height: 2.75rem;
     border-style: dashed;
     color: var(--color-text-secondary);
     cursor: default;
     box-shadow: none;
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+
+.pb-select-tile--empty[data-slot-state="locked"] {
+    opacity: 0.55;
+    border-style: solid;
+}
+
+.pb-select-tile--empty[data-slot-state="loading"] {
+    opacity: 0.75;
+}
+
+.pb-select-meta {
+    position: relative;
+    z-index: 2;
+    display: block;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
+    opacity: 0.85;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 ::deep .pb-select-tile:disabled {

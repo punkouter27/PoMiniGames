@@ -19,6 +19,9 @@ import * as THREE from 'three-eco/webgpu';
 import { ROUND_LOOKS, setCrowdFill } from './arena.js';
 import { MAX_HP, HEAVY_HIT_DMG } from './constants.js';
 import * as Quality from './quality.js';
+import { BrawlBracketScheduler, BrawlSimSpeedController, BrawlMatchLifecycle } from './bracketEngine.js';
+
+export { BrawlBracketScheduler, BrawlSimSpeedController, BrawlMatchLifecycle };
 
 const CROWD_FILL = [0.58, 0.82, 1];       // share of seats taken, per round
 const EXCITE_FLOOR = [0, 0.1, 0.22];      // the hall's resting excitement, per round

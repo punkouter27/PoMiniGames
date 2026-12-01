@@ -44,6 +44,10 @@
                 {
                     <small class="pb-select-caption">@caption</small>
                 }
+                @if (Metadata?.Invoke(f) is { Length: > 0 } meta)
+                {
+                    <small class="pb-select-meta" data-slot-meta="true">@meta</small>
+                }
                 @if (p1)
                 {
                     <span class="pb-select-mark pb-select-mark--p1" aria-hidden="true">@P1Label</span>
@@ -63,6 +67,22 @@
             </span>
         </li>
     }
+    @if (EmptySlotStates is { Count: > 0 })
+    {
+        @for (var i = 0; i < EmptySlotStates.Count; i++)
+        {
+            var slotState = EmptySlotStates[i];
+            <li role="none">
+                <span class="pb-select-tile pb-select-tile--empty"
+                      data-slot-state="@slotState.ToLowerInvariant()"
+                      role="@(slotState == "Loading" ? "status" : "img")"
+                      aria-busy="@(slotState == "Loading" ? "true" : "false")"
+                      aria-label="@($"Empty slot: {slotState}")">
+                    <span class="pb-select-name">@slotState</span>
+                </span>
+            </li>
+        }
+    }
 </ul>
 
 @code {
@@ -81,8 +101,12 @@
     [Parameter] public bool Disabled { get; set; }
     /// <summary>A second line under each fighter's name (the Cup's seed and Elo); null or empty draws none.</summary>
     [Parameter] public Func<PoBrawlFighter, string?>? Caption { get; set; }
+    /// <summary>Optional compact metadata line (Elo badge, archetype, status, load validation state).</summary>
+    [Parameter] public Func<PoBrawlFighter, string?>? Metadata { get; set; }
     /// <summary>Open slots drawn as BYE tiles after the fighters.</summary>
     [Parameter] public int ByeSlots { get; set; }
+    /// <summary>Optional typed empty slots ("Unassigned", "Locked", "Loading") with zero layout shift.</summary>
+    [Parameter] public IReadOnlyList<string>? EmptySlotStates { get; set; }
 
     private readonly HashSet<string> _failed = [];
 }

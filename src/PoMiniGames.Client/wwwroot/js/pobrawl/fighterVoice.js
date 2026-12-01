@@ -22,8 +22,10 @@
 // Presentation only: nothing here touches sim state or this.rng.
 import { createEmotionVoice } from '../platform/emotionVoice.js';
 import { MAX_HP, HEAVY_HIT_DMG } from './constants.js';
+import { BrawlVoiceMatrix } from './voiceMatrix.js';
 
 const voice = createEmotionVoice({ game: 'pobrawl' });
+export const brawlVoiceMatrix = new BrawlVoiceMatrix({ maxConcurrent: 3, cooldownMs: 450 });
 
 /** Pain level for `dmg` health lost: a jab is 1, a heavy hit 4, a knockout or a haymaker 5. */
 export function hurtLevel(dmg, knockout = false) {
@@ -43,6 +45,15 @@ class FighterVoiceMethods {
   /** One line from fighter `f`: its clip for the cell, or the procedural imitation. */
   _fighterSay(f, mood, level) {
     if (!f?.charId || this.disposed || this.audio?.muted) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const decision = brawlVoiceMatrix.trigger({
+      prefix: 'VOX',
+      entityId: f.charId,
+      emotion: mood,
+      magnitude: Math.min(1, Math.max(0, (Number(level) || 1) / 5)),
+      nowMs,
+    });
+    if (!decision.played) return;
     voice.say(f.charId, mood, level);
   }
 
