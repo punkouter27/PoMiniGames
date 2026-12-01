@@ -18,11 +18,10 @@ export async function getKtx2Loader(renderer) {
     promise = (async () => {
       const loader = new KTX2Loader();
       loader.setTranscoderPath(BASIS_PATH);
-      if (typeof loader.detectSupportAsync === 'function') {
-        await loader.detectSupportAsync(renderer);
-      } else if (typeof loader.detectSupport === 'function') {
-        loader.detectSupport(renderer);
-      }
+      // r186 deprecates detectSupportAsync(): wait for the renderer's backend (init() is
+      // idempotent and returns the same promise), then the synchronous detectSupport().
+      if (typeof renderer.init === 'function') await renderer.init();
+      loader.detectSupport(renderer);
       return loader;
     })();
     _ktx2ByRenderer.set(renderer, promise);

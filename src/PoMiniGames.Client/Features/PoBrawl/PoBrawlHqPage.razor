@@ -322,7 +322,7 @@
         }
         catch (JSException ex)
         {
-            Console.Error.WriteLine($"[pobrawl-hq] keepsake failed: {ex.Message}");
+            ClientLog.Error($"[pobrawl-hq] keepsake failed: {ex.Message}");
             _keepsake = null;
         }
     }

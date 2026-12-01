@@ -164,6 +164,8 @@ var host = builder.Build();
 
 // Initialize LocalStorageService with the JS runtime so all localStorage operations work
 LocalStorageService.SetJSRuntime(host.Services.GetRequiredService<IJSRuntime>());
+// Handled failures log through ClientLog, not Console.Error (which opens Blazor's crash bar).
+PoMiniGames.Client.Services.Ui.ClientLog.SetJSRuntime(host.Services.GetRequiredService<IJSRuntime>());
 
 // Only import the cross-origin credentials fetch patch when the API sits on a different origin
 // (standalone client dev setup); same-origin builds skip the dynamic import completely.

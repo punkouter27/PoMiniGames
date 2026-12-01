@@ -395,7 +395,9 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
     }
     .home-card {
         grid-column: auto;
-        grid-template-columns: minmax(0, 1fr) auto;
+        /* The modes column may shrink (its chips wrap) so the name keeps a floor: an `auto`
+           column held Brawl's seven chips on one line and cut its name to "Bra…". */
+        grid-template-columns: minmax(9rem, 1fr) minmax(0, max-content);
         grid-template-areas:
             "head modes"
             "desc modes";

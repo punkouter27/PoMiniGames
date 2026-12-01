@@ -55,7 +55,8 @@
         @* Online lobby, then the status card (connecting, dropped opponent) — the shared
            card, sized to the board. During normal play it renders nothing and the status
            bar below carries the turn. *@
-        @if (IsOnline)
+        @* _online is created when the intro's OK is pressed; OnlineLobby needs it to connect. *@
+        @if (IsOnline && _online is not null)
         {
             <div class="cf-online-slot">
                 <OnlineLobby TPlayer="TurnLobbyPlayer" Session="@_online" HowTo="@HowToPlayContent" OnLeave="LeaveOnline" OnRetry="RetryOnlineAsync" OnBackToLobby="ReturnToLobbySafeAsync" />
@@ -480,7 +481,7 @@
         // Single pipeline: GameResultService mirrors the rating into the stats
         // shape and PUTs it; failures land in the offline sync queue.
         try { await GameResults.SubmitAdaptiveStatsAsync("connectfive", _playerName, _rating); }
-        catch (Exception ex) { Console.Error.WriteLine($"[ConnectFive] stats sync failed: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Error($"[ConnectFive] stats sync failed: {ex.Message}"); }
     }
 
     private void ResetGame()

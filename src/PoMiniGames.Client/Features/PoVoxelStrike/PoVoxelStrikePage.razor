@@ -395,7 +395,7 @@
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[PoVoxelStrike] JS init failed: {ex.Message}");
+            ClientLog.Error($"[PoVoxelStrike] JS init failed: {ex.Message}");
             _fatalError = "the 3D engine failed to start.";
             StateHasChanged();
             return false;
@@ -418,7 +418,7 @@
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[PoVoxelStrike] engine start failed: {ex.Message}");
+            ClientLog.Error($"[PoVoxelStrike] engine start failed: {ex.Message}");
             _fatalError = "the 3D engine failed to start.";
             StateHasChanged();
         }
@@ -460,7 +460,7 @@
     {
         if (!_ready) return;
         try { await JSRuntime.InvokeVoidAsync("PoVoxelStrike.enter"); }
-        catch (Exception ex) { Console.Error.WriteLine($"[PoVoxelStrike] enter failed: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Error($"[PoVoxelStrike] enter failed: {ex.Message}"); }
         await Feedback.GameStartAsync("povoxelstrike");
     }
 
@@ -550,7 +550,7 @@
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[PoVoxelStrike] lockstep join failed: {ex.Message}");
+            ClientLog.Error($"[PoVoxelStrike] lockstep join failed: {ex.Message}");
             _fatalError = "couldn't join the run — wait for the next one.";
             _runStarted = false;
             StateHasChanged();
@@ -660,13 +660,13 @@
     private async Task ResumeAsync()
     {
         try { await JSRuntime.InvokeVoidAsync("PoVoxelStrike.resume"); }
-        catch (Exception ex) { Console.Error.WriteLine($"[PoVoxelStrike] resume failed: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Error($"[PoVoxelStrike] resume failed: {ex.Message}"); }
     }
 
     private async Task ToggleFullscreenAsync()
     {
         try { await JSRuntime.InvokeVoidAsync("PoVoxelStrike.toggleFullscreen"); }
-        catch (Exception ex) { Console.Error.WriteLine($"[PoVoxelStrike] fullscreen failed: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Error($"[PoVoxelStrike] fullscreen failed: {ex.Message}"); }
     }
 
     /// <summary>
@@ -817,7 +817,7 @@
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[PoVoxelStrike] run submit failed: {ex.Message}");
+            ClientLog.Error($"[PoVoxelStrike] run submit failed: {ex.Message}");
         }
     }
 

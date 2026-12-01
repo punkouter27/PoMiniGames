@@ -250,3 +250,5 @@ export function isWebGlAvailable() {
 window.loadEngine = loadEngine;
 window.loadEngineError = loadEngineError;
 window.isWebGlAvailable = isWebGlAvailable;
+// Calls Blazor made before this module ran were parked by engineLoaderStub.js: run them now.
+window.__poEngineLoaderReady?.();

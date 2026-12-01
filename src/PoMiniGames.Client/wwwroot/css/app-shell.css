@@ -440,6 +440,16 @@
 /* The title, upper left on every page: a phone used to show only the logo. It still steps
    aside while a game is up, because the game's own title fills the middle of the bar then. */
 @media (max-width: 480px) {
+    /* In a game the logo alone links home and the name is read out only, so the game's
+       title is not clipped under the initials ("Tic-Ta"). */
+    .po-header:has(.po-header__game > *) .po-brand-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
     .po-header:not(:has(.po-header__game > *)) .po-brand-text {
         position: static;
         width: auto;

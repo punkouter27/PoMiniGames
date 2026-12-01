@@ -529,7 +529,7 @@
     private async Task ShowJumbotronBracketAsync()
     {
         try { await JSRuntime.InvokeVoidAsync("PoBrawl.jumbotronBracket", JumbotronData()); }
-        catch (Exception ex) { Console.Error.WriteLine($"[pobrawl-cup] jumbotron bracket failed: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Error($"[pobrawl-cup] jumbotron bracket failed: {ex.Message}"); }
     }
 
     // Per-bout engine options: the round sets the arena's time of day and crowd, the left
@@ -599,7 +599,7 @@
         {
             if (!await JSRuntime.InvokeAsync<bool>("loadEngine", "pobrawl"))
             {
-                Console.Error.WriteLine("[pobrawl-cup] engine failed to load");
+                ClientLog.Error("[pobrawl-cup] engine failed to load");
                 return;
             }
             if (generation != _generation) return;
@@ -628,7 +628,7 @@
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[pobrawl-cup] JS init failed: {ex.Message}");
+            ClientLog.Error($"[pobrawl-cup] JS init failed: {ex.Message}");
         }
     }
 
@@ -693,7 +693,7 @@
             _announcement = $"{Name(_cup.ChampionId)} wins the tournament.";
             // The belt ceremony plays in the open arena first; then the modal.
             try { await JSRuntime.InvokeVoidAsync("PoBrawl.ceremony", _cup.ChampionId); }
-            catch (Exception ex) { Console.Error.WriteLine($"[pobrawl-cup] ceremony failed: {ex.Message}"); }
+            catch (Exception ex) { ClientLog.Error($"[pobrawl-cup] ceremony failed: {ex.Message}"); }
             await InvokeAsync(StateHasChanged);
             await Task.Delay(CeremonyMs);
             if (generation != _generation) return;
@@ -719,7 +719,7 @@
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[pobrawl-cup] next bout failed: {ex.Message}");
+            ClientLog.Error($"[pobrawl-cup] next bout failed: {ex.Message}");
         }
     }
 

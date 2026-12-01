@@ -959,7 +959,9 @@ export function unmountCar(handle) {
  * pass; a hundred of them would take a 29 fps frame to 3. A crowd mesh is the plain body, glass,
  * trim and tyres of its style merged into one geometry: the paint is the instance colour,
  * the rest is baked dark in vertex colour, and it casts its shadow in one call too. A torn-off
- * part or a shed wheel stays gone from a far car and a wreck stays sooted (per-instance aLost, aScorch). race.js
+ * part or a shed wheel stays gone from a far car and a wreck stays sooted (per-instance aWear: x the lost-part bits, y the scorch).
+ * One vec2, not two floats: with position, uv, normal, aPart, color and the instance matrix and colour it is
+ * the eighth vertex buffer, WebGPU's default maximum (two floats made nine and the crowd's pipeline failed). race.js
  * fills them each frame from the handles it is not showing (CarHandle.update has already
  * placed them).
  */
@@ -974,7 +976,8 @@ export class CarCrowd {
         this.material = reflective(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.18 }), CROWD_PAINT_REFL);
         // Per instance: the parts it has lost (bit id − 1) fold away, and a wreck is sooted.
         addHook(this.material, 'pocabinet-crowd', () => {
-            const aPart = attribute('aPart', 'vec2'), aLost = attribute('aLost', 'float'), aScorch = attribute('aScorch', 'float');
+            const aPart = attribute('aPart', 'vec2'), aWear = attribute('aWear', 'vec2');
+            const aLost = aWear.x, aScorch = aWear.y;
             const crowdPart = floor(aPart.x.add(0.5));
             const gone = crowdPart.greaterThan(0.5).and(mod(floor(aLost.div(exp2(crowdPart.sub(1)))), 2).greaterThan(0.5));
             const vScorch = varying(aScorch, 'vCrowdScorch');
@@ -995,8 +998,7 @@ export class CarCrowd {
                 parts.push(tyre);
             });
             const merged = mergeGeometries(parts);
-            merged.setAttribute('aLost', new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage));
-            merged.setAttribute('aScorch', new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage));
+            merged.setAttribute('aWear', new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2).setUsage(THREE.DynamicDrawUsage));
             const mesh = new THREE.InstancedMesh(merged, this.material, max);
             for (const p of parts) p.dispose();
             mesh.name = `pocabinet-car-crowd-${style}`;
@@ -1027,8 +1029,9 @@ export class CarCrowd {
         pm.toArray(mesh.userData.prevInstanceMatrix, idx * 16);
         pm.copy(handle.group.matrix);
         mesh.setColorAt(idx, handle.paint.color);
-        mesh.geometry.attributes.aLost.array[idx] = handle.lost;
-        mesh.geometry.attributes.aScorch.array[idx] = handle.scorch;
+        const wear = mesh.geometry.attributes.aWear.array;
+        wear[idx * 2] = handle.lost;
+        wear[idx * 2 + 1] = handle.scorch;
         mesh.count++;
     }
 
@@ -1036,8 +1039,7 @@ export class CarCrowd {
         for (const m of this.meshes) {
             m.instanceMatrix.needsUpdate = true;
             if (m.instanceColor) m.instanceColor.needsUpdate = true;
-            m.geometry.attributes.aLost.needsUpdate = true;
-            m.geometry.attributes.aScorch.needsUpdate = true;
+            m.geometry.attributes.aWear.needsUpdate = true;
         }
     }
 

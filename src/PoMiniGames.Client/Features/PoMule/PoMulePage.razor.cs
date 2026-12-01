@@ -4,6 +4,7 @@ using PoMiniGames.Shared.Games.PoMule;
 using PoMiniGames.Client.Models;
 using PoMiniGames.Client.Services;
 using PoMiniGames.Client.Services.Play;
+using PoMiniGames.Client.Services.Ui;
 using Radzen;
 
 namespace PoMiniGames.Client.Features.PoMule;
@@ -510,7 +511,7 @@ public partial class PoMulePage : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[PoMule] score submit failed: {ex.Message}");
+            ClientLog.Error($"[PoMule] score submit failed: {ex.Message}");
         }
     }
 

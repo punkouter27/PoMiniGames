@@ -282,7 +282,7 @@
     private void HandleGameError(string message)
     {
         _announcement = message;
-        Console.Error.WriteLine($"[PoCoupleQuiz] {message}");
+        ClientLog.Error($"[PoCoupleQuiz] {message}");
         _ = InvokeAsync(StateHasChanged);
     }
 

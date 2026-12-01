@@ -457,7 +457,7 @@ public partial class PoBrawlPage
             await JSRuntime.InvokeVoidAsync("PoBrawl.select.update",
                 PickableRoster[_p1Sel].Id, PickableRoster[_p2Sel].Id, _p1Locked, _p2Locked);
         }
-        catch (Exception ex) { Console.Error.WriteLine($"[PoBrawl] select update failed: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Error($"[PoBrawl] select update failed: {ex.Message}"); }
     }
 
     private async Task MountSelectStageAsync()
@@ -469,7 +469,7 @@ public partial class PoBrawlPage
             await JSRuntime.InvokeAsync<bool>("PoBrawl.select.mount", SelectStageId,
                 PickableRoster[_p1Sel].Id, PickableRoster[_p2Sel].Id, _p1Locked, _p2Locked);
         }
-        catch (Exception ex) { Console.Error.WriteLine($"[PoBrawl] select stage failed: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Error($"[PoBrawl] select stage failed: {ex.Message}"); }
     }
 
     /// <summary>
@@ -591,7 +591,7 @@ public partial class PoBrawlPage
             // before the first interop call. Idempotent after the first await.
             if (!await JSRuntime.InvokeAsync<bool>("loadEngine", "pobrawl"))
             {
-                Console.Error.WriteLine("[pobrawl] engine failed to load");
+                ClientLog.Error("[pobrawl] engine failed to load");
                 _engineFailed = true;
                 return;
             }
@@ -616,7 +616,7 @@ public partial class PoBrawlPage
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[PoBrawl] JS init failed: {ex.Message}");
+            ClientLog.Error($"[PoBrawl] JS init failed: {ex.Message}");
             _engineFailed = true;
         }
         finally
@@ -661,7 +661,7 @@ public partial class PoBrawlPage
         {
             // A missing fight is not an exception — JoinMatch answers null (OnNetJoinedAsync).
             // Anything thrown is the transport or the hub refusing: worth a retry.
-            Console.Error.WriteLine($"[PoBrawl] online connect failed: {ex.Message}");
+            ClientLog.Error($"[PoBrawl] online connect failed: {ex.Message}");
             _netConnectFailed = true;
             _netConnectError = PoBrawlNetSession.HubMessage(ex, "The fight server didn't answer. Check your connection and try again.");
             StateHasChanged();
@@ -1087,7 +1087,7 @@ public partial class PoBrawlPage
         await InvokeAsync(StateHasChanged);
         var introLine = IntroLine();
         try { await JSRuntime.InvokeVoidAsync("PoBrawl.next", _p2Char, _ladder + 1, introLine); }
-        catch (Exception ex) { Console.Error.WriteLine($"[PoBrawl] next-match failed: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Error($"[PoBrawl] next-match failed: {ex.Message}"); }
     }
 
     /// <summary>The local record, then the fastest-KO submit (parked offline by GameResultService).</summary>
@@ -1099,7 +1099,7 @@ public partial class PoBrawlPage
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[PoBrawl] recording the result failed: {ex.Message}");
+            ClientLog.Error($"[PoBrawl] recording the result failed: {ex.Message}");
             return;
         }
         UpdateStats();
@@ -1145,7 +1145,7 @@ public partial class PoBrawlPage
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[PoBrawl] restart failed, re-initialising: {ex.Message}");
+            ClientLog.Error($"[PoBrawl] restart failed, re-initialising: {ex.Message}");
             await InitEngine();
         }
     }

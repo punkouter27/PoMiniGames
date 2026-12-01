@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using PoMiniGames.Client.Services.Ui;
 
 namespace PoMiniGames.Client.Features.SandPlayground;
 
@@ -188,7 +189,7 @@ public partial class SandPlaygroundSandbox : ComponentBase, IAsyncDisposable
         }
         catch (JSException ex)
         {
-            Console.Error.WriteLine($"[SandPlayground] engine failed to start: {ex.Message}");
+            ClientLog.Error($"[SandPlayground] engine failed to start: {ex.Message}");
             _failed = true;
         }
         StateHasChanged();

@@ -289,7 +289,7 @@
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[pobrawl-ffa] JS init failed: {ex.Message}");
+            ClientLog.Error($"[pobrawl-ffa] JS init failed: {ex.Message}");
             _engineError = "The free-for-all could not start. Return to the menu and try again.";
             _announcement = _engineError;
             await InvokeAsync(StateHasChanged);
@@ -388,7 +388,7 @@
         try { await JSRuntime.InvokeVoidAsync(method, args); }
         catch (JSException ex)
         {
-            Console.Error.WriteLine($"[pobrawl-ffa] {method} failed: {ex.Message}");
+            ClientLog.Error($"[pobrawl-ffa] {method} failed: {ex.Message}");
             _workflowError = ex.Message;
         }
     }
@@ -435,7 +435,7 @@
     public Task OnFfaError(string message)
     {
         if (_disposed) return Task.CompletedTask;
-        Console.Error.WriteLine($"[pobrawl-ffa] {message}");
+        ClientLog.Error($"[pobrawl-ffa] {message}");
         _workflowError = message;
         _announcement = message;
         return InvokeAsync(StateHasChanged);

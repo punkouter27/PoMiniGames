@@ -54,7 +54,8 @@
        six columns off the right edge. *@
     <div class="ttt-layout">
     <div class="ttt-slot">
-        @if (IsOnline)
+        @* _online is created when the intro's OK is pressed; OnlineLobby needs it to connect. *@
+        @if (IsOnline && _online is not null)
         {
             <OnlineLobby TPlayer="TurnLobbyPlayer" Session="@_online" HowTo="@HowToPlayContent" OnLeave="LeaveOnline" OnRetry="RetryOnlineAsync" OnBackToLobby="ReturnToLobbySafeAsync" />
         }
@@ -503,7 +504,7 @@
         // Single pipeline: GameResultService mirrors the rating into the stats
         // shape and PUTs it; failures land in the offline sync queue.
         try { await GameResults.SubmitAdaptiveStatsAsync("tictactoe", _playerName, _rating); }
-        catch (Exception ex) { Console.Error.WriteLine($"[TicTacToe] stats sync failed: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Error($"[TicTacToe] stats sync failed: {ex.Message}"); }
     }
     
     // Enter or Space on a focused cell plays it, so the board works without a mouse.

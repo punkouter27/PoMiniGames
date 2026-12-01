@@ -300,7 +300,7 @@ public partial class PoMarbleRacePage
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[PoMarbleRace] menu failed: {ex.Message}");
+            ClientLog.Error($"[PoMarbleRace] menu failed: {ex.Message}");
         }
     }
 
@@ -324,7 +324,7 @@ public partial class PoMarbleRacePage
         {
             // The engine was already up (demo re-cycle) — just kick it.
             try { await JSRuntime.InvokeVoidAsync("PoMarbleRace.resume"); }
-            catch (Exception ex) { Console.Error.WriteLine($"[PoMarbleRace] resume failed: {ex.Message}"); }
+            catch (Exception ex) { ClientLog.Error($"[PoMarbleRace] resume failed: {ex.Message}"); }
             return;
         }
         await BootEngineAsync(null);
@@ -348,7 +348,7 @@ public partial class PoMarbleRacePage
             // Route-gated engine load (wwwroot/js/platform/engineLoader.js); idempotent after the first.
             if (!await JSRuntime.InvokeAsync<bool>("loadEngine", "pomarblerace"))
             {
-                Console.Error.WriteLine("[pomarblerace] engine failed to load");
+                ClientLog.Error("[pomarblerace] engine failed to load");
                 FailEngine("The race engine didn't download. Check your connection and try again.");
                 return;
             }
@@ -364,7 +364,7 @@ public partial class PoMarbleRacePage
         }
         catch (JSException ex)
         {
-            Console.Error.WriteLine($"[PoMarbleRace] JS init failed: {ex.Message}");
+            ClientLog.Error($"[PoMarbleRace] JS init failed: {ex.Message}");
             // index.js throws a player-facing sentence for a failed course download; keep its
             // first line (the rest is the JS stack).
             var line = ex.Message.Split('\n', 2)[0].Trim();
@@ -372,7 +372,7 @@ public partial class PoMarbleRacePage
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not JSDisconnectedException)
         {
-            Console.Error.WriteLine($"[PoMarbleRace] JS init failed: {ex.Message}");
+            ClientLog.Error($"[PoMarbleRace] JS init failed: {ex.Message}");
             FailEngine("The race engine failed to start.");
         }
     }

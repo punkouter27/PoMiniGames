@@ -1,6 +1,9 @@
 /* A two-tab segmented bar: the current tab is filled, the other is a quiet link. */
 .scores-tabs {
     display: inline-flex;
+    /* Hug the two tabs on every page: /profile's .prf-page is a column flex
+       container, which would otherwise stretch the bar to the full width. */
+    align-self: flex-start;
     gap: 0.25rem;
     margin-bottom: var(--space-3);
     padding: 0.25rem;

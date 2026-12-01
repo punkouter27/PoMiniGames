@@ -175,6 +175,8 @@
          game pages, start cards and lobbies call it on first render. js/platform/radzenTheme.js finds it loaded and
          adds nothing; the same URL keeps one cache entry (service-worker.published.js allowlists it). -->
     <script src="_content/Radzen.Blazor/Radzen.Blazor.js?v=12.2.0"></script>
+    <!-- Before Blazor: loadEngine & co. that wait for js/platform/engineLoader.js (a module, so deferred). -->
+    <script src="js/platform/engineLoaderStub.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
 
     <!-- Everything else that runs on every page is one module: js/platform/boot.js (platform globals,

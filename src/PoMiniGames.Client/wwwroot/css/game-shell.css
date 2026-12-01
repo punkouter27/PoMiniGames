@@ -1230,8 +1230,14 @@ body:has(.pm-root) .gps-stats-toggle {
   .gps-game-title { max-width: 14ch; }
 }
 
-@media (max-width: 480px) {
-  .gps-game-title { max-width: 11ch; }
+/* The title is one flex item (GameCatalog.TitleFor: icon + name in a span); the ellipsis has
+   to be on that span, since a flex container cannot ellipsise its own text. Phones keep the
+   14ch cap above: the brand's name steps aside in a game there (app-shell.css), which is the
+   room the old 11ch cap was saving. */
+.gps-game-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* On phones the bar is tight â€” demote the back link to the brand area
