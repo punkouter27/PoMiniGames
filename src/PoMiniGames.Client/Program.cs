@@ -126,8 +126,15 @@ builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<IBrowserStorage, BrowserStorageService>();
 // In-memory lobby-to-match handoff (no ?code= in URLs).
 builder.Services.AddScoped<MatchHandoffService>();
-// Form validators (PoMiniGames.Shared/Validation), registered by assembly scan.
-builder.Services.AddValidatorsFromAssemblyContaining<InitialsInputValidator>();
+// Form validators (PoMiniGames.Shared/Validation), registered one by one by type. NOT an
+// assembly scan (AddValidatorsFromAssembly*): Shared is trimmed on publish, the trimmer can't
+// see constructors only a reflection scan uses, and it strips them, so the published site
+// dies with NoConstructorMatch on the first-visit initials prompt (works fine in Debug).
+// AddScoped<TService, TImpl> marks TImpl's public constructors as kept.
+builder.Services.AddScoped<IValidator<InitialsInput>, InitialsInputValidator>();
+builder.Services.AddScoped<IValidator<CreatureRenameInput>, CreatureRenameInputValidator>();
+builder.Services.AddScoped<IValidator<EcoAlertInput>, EcoAlertInputValidator>();
+builder.Services.AddScoped<IValidator<CoupleAnswerInput>, CoupleAnswerInputValidator>();
 // Radzen dialog / notification / tooltip services. Only PoMule, Brawl HQ, Leaderboards,
 // and Profile use Radzen components; their pages load the Radzen stylesheet on demand.
 builder.Services.AddRadzenComponents();
