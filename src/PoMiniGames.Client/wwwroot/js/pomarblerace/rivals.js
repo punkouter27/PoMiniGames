@@ -15,8 +15,13 @@
 import * as THREE from 'three-eco/webgpu';
 import { STEER_ACCEL, RIVAL_STEER_SHARE, RIVAL_DEADBAND, RIVAL_GAIN, RIVAL_LOOKAHEAD } from './tuning.js';
 import { OnnxPolicyRunner } from '../platform/ai/onnxPolicyRunner.js';
+import { SeededPersonalitySteerer } from '../platform/ai/deterministicControl.js';
+import { DoubleBufferedInferenceQueue, ConstraintActionShield } from '../platform/ai/asyncInferenceAndRl.js';
 
 const _rivalPolicy = new OnnxPolicyRunner();
+const _seededSteerer = new SeededPersonalitySteerer(RIVAL_STEER_SHARE);
+const _inferenceQueue = new DoubleBufferedInferenceQueue({ obsDim: 2, actionDim: 1, maxStaleTicks: 3 });
+const _actionShield = new ConstraintActionShield();
 _rivalPolicy.loadQuantizedMlp({
   layers: [
     { inDim: 2, outDim: 4, weights: new Int8Array([-8, 12, 8, -12, -4, 6, 4, -6]), scale: 0.1, bias: new Float32Array([0, 0, 0, 0]), activation: 'relu' },
@@ -24,10 +29,17 @@ _rivalPolicy.loadQuantizedMlp({
   ],
 });
 
-/** Runs the local quantized neural policy to suggest a lateral steering target [-1..1] for a rival marble. */
-export async function evaluateRivalPolicy(lateralPos, upcomingCurve) {
-  const out = await _rivalPolicy.run([lateralPos, upcomingCurve]);
-  return out[0] ?? 0;
+/** Runs the local quantized neural policy with non-blocking double-buffered queue, stale fallback, and action shield. */
+export async function evaluateRivalPolicy(lateralPos, upcomingCurve, tick = 0, marbleIndex = 0) {
+  _inferenceQueue.dispatch(tick, [lateralPos, upcomingCurve], async (obsBuf) => {
+    const out = await _rivalPolicy.run([obsBuf[1], obsBuf[2]]);
+    _inferenceQueue.ingest(obsBuf[0], out);
+  });
+  const read = _inferenceQueue.readAction(tick, () => {
+    const fallback = _seededSteerer.steer({ index: marbleIndex, lateral: lateralPos, apexSide: upcomingCurve, tick });
+    return [fallback.steer];
+  });
+  return _actionShield.project({ steer: read.action[0], throttle: 1 }, { maxSteer: RIVAL_STEER_SHARE }).steer;
 }
 
 /** Personality names, with each one's share of the pack (they sum to 1). */

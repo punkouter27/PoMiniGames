@@ -1,4 +1,16 @@
 import { clamp } from '../platform/math.js';
+import { ResponseCurveUtilityScorer, FfaTargetUtilityEvaluator } from '../platform/ai/utilitySelection.js';
+import { ModularPolicySwitcher } from '../platform/ai/planningAndFsm.js';
+import { StagedCurriculumManager } from '../platform/ai/asyncInferenceAndRl.js';
+
+export function createFfaUtilityBrain(initialStage = 1) {
+  return {
+    scorer: new ResponseCurveUtilityScorer(0.12),
+    targetEval: new FfaTargetUtilityEvaluator(),
+    switcher: new ModularPolicySwitcher(),
+    curriculum: new StagedCurriculumManager(initialStage),
+  };
+}
 export const FFA_AGENT_REVISION = 1;
 export const FFA_AGENT_PRESETS = Object.freeze(['native', 'pressure', 'counter', 'opportunist']);
 export const FFA_AGENT_EVALUATION_SEEDS = Object.freeze([101, 211, 307, 401, 503, 601, 701, 809]);

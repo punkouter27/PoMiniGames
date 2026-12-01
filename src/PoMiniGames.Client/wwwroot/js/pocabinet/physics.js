@@ -38,8 +38,22 @@
 
 import { wrapAngle, sin, cos, atan2 } from './track.js';
 import { VehicleDynamics, pacejkaForce, SURFACE_PROFILES } from '../platform/physics/vehicleDyn.js';
+import { PurePursuitFrictionController } from '../platform/ai/deterministicControl.js';
+import { TrajectoryRolloutEvaluator } from '../platform/ai/searchAndPrediction.js';
+import { TrackHazardStateEvaluator } from '../platform/ai/spatialEvaluation.js';
 
 const _telemetryVehicle = new VehicleDynamics();
+const _pursuitController = new PurePursuitFrictionController();
+const _overtakeRollout = new TrajectoryRolloutEvaluator();
+const _trackHazardEval = new TrackHazardStateEvaluator();
+
+/** Advisory pure-pursuit + overtake rollout + hazard observation encoder (never mutates mirror sim). */
+export function evaluateCabinetAiAdvisory(obs) {
+  const pursuit = _pursuitController.compute(obs);
+  const overtake = _overtakeRollout.evaluate(obs);
+  const stateVec = _trackHazardEval.encode(obs);
+  return { pursuit, overtake, stateVec };
+}
 
 /** Presentation-only suspension roll/pitch & Pacejka tyre load telemetry (does not mutate deterministic mirror sim). */
 export function computeSuspensionTelemetry(car, surface = 'tarmac') {

@@ -7,7 +7,15 @@
 // waiting). The C# side (GridPriorCache) keeps one request in
 // flight, caches every answer by position hash and never waits, so a null just means "keep
 // searching on playouts".
+import { TimeSlicedMcts } from '../platform/ai/searchAndPrediction.js';
+
 const TIMEOUT_MS = 1500;
+const _mctsFallback = new TimeSlicedMcts({ maxIterationsPerSlice: 48 });
+
+/** Runs a budgeted PUCT MCTS slice over legal columns using learned or uniform priors. */
+export function runBoardMctsSlice(legalMoves, priorFn, valueFn, iterations = 48) {
+    return _mctsFallback.search(legalMoves, priorFn, valueFn, iterations);
+}
 const GAMES = {
     connectfive: { rows: 7, cols: 9, model: '/models/boardai/connectfive.onnx' },
 };

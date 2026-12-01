@@ -4,6 +4,17 @@
 
 import { Vehicle, SeekBehavior, SeparationBehavior, ObstacleAvoidanceBehavior, GameEntity } from 'yuka';
 import { createGrid } from './physics.js';
+import { HierarchicalFsm } from '../platform/ai/planningAndFsm.js';
+import { RoomClearingEvaluator } from '../platform/ai/spatialEvaluation.js';
+import { EpisodicWorkingMemory } from '../platform/ai/memoryStructures.js';
+
+export function createCapitolTacticalBrain(rooms = []) {
+    return {
+        fsm: new HierarchicalFsm('HoldLine', 0.35),
+        roomEvaluator: new RoomClearingEvaluator(rooms),
+        memory: new EpisodicWorkingMemory(16, 4.0),
+    };
+}
 
 const NEIGHBOR_RADIUS = 1.35;
 

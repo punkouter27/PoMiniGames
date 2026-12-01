@@ -15,6 +15,15 @@ import { KeyBridge, BUTTONS, pressed, stick } from '../platform/gamepadBus.js';
 import { createStage } from '../platform/stage/stage.js';
 import { clamp } from '../platform/2d/tween.js';
 import { debugHooksOn } from '../platform/debugHooks.js';
+import { MarketBidUtilityEngine } from '../platform/ai/utilitySelection.js';
+import { BoundedGoapPlanner } from '../platform/ai/planningAndFsm.js';
+
+export const muleMarketUtility = new MarketBidUtilityEngine();
+export const muleColonyPlanner = new BoundedGoapPlanner([
+  { id: 'claim_plot', preMask: 0, addMask: 1, cost: 1 },
+  { id: 'outfit_mule', preMask: 1, addMask: 2, cost: 2 },
+  { id: 'harvest_ore', preMask: 3, addMask: 4, cost: 1 },
+]);
 
 const TICK = 0.1;
 const HEADER = 23, PER = 16;

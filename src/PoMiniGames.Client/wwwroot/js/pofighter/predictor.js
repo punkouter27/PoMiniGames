@@ -11,7 +11,17 @@
 // player picked: easy barely listens, hard acts on a confident read. It never invents an
 // action: the CPU still only chooses among the moves every fighter has.
 
+import { FrameDataGuardController } from '../platform/ai/deterministicControl.js';
+import { OpponentHabitSketch } from '../platform/ai/memoryStructures.js';
+
 export const SYMBOLS = 7;
+
+/** Combines frame-data spacing/whiff-punish control with EWMA opponent habit tracking. */
+export function createFighterTacticalBrain(difficulty = 'normal') {
+    const guard = new FrameDataGuardController(difficulty);
+    const habits = new OpponentHabitSketch(0.22);
+    return { guard, habits };
+}
 export const SYM_OF = Object.freeze({ punchMid: 0, kick: 1, jump: 2, crouch: 3, walkF: 4, walkB: 5, idle: 6 });
 export const PLAN_OF = ['punchMid', 'kick', 'jumpIn', 'crouch', 'approach', 'back', 'idle'];
 

@@ -11,6 +11,11 @@
 // Falls back to a plain linear lead whenever the history is short or the weights are unusable.
 
 import { AIM_WEIGHTS } from './aimWeights.js';
+import { BallisticInterceptPredictor } from '../platform/ai/searchAndPrediction.js';
+import { TacticalInfluenceGrid } from '../platform/ai/spatialEvaluation.js';
+
+export const voxelInterceptPredictor = new BallisticInterceptPredictor();
+export const voxelInfluenceGrid = new TacticalInfluenceGrid(24, 24, 4.0);
 
 export const AIM_HIST = 10;          // velocity samples fed to the net
 export const AIM_SAMPLE_DT = 0.05;   // seconds between samples (20 Hz)
