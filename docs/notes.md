@@ -88,4 +88,4 @@ stops the site (`QuotaExceeded`, deploys get a 403). So:
 **Local verification.**
 - Quick gates (warnings are errors): `dotnet format PoMiniGames.slnx --verify-no-changes`, `dotnet build PoMiniGames.slnx -c Release`, `pwsh scripts/ci/css-lint.ps1`, `npm run lint --prefix scripts/ci/js-lint`.
 - Test tiers in `tests/`: `.Unit`, `.Integration`, `.E2EAPI`, `.E2EUI` (run trimmed E2E UI via `pwsh scripts/run-e2eui.ps1`, or run everything with `pwsh scripts/verify.ps1 -Full`).
-- UNITE is not used in this repo: it comes from PoPunkouterSoftware, where all UNITE training is done; Unreal apps use it, Unity apps and this web app do not (AGENTS.md).
+- UNITE is not used in this repo: it comes from PoPunkouterSoftware, where all UNITE training is done; only the Unreal apps and PoRobotTrain use it; Unity apps and this web app do not (AGENTS.md).

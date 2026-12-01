@@ -22,6 +22,6 @@
 ## UNITE is not used here
 
 Owner rule: the UNITE framework comes from PoPunkouterSoftware (`../PoPunkouterSoftware/docs/unite`), and all UNITE
-training is done there, never in an app's repo. **Unreal apps use UNITE** (they load the finished brains). **Unity apps
-do not use UNITE.** This repo is a web app, not an Unreal app, so it does not use UNITE: do not adopt UNITE contracts,
+training is done there, never in an app's repo. **Only the Unreal apps and PoRobotTrain (the virtual and real Unitree R1)
+use UNITE** (they load the finished brains). **Unity apps do not use UNITE.** This repo is a web app, so it does not use UNITE: do not adopt UNITE contracts,
 sidecars or `unite_train.py`, and do not train UNITE brains here.
