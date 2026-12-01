@@ -24,6 +24,7 @@ import { battleGap, BATTLE_LOST } from './broadcast.js';
 import { currentEnvironment } from './environment.js';
 import { WORLD_SCALE as WS } from './util.js';
 import { AcousticZoneMixer } from '../platform/acousticZones.js';
+import { SurfaceContactSynth, SpatialZoneMorpher } from '../platform/polish/reactiveAudioSuite.js';
 
 const GANTRY_AT = 20;          // scenery.js buildGantry: the gantry stands this far along the lap
 const GANTRY_REACH = 45;       // sim units either side of it that ring
@@ -51,6 +52,8 @@ export class Acoustics {
         this.finished = false;
         this.raceStartAt = 0;
         this.zoneMixer = new AcousticZoneMixer();
+        this.contactSynth = new SurfaceContactSynth(0.32);
+        this.spatialMorpher = new SpatialZoneMorpher();
     }
 
     /** Raining now: read live, so a weather change mid-race reaches the tyres' hiss and the puddles. */

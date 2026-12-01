@@ -23,6 +23,13 @@ import * as AudioBus from '../platform/audioBus.js';
 import * as ImpactSynth from '../platform/impactSynth.js';
 import { createMusicLayers } from '../platform/musicLayers.js';
 import { createTensionMixer } from '../platform/tensionMixer.js';
+import { AdaptiveTensionDirector } from '../platform/polish/reactiveAudioSuite.js';
+
+const _tensionDirector = new AdaptiveTensionDirector(128);
+/** Evaluates bar-quantized music stems & crowd swell from fighter health, clock, and combos. */
+export function evaluateFighterTensionAudio(state) {
+    return _tensionDirector.evaluateTension(state);
+}
 import { clamp } from '../platform/math.js';
 
 

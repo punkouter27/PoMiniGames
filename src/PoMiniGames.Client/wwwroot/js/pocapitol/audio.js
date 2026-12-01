@@ -50,12 +50,15 @@
 import { areas, groundHeight, CLOCK_START } from './world.js';
 import { clamp } from '../platform/math.js';
 import { HrtfSpatializer } from '../platform/hrtfSpatializer.js';
+import { SpatialZoneMorpher } from '../platform/polish/reactiveAudioSuite.js';
 
 const _hrtf = new HrtfSpatializer();
-/** Computes Woodworth ITD/ILD binaural cues for a world-space sound source in PoCapitol. */
-export function computeCapitolHrtfCues(listenerPos, listenerFwd, sourceId, sourcePos) {
+const _zoneMorpher = new SpatialZoneMorpher();
+/** Computes Woodworth ITD/ILD binaural cues & Doppler/zone wet mix for PoCapitol. */
+export function computeCapitolHrtfCues(listenerPos, listenerFwd, sourceId, sourcePos, radialVel = 0, zoneName = 'open') {
     _hrtf.setListenerPose(listenerPos, listenerFwd);
-    return _hrtf.updateSource(sourceId, sourcePos);
+    _zoneMorpher.updateListener(listenerPos, listenerFwd, zoneName);
+    return _zoneMorpher.evaluateSource(sourceId, sourcePos, radialVel);
 }
 
 const quiet = () => /[?&]kiosk=/.test(location.search);

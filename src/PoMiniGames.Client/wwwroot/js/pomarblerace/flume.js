@@ -18,6 +18,7 @@ import * as THREE from 'three-eco/webgpu';
 import { createFluidGrid } from '../platform/3d/fluidGrid.js';
 import { createGpuFluidGrid } from '../platform/3d/fluidGridGpu.js';
 import { FluidGridV2 } from '../platform/3d/fluidGridV2.js';
+import { createFluidSurfaceShader } from '../platform/polish/shaderVfxSuite.js';
 import { FLUME_CURRENT, FOAM_LIFE } from './tuning.js';
 
 const CELL = 1.6;           // CPU cell size along the flume, course units (across is set by COLS)
@@ -45,8 +46,9 @@ export class FlumeMixin {
     const physics = { lifeOut: FOAM_LIFE, lifeIn: FOAM_LIFE, windShare: 1 };
     const cpu = createFluidGrid(rect, COLS, rows, () => false, () => false, physics);
     const vorticityGrid = new FluidGridV2({ width: 32, height: 64, vorticity: 2.4, buoyancy: 0.1 });
+    const surfaceShader = createFluidSurfaceShader('high');
     const state = {
-      fl, rect, cpu, grid: cpu, vorticityGrid, tex: textureFor(cpu), mat: null, sources: [], movers: [],
+      fl, rect, cpu, grid: cpu, vorticityGrid, surfaceShader, tex: textureFor(cpu), mat: null, sources: [], movers: [],
       wind: { x: 0, z: FLUME_CURRENT }, gpu: null,
     };
     // The inflow: white water across the head of the flume.

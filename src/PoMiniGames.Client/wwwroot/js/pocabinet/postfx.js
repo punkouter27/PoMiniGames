@@ -40,6 +40,7 @@ import {
 import { POST_LIB } from '../platform/3d/postAddons.js';
 import { createPostStack, currentTier } from '../platform/3d/postStack.js';
 import { createSsrGtaoPass } from '../platform/3d/ssrGtaoPass.js';
+import { createGlassRefractionShader, createWetnessRipplePass, createHitFlashMotionPass } from '../platform/polish/shaderVfxSuite.js';
 import { bloom } from 'three-eco/addons/tsl/display/BloomNode.js';
 import { ao } from 'three-eco/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three-eco/addons/tsl/display/FXAANode.js';
@@ -74,6 +75,11 @@ export class PostFx {
         this.renderer = renderer;
         this.quality = 'high';
         this.ssrGtaoPass = createSsrGtaoPass({ tier: this.quality });
+        this.vfxShaders = {
+            glass: createGlassRefractionShader(this.quality),
+            wetness: createWetnessRipplePass(this.quality),
+            hitFlash: createHitFlashMotionPass(this.quality),
+        };
         this.scene = null;
         this.camera = null;
         this.pipeline = null;

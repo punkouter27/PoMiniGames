@@ -67,12 +67,21 @@ import { createContactVoice } from '../platform/contactLoop.js';
 import { createAcousticProbe } from '../platform/acousticProbe.js';
 import { setEarlyTaps, clearEarlyTaps } from '../platform/acoustics.js';
 import { PhysicalModelSynth, renderModalImpact } from '../platform/faustPhysicalDsp.js';
+import { SurfaceContactSynth, EnergyModalImpactBank } from '../platform/polish/reactiveAudioSuite.js';
 
 const _physicalSynth = new PhysicalModelSynth();
+const _surfaceContact = new SurfaceContactSynth(0.075);
+const _energyImpactBank = new EnergyModalImpactBank(8);
 /** Synthesizes a modal physical-model impact buffer (glass, metal, stone, wood) for marble hits. */
 export function synthesizeMarbleModalBuffer(material = 'glass', velocity = 0.8, pitchScale = 1.0) {
     _physicalSynth.triggerImpact(material, velocity, pitchScale);
     return renderModalImpact(material, { velocity, pitchScale, durationSec: 0.28 });
+}
+export function evaluateMarbleContactAudio(speed, slipRatio, surface = 'glass') {
+    return _surfaceContact.evaluate({ speed, slipRatio, surface });
+}
+export function triggerEnergyMarbleImpact(mass, impactSpeed, material = 'glass', pan = 0, nowMs = 0) {
+    return _energyImpactBank.trigger({ mass, impactSpeed, material, pan, nowMs });
 }
 
 const NOISE_SECONDS = 2;

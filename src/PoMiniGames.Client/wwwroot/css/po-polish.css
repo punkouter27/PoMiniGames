@@ -1,0 +1,205 @@
+/* PoMiniGames Section 2 — UI/UX & Micro-Interactions Polish (Items 1–10)
+   Contract:
+   - Strictly GPU-composited transitions (transform, opacity, clip-path) only.
+   - Zero layout-thrashing properties (no width/height/top/left/margin animations).
+   - Zero hex colour literals (100% var(--po-*) / var(--*) tokens for theme safety).
+   - 44px touch-target floor preserved; data-motion="reduce" respected via po-motion.css. */
+
+/* 1. Decluttered Auto-Receding Gameplay HUD */
+.po-hud-rail {
+  transition: opacity 140ms var(--ease-standard, ease-out), transform 140ms var(--ease-standard, ease-out);
+  will-change: opacity, transform;
+}
+.po-hud-rail[data-hud-receded="true"] {
+  opacity: 0.55;
+  transform: translate3d(0, -2px, 0);
+}
+.po-hud-rail:hover,
+.po-hud-rail:focus-within {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* 2. Zero-Reflow Numeric Telemetry Counters */
+.po-telemetry-num {
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+  min-width: 3ch;
+  text-align: right;
+  transition: transform 160ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 160ms ease-out;
+  will-change: transform;
+}
+.po-telemetry-num[data-pulse="true"] {
+  transform: scale3d(1.12, 1.12, 1) translate3d(0, -2px, 0);
+}
+
+/* 3. Spring-Damped Mode & Map Selection Cards */
+.po-card-spring,
+.po-chip-spring {
+  min-height: 44px;
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 160ms ease-out;
+  will-change: transform;
+}
+.po-card-spring:hover,
+.po-card-spring:focus-visible,
+.po-chip-spring:hover,
+.po-chip-spring:focus-visible {
+  transform: translate3d(0, -2px, 0) scale3d(1.015, 1.015, 1);
+}
+.po-card-spring:active,
+.po-chip-spring:active {
+  transform: translate3d(0, 0, 0) scale3d(0.97, 0.97, 1);
+}
+
+/* 4. High-Signal Standings Tower & Rank-Delta Pills (FLIP via transform only) */
+.po-standings-tower {
+  position: relative;
+  contain: layout style;
+}
+.po-standings-row {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  transform: translate3d(0, calc(var(--po-rank, 0) * var(--po-row-h, 32px)), 0);
+  transition: transform 220ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 180ms ease-out;
+  will-change: transform;
+}
+.po-rank-delta {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transform: translate3d(8px, 0, 0);
+  transition: transform 200ms ease-out, opacity 200ms ease-out;
+}
+.po-rank-delta[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* 5. Responsive Portrait-Phone GameIntro Tab Crossfade (375x667 safe) */
+.po-intro-tab-viewport {
+  overflow: hidden;
+  contain: layout paint;
+}
+.po-intro-tab-pane {
+  opacity: 0;
+  transform: translate3d(var(--po-tab-dir, 14px), 0, 0);
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 160ms ease-out;
+  will-change: transform, opacity;
+}
+.po-intro-tab-pane[data-active="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* 6. Damage, Hit-Stop & Critical-State Edge Vignette (No Layout Shake) */
+.po-edge-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0;
+  transform: scale3d(1.04, 1.04, 1);
+  background: radial-gradient(circle at center, transparent 58%, color-mix(in srgb, var(--po-danger, currentColor) 45%, transparent) 100%);
+  transition: opacity 120ms ease-out, transform 180ms ease-out;
+  will-change: opacity, transform;
+}
+.po-edge-vignette[data-intensity="high"] {
+  opacity: 0.85;
+  transform: scale3d(1, 1, 1);
+}
+.po-edge-vignette[data-intensity="low"] {
+  opacity: 0.35;
+  transform: scale3d(1.02, 1.02, 1);
+}
+
+/* 7. Compact Disclosure Accordions via Opacity + TranslateY */
+.po-disclosure-body {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+  transition: opacity 160ms ease-out, transform 180ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  will-change: opacity, transform;
+}
+details[open] > .po-disclosure-body,
+.po-disclosure-body[data-open="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* 8. Shared Focus-Ring & Keyboard/Gamepad Navigation Glider */
+.po-focus-glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border: 2px solid var(--po-accent, currentColor);
+  border-radius: var(--radius-md, 10px);
+  opacity: 0;
+  transform: translate3d(var(--po-gx, 0px), var(--po-gy, 0px), 0);
+  transition: transform 150ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 120ms ease-out;
+  will-change: transform, opacity;
+}
+.po-focus-glider[data-active="true"] {
+  opacity: 1;
+}
+
+/* 9. High-Signal Toast & Online Lobby Status Pills (GPU scaleX Progress Bar) */
+.po-lobby-pill {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 160ms ease-out;
+  will-change: transform, opacity;
+}
+.po-lobby-pill[data-hidden="true"] {
+  opacity: 0;
+  transform: translate3d(0, -8px, 0);
+}
+.po-progress-bar {
+  display: block;
+  width: 100%;
+  height: 3px;
+  transform-origin: left center;
+  transform: scaleX(var(--po-progress, 1));
+  background: var(--po-accent, currentColor);
+  transition: transform 100ms linear;
+  will-change: transform;
+}
+
+/* 10. Live Telemetry Sparklines & Frame-Budget GPU Bars */
+.po-budget-bar {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--po-fg, currentColor) 14%, transparent);
+}
+.po-budget-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--po-fill, 0));
+  background: var(--po-accent, currentColor);
+  transition: transform 100ms linear;
+  will-change: transform;
+}
+
+:root[data-motion="reduce"] .po-hud-rail,
+:root[data-motion="reduce"] .po-telemetry-num,
+:root[data-motion="reduce"] .po-card-spring,
+:root[data-motion="reduce"] .po-chip-spring,
+:root[data-motion="reduce"] .po-standings-row,
+:root[data-motion="reduce"] .po-intro-tab-pane,
+:root[data-motion="reduce"] .po-edge-vignette,
+:root[data-motion="reduce"] .po-disclosure-body,
+:root[data-motion="reduce"] .po-focus-glider,
+:root[data-motion="reduce"] .po-lobby-pill,
+:root[data-motion="reduce"] .po-progress-bar,
+:root[data-motion="reduce"] .po-budget-bar-fill {
+  transition-duration: 0.001s !important;
+  will-change: auto;
+}

@@ -16,6 +16,12 @@
 
 import { createParticles2D } from './particles2d.js';
 import { liveTier, motionReduced } from '../platform/prefs.js';
+import { InstancedSparkPool } from '../platform/polish/shaderVfxSuite.js';
+
+/** Creates a tier-bounded single-draw-call spark ring-buffer pool for PoFighter hits. */
+export function createFighterSparkPool(tier = liveTier()) {
+    return new InstancedSparkPool(tier);
+}
 
 /** How each kind of blow throws sparks. Pure data (tests read it). */
 export const PROFILES = Object.freeze({

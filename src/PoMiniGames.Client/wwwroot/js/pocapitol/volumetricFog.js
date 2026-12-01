@@ -21,6 +21,12 @@
 
 /** How much of the air a push at `dist` from its centre has removed, `age` seconds after the blast. */
 import { motionReduced } from '../platform/prefs.js';
+import { createVolumetricSmokeShader } from '../platform/polish/shaderVfxSuite.js';
+
+/** Returns bounded raymarch step budget & Henyey-Greenstein scattering config for PoCapitol fog/gas. */
+export function getVolumetricSmokeBudget(tier = 'high') {
+    return createVolumetricSmokeShader(tier);
+}
 
 export function pushFactor(dist, radius, age, refill = 2.5) {
     if (!(radius > 0) || age < 0) return 0;
