@@ -4,7 +4,6 @@
 @using Microsoft.Extensions.Logging
 @using PoMiniGames.Client.Models
 @using PoMiniGames.Client.Services.Ui
-@inject PoMiniGames.Client.Features.Shared.PoModalStack Modals
 @implements IDisposable
 
 @* ─────────────────────────────────────────────────────────────────────────
@@ -46,6 +45,13 @@
                and, for a game with several maps, the map dropdown (Maps, 1P and 2P only).
    The card is a flex column that never scrolls itself; the body is the only part that may,
    and every game's content is cut to fit so it does not (LinkAuditUiTests holds the line). *@
+@if (!_kiosk)
+{
+    <div class="po-rz-dialog-wrapper po-rz-dialog-wrapper--intro" style="position:fixed;inset:0;width:100vw;height:100dvh">
+        @IntroContent
+    </div>
+}
+
 @code {
     private RenderFragment IntroContent => @<div class="gps-intro-overlay" data-po-dialog="intro" role="dialog" aria-modal="true" aria-label="@(string.IsNullOrWhiteSpace(DialogLabel) ? "Game intro" : DialogLabel)"
          style="width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;box-sizing:border-box;color:inherit"
@@ -157,16 +163,12 @@
             </div>
             }
         </div>
-        <PoDialogLifecycle OnMounted="OnDialogMountedAsync" />
     </div>;
-
-    private PoModalStack.Handle? _modal;
-    private bool _dialogOpen => Modals.IsOpen(_modal);
 
     private void SetView(IntroView view)
     {
         _view = view;
-        if (_dialogOpen) Modals.Refresh();
+        StateHasChanged();
     }
 
     public enum IntroMode { Demo, OnePlayer, TwoPlayer }
@@ -314,7 +316,6 @@
     private bool _started;
     private bool _disposed;
     private bool _cancelled;
-    private bool _mounted;
     private bool _demoElapsed;
     private bool _lastShowStart;
 
@@ -337,35 +338,7 @@
         {
             _kiosk = true;
             _demoElapsed = true;
-            return;
         }
-
-        OpenIntroDialog();
-    }
-
-    private void OpenIntroDialog()
-    {
-        if (_disposed || _cancelled || _started || _dialogOpen) return;
-        _modal = Modals.Open(
-            string.IsNullOrWhiteSpace(DialogLabel) ? "Game intro" : DialogLabel,
-            _ => IntroContent,
-            new DialogOptions
-            {
-                ShowTitle = false,
-                ShowClose = false,
-                CloseDialogOnEsc = false,
-                CloseDialogOnOverlayClick = false,
-                AutoFocusFirstElement = false,
-                CssClass = "po-rz-dialog po-rz-dialog--intro",
-                WrapperCssClass = "po-rz-dialog-wrapper po-rz-dialog-wrapper--intro",
-                Width = "100vw",
-                Height = "100vh",
-            });
-    }
-
-    protected override void OnParametersSet()
-    {
-        if (_dialogOpen) Modals.Refresh();
     }
 
     private string ModeClass => Mode switch
@@ -382,7 +355,6 @@
             if (!_kiosk && ShowStart != _lastShowStart)
             {
                 _lastShowStart = ShowStart;
-                if (_dialogOpen) Modals.Refresh();
                 try { await (ShowStart && StartEnabled && _ok is not null ? _ok.Element : _focusRoot).FocusAsync(); }
                 catch { /* dialog already gone */ }
             }
@@ -396,27 +368,12 @@
             return;
         }
 
-        // Wait briefly past the synchronous NavigationManager.LocationChanged sweep and
-        // RadzenDialog's own mount cycle: RadzenDialog clears its internal dialog list on
-        // LocationChanged without firing DialogService.OnClose, which wipes a GameIntro
-        // opened during Router's OnInitialized() on SPA navigation. On cold loads _mounted
-        // is already true so this is a no-op; on SPA nav it reopens the dialog cleanly once.
-        await Task.Delay(50);
-        if (_disposed || _cancelled || _started || _mounted) return;
-        if (_modal is not null)
-        {
-            Modals.Reopen(_modal);
-        }
-        else
-        {
-            OpenIntroDialog();
-        }
+        await OnDialogMountedAsync();
     }
 
     private async Task OnDialogMountedAsync()
     {
         if (_disposed) return;
-        _mounted = true;
         try { await JS.InvokeVoidAsync("PoDialogInterop.trapFocus", _root); }
         catch { /* torn down */ }
 
@@ -545,10 +502,6 @@
         _cancelled = true;
         _demoTimer?.Dispose();
         _demoTimer = null;
-        if (_dialogOpen)
-        {
-            Modals.Close(_modal);
-        }
         Navigation.NavigateTo("/");
         return Task.CompletedTask;
     }
@@ -559,9 +512,5 @@
         ShellIntroNotify?.Invoke(false);
         _demoTimer?.Dispose();
         _demoTimer = null;
-        if (_dialogOpen)
-        {
-            Modals.Close(_modal);
-        }
     }
 }
