@@ -118,6 +118,10 @@ Invoke-Step 'JS lint' {
     & $npm ci --prefix scripts/ci/js-lint --no-audit --no-fund
     if ($LASTEXITCODE -eq 0) { & $npm run lint --prefix scripts/ci/js-lint }
 }
+Invoke-Step 'JS unit & audit tests' {
+    $jsTests = Get-ChildItem -Path (Join-Path $PSScriptRoot 'ci/js-tests') -Filter '*.test.mjs' -File | Select-Object -ExpandProperty FullName
+    if ($jsTests.Count -gt 0) { node --test @jsTests }
+}
 
 # ── Full tier ─────────────────────────────────────────────────────────────────
 if ($Full) {

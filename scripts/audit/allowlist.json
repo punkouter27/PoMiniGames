@@ -1,0 +1,27 @@
+{
+  "description": "Explicit safe-cleanup allowlist protecting dynamically loaded game engines, training checkpoints, scanned models, and voice banks from accidental pruning.",
+  "protectedPaths": [
+    "src/PoMiniGames.Client/wwwroot/js/worklets/",
+    "src/PoMiniGames.Client/wwwroot/data/",
+    "src/PoMiniGames.Client/wwwroot/audio/",
+    "src/PoMiniGames.Client/wwwroot/models/",
+    "src/PoMiniGames.Client/wwwroot/lib/",
+    "src/PoMiniGames.Client/wwwroot/fonts/",
+    "scripts/pofighter/voices-raw/",
+    "artifacts/boardai/"
+  ],
+  "protectedExtensions": [
+    ".ksplat",
+    ".spz",
+    ".glb",
+    ".onnx",
+    ".wasm",
+    ".woff2"
+  ],
+  "protectedFiles": [
+    "src/PoMiniGames.Client/wwwroot/index.html",
+    "src/PoMiniGames.Client/wwwroot/po-dev.html",
+    "src/PoMiniGames.Client/wwwroot/js/platform/modulesRegistry.js",
+    "src/PoMiniGames.Client/wwwroot/js/platform/bootPrefs.js"
+  ]
+}
