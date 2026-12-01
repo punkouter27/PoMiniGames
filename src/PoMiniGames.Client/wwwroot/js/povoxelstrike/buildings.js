@@ -8,6 +8,18 @@
 // the placed scale, and cutting a wall open reveals rooms, not solid fill.
 
 import { buildMaterialTable } from './physics.js';
+import { BatchedBvhScene } from '../platform/3d/bvhBatchedMesh.js';
+
+/** Builds an AABB BVH over placed arena structures for O(log N) raycasts & culling. */
+export function createStructureBvh(placements = []) {
+  const bvhScene = new BatchedBvhScene({ maxInstances: Math.max(256, placements.length + 16) });
+  for (const p of placements) {
+    if (!p?.bounds) continue;
+    bvhScene.addInstance(p.bounds, { name: p.name ?? 'structure', id: p.id });
+  }
+  bvhScene.rebuildIfDirty();
+  return bvhScene;
+}
 
 // Per-colour materials, so a cottage's plaster crumbles at a quarter of the load its
 // timber frame carries and a slate roof weighs what slate weighs.

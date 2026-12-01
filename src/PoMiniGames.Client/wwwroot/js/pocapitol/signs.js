@@ -6,6 +6,8 @@
  * signage photographed that day, one to six words each; the scenario around them is fiction and
  * the in-game notice says so. A missing or malformed file simply means the two flags carry on alone.
  */
+import { MsdfText3D } from '../platform/3d/msdfText3d.js';
+
 const DEFAULT_URL = 'data/pocapitol/placards.json';
 const MAX_TEXTS = 24;
 const MAX_LENGTH = 40;
@@ -45,4 +47,18 @@ export async function loadSigns(url = DEFAULT_URL, { timeout = 2000, fetchImpl =
     } finally {
         if (timer) clearTimeout(timer);
     }
+}
+
+/** Builds crisp MSDF 3D quad geometry for a carried protest placard. */
+export function buildSignGeometry(text, opts = {}) {
+    const msdf = new MsdfText3D({
+        text: String(text || ''),
+        fontSize: opts.fontSize ?? 0.14,
+        maxWidth: opts.maxWidth ?? 0.85,
+        anchorX: 'center',
+        anchorY: 'middle',
+        color: opts.color ?? '#181818',
+        outlineColor: opts.outlineColor ?? '#f6f3e8',
+    });
+    return msdf.buildGeometryData();
 }

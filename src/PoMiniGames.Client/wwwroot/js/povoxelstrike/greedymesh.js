@@ -16,6 +16,26 @@
 // colliders are built from the real grid by voxelboxes.js — so LOD changes the picture
 // and nothing else.
 
+import { VoxelGreedyMesher } from '../platform/3d/voxelGreedyMesher.js';
+
+/** Uses the shared bitmask greedy mesher to detect floating unsupported voxel islands after a blast. */
+export function analyzeChunkCollapse(dims, cells) {
+  const [sx, sy, sz] = dims;
+  const mesher = new VoxelGreedyMesher(sx, sy, sz);
+  for (let y = 0; y < sy; y++) {
+    for (let z = 0; z < sz; z++) {
+      for (let x = 0; x < sx; x++) {
+        const mat = cells[x + y * sx + z * sx * sy];
+        if (mat) mesher.set(x, y, z, mat);
+      }
+    }
+  }
+  return {
+    islands: mesher.findUnsupportedIslands(),
+    meshStats: mesher.buildMesh(),
+  };
+}
+
 // Face directions. `corners` lists the four (a, b) pairs in the two in-plane axes, in the
 // winding order that leaves the face front-facing outward; the sweep axis is implied by
 // the normal. Order matches the per-voxel FACES table this replaces, so nothing flips.

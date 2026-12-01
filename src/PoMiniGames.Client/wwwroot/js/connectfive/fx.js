@@ -27,6 +27,24 @@
 
 import * as Dsp from '../platform/dsp.js';
 import { liveTier, motionReduced } from '../platform/prefs.js';
+import { Box2DSim } from '../platform/physics/box2dSim.js';
+
+/** Computes physical landing bounce impulse from drop rows using deterministic 2D rigid-body sim. */
+export function simulateDiscImpact(dropRows = 6) {
+    const sim = new Box2DSim({ gravityY: -22, subSteps: 2 });
+    sim.createBody({ type: 'static', shape: 'box', x: 0, y: -0.5, halfW: 5, halfH: 0.5, restitution: 0.35 });
+    const disc = sim.createBody({ type: 'dynamic', shape: 'circle', x: 0, y: Math.max(0.6, dropRows * 0.45), radius: 0.4, restitution: 0.35 });
+    let impactSpeed = 0;
+    for (let i = 0; i < 45; i++) {
+        const prevVy = Math.abs(disc.vy);
+        const contacts = sim.step(1 / 60);
+        if (contacts.length > 0 && impactSpeed === 0) {
+            impactSpeed = prevVy;
+            break;
+        }
+    }
+    return { impactSpeed, intensity: Math.min(1, impactSpeed / 14) };
+}
 
 const BOARD_KEY = 'pominigames:connectfive:board';   // '2d' | '3d'
 const CSS_HREF = 'css/connectfive-fx.css';

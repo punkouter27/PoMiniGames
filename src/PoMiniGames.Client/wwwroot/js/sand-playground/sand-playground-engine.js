@@ -13,6 +13,7 @@ import { source as renderSource } from './sand-playground-render.glsl.js';
 import { SAND_PLAYGROUND_CALIBRATION, consumePhysicsSteps } from './sand-playground-calibration.js';
 import { createStage } from '../platform/stage/stage.js';
 import { createSandWebGpuSolver } from './sand-playground-webgpu.js';
+import { MlsMpmSolver, MLS_MPM_MATERIALS } from '../platform/3d/mlsMpmSolver.js';
 import {
     W, H, AIR, SAND, CONCRETE, WATER, BEDROCK, MATBYTE, SAT_BYTE, BEDROCK_TOP, GRAVITY0, SLING_K, SLING_MAX,
     TNT_FUSE_MS, TNT_BLAST_R, TNT_SHATTER_R, BLAST_SOLID_BUDGET, BALLOON_R, LW, LH, NP, KIND, PAINT_TOOLS,
@@ -25,9 +26,18 @@ let GRAVITY = GRAVITY0;            // scaled by the Gravity setting (setEnv)
 
 let gl = null, canvas = null, overlay = null, octx = null;
 let gpuFluidSolver = null;
+const mlsMpmContinuum = new MlsMpmSolver({ gridW: 64, gridH: 64, maxParticles: 4096 });
 export function attachWebGpuFluid(renderer) {
     gpuFluidSolver = createSandWebGpuSolver(renderer, W, H);
     return gpuFluidSolver;
+}
+export function getMlsMpmContinuum() { return mlsMpmContinuum; }
+export function emitContinuumBurst(nx, ny, material = MLS_MPM_MATERIALS.SAND, count = 8) {
+    for (let i = 0; i < count; i++) {
+        mlsMpmContinuum.addParticle(nx * 64 + (i % 3) * 0.25, ny * 64 + Math.floor(i / 3) * 0.25, 0, 0, material);
+    }
+    mlsMpmContinuum.step(1 / 60);
+    return mlsMpmContinuum.count;
 }
 let progSupport, progPressure, progRelax, progMove, progFall, progSurge, progRender;
 let progLight, progBright, progBlur, progComposite, progParticle;

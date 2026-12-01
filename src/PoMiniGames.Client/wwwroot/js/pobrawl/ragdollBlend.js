@@ -1,4 +1,10 @@
 import { clamp01 } from '../platform/math.js';
+import { ActiveRagdollController } from '../platform/physics/activeRagdoll.js';
+
+/** Creates a PD-controlled active ragdoll for PoBrawl fighter stumbles and KO transitions. */
+export function createActiveRagdoll(jointDefs) {
+    return new ActiveRagdollController(jointDefs);
+}
 // ragdollBlend.js — ragdolls that settle, not flop.
 //
 // A physics ragdoll reads badly at its two ends: the HANDOFF (an authored pose snaps

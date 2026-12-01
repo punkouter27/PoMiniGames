@@ -14,6 +14,8 @@
 //
 // Pure arithmetic with no DOM or three.js, so it can be tested with made-up pushes.
 
+import { GpuCrowdField } from '../platform/3d/gpuCrowd.js';
+
 /** How fast a push crosses a packed crowd, m/s, and how many seconds it takes to die to 1/e. */
 export const SURGE_SPEED = 4.2, SURGE_FADE = 1.6;
 /** The furthest a wave rocks anyone, metres, and the furthest it leans them, radians. */
@@ -22,6 +24,7 @@ export const SURGE_SWAY = 0.2, SURGE_LEAN = 0.16;
 export function createSurge({ x0 = -40, z0 = -56, w = 80, d = 152 } = {}, cell = 2) {
     const cols = Math.ceil(w / cell), rows = Math.ceil(d / cell), n = cols * rows;
     const height = new Float32Array(n), speed = new Float32Array(n);
+    const crowdField = new GpuCrowdField({ capacity: 576, worldHalfSize: Math.max(w, d) * 0.5 });
     let energy = 0;
     const at = (i, j) => j * cols + i;
 
@@ -34,6 +37,7 @@ export function createSurge({ x0 = -40, z0 = -56, w = 80, d = 152 } = {}, cell =
                 if (q < 1) speed[at(i, j)] += strength * 6 * (1 - q) * (1 - q);
             }
         }
+        crowdField.injectPressureWave(x, z, radius, strength);
         energy += Math.abs(strength);
     }
 

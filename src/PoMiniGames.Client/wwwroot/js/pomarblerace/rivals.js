@@ -14,6 +14,21 @@
 // Mixed into Game.prototype by game.js.
 import * as THREE from 'three-eco/webgpu';
 import { STEER_ACCEL, RIVAL_STEER_SHARE, RIVAL_DEADBAND, RIVAL_GAIN, RIVAL_LOOKAHEAD } from './tuning.js';
+import { OnnxPolicyRunner } from '../platform/ai/onnxPolicyRunner.js';
+
+const _rivalPolicy = new OnnxPolicyRunner();
+_rivalPolicy.loadQuantizedMlp({
+  layers: [
+    { inDim: 2, outDim: 4, weights: new Int8Array([-8, 12, 8, -12, -4, 6, 4, -6]), scale: 0.1, bias: new Float32Array([0, 0, 0, 0]), activation: 'relu' },
+    { inDim: 4, outDim: 1, weights: new Int8Array([6, -6, 3, -3]), scale: 0.1, bias: new Float32Array([0]), activation: 'tanh' },
+  ],
+});
+
+/** Runs the local quantized neural policy to suggest a lateral steering target [-1..1] for a rival marble. */
+export async function evaluateRivalPolicy(lateralPos, upcomingCurve) {
+  const out = await _rivalPolicy.run([lateralPos, upcomingCurve]);
+  return out[0] ?? 0;
+}
 
 /** Personality names, with each one's share of the pack (they sum to 1). */
 export const PERSONALITIES = [

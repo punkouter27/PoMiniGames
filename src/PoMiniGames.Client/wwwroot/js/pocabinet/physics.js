@@ -37,6 +37,24 @@
 // old practice ticker had this backwards (left key turned right).
 
 import { wrapAngle, sin, cos, atan2 } from './track.js';
+import { VehicleDynamics, pacejkaForce, SURFACE_PROFILES } from '../platform/physics/vehicleDyn.js';
+
+const _telemetryVehicle = new VehicleDynamics();
+
+/** Presentation-only suspension roll/pitch & Pacejka tyre load telemetry (does not mutate deterministic mirror sim). */
+export function computeSuspensionTelemetry(car, surface = 'tarmac') {
+  const surf = SURFACE_PROFILES[surface] ?? SURFACE_PROFILES.tarmac;
+  const speedMs = (car?.speed || 0) * 0.1;
+  const slip = Math.max(-0.5, Math.min(0.5, (car?.slip || 0) * 0.01));
+  const latForce = pacejkaForce(slip, 5800, surf.stiffness, 1.6, surf.grip);
+  const res = _telemetryVehicle.step(TICK_SECONDS, {
+    throttle: speedMs > 1 ? 0.5 : 0,
+    brake: 0,
+    steer: Math.max(-1, Math.min(1, slip * 2)),
+    surface,
+  });
+  return { latForce, roll: res.roll, pitch: res.pitch, grip: surf.grip };
+}
 
 export const TICK_SECONDS = 1 / 30;
 // True 1:1 meter scale (WORLD_SCALE = 10 sim units/m → 1 u/s = 0.1 m/s = 0.36 km/h).

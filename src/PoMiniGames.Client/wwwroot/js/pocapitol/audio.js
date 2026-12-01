@@ -49,6 +49,14 @@
 // Silent on kiosk routes, where the attract reel runs without anyone having asked for sound.
 import { areas, groundHeight, CLOCK_START } from './world.js';
 import { clamp } from '../platform/math.js';
+import { HrtfSpatializer } from '../platform/hrtfSpatializer.js';
+
+const _hrtf = new HrtfSpatializer();
+/** Computes Woodworth ITD/ILD binaural cues for a world-space sound source in PoCapitol. */
+export function computeCapitolHrtfCues(listenerPos, listenerFwd, sourceId, sourcePos) {
+    _hrtf.setListenerPose(listenerPos, listenerFwd);
+    return _hrtf.updateSource(sourceId, sourcePos);
+}
 
 const quiet = () => /[?&]kiosk=/.test(location.search);
 const SPEED_OF_SOUND = 343;

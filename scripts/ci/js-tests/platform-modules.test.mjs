@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 
@@ -319,4 +321,33 @@ test('20. OpfsAssetCache stores compressed entries and enforces LRU quota', asyn
     await cache.put('blob-b', new Uint8Array(300), { compress: false });
     assert.equal(await cache.get('replay-1'), null);
     assert.ok((await cache.get('blob-b')).byteLength === 300);
+});
+
+test('All 20 platform modules are actively imported by at least one game runtime', () => {
+    const jsRoot = path.resolve('src/PoMiniGames.Client/wwwroot/js');
+    const gameSources = [];
+    const walk = (dir) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (entry.name === 'worklets') continue;
+                walk(full);
+            } else if (entry.name.endsWith('.js') || entry.name.endsWith('.mjs')) {
+                const rel = path.relative(jsRoot, full).replace(/\\/g, '/');
+                // Include all game engines + shared splats.js runtime (used by PoCabinet/PoCapitol/PoMarbleRace)
+                if (!rel.startsWith('platform/') || rel === 'platform/3d/splats.js') {
+                    gameSources.push({ rel, content: fs.readFileSync(full, 'utf8') });
+                }
+            }
+        }
+    };
+    walk(jsRoot);
+
+    const unused = [];
+    for (const mod of PLATFORM_MODULES) {
+        const fileName = path.basename(mod.path);
+        const imported = gameSources.some((src) => src.content.includes(fileName));
+        if (!imported) unused.push(mod.id);
+    }
+    assert.deepEqual(unused, [], `Expected all 20 modules to be imported by game code; unused: ${unused.join(', ')}`);
 });

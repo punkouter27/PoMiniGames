@@ -51,9 +51,16 @@
 // instances drawn. `hide` = { floorY, scale, low, hoopAt, hoopReach, hoopHalf, cx, cz } drops everything
 // higher than `low` metres over the floor except two hoop columns (PoCabinet's court). Both optional.
 
+import { SparkSplatRenderer } from './sparkSplatRenderer.js';
+import { SpzSplatDecoder } from '../storage/spzSplatDecoder.js';
+import { OpfsAssetCache } from '../storage/opfsCache.js';
+
 const TEX_W = 2048;
 /** World-space SH vectors are stored as 8-bit components in [-SH_RANGE, SH_RANGE]. */
 const SH_RANGE = 1.8;
+const _splatCache = new OpfsAssetCache({ namespace: 'pominigames-splats', maxBytes: 180 * 1024 * 1024, enableCompression: false });
+const _spzDecoder = new SpzSplatDecoder();
+let _splatCacheReady = null;
 
 // ----------------------------------------------------------------------------------- parsing
 
@@ -569,23 +576,58 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
  * `opts.maxSplats` caps the count (tier); `opts.onProgress(0..100)`; the rest goes to createSplatCloud.
  */
 export async function loadSplat(THREE, TSL, url, opts = {}) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`splats: ${url} -> ${res.status}`);
-    const total = Number(res.headers.get('content-length')) || 0;
-    let buffer;
-    if (res.body && total) {
-        const out = new Uint8Array(total); let got = 0;
-        const rd = res.body.getReader();
-        for (;;) {
-            const { done, value } = await rd.read();
-            if (done) break;
-            out.set(value, got); got += value.length; opts.onProgress?.(Math.min(100, got / total * 100));
+    if (!_splatCacheReady) _splatCacheReady = _splatCache.init().catch(() => 'memory');
+    await _splatCacheReady;
+
+    let buffer = null;
+    if (opts.cache !== false) {
+        const cached = await _splatCache.get(url).catch(() => null);
+        if (cached && cached.byteLength > 0) {
+            buffer = cached.buffer.slice(cached.byteOffset, cached.byteOffset + cached.byteLength);
+            opts.onProgress?.(95);
         }
-        buffer = out.buffer;
-    } else buffer = await res.arrayBuffer();
-    const data = parseSplatBuffer(buffer, opts.format ?? formatOf(url));
+    }
+    if (!buffer) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`splats: ${url} -> ${res.status}`);
+        const total = Number(res.headers.get('content-length')) || 0;
+        if (res.body && total) {
+            const out = new Uint8Array(total); let got = 0;
+            const rd = res.body.getReader();
+            for (;;) {
+                const { done, value } = await rd.read();
+                if (done) break;
+                out.set(value, got); got += value.length; opts.onProgress?.(Math.min(100, got / total * 100));
+            }
+            buffer = out.buffer;
+        } else buffer = await res.arrayBuffer();
+        if (opts.cache !== false) {
+            _splatCache.put(url, new Uint8Array(buffer), { compress: false }).catch(() => {});
+        }
+    }
+
+    const fmt = opts.format ?? (String(url).toLowerCase().endsWith('.spz') ? 'spz' : formatOf(url));
+    let data;
+    if (fmt === 'spz') {
+        const decoded = await _spzDecoder.decode(buffer);
+        const rgba = new Uint8Array(decoded.count * 4);
+        for (let i = 0; i < decoded.count; i++) {
+            rgba[i * 4 + 0] = decoded.colors[i * 3 + 0];
+            rgba[i * 4 + 1] = decoded.colors[i * 3 + 1];
+            rgba[i * 4 + 2] = decoded.colors[i * 3 + 2];
+            rgba[i * 4 + 3] = Math.round(decoded.opacities[i] * 255);
+        }
+        data = { count: decoded.count, pos: decoded.positions, scale: decoded.scales, quat: decoded.rotations, rgba, sh: null };
+    } else {
+        data = parseSplatBuffer(buffer, fmt);
+    }
+
     const m = opts.matrix ? (opts.matrix.elements ?? opts.matrix) : null;
     const packed = packSplats(data, { m, maxSplats: opts.maxSplats, lod: opts.lod });
+    const sparkIndex = new SparkSplatRenderer({ maxSplats: packed.count });
+    sparkIndex.addChunk({ id: String(url), center: [0, 0, 0], radius: 64, positions: packed.centers });
     opts.onProgress?.(100);
-    return createSplatCloud(THREE, TSL, packed, opts);
+    const cloud = createSplatCloud(THREE, TSL, packed, opts);
+    cloud.sparkRenderer = sparkIndex;
+    return cloud;
 }

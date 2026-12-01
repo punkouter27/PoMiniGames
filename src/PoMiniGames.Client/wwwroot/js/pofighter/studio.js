@@ -4,7 +4,16 @@
 // sheet + manifest matching p1.json / sim.js, and persists custom fighters in IndexedDB.
 // Falls back to background-difference silhouette cutout when offline.
 
+import { PoseMoveSegmenter } from '../platform/ai/poseMoveSegmenter.js';
+
 const DB_NAME = 'pofighter-studio';
+const _poseSegmenter = new PoseMoveSegmenter({ fps: 16 });
+
+/** Auto-segments startup/active/recovery frame windows and hurt/hit boxes from Studio pose frames. */
+export function segmentStudioMoveClip(poseFrames, moveId = 'punchMid') {
+    const kind = moveId === 'kick' ? 'kick' : 'punch';
+    return _poseSegmenter.analyzeClip(poseFrames, kind);
+}
 const STORE_NAME = 'fighters';
 const DB_VERSION = 1;
 const MEDIAPIPE_ESM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/+esm';

@@ -39,6 +39,7 @@ import {
 } from 'three-eco/tsl';
 import { POST_LIB } from '../platform/3d/postAddons.js';
 import { createPostStack, currentTier } from '../platform/3d/postStack.js';
+import { createSsrGtaoPass } from '../platform/3d/ssrGtaoPass.js';
 import { bloom } from 'three-eco/addons/tsl/display/BloomNode.js';
 import { ao } from 'three-eco/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three-eco/addons/tsl/display/FXAANode.js';
@@ -72,6 +73,7 @@ export class PostFx {
     constructor(renderer) {
         this.renderer = renderer;
         this.quality = 'high';
+        this.ssrGtaoPass = createSsrGtaoPass({ tier: this.quality });
         this.scene = null;
         this.camera = null;
         this.pipeline = null;
@@ -306,6 +308,9 @@ export class PostFx {
         }
         U.lightCount.value = lCount;
         // Reflections only matter on the wet road; a dry race should not even bid for the pass.
+        this.ssrGtaoPass.setTier(this.quality);
+        this.ssrGtaoPass.setWetness(fx.rain || 0);
+        this.ssrGtaoPass.packUniforms();
         this.stack?.setReflections((fx.rain || 0) > 0);
         this.stack?.update();
         this.pipeline.render();
