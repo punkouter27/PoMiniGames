@@ -118,7 +118,7 @@
 }
 
 @media (max-width: 480px) {
-    .po-fps { flex-direction: column; align-items: center; gap: 0; padding: 0.1rem 0.4rem; font-size: 0.62rem; border-radius: 0.5rem; }
+    .po-fps { flex-direction: row; align-items: baseline; gap: 0.25rem; padding: 0.12rem 0.42rem; font-size: 0.64rem; border-radius: 999px; }
 }
 
 .po-brand-icon { display: inline-flex; color: var(--po-accent); }

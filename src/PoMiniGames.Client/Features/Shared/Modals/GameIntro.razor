@@ -339,6 +339,12 @@
             return;
         }
 
+        OpenIntroDialog();
+    }
+
+    private void OpenIntroDialog()
+    {
+        if (_disposed || _cancelled || _started || _dialogOpen) return;
         _modal = Modals.Open(
             string.IsNullOrWhiteSpace(DialogLabel) ? "Game intro" : DialogLabel,
             _ => IntroContent,
@@ -386,6 +392,14 @@
         if (_kiosk)
         {
             if (StartEnabled) await StartAsync();
+            return;
+        }
+
+        // If RadzenDialog's LocationChanged handler closed the dialog opened during
+        // OnInitialized() for an incoming SPA navigation, reopen it now that navigation settled.
+        if (!_dialogOpen)
+        {
+            OpenIntroDialog();
         }
     }
 
