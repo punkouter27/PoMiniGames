@@ -1,5 +1,7 @@
 # AGENTS.md — PoMiniGames
 
+For UNITE model and brain work, follow the shared guidance in `../PoPunkouterSoftware/docs/unite/docs/AGENTS-SECTION.md`.
+
 14 instant-play mini-games on a .NET 10 minimal API (`src/PoMiniGames.Api`, SignalR, Azure Table/Blob) serving Blazor WASM (`src/PoMiniGames.Client`) and `src/PoMiniGames.Shared`. Heavy games use JS engines in `Client/wwwroot/js/<game>/`. This repo owns every file; only `PoShared` Azure resources are shared.
 
 ## Git & Deploy
