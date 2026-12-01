@@ -205,19 +205,10 @@ export async function createRenderer(THREE, { antialias = true, ...look } = {}) 
   const base = { antialias: false, ...look };
   void antialias;
   const flag = (urlFlag('gpu') || '').toLowerCase();
-  let forceWebGL = flag === 'webgl' || !(await webgpuAvailable());
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const renderer = await createSharedRenderer(THREE, { ...base, api: 'webgpu', forceWebGL });
-      const gpu = !!renderer.backend?.isWebGPUBackend;
-      WEBGPU_STATUS.usable = gpu;
-      WEBGPU_STATUS.reason = gpu ? '' : (forceWebGL ? 'WebGL2 backend requested or WebGPU absent' : 'WebGPU adapter unavailable');
-      return { renderer, api: gpu ? 'webgpu' : 'webgl2' };
-    } catch (e) {
-      if (forceWebGL) throw e;
-      console.warn('[povoxelstrike/quality] WebGPU backend failed, retrying on WebGL2:', e);
-      forceWebGL = true;
-    }
-  }
-  throw new Error('renderer unavailable');
+  const forceWebGL = flag === 'webgl' || !(await webgpuAvailable());
+  const renderer = await createSharedRenderer(THREE, { ...base, forceWebGL });
+  const gpu = !!renderer.backend?.isWebGPUBackend;
+  WEBGPU_STATUS.usable = gpu;
+  WEBGPU_STATUS.reason = gpu ? '' : (forceWebGL ? 'WebGL2 backend requested or WebGPU absent' : 'WebGPU adapter unavailable');
+  return { renderer, api: gpu ? 'webgpu' : 'webgl2' };
 }

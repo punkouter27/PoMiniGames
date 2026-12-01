@@ -58,26 +58,26 @@
         {
             @* A crash inside the game is caught here, so the Retry box sits in the game
                area and the top bar, title and swipe-back stay intact. *@
-            @* The Tab-diagnostics setting is cascaded so the shared start card can
-               advertise the gesture without every page re-declaring it. *@
-            <CascadingValue Name="TabStats" Value="TabDebug" IsFixed="true">
-                <GameErrorBoundary>@ChildContent</GameErrorBoundary>
+            @* The Tab-diagnostics setting and intro lifecycle callback are cascaded so the
+               shared start card can advertise the gesture and signal when play begins. *@
+            <CascadingValue Name="TabStats" Value="ShowIntroTabHint">
+                <CascadingValue Name="ShellIntroNotify" Value="@((Action<bool>)HandleIntroChanged)" IsFixed="true">
+                    <GameErrorBoundary>@ChildContent</GameErrorBoundary>
+                </CascadingValue>
             </CascadingValue>
             @* Laid over the area, not in place of the game: the engine's container is
                already mounted at its final size, so the shimmer is exactly the stage's
                size and nothing jumps when it goes. *@
             @if (Loading)
             {
-                <GameSkeleton Label="@(LoadingLabel ?? "Loading game…")" />
+                <LoadingState Overlay="true" Label="@(LoadingLabel ?? "Loading game…")" />
             }
         }
     </div>
 
-    @* Tab diagnostics: the one stats/debug panel every game shares. The gesture
-       (Tab) is wired once in js/platform/game-debug.js, so a game gets it by existing
-       inside this shell; a page adds its own numbers through `Diagnostics`.
-       Held outside `.gps-game-area` so a fullscreen renderer cannot replace it. *@
-    <GameDebugOverlay Enabled="@TabDebug" GameKey="@GameKey" Items="@Diagnostics">@DiagnosticsContent</GameDebugOverlay>
+    @* Tab diagnostics: opt-in or auto-enabled once the game's intro is dismissed and play is
+       running, so lobby/HQ pages never leak the Tab overlay. *@
+    <GameDebugOverlay Enabled="@EffectiveTabDebug" GameKey="@GameKey" Items="@Diagnostics">@DiagnosticsContent</GameDebugOverlay>
 
     @* End-of-game modal: the one centered, blocking dialog every game ends on.
        It surfaces the final result (GameSummary), the stats grid (Stats), this
@@ -190,11 +190,32 @@
     [Parameter] public bool RequiresWebGl { get; set; }
 
     /// <summary>
-    /// Off for the pages that already bind Tab themselves (PoEcosystem's world
-    /// dashboard): two panels must never answer one Tab.
-    /// On everywhere else, which is what makes Tab mean the same thing in every game.
+    /// Controls the shared Tab diagnostics overlay. Null (default) ties it automatically to
+    /// "intro dismissed and game running", so lobbies and hub-like pages never leak it while
+    /// every game with a GameIntro gets it once play begins. Pass true to opt in on a game
+    /// without an intro, or false to opt out explicitly.
     /// </summary>
-    [Parameter] public bool TabDebug { get; set; } = true;
+    [Parameter] public bool? TabDebug { get; set; }
+
+    private bool _introMounted;
+    private bool _introDismissed;
+
+    private bool EffectiveTabDebug => TabDebug ?? (_introDismissed && !_introMounted);
+    private bool ShowIntroTabHint => TabDebug ?? true;
+
+    private void HandleIntroChanged(bool mounted)
+    {
+        if (mounted)
+        {
+            _introMounted = true;
+        }
+        else if (_introMounted)
+        {
+            _introMounted = false;
+            _introDismissed = true;
+        }
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     /// <summary>
     /// Per-game rows for the Tab diagnostics panel, in the same StatItem shape the
@@ -271,7 +292,12 @@
     // confirmed negative, never for an inconclusive probe.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || !RequiresWebGl || _webGlChecked) return;
+        if (!firstRender) return;
+
+        // Lazy-load the game-only audio/FX stack on the first game route (boot.js skips it on the hub).
+        try { await JS.InvokeVoidAsync("ensureGameFx"); } catch { /* best effort */ }
+
+        if (!RequiresWebGl || _webGlChecked) return;
 
         try
         {

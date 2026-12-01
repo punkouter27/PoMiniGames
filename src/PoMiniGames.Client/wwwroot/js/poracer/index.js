@@ -394,12 +394,9 @@ window.PoRacer = {
      */
     async reveal(reference) {
         const show = () => reference.invokeMethodAsync('RevealResults');
-        if (!document.startViewTransition || motionReduced()) { await show(); return; }
-        document.documentElement.classList.add('racer-vt');
-        try {
-            await document.startViewTransition(async () => { await show(); await new Promise(r => setTimeout(r, 60)); }).finished;
-        } catch { /* a skipped transition still ran the callback */ }
-        finally { document.documentElement.classList.remove('racer-vt'); }
+        const vt = window.PoViewTransition;
+        if (!vt?.canTransition() || motionReduced()) { await show(); return; }
+        await vt.run(async () => { await show(); await new Promise(r => setTimeout(r, 60)); }, { htmlClass: 'racer-vt' });
     },
 
     /** The paint-shop swatch. Works before a race is mounted. */

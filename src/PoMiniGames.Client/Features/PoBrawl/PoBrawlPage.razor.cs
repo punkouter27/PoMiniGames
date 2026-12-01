@@ -19,8 +19,7 @@ public partial class PoBrawlPage
     /// <summary>Route mode segment. Parsed by <see cref="GameModes.Parse"/>, which
     /// owns every accepted spelling and legacy form — see GameMode.cs.</summary>
     [Parameter] public string? Mode { get; set; }
-    /// <summary>Online: the fight's internal match code (from the lobby's start, or a refresh).</summary>
-    [Parameter] public string? CodeQuery { get; set; }
+    [Inject] private MatchHandoffService Handoff { get; set; } = default!;
 
     // 1-player ladder: PoBrawlRoster.Fighters in ladder order — most recent president first,
     // marching back in time to Hoover. Rung index doubles as the CPU difficulty level (index + 1
@@ -259,7 +258,7 @@ public partial class PoBrawlPage
         {
             _mode = "online";
             _introDone = true;
-            _code = (CodeQuery ?? "").Trim().ToUpperInvariant();
+            _code = (Handoff.TakePendingCode("pobrawl") ?? "").Trim().ToUpperInvariant();
         }
         else if (!IsKnownMode(Mode))
         {

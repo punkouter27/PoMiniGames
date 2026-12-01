@@ -17,14 +17,14 @@ public class ApiContractSmokeTests
     }
 
     [Fact]
-    public async Task HealthPing_ReturnsPong()
+    public async Task HealthLive_ReturnsOk()
     {
         using var client = _factory.CreateClient();
-        var response = await client.GetAsync("/api/health/ping", TestContext.Current.CancellationToken);
+        var response = await client.GetAsync("/health/live", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        body.Should().Contain("pong");
+        body.Should().Contain("ok");
     }
 
     [Fact]

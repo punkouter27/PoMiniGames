@@ -10,7 +10,3 @@
     gap: var(--space-2);
     min-width: 0;
 }
-
-.gps-header-slot--opts .gps-game-title {
-    min-width: 0;
-}

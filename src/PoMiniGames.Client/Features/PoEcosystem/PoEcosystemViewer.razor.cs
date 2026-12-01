@@ -48,7 +48,7 @@ public partial class PoEcosystemViewer : ComponentBase, IAsyncDisposable
     private static readonly (string Key, string What)[] KeyLegend =
     [
         ("WASD", "move"), ("Shift", "hurry"), ("Space/Ctrl", "rise/sink"), ("F", "float/walk"), ("E", "inspect"), ("T", "follow"),
-        ("/", "find"), ("L", "lens"), ("C", "cinematic"), ("P", "pop out"), ("0–3", "speed"), ("Tab", "dashboard"),
+        ("/", "find"), ("L", "lens"), ("C", "cinematic"), ("P", "pop out"), ("0–3", "speed"), ("I", "dashboard"),
     ];
 
     private readonly List<EcoEvent> _log = new(LogCapacity);
@@ -453,7 +453,40 @@ public partial class PoEcosystemViewer : ComponentBase, IAsyncDisposable
 
     private Task ToggleDirectorAsync() => Interop.SetDirectorAsync(!_directorOn).AsTask();
     private Task TogglePipAsync() => Interop.TogglePipAsync().AsTask();
-    private Task ToggleReelAsync() => Interop.ToggleReelAsync().AsTask();
+    private bool _reelOpen;
+    private EcoReelState _reelState = new();
+
+    private async Task ToggleReelAsync()
+    {
+        _reelOpen = !_reelOpen;
+        if (_reelOpen)
+        {
+            _reelState = await Interop.GetReelStateAsync() ?? new EcoReelState();
+        }
+    }
+
+    private void CloseReel() => _reelOpen = false;
+
+    private async Task TakeReelPhotoAsync(bool miniature)
+    {
+        _reelState = await Interop.ReelTakePhotoAsync(miniature) ?? _reelState;
+    }
+
+    private async Task StartReelLongExposureAsync()
+    {
+        _reelState = await Interop.ReelLongExposureAsync() ?? _reelState;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(4200);
+            if (_booted && _reelOpen)
+            {
+                _reelState = await Interop.GetReelStateAsync() ?? _reelState;
+                await InvokeAsync(StateHasChanged);
+            }
+        });
+    }
+
+    private Task ShareReelPhotoAsync(int index) => Interop.ReelSharePhotoAsync(index).AsTask();
 
     private Task ToggleAmbientAsync() => Interop.SetAmbientAsync(!_ambient).AsTask();
     private void ToggleKeys() => _showKeys = !_showKeys;

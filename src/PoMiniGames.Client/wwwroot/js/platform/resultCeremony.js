@@ -219,7 +219,7 @@ export function finish() {
     _active = null;
     for (const id of a.timers) clearTimeout(id);
     a.dialog.removeEventListener('pointerdown', a.onPress, true);
-    a.skip?.remove();
+    if (a.skip) a.skip.hidden = true;
     a.dialog.setAttribute('data-beats', BEATS.join(' '));
     // Leave the attributes a moment so the last transitions finish, then drop them so
     // nothing the ceremony styled can outlive it.
@@ -247,17 +247,11 @@ export async function start(dialog, newBest) {
     // Stagger index for the rows that rise in together (game-shell.css reads --i).
     dialog.querySelectorAll('.gps-modal-stats > *, .gps-modal-board-row').forEach((el, i) => el.style.setProperty('--i', String(i % 8)));
 
-    // The skip affordance only exists for the second the ceremony runs. It is not one of
-    // the card's actions (Back to main menu stays the only one); it just ends the show.
-    const skip = document.createElement('button');
-    skip.type = 'button';
-    skip.className = 'gps-ceremony-skip';
-    skip.textContent = 'Skip';
-    skip.setAttribute('aria-label', 'Skip result animation');
-    skip.addEventListener('click', (e) => { e.stopPropagation(); finish(); });
-    dialog.appendChild(skip);
+    // The skip PoButton is rendered by GameOverModal.razor and shown only while the ceremony runs.
+    const skip = dialog.querySelector('.gps-ceremony-skip');
+    if (skip) skip.hidden = false;
 
-    const onPress = (e) => { if (e.target !== skip) finish(); };
+    const onPress = (e) => { if (!skip || (e.target !== skip && !skip.contains(e.target))) finish(); };
     dialog.addEventListener('pointerdown', onPress, true);
 
     const plan = schedule({ newBest: !!newBest });

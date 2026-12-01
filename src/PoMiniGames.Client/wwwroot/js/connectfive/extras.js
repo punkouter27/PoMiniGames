@@ -925,29 +925,19 @@ function loop(now) {
  * "before" snapshot, so the page can render; the transition then waits for the card to go.
  */
 export function beginIntroTransition() {
-    if (!document.startViewTransition || motionReduced()) return Promise.resolve(false);
+    const vt = window.PoViewTransition;
+    if (!vt?.canTransition() || motionReduced()) return Promise.resolve(false);
     return new Promise((resolve) => {
-        let vt;
-        try {
-            document.documentElement.classList.add('cf-vt');
-            vt = document.startViewTransition(() => new Promise((done) => {
-                resolve(true);
-                // Timers, not rAF: rendering (and so rAF) is paused while the update callback runs.
-                const t0 = performance.now();
-                const poll = () => {
-                    if (!document.querySelector('.gps-intro-overlay') || performance.now() - t0 > 700) done();
-                    else setTimeout(poll, 16);
-                };
-                setTimeout(poll, 16);
-            }));
-            const clear = () => document.documentElement.classList.remove('cf-vt');
-            vt.ready.catch(() => {});
-            vt.updateCallbackDone.catch(() => {});
-            vt.finished.then(clear, clear);
-        } catch {
-            document.documentElement.classList.remove('cf-vt');
-            resolve(false);
-        }
+        vt.run(() => new Promise((done) => {
+            resolve(true);
+            // Timers, not rAF: rendering (and so rAF) is paused while the update callback runs.
+            const t0 = performance.now();
+            const poll = () => {
+                if (!document.querySelector('.gps-intro-overlay') || performance.now() - t0 > 700) done();
+                else setTimeout(poll, 16);
+            };
+            setTimeout(poll, 16);
+        }), { htmlClass: 'cf-vt', onAbort: () => resolve(false) });
         // Never hold the page up if the browser stalls the update callback.
         setTimeout(() => resolve(false), 400);
     });

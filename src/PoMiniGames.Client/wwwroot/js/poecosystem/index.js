@@ -510,8 +510,11 @@ function createEngine(container, dotnetRef, opts) {
       state.prefs?.set('quality', t);
       rebuildRenderer();
     },
-    /** Open or close the photo drawer; returns whether it is now open. */
-    toggleReel: () => state.reel?.toggle() ?? false,
+    /** Photo reel capture & state (UI lives in ReelDrawer.razor). */
+    reelState: () => state.reel?.snapshot?.() ?? { photos: [], exposing: false, canShare: false },
+    reelTakePhoto: (miniature) => state.reel?.takePhoto?.(!!miniature) ?? Promise.resolve({ photos: [], exposing: false, canShare: false }),
+    reelLongExposure: () => state.reel?.longExposure?.() ?? { photos: [], exposing: false, canShare: false },
+    reelSharePhoto: (index) => state.reel?.sharePhoto?.(index | 0) ?? Promise.resolve(false),
     setBinding(action, code) {
       if (!BINDABLE.includes(action) || typeof code !== 'string' || !code) return settingsSnapshot();
       const current = mergeBindings(state.prefs?.get('bindings'));

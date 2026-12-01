@@ -1,7 +1,5 @@
 # AGENTS.md — PoMiniGames
 
-For UNITE model and brain work, follow the shared guidance in `../PoPunkouterSoftware/docs/unite/docs/AGENTS-SECTION.md`.
-
 14 instant-play mini-games on a .NET 10 minimal API (`src/PoMiniGames.Api`, SignalR, Azure Table/Blob) serving Blazor WASM (`src/PoMiniGames.Client`) and `src/PoMiniGames.Shared`. Heavy games use JS engines in `Client/wwwroot/js/<game>/`. This repo owns every file; only `PoShared` Azure resources are shared.
 
 ## Git & Deploy
@@ -12,8 +10,7 @@ For UNITE model and brain work, follow the shared guidance in `../PoPunkouterSof
 
 ## Commands & Testing
 - Local: `docker compose up -d azurite`, then `dotnet run --project src/PoMiniGames.Api --launch-profile http` (`http://localhost:5080`). Never build `Client` alone while API runs.
-- Gates (warnings are errors): `dotnet format PoMiniGames.slnx --verify-no-changes`, `dotnet build PoMiniGames.slnx -c Release`, `pwsh scripts/ci/css-lint.ps1`, `npm run lint --prefix scripts/ci/js-lint`.
-- `tests/` holds only `.Unit`, `.Integration`, `.E2EAPI`, `.E2EUI`. Run only related tests; use `pwsh scripts/run-e2eui.ps1` for trimmed E2E UI.
+- Verify (warnings are errors): `pwsh scripts/verify.ps1` (`-Full` adds E2E API + trimmed E2E UI). See `docs/notes.md` for per-tier commands and UNITE guidance.
 
 ## Architecture & Rules
 - **Identity & AI:** No OAuth/sign-in (browser ID + 3 initials via `X-Player-Id`/`X-Player-Initials`) and no server AI. Do not re-add them.

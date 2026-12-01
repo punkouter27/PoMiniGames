@@ -9,6 +9,7 @@
 @inject ToastService ToastService
 @inject PoBrawlDossierService Dossiers
 @inject IBrowserStorage Storage
+@inject MatchHandoffService Handoff
 @implements IDisposable
 
 <PageTitle>Brawl · Lobby · PoMiniGames</PageTitle>
@@ -304,8 +305,11 @@ else
         }
     }
 
-    private void OnGameStarted(OnlineLobbyStart start) =>
-        Nav.NavigateTo($"/pobrawl/online?code={Uri.EscapeDataString(start.MatchCode)}");
+    private void OnGameStarted(OnlineLobbyStart start)
+    {
+        Handoff.SetPendingCode("pobrawl", start.MatchCode);
+        Nav.NavigateTo("/pobrawl/online");
+    }
 
     private void LeaveAsync() => Nav.NavigateTo("/");
 

@@ -33,7 +33,7 @@ import * as THREE from 'three-eco/webgpu';
 import { buildFighter, setExpression, CHARACTERS } from './fighters.js';
 import { Animator } from './animation.js';
 import * as Quality from './quality.js';
-import { configureRenderer } from '../platform/3d/renderer.js';
+import { createRendererPending } from '../platform/3d/renderer.js';
 import { disposeRenderer } from '../platform/3d/dispose.js';
 import { motionReduced } from '../platform/prefs.js';
 import { lerpAngle } from '../platform/math.js';
@@ -93,15 +93,16 @@ class SelectStage {
       alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power',
     });
     if (!gl) throw new Error('select stage: no WebGL2 context');
-    this.renderer = new THREE.WebGPURenderer({ canvas, context: gl, forceWebGL: true, alpha: true, antialias: false });
-    configureRenderer(THREE, this.renderer, {
+    const { renderer, ready: initReady } = createRendererPending(THREE, {
+      canvas, context: gl, forceWebGL: true, alpha: true, antialias: false,
       tone: 'agx', exposure: 1.45, shadows: false, clearColor: 0x000000, clearAlpha: 0,
     });
+    this.renderer = renderer;
     this.renderer.autoClear = true;
     // One frame = many render() calls; count them together (see stats()).
     this.renderer.info.autoReset = false;
     this.ready = false;
-    this.renderer.init().then(() => {
+    initReady.then(() => {
       if (this.disposed) return;
       // Scissoring needs the backend, which only exists once init() has settled.
       this.renderer.setScissorTest(true);

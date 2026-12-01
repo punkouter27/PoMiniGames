@@ -1,0 +1,53 @@
+@using PoMiniGames.Client.Features.PoEcosystem.Models
+
+<aside class="poeco-reel" aria-label="Photos"
+       @onclick:stopPropagation="true"
+       @onpointerdown:stopPropagation="true"
+       @onkeydown:stopPropagation="true"
+       @onwheel:stopPropagation="true">
+    <div class="poeco-reel-head">
+        <h2 class="poeco-reel-title">Photos</h2>
+        <PoButton class="poeco-reel-close" aria-label="Close photos" Click="OnClose">✕</PoButton>
+    </div>
+    <div class="poeco-reel-actions">
+        <PoButton class="poeco-btn" Click="() => OnTakePhoto.InvokeAsync(false)">📷 Photo</PoButton>
+        <PoButton class="poeco-btn" Click="() => OnTakePhoto.InvokeAsync(true)">🔍 Miniature</PoButton>
+        <PoButton class="poeco-btn" title="Four seconds of light on one frame: star trails, firelight, lava" Click="OnLongExposure">🌠 Long exposure</PoButton>
+    </div>
+    <p class="poeco-reel-note">
+        @if (State.Exposing)
+        {
+            <span>Exposing — four seconds. Best after dark, with the camera still.</span>
+        }
+        else if (State.Photos.Count == 0)
+        {
+            <span>Take a still of the island. Nothing leaves this device unless you save or share it.</span>
+        }
+    </p>
+    <ol class="poeco-reel-list">
+        @for (var i = 0; i < State.Photos.Count; i++)
+        {
+            var idx = i;
+            var photo = State.Photos[i];
+            <li class="poeco-reel-item">
+                <img src="@photo.Url" alt="@photo.Caption" />
+                <p class="poeco-reel-caption">@photo.Caption</p>
+                <div class="poeco-reel-row">
+                    <a class="poeco-btn" href="@photo.Url" download="@photo.Filename">Save</a>
+                    @if (State.CanShare)
+                    {
+                        <PoButton class="poeco-btn" Click="() => OnShare.InvokeAsync(idx)">Share</PoButton>
+                    }
+                </div>
+            </li>
+        }
+    </ol>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public EcoReelState State { get; set; } = new();
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<bool> OnTakePhoto { get; set; }
+    [Parameter] public EventCallback OnLongExposure { get; set; }
+    [Parameter] public EventCallback<int> OnShare { get; set; }
+}

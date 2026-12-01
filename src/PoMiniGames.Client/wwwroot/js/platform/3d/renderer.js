@@ -56,19 +56,19 @@ export async function webgpuAvailable() {
 
 /**
  * Build a renderer. `api`:
- *   'webgl'  — THREE.WebGLRenderer (default; every r165 game)
- *   'webgpu' — THREE.WebGPURenderer (needs a build that has it), awaits init()
+ *   'webgpu' — THREE.WebGPURenderer (default), awaits init(), falls back to WebGL2 on failure
  *   'auto'   — WebGPU when THREE has WebGPURenderer and an adapter exists, otherwise WebGL
+ *   'webgl'  — THREE.WebGLRenderer (opt-out for WebGL-only builds)
  * Always async so callers do not care which one they got. `renderer.userData.api` says which.
  *
  * @param {object} THREE
- * @param {{api?:'webgl'|'webgpu'|'auto', canvas?:HTMLCanvasElement, antialias?:boolean, alpha?:boolean,
+ * @param {{api?:'webgl'|'webgpu'|'auto', canvas?:HTMLCanvasElement, context?:any, antialias?:boolean, alpha?:boolean,
  *          powerPreference?:string, preserveDrawingBuffer?:boolean, forceWebGL?:boolean, trackTimestamp?:boolean,
  *          tone?:string, exposure?:number, shadows?:any, colorSpace?:string, clearColor?:any, clearAlpha?:number,
  *          pixelRatio?:number, shareInstancePrograms?:boolean}} [o]
  */
 export async function createRenderer(THREE, o = {}) {
-    const want = o.api ?? 'webgl';
+    const want = o.api ?? 'webgpu';
     const canGpu = typeof THREE.WebGPURenderer === 'function';
     const useGpu = want === 'webgpu' ? canGpu : want === 'auto' ? canGpu && await webgpuAvailable() : false;
     if (want === 'webgpu' && !canGpu) throw new Error('this three build has no WebGPURenderer');
@@ -78,6 +78,7 @@ export async function createRenderer(THREE, o = {}) {
         alpha: o.alpha ?? false,
     };
     if (o.canvas) params.canvas = o.canvas;
+    if (o.context) params.context = o.context;
     if (o.preserveDrawingBuffer) params.preserveDrawingBuffer = true;
 
     let renderer;
@@ -85,15 +86,24 @@ export async function createRenderer(THREE, o = {}) {
         // Probe once up front so WebGPURenderer skips adapter probing (and its console warnings)
         // when no WebGPU adapter is available. Omit powerPreference on WebGPU because Windows
         // Chrome logs a warning whenever powerPreference is passed to requestAdapter().
-        const forceWebGL = !!o.forceWebGL || !(await webgpuAvailable());
-        if (forceWebGL) params.powerPreference = o.powerPreference ?? 'high-performance';
-        // trackTimestamp: GPU frame times through timestamp queries, where the device has them.
-        renderer = new THREE.WebGPURenderer({ ...params, forceWebGL, trackTimestamp: !!o.trackTimestamp });
-        await renderer.init?.();
+        let forceWebGL = !!o.forceWebGL || !(await webgpuAvailable());
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const opts = { ...params, forceWebGL, trackTimestamp: !!o.trackTimestamp };
+            if (forceWebGL) opts.powerPreference = o.powerPreference ?? 'high-performance';
+            try {
+                renderer = new THREE.WebGPURenderer(opts);
+                await renderer.init?.();
+                break;
+            } catch (err) {
+                if (forceWebGL) throw err;
+                forceWebGL = true;
+            }
+        }
     } else {
         return createRendererSync(THREE, o);
     }
-    renderer.userData = { ...(renderer.userData ?? {}), api: useGpu ? 'webgpu' : 'webgl' };
+    const isWebGPU = !!renderer.backend?.isWebGPUBackend;
+    renderer.userData = { ...(renderer.userData ?? {}), api: isWebGPU ? 'webgpu' : 'webgl' };
     configureRenderer(THREE, renderer, {
         tone: o.tone ?? 'aces',
         exposure: o.exposure ?? 1,
@@ -104,6 +114,45 @@ export async function createRenderer(THREE, o = {}) {
     if (o.pixelRatio) renderer.setPixelRatio(o.pixelRatio);
     if (o.shareInstancePrograms && useGpu) shareInstancePrograms(THREE, renderer);
     return renderer;
+}
+
+/**
+ * Synchronous WebGPURenderer construction for mount() paths that must return immediately and
+ * await `ready` before drawing. Shares the same options, WebGPU-first / forceWebGL policy,
+ * and `configureRenderer` defaults as `createRenderer`.
+ */
+export function createRendererPending(THREE, o = {}) {
+    const forceWebGL = !!o.forceWebGL || typeof navigator === 'undefined' || !navigator.gpu;
+    const params = {
+        antialias: o.antialias ?? false,
+        alpha: o.alpha ?? false,
+        forceWebGL,
+    };
+    if (o.canvas) params.canvas = o.canvas;
+    if (o.context) params.context = o.context;
+    if (o.preserveDrawingBuffer) params.preserveDrawingBuffer = true;
+    if (o.trackTimestamp) params.trackTimestamp = true;
+    if (forceWebGL) params.powerPreference = o.powerPreference ?? 'high-performance';
+
+    const renderer = new THREE.WebGPURenderer(params);
+    if (o.configure !== false) {
+        configureRenderer(THREE, renderer, {
+            tone: o.tone ?? 'aces',
+            exposure: o.exposure ?? 1,
+            colorSpace: o.colorSpace ?? 'srgb',
+            shadows: o.shadows ?? 'pcfsoft',
+            ...(o.clearColor !== undefined ? { clearColor: o.clearColor, clearAlpha: o.clearAlpha } : {}),
+        });
+    }
+    if (o.pixelRatio) renderer.setPixelRatio(o.pixelRatio);
+    if (o.shareInstancePrograms) shareInstancePrograms(THREE, renderer);
+
+    const ready = Promise.resolve(renderer.init?.()).then(() => {
+        const isWebGPU = !!renderer.backend?.isWebGPUBackend;
+        renderer.userData = { ...(renderer.userData ?? {}), api: isWebGPU ? 'webgpu' : 'webgl' };
+        return renderer;
+    });
+    return { renderer, ready };
 }
 
 /**

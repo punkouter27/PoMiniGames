@@ -24,11 +24,10 @@
         <PoBrawlFfaPage Mode="play" />
         break;
     default:
-        <PoBrawlPage Mode="@Mode" CodeQuery="@Code" />
+        <PoBrawlPage Mode="@Mode" />
         break;
 }
 
 @code {
     [Parameter] public string? Mode { get; set; }
-    [SupplyParameterFromQuery(Name = "code")] public string? Code { get; set; }
 }

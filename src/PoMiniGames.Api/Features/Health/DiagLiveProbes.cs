@@ -34,7 +34,7 @@ public sealed class DiagLiveProbes(
     /// <summary>The named HttpClient the probes use (short timeout, the app's User-Agent).</summary>
     public const string HttpClientName = "Diag.Probes";
 
-    internal static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ThirdPartyCacheFor = TimeSpan.FromMinutes(10);
 
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, DiagCheckDto Row)> _cache = new();

@@ -117,35 +117,31 @@ export function createChronicle(host, { reducedMotion = () => false, onPresent =
   /** Morph the card into the status chip, where the Timeline lives; plain fade otherwise. */
   function file() {
     const chip = document.querySelector('.poeco-chip');
-    const canMorph = chip && typeof document.startViewTransition === 'function' && !reducedMotion()
+    const vt = window.PoViewTransition;
+    const canMorph = chip && vt?.canTransition() && !reducedMotion()
       && chip.getClientRects().length > 0;
     if (!canMorph) { root.classList.add('is-filing'); later(finish, 600); return; }
     const docEl = document.documentElement;
     // Only the card and the chip take part: with the root excluded, the live canvas keeps
     // rendering through the transition instead of freezing into a cross-faded snapshot.
     const prevRootName = docEl.style.viewTransitionName;
-    docEl.style.viewTransitionName = 'none';
-    card.style.viewTransitionName = 'poeco-chronicle';
-    let vt;
-    try {
-      vt = document.startViewTransition(() => {
-        card.style.viewTransitionName = '';
-        root.classList.remove('is-on');
-        chip.style.viewTransitionName = 'poeco-chronicle';
-      });
-    } catch {
-      docEl.style.viewTransitionName = prevRootName;
-      root.classList.add('is-filing'); later(finish, 600); return;
-    }
-    const done = () => {
-      chip.style.viewTransitionName = '';
-      docEl.style.viewTransitionName = prevRootName;
-      chip.classList.add('poeco-chip--news');
-      later(() => chip.classList.remove('poeco-chip--news'), 2400);
-      finish();
-    };
-    vt.ready.catch(() => {});   // an aborted morph (resize, hidden tab) rejects ready; finished still runs done
-    vt.finished.then(done, done);
+    vt.run(() => {
+      card.style.viewTransitionName = '';
+      root.classList.remove('is-on');
+      chip.style.viewTransitionName = 'poeco-chronicle';
+    }, {
+      onBefore: () => {
+        docEl.style.viewTransitionName = 'none';
+        card.style.viewTransitionName = 'poeco-chronicle';
+      },
+      onFinally: () => {
+        chip.style.viewTransitionName = '';
+        docEl.style.viewTransitionName = prevRootName;
+        chip.classList.add('poeco-chip--news');
+        later(() => chip.classList.remove('poeco-chip--news'), 2400);
+        finish();
+      },
+    });
   }
 
   // The ticker is a live region: the lines it carries were announced as toasts before.

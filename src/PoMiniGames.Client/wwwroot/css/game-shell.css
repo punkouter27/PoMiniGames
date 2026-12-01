@@ -1,5 +1,5 @@
-/* ─────────────────────────────────────────────────────────────────────────
-   game-shell.css — the SHARED game chrome.
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   game-shell.css â€” the SHARED game chrome.
 
    Every game in PoMiniGames ends on one identical screen: the centered
    end-of-game modal rendered by Components/GameShell.razor. These rules are
@@ -12,19 +12,19 @@
 
    If you are adding a game: do not restyle `.gps-modal*`. Pass Stats /
    GameSummary / GameKey to GameShell and inherit this.
-   ───────────────────────────────────────────────────────────────────────── */
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-/* ── The shared card face ──
+/* â”€â”€ The shared card face â”€â”€
    The start card (GameIntro) and the end card (GameOverModal) are the same two
    moments of every game, so they share one geometry: radius, border and shadow.
-   Only the fill differs — the intro sits on the themed surface, the end card is
-   a darker glass — and both take it from the same token family below. */
+   Only the fill differs â€” the intro sits on the themed surface, the end card is
+   a darker glass â€” and both take it from the same token family below. */
 :root {
   --gps-card-radius: 18px;
   --gps-card-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
-/* ── Radzen DialogService wrapper skin (.po-rz-dialog*) ──
+/* â”€â”€ Radzen DialogService wrapper skin (.po-rz-dialog*) â”€â”€
    Every modal/drawer opens through Radzen DialogService (<RadzenDialog /> in MainLayout).
    Strip Radzen's default chrome so each modal's own card surface owns its framing, backdrop,
    and responsive sizing with zero double-borders or stray scrollbars. */
@@ -217,7 +217,7 @@
   gap: 0.85rem;
 }
 
-/* ── Overlay ──
+/* â”€â”€ Overlay â”€â”€
    A genuinely centered, blocking dialog rendered via Radzen DialogService. */
 .gps-modal {
   pointer-events: auto;
@@ -279,7 +279,7 @@
   gap: 0.45rem;
 }
 
-/* ── Result line ── */
+/* â”€â”€ Result line â”€â”€ */
 .gps-game-summary {
   width: 100%;
   font-size: 0.95rem;
@@ -313,7 +313,7 @@
   width: 100%;
 }
 
-/* ── Stats grid ── responsive telemetry tiles */
+/* â”€â”€ Stats grid â”€â”€ responsive telemetry tiles */
 .gps-modal-stats {
   width: 100%;
   display: grid;
@@ -331,7 +331,7 @@
   width: 100%;
 }
 
-.gps-modal > footer.gps-play-again-actions {
+.gps-modal > .gps-play-again-actions {
   position: sticky;
   bottom: 0;
   width: 100%;
@@ -377,7 +377,7 @@
   opacity: 0.8;
 }
 
-/* ── Top-3 board ── */
+/* â”€â”€ Top-3 board â”€â”€ */
 .gps-modal-rank {
   display: flex;
   align-items: baseline;
@@ -497,7 +497,7 @@
   color: var(--color-text-primary);
 }
 
-/* ── Board placeholder ──
+/* â”€â”€ Board placeholder â”€â”€
    Holds the rank line's and the top 3's height while the board is fetched, so the card
    does not grow and push the buttons down under the player's thumb. Same classes as
    the real rows, so the heights match without restating them. */
@@ -536,7 +536,7 @@
   to   { opacity: 1; }
 }
 
-/* ── Action ──
+/* â”€â”€ Action â”€â”€
    The one button, Back to main menu, across the card's width. */
 .gps-play-again-actions {
   position: sticky;
@@ -599,7 +599,7 @@
   }
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Intro / welcome card (Components/GameIntro.razor)
 
    The bookend to the end-of-game modal: one centered card every game opens
@@ -607,9 +607,9 @@
    one visual language. Sits at --z-overlay (below the game-over modal's
    --z-modal) so a game that somehow ends instantly still surfaces its result
    on top.
-   ───────────────────────────────────────────────────────────────────────── */
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-/* ─────────────────────────────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Contract: --gps-area-h.
 
    The CSS variable `--gps-area-h` is published by `.gps-shell` (in games.css)
@@ -622,7 +622,7 @@
    Each game computing its own `min(86vh, 820px)` would give a different answer
    per game. Centralising the arithmetic means a chrome change (a new top-bar
    row, a layout-specific drawer) only has to update one token.
-   ───────────────────────────────────────────────────────────────────────── */
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .gps-intro-overlay {
   position: fixed;
   inset: 0;
@@ -938,15 +938,15 @@ dialog.gps-intro-overlay::backdrop { background: transparent; }
   animation: gps-intro-spin 0.8s linear infinite;
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   ConnectionStateStrip — the shared hub readout for the
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   ConnectionStateStrip â€” the shared hub readout for the
    multiplayer surfaces, rendered by Components/ConnectionStateStrip.razor and
    consumed by LobbyPanel (all lobby games) and the Brawl online fight page.
    Previously each surface spelled its own "Status: <pill>" in a different
-   pill vocabulary — and the fight page's `po-pill` classes were defined
+   pill vocabulary â€” and the fight page's `po-pill` classes were defined
    NOWHERE, so its status pills rendered as bare text. One component, one
    vocabulary, styled here where the rest of the shared chrome lives.
-   ───────────────────────────────────────────────────────────────────────── */
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .conn-strip {
   display: flex;
   align-items: center;
@@ -977,11 +977,11 @@ dialog.gps-intro-overlay::backdrop { background: transparent; }
   .gps-intro-spinner { animation: none; }
 }
 
-/* ── Tab diagnostics ──
+/* â”€â”€ Tab diagnostics â”€â”€
    The shared panel GameShell renders for every game (GameDebugOverlay). Fixed
    to the bottom-left, above the game area, below the modal: it must never move
    the layout, never take a click from the game, and never be the only way to
-   read something. Pointer-events are off for that reason — it is a readout.
+   read something. Pointer-events are off for that reason â€” it is a readout.
    Styling matches the game chrome (same mono scale, radius and shadow tokens)
    so it reads as part of the shell rather than a game's own overlay. */
 .gps-stats-toggle {
@@ -1139,9 +1139,9 @@ body:has(.pm-root) .gps-stats-toggle {
 .gps-debug-warn { color: light-dark(#b45309, #fbbf24); }
 .gps-debug-bad { color: light-dark(#b91c1c, #f87171); }
 
-/* ── Game Shell Styles ── */
+/* â”€â”€ Game Shell Styles â”€â”€ */
 
-/* The SwipeBack wrapper is .gl-content's only child on game routes. Stretching it
+/* The SwipeBack wrapper is .po-content's only child on game routes. Stretching it
    across the content well lets .gps-shell (below) fill exactly that space. */
 .gps-shell-wrap {
   flex: 1 1 auto;
@@ -1154,9 +1154,9 @@ body:has(.pm-root) .gps-stats-toggle {
   display: flex;
   flex-direction: column;
   /* Fill the content well instead of demanding a full viewport: the shell
-     renders INSIDE .gl-content — below the ~56px top bar and above the ~42px
-     footer — so `min-height: 100dvh` would add ~98px of dead vertical scroll on
-     every viewport. .gl-content is already flex:1 of .gl-page (min-height:
+     renders INSIDE .po-content â€” below the ~56px top bar and above the ~42px
+     footer â€” so `min-height: 100dvh` would add ~98px of dead vertical scroll on
+     every viewport. .po-content is already flex:1 of .po-page (min-height:
      100svh), so stretching to the well keeps the game filling the visible screen
      minus real chrome, and the page only scrolls when a game's content is
      genuinely taller than that. */
@@ -1167,7 +1167,7 @@ body:has(.pm-root) .gps-stats-toggle {
      (Marble Race's canvas, Racer's HUD, etc.) can react to their own slot
      width via @container, instead of every game carrying its own
      `@media (max-width: 640px)` block. `inline-size` (not `size`) avoids
-     re-layout when the height changes — only the inline axis is observed,
+     re-layout when the height changes â€” only the inline axis is observed,
      which is what every current consumer wants. */
   container-type: inline-size;
   container-name: gps;
@@ -1184,9 +1184,9 @@ body:has(.pm-root) .gps-stats-toggle {
 }
 
 /* Desktop game routes: the game fills the content well to the bottom edge (its start cards are sized to it), so
-   .gl-content drops the badge strip it reserves under every other page (MainLayout.razor.css). */
+   .po-content drops the badge strip it reserves under every other page (MainLayout.razor.css). */
 @media (min-width: 769px) {
-  .gl-page .gl-content:has(.gps-shell-wrap) { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .po-page .po-content:has(.gps-shell-wrap) { padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
 
 /* Phones show the fixed bottom nav (Layout/BottomNav) and, after the content, the .po-version stamp
@@ -1196,8 +1196,8 @@ body:has(.pm-root) .gps-stats-toggle {
   .gps-shell { --gps-bar-h: calc(6.25rem + env(safe-area-inset-bottom)); }
 }
 
-/* Universal game title — every game page binds `<Title>` to a fragment that
-   reads "🔴 Connect Five" / "❌ Tic Tac Toe" / etc. Renders as the first child
+/* Universal game title â€” every game page binds `<Title>` to a fragment that
+   reads "ðŸ”´ Connect Five" / "âŒ Tic Tac Toe" / etc. Renders as the first child
    of the chrome slot so the user can always identify which game they're in
    without scrolling. Truncates gracefully on narrow screens. */
 .gps-game-title {
@@ -1211,7 +1211,7 @@ body:has(.pm-root) .gps-stats-toggle {
   white-space: nowrap;
   min-width: 0;
   /* 14ch is the right cap for a phone and the wrong one for everything else
-     (titles like "🌿 PoEcosystem · A living island" would ellipsise on a
+     (titles like "ðŸŒ¿ PoEcosystem Â· A living island" would ellipsise on a
      desktop), so it is scoped to phone widths by the media query below. */
   max-width: 34ch;
   overflow: hidden;
@@ -1224,16 +1224,20 @@ body:has(.pm-root) .gps-stats-toggle {
 
 /* The narrow-screen half of the title cap above. On a phone the top bar also
    carries the brand, the FPS pill and the auth controls, so the title genuinely
-   does have to yield — 14ch is what fits beside them. Above this breakpoint the
+   does have to yield â€” 14ch is what fits beside them. Above this breakpoint the
    bar has room and the title shows in full. */
 @media (max-width: 640px) {
   .gps-game-title { max-width: 14ch; }
 }
 
-/* On phones the bar is tight — demote the back link to the brand area
+@media (max-width: 480px) {
+  .gps-game-title { max-width: 11ch; }
+}
+
+/* On phones the bar is tight â€” demote the back link to the brand area
    instead of crowding the title. */
 
-/* ── "This game needs 3D graphics" ──
+/* â”€â”€ "This game needs 3D graphics" â”€â”€
    Shown in place of the game when a required WebGL context could not be
    created. Reads as a normal empty-state card, not an error dump. */
 .gps-nogl {
@@ -1306,7 +1310,7 @@ body:has(.pm-root) .gps-stats-toggle {
   background: var(--surface-2);
 }
 
-/* Visually hidden but still in the accessibility tree — the clip-rect technique
+/* Visually hidden but still in the accessibility tree â€” the clip-rect technique
    rather than `display:none`/`visibility:hidden`, both of which would stop screen
    readers announcing the live region entirely. */
 .gps-sr-only {
@@ -1357,22 +1361,22 @@ body:has(.pm-root) .gps-stats-toggle {
 }
 
 /* Cabinet on a phone held sideways: the app's top bar would take a sixth of a 390px-tall view,
-   so it steps aside while a race (not the demo, which has no pause card) is on screen. Pause →
+   so it steps aside while a race (not the demo, which has no pause card) is on screen. Pause â†’
    Quit, Leave race online, and the results' Back to all games are the ways out. Pure CSS on the
    page's own class, so the bar is back on the start card, the lobby and every other page. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .gl-page:has(.pocabinet-race:not(.pocabinet-race--demo)) .gl-top-bar {
+  .po-page:has(.pocabinet-race:not(.pocabinet-race--demo)) .po-header {
     display: none;
   }
 }
 
 /* Marble Race's canvas is appended by scene.js, so it carries no razor scope
    attribute and a scoped `.mr-canvas-host canvas { width/height: 100% }` rule
-   in PoMarbleRacePage.razor.css cannot match it — the element would render at
-   its ATTRIBUTE size (host height × devicePixelRatio) and the host's
+   in PoMarbleRacePage.razor.css cannot match it â€” the element would render at
+   its ATTRIBUTE size (host height Ã— devicePixelRatio) and the host's
    overflow:hidden would amputate everything past the first DPR-quadrant.
    This unscoped rule sizes the element to its host; the backing store stays
-   at host × dpr (renderer.setSize with updateStyle=false), which is the
+   at host Ã— dpr (renderer.setSize with updateStyle=false), which is the
    crisp-DPR pairing. */
 .mr-canvas-host > canvas {
   display: block;
@@ -1388,7 +1392,7 @@ body:has(.pm-root) .gps-stats-toggle {
 }
 
 /* Mobile fullscreen: a fullscreen game area on phones needs to
-   stretch its single child to fill the entire shell — the default
+   stretch its single child to fill the entire shell â€” the default
    `align-items: center; justify-content: center` would letterbox a tall
    vertical canvas (the Marble Race track) into a small box at the top.
    games.css is the right home for this rule: .gps-game-area is the parent
@@ -1396,7 +1400,7 @@ body:has(.pm-root) .gps-stats-toggle {
    cannot reach it. The `--fullscreen` modifier already cleared the
    padding; this overrides the centering to let the child fill both axes.
    Option #1: also @container, so the same logic triggers when the SHELL
-   (not the viewport) is narrow — a side panel on desktop squeezes the game
+   (not the viewport) is narrow â€” a side panel on desktop squeezes the game
    to phone-shaped and the canvas now stretches to fill it. */
 @container gps (max-width: 40rem) {
   .gps-game-area--fullscreen {
@@ -1405,7 +1409,7 @@ body:has(.pm-root) .gps-stats-toggle {
   }
 }
 
-/* ── Unified `.gps-*` game styles ──
+/* â”€â”€ Unified `.gps-*` game styles â”€â”€
    Replaces ad-hoc `<h1>` / `<h2>` in game bodies. */
 .gps-phase-h {
   margin: 0;
@@ -1416,7 +1420,7 @@ body:has(.pm-root) .gps-stats-toggle {
   color: var(--color-text-secondary);
 }
 
-/* Universal card wrapper — every game landing / lobby / recap uses this so
+/* Universal card wrapper â€” every game landing / lobby / recap uses this so
    pre-game surfaces share the same shadow + radius + padding. */
 .gps-game-card {
   width: min(92vw, 480px);
@@ -1433,7 +1437,7 @@ body:has(.pm-root) .gps-stats-toggle {
 
 /* Universal focus-visible ring for every input / button in the in-game shell.
    Was scattered as `box-shadow: 0 0 0 3px rgba(99,102,241,0.35);` in a half-
-   dozen places — now derives from --accent-ring so a palette swap is one rule. */
+   dozen places â€” now derives from --accent-ring so a palette swap is one rule. */
 .gps-shell :focus-visible {
   /* The outline survives a game's own box-shadow (board cells, sockets), which would
      otherwise replace the ring at equal specificity and hide focus entirely. */
@@ -1444,7 +1448,7 @@ body:has(.pm-root) .gps-stats-toggle {
 }
 .gps-error { color: #fca5a5; font-weight: 600; }
 
-/* ── Result ceremony (js/platform/resultCeremony.js) ───────────
+/* â”€â”€ Result ceremony (js/platform/resultCeremony.js) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    While the ceremony runs the dialog carries data-ceremony, and data-beats grows
    "freeze headline rank record action" as each beat lands. Only opacity and translate
    move: every line stays in the accessibility tree and the footer is never hidden, so a
@@ -1560,7 +1564,7 @@ dialog.gps-modal.gps-modal--loss[data-frost]::backdrop {
   outline-offset: 2px;
 }
 
-/* ── Safe areas (Profile B) ────────────────────────────────────────────────────
+/* â”€â”€ Safe areas (Profile B) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    One rule for every game instead of one per game: the play area keeps clear of a notch,
    rounded corners and the home indicator. A fullscreen game area has no padding and its game
    places its own HUD inside the insets. The end card shrinks by the insets too. */
@@ -1580,7 +1584,7 @@ dialog.gps-modal.gps-modal--loss[data-frost]::backdrop {
   max-height: calc(100dvh - 2.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 
-/* ── The end card on a short phone (Profile B: no scrollbar) ─────────────────────
+/* â”€â”€ The end card on a short phone (Profile B: no scrollbar) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    A 667px phone could not fit summary + six stats + rank + top 3 + details + the button.
    Tighter spacing first; then the top-3 board steps aside (the leaderboard page has it,
    and the rank line still says where you placed). */
@@ -1593,7 +1597,7 @@ dialog.gps-modal.gps-modal--loss[data-frost]::backdrop {
   .gps-modal-board { display: none; }
 }
 
-/* ── The start card's map dropdown, beside OK ──────────────────────────────────
+/* â”€â”€ The start card's map dropdown, beside OK â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    A labelled native <select>: one control, keyboard and screen-reader ready, and on a phone
    the OS picker. It leads the footer row (OK follows) and takes the row on a narrow card. */
 .gps-intro-map {

@@ -6,26 +6,26 @@
 // engines); the modules themselves stay directly importable.
 //
 // Contract surface (called from src/PoMiniGames.Client/Features/PoCabinet/...):
-//   PoCabinet.mount(canvasId, world) -> sceneHandle      — world = PoCabinetStaticWorld
+//   PoCabinet.mount(canvasId, world) -> sceneHandle      â€” world = PoCabinetStaticWorld
 //   PoCabinet.unmount(handle)
 //   PoCabinet.mountDialogue(parentId) / showDialogue(handle, name, text) / unmountDialogue
 //   PoCabinet.mountMinimap(canvasId, world, opts) / unmountMinimap(handle)
 //   PoCabinet.mountEnvironment(sceneHandle, weather) / unmountEnvironment(handle)
 //
-//   PoCabinet.startRace(dotnetRef, scene, minimap, opts)  — race.js driver
-//   PoCabinet.stopRace() / pauseRace() / resumeRace()      — each also suspends/resumes the audio
+//   PoCabinet.startRace(dotnetRef, scene, minimap, opts)  â€” race.js driver
+//   PoCabinet.stopRace() / pauseRace() / resumeRace()      â€” each also suspends/resumes the audio
 //                                                          (startRace un-suspends: a restart follows a stopRace)
-//   PoCabinet.pushServerSnapshot(snap)                     — multiplayer
+//   PoCabinet.pushServerSnapshot(snap)                     â€” multiplayer
 //   PoCabinet.cycleCamera()
 //   PoCabinet.showTelemetry(canvasId) -> summary text
 //   PoCabinet.startReplay() / replayCommand(cmd, value) / stopReplay()
-//   PoCabinet.lapProof() -> { inputs, wet }               — solo score verification
-//   PoCabinet.setBanter(lines)                             — officials' radio (the scripted pool; showDialogue speaks a line that has a clip)
+//   PoCabinet.lapProof() -> { inputs, wet }               â€” solo score verification
+//   PoCabinet.setBanter(lines)                             â€” officials' radio (the scripted pool; showDialogue speaks a line that has a clip)
 //
-//   PoCabinet.applySettings(scene, settings)               — settings are Blazor's (PoCabinetUiSettings)
+//   PoCabinet.applySettings(scene, settings)               â€” settings are Blazor's (PoCabinetUiSettings)
 //   PoCabinet.getRecords(trackId) / recordTrackResult(trackId, bestLap, sectors)
 //   PoCabinet.initAudio() / countdownBeep / blip / lapChime / fanfare
-//   PoCabinet.showModal(id)                                — pause dialog (focus trap, inert page)
+//   PoCabinet.showModal(id)                                â€” pause dialog (focus trap, inert page)
 
 import { mount as sceneMount, unmount as sceneUnmount } from './scene.js';
 import { mount as mountDialogue, unmount as unmountDialogue, show } from './dialogue.js';
@@ -152,7 +152,7 @@ window.addEventListener('keydown', unlockAudio);
 
 // The race view is sized to the screen under the app's top bar, whose height depends on what it
 // holds (and is 0 when games.css hides it on a sideways phone): publish the measured height.
-const topBar = document.querySelector('.gl-top-bar');
+const topBar = document.querySelector('.po-header');
 if (topBar && typeof ResizeObserver === 'function') {
     // Publish the height only when it actually changes, and only after the frame
     // that measured it: the variable feeds a layout rule that can resize the bar

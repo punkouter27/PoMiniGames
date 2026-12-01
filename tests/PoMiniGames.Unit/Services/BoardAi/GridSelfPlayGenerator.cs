@@ -23,7 +23,7 @@ public sealed class GridSelfPlayGenerator
         var all = new List<byte[]>[Games];
         Parallel.For(0, Games, new ParallelOptions { MaxDegreeOfParallelism = 8 }, game => all[game] = PlayGame(g, game));
 
-        var dir = Path.Combine(RepoRoot(), "artifacts", "boardai");
+        var dir = Path.Combine(TestRepoRoot.Path, "artifacts", "boardai");
         Directory.CreateDirectory(dir);
         using var file = File.Create(Path.Combine(dir, "cf-selfplay.bin"));
         foreach (var records in all)
@@ -88,7 +88,4 @@ public sealed class GridSelfPlayGenerator
         }
         return records;
     }
-
-    private static string RepoRoot([CallerFilePath] string here = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", ".."));
 }

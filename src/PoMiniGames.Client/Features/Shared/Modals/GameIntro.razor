@@ -55,7 +55,7 @@
         <div class="gps-intro-card gps-intro-card--@ModeClass @(Wide ? "gps-intro-card--wide" : null)"
             @ref="_focusRoot" tabindex="-1"
             @onclick:stopPropagation="true">
-            <header class="gps-intro-head">
+            <div class="gps-intro-head">
                 @if (Title != null)
                 {
                     <div class="gps-intro-title">@Title</div>
@@ -65,7 +65,7 @@
                 {
                     <p class="gps-intro-objective">@Objective</p>
                 }
-            </header>
+            </div>
 
             @if (Status != null)
             {
@@ -123,13 +123,10 @@
 
             @if (ShowStart)
             {
-            <footer class="gps-intro-actions">
+            <div class="gps-intro-actions">
                 @if (Mode == IntroMode.Demo)
                 {
-                    <div class="gps-intro-demo-hint" role="status">
-                        <span class="gps-intro-spinner" aria-hidden="true"></span>
-                        Demo starting…
-                    </div>
+                    <LoadingState Inline="true" Class="gps-intro-demo-hint" Label="Demo starting…" />
                 }
                 @if (Actions != null)
                 {
@@ -157,7 +154,7 @@
                 {
                     <p class="gps-intro-hint" role="status">@StartHint</p>
                 }
-            </footer>
+            </div>
             }
         </div>
         <PoDialogLifecycle OnMounted="OnDialogMountedAsync" />
@@ -304,6 +301,7 @@
     /// page that opts out), which is exactly when the hint must not appear.
     /// </summary>
     [CascadingParameter(Name = "TabStats")] private bool TabStats { get; set; }
+    [CascadingParameter(Name = "ShellIntroNotify")] private Action<bool>? ShellIntroNotify { get; set; }
 
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
@@ -332,6 +330,7 @@
 
     protected override void OnInitialized()
     {
+        ShellIntroNotify?.Invoke(true);
         if (Mode == IntroMode.Demo &&
             new Uri(Navigation.Uri).Query.Contains("kiosk=", StringComparison.OrdinalIgnoreCase))
         {
@@ -532,6 +531,7 @@
     public void Dispose()
     {
         _disposed = true;
+        ShellIntroNotify?.Invoke(false);
         _demoTimer?.Dispose();
         _demoTimer = null;
         if (_dialogOpen)

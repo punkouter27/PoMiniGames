@@ -14,7 +14,7 @@
 
 .EXAMPLE
   pwsh scripts/run-e2eui.ps1
-  pwsh scripts/run-e2eui.ps1 -Filter "FullyQualifiedName~LinkAudit"
+  pwsh scripts/run-e2eui.ps1 -Filter "*LinkAudit*"   # xunit.v3 --filter-method pattern
 #>
 param(
     [string]$Filter = '',
@@ -37,8 +37,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "dotnet build of the E2EUI tier failed ($LASTEXITCODE)" }
 
     $env:POMINIGAMES_E2EUI_APP_DIR = $publish
-    $testArgs = @('test', $project, '-c', 'Release', '--no-build', '--logger', 'console;verbosity=normal')
-    if ($Filter) { $testArgs += @('--filter', $Filter) }
+    # Microsoft.Testing.Platform (global.json): --project and --output, not VSTest's positional path and --logger.
+    $testArgs = @('test', '--project', $project, '-c', 'Release', '--no-build', '--output', 'Detailed')
+    if ($Filter) { $testArgs += @('--filter-method', $Filter) }
     Write-Host "Running the E2E UI tier against $publish"
     dotnet @testArgs
     $code = $LASTEXITCODE

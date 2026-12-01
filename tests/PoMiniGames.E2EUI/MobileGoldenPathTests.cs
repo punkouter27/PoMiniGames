@@ -4,7 +4,7 @@ namespace PoMiniGames.E2EUI;
 
 /// <summary>
 /// E2E-UI "Golden Path" smoke tests under a strict mobile-portrait viewport
-/// (390×844 — the platform is mobile-first). These drive a real Chromium browser
+/// (390Ã—844 â€” the platform is mobile-first). These drive a real Chromium browser
 /// through the player's first interactions: land on home, see the game catalog,
 /// open a single-player game. The default (non-mock) fixture is used, so these
 /// also assert the mock banner is ABSENT in a normal environment.
@@ -45,18 +45,18 @@ public class MobileGoldenPathTests
         var (page, guard) = await OpenHomeAsync(browser);
         await using var _ = guard;
 
-        // The home hero renders the platform identity…
+        // The home hero renders the platform identityâ€¦
         // (The hub's own .home-title became the shared PageHeader, visually hidden because the
         // brand in the top bar already names the app; the brand is what a player sees.)
-        await page.Locator(".gl-brand-text").WaitForAsync(new LocatorWaitForOptions
+        await page.Locator(".po-brand-text").WaitForAsync(new LocatorWaitForOptions
         {
             State = WaitForSelectorState.Visible,
             Timeout = 60_000,
         });
-        (await page.Locator(".gl-brand-text").InnerTextAsync()).Should().Contain("PoMiniGames");
+        (await page.Locator(".po-brand-text").InnerTextAsync()).Should().Contain("PoMiniGames");
         (await page.Locator("h1").First.TextContentAsync()).Should().Contain("PoMiniGames");
 
-        // …and the catalog renders game cards with playable mode chips. The grid is
+        // â€¦and the catalog renders game cards with playable mode chips. The grid is
         // game-major now (a card per game, a chip per mode), so both layers are
         // asserted: a card with no chips would look like a catalog and play nothing.
         (await page.Locator(".home-card").CountAsync()).Should().BeGreaterThan(0,
@@ -74,7 +74,7 @@ public class MobileGoldenPathTests
         var (page, guard) = await OpenHomeAsync(browser);
         await using var _ = guard;
 
-        // The grid is game-major and nothing collapses, so every chip is on screen —
+        // The grid is game-major and nothing collapses, so every chip is on screen â€”
         // but :visible is kept deliberately. It costs nothing and it is what stops
         // this test from passing on a chip the player could not have tapped, which
         // is exactly the regression the old collapsed-section layout could produce.
@@ -88,7 +88,7 @@ public class MobileGoldenPathTests
         var targetHref = await firstChip.GetAttributeAsync("href");
         targetHref.Should().NotBeNullOrWhiteSpace();
 
-        // Navigate directly to the chip's href instead of clicking — Blazor WASM's
+        // Navigate directly to the chip's href instead of clicking â€” Blazor WASM's
         // enhanced navigation can race the SPA boot. Direct navigation goes through
         // the SPA router deterministically (MapFallbackToFile serves index.html, the
         // router picks up the path) and confirms the route is reachable.

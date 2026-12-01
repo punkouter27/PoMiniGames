@@ -82,11 +82,11 @@ internal static class AppPipelineExtensions
                 "default-src 'self'; " +
                 scriptSrc +
                 "style-src 'self' 'unsafe-inline'; " +
-                // iNaturalist hosts PoEcosystem's species photos (host/naturalist.js) on these two.
-                "img-src 'self' data: blob: https://*.wikimedia.org https://tile.openstreetmap.org https://inaturalist-open-data.s3.amazonaws.com https://static.inaturalist.org; " +
+                // iNaturalist hosts PoEcosystem's species photos (host/naturalist.js) on these two; modelsOrigin serves Blob-hosted PoFighter sprites.
+                "img-src 'self' data: blob: https://*.wikimedia.org https://tile.openstreetmap.org https://inaturalist-open-data.s3.amazonaws.com https://static.inaturalist.org" + modelsOrigin + "; " +
                 // Brawl's highlight reel and PoEcosystem's clip share hand a <video> a
                 // blob URL; with no media-src, default-src 'self' blocked playback.
-                "media-src 'self' blob:; " +
+                "media-src 'self' blob:" + modelsOrigin + "; " +
                 "font-src 'self' data:; " +
                 // `blob:` is load-bearing: three.js's GLTFLoader turns an embedded glTF
                 // texture into a blob URL and fetches it, so without it every textured
@@ -250,13 +250,25 @@ internal static class AppPipelineExtensions
 
         app.Use((ctx, next) =>
         {
-            if (!ctx.Request.Path.StartsWithSegments("/models", out var rest) || !rest.HasValue)
+            if (ctx.Request.Path.StartsWithSegments("/models", out var rest) && rest.HasValue)
             {
-                return next(ctx);
+                ctx.Response.Headers.CacheControl = "public, max-age=86400";
+                ctx.Response.Redirect(root + rest.Value + ctx.Request.QueryString.Value, permanent: false);
+                return Task.CompletedTask;
             }
-            ctx.Response.Headers.CacheControl = "public, max-age=86400";
-            ctx.Response.Redirect(root + rest.Value + ctx.Request.QueryString.Value, permanent: false);
-            return Task.CompletedTask;
+            if (ctx.Request.Path.StartsWithSegments("/data/pofighter", out var fighterRest) && fighterRest.HasValue)
+            {
+                var p = fighterRest.Value;
+                if (p.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)
+                    || p.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)
+                    || p.EndsWith(".webm", StringComparison.OrdinalIgnoreCase))
+                {
+                    ctx.Response.Headers.CacheControl = "public, max-age=86400";
+                    ctx.Response.Redirect(root + "/pofighter" + p + ctx.Request.QueryString.Value, permanent: false);
+                    return Task.CompletedTask;
+                }
+            }
+            return next(ctx);
         });
 
         return app;

@@ -20,7 +20,8 @@
 //
 // On a dev host (or with ?ecoDebug) one console line says which backend is drawing and
 // why; the same report is mirrored on window.PoEcoBackend.
-import { WebGPURenderer } from 'three-eco/webgpu';
+import * as THREE from 'three-eco/webgpu';
+import { createRendererPending } from '../../platform/3d/renderer.js';
 
 const BROKEN_KEY = 'poeco.webgpuBroken';
 
@@ -63,14 +64,12 @@ export function chooseBackend({ override = null, broken = false, hasGpu = true }
 export function createSceneRenderer(canvas, { lowEnd = false, tier = 'high', onLost = () => {} } = {}) {
   const override = backendOverride();
   const choice = chooseBackend({ override, broken: wasMarkedBroken(), hasGpu: !!globalThis.navigator?.gpu });
-  const rendererOpts = {
+  const { renderer, ready: initReady } = createRendererPending(THREE, {
     canvas,
     antialias: !lowEnd,
     forceWebGL: choice.forceWebGL,
-  };
-  // Omit powerPreference on WebGPU: Windows Chrome logs a warning when passed to requestAdapter().
-  if (choice.forceWebGL) rendererOpts.powerPreference = 'high-performance';
-  const renderer = new WebGPURenderer(rendererOpts);
+    configure: false,
+  });
   // `asked` is known at once (the scene is built before init settles); `backend` is what came up.
   const report = { backend: 'pending', asked: choice.forceWebGL ? 'webgl2' : 'webgpu', reason: choice.reason, tier, adapter: null, disposed: false };
   try { globalThis.PoEcoBackend = report; } catch { /* frozen global: the report still rides the renderer */ }
@@ -85,7 +84,7 @@ export function createSceneRenderer(canvas, { lowEnd = false, tier = 'high', onL
     try { onLost(info); } catch { /* the caller's bug must not stop the fallback */ }
   };
 
-  const ready = renderer.init().then(() => {
+  const ready = initReady.then(() => {
     shareInstancePrograms(renderer);
     const gpu = !!renderer.backend?.isWebGPUBackend;
     report.backend = gpu ? 'webgpu' : 'webgl2';

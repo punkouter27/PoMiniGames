@@ -63,20 +63,24 @@ catch {
     Write-Warning "Could not prune data/SitePackages; old packages keep using disk. $($_.Exception.Message)"
 }
 
-# ── 3. 3D models to Blob Storage ──────────────────────────────────────────────
+# ── 3. 3D models & large PoFighter media to Blob Storage ──────────────────────
 $models = Join-Path (Get-Location) 'publish/wwwroot/models'
-if (-not (Test-Path $models)) { Write-Host 'No wwwroot/models in the package; nothing to move.'; exit 0 }
+$fighterMedia = Join-Path (Get-Location) 'publish/wwwroot/data/pofighter'
+if (-not (Test-Path $models) -and -not (Test-Path $fighterMedia)) { Write-Host 'No wwwroot/models or pofighter media in the package; nothing to move.'; exit 0 }
 
 $settings = az webapp config appsettings list -g $env:RG -n $env:APP -o json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Could not read the app settings.' }
 $modelsBase = ($settings | Where-Object name -eq 'PoMiniGames__Models__BaseUrl').value
 $account = ($settings | Where-Object name -eq 'PoMiniGames__Storage__TableService__AccountName').value
 if ([string]::IsNullOrWhiteSpace($modelsBase) -or [string]::IsNullOrWhiteSpace($account)) {
-    Write-Warning 'PoMiniGames__Models__BaseUrl is not set on the app, so the models ship in the package (apply infra/main.bicep).'
+    Write-Warning 'PoMiniGames__Models__BaseUrl is not set on the app, so the models and media ship in the package (apply infra/main.bicep).'
     exit 0
 }
 
-$contentTypes = @{ '.glb' = 'model/gltf-binary'; '.gltf' = 'model/gltf+json'; '.ksplat' = 'application/octet-stream' }
+$contentTypes = @{
+    '.glb' = 'model/gltf-binary'; '.gltf' = 'model/gltf+json'; '.ksplat' = 'application/octet-stream'
+    '.webp' = 'image/webp'; '.mp4' = 'video/mp4'; '.webm' = 'video/webm'
+}
 $remote = @{}
 az storage blob list --account-name $account --auth-mode key -c models --num-results '*' `
     --query '[].{n:name, m:properties.contentSettings.contentMd5}' -o json |
@@ -84,16 +88,33 @@ az storage blob list --account-name $account --auth-mode key -c models --num-res
 if ($LASTEXITCODE -ne 0) { throw "Could not list the 'models' container in $account." }
 
 $uploaded = 0
-$files = Get-ChildItem $models -Recurse -File | Where-Object { $_.Extension -notin '.br', '.gz' }
-foreach ($f in $files) {
-    $name = [IO.Path]::GetRelativePath($models, $f.FullName).Replace('\', '/')
-    $md5 = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $f.FullName -Algorithm MD5).Hash))
-    if ($remote[$name] -eq $md5) { continue }
-    $type = $contentTypes[$f.Extension.ToLowerInvariant()] ?? 'application/octet-stream'
-    az storage blob upload --account-name $account --auth-mode key -c models -n $name -f $f.FullName `
-        --overwrite --content-type $type --content-md5 $md5 --content-cache-control 'public, max-age=86400' -o none
-    if ($LASTEXITCODE -ne 0) { throw "Uploading model $name failed; the deploy stops so the site never points at a missing model." }
-    $uploaded++
+$total = 0
+function Upload-BlobTree([string]$RootDir, [string]$BlobPrefix, [string[]]$OnlyExtensions) {
+    if (-not (Test-Path $RootDir)) { return }
+    $items = Get-ChildItem $RootDir -Recurse -File | Where-Object { $_.Extension -notin '.br', '.gz' }
+    if ($OnlyExtensions.Count -gt 0) {
+        $items = $items | Where-Object { $OnlyExtensions -contains $_.Extension.ToLowerInvariant() }
+    }
+    foreach ($f in $items) {
+        $script:total++
+        $rel = [IO.Path]::GetRelativePath($RootDir, $f.FullName).Replace('\', '/')
+        $name = if ($BlobPrefix) { "$BlobPrefix/$rel" } else { $rel }
+        $md5 = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $f.FullName -Algorithm MD5).Hash))
+        if ($remote[$name] -ne $md5) {
+            $type = $contentTypes[$f.Extension.ToLowerInvariant()] ?? 'application/octet-stream'
+            az storage blob upload --account-name $account --auth-mode key -c models -n $name -f $f.FullName `
+                --overwrite --content-type $type --content-md5 $md5 --content-cache-control 'public, max-age=86400' -o none
+            if ($LASTEXITCODE -ne 0) { throw "Uploading asset $name failed; the deploy stops so the site never points at a missing file." }
+            $script:uploaded++
+        }
+        if ($OnlyExtensions.Count -gt 0) {
+            Remove-Item $f.FullName -Force
+            if (Test-Path "$($f.FullName).br") { Remove-Item "$($f.FullName).br" -Force }
+        }
+    }
 }
-Remove-Item $models -Recurse -Force
-Write-Host "Models: $uploaded uploaded, $($files.Count - $uploaded) unchanged; removed from the package (served from $modelsBase)."
+
+Upload-BlobTree $models '' @()
+if (Test-Path $models) { Remove-Item $models -Recurse -Force }
+Upload-BlobTree $fighterMedia 'pofighter' @('.webp', '.mp4', '.webm')
+Write-Host "Blob assets: $uploaded uploaded, $($total - $uploaded) unchanged; stripped from package (served from $modelsBase)."

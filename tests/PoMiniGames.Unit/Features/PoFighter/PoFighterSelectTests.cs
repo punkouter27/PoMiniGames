@@ -51,18 +51,11 @@ public sealed class PoFighterSelectTests
 
     private static void EveryRosterFighter_ShipsItsSheet_ItsData_AndBothSelectPictures()
     {
-        var data = Path.Combine(RepoRoot(), "src", "PoMiniGames.Client", "wwwroot", "data", "pofighter");
+        var data = Path.Combine(TestRepoRoot.Path, "src", "PoMiniGames.Client", "wwwroot", "data", "pofighter");
         foreach (var f in PoFighterRoster.Fighters)
         {
             foreach (var file in new[] { $"{f.Id}.json", $"{f.Id}.webp", $"{f.Id}-portrait.webp", $"{f.Id}-select.webp" })
                 File.Exists(Path.Combine(data, file)).Should().BeTrue($"{f.Name} needs {file}: the game loads every roster fighter and the select screen shows both pictures");
         }
-    }
-
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PoMiniGames.slnx"))) dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("PoMiniGames.slnx not found above the test folder.");
     }
 }

@@ -82,7 +82,6 @@ internal static class TelemetryExtensions
                 {
                     var path = context.Request.Path.Value ?? string.Empty;
                     if (path.StartsWith("/health", StringComparison.OrdinalIgnoreCase)
-                     || path.StartsWith("/api/health", StringComparison.OrdinalIgnoreCase)
                      || path.StartsWith("/api/diag", StringComparison.OrdinalIgnoreCase)
                      || path.StartsWith("/_framework/", StringComparison.OrdinalIgnoreCase)
                      || path.StartsWith("/openapi/", StringComparison.OrdinalIgnoreCase)

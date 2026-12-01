@@ -270,8 +270,7 @@ public partial class StorageService : IStorageService
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            _serviceClient.GetTableClient(HealthProbeTableName)
-                .CreateIfNotExistsAsync(cts.Token)
+            _serviceClient.GetPropertiesAsync(cts.Token)
                 .GetAwaiter()
                 .GetResult();
             if (!_isStorageAvailable)

@@ -8,7 +8,7 @@
    mode, the key legend). The menus are plain component state — no popover API, because a
    top-layer element escapes .poeco-hud's idle fade and would hang over a hidden HUD. *@
 <div class="poeco-hudbar">
-    <PoButton class="poeco-chip" title="Island status — click for the dashboard (Tab)"
+    <PoButton class="poeco-chip" title="Island status — click for the dashboard (I)"
             aria-label="@($"Island status: year {(Stats?.Year ?? 0)}, day {(Stats?.Day ?? 1)}, {(Stats?.Alive ?? 0)} creatures alive{(Stats?.Tech is { } t ? $", {t.Tribe} tribe at {t.Name}" : "")}. Open the dashboard.")"
             Click="OnDashboard">
         @{

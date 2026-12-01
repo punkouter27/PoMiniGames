@@ -67,7 +67,7 @@ public class OnlineModesUiTests
     // Brawl has no Start button: both players press Ready, the lobby counts down from three and
     // the host's client starts the fight.
     [InlineData("/pobrawl/multi", null, "/pobrawl/online", "#pobrawl-container canvas")]
-    [InlineData("/poracer/multi", "Start race", "/poracer/multi?code=", ".race-hud")]
+    [InlineData("/poracer/multi", "Start race", "/poracer/multi", ".race-hud")]
     // Voxel Strike's lobby is the Online tab of the game page itself: the run starts
     // in place, so the URL does not move and the engine canvas — which only exists once the
     // host has started and the squad's arena is built — is what proves both arrived.

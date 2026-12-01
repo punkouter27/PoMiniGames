@@ -135,26 +135,18 @@ export function unmountUiFx() {
  * the update. A no-op without the API, under reduced motion, or while one is already running.
  */
 export function viewTransition(kind) {
-  if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function' || reducedMotion() || vtResolve) {
+  const vt = typeof window !== 'undefined' ? window.PoViewTransition : null;
+  if (!vt?.canTransition() || reducedMotion() || vtResolve) {
     return Promise.resolve();
   }
   return new Promise((captured) => {
     const done = new Promise((r) => { vtResolve = r; });
-    document.documentElement.dataset.mrVt = kind;
-    let t;
-    try {
-      t = document.startViewTransition(() => { captured(); return done; });
-    } catch {
-      delete document.documentElement.dataset.mrVt;
-      vtResolve = null;
-      captured();
-      return;
-    }
     vtTimer = setTimeout(viewTransitionDone, 700);
-    const clear = () => { delete document.documentElement.dataset.mrVt; };
-    t.finished.then(clear, clear);
-    // a transition the browser skips never calls the update: let the caller go on regardless
-    t.ready.catch(() => { captured(); viewTransitionDone(); });
+    vt.run(() => { captured(); return done; }, {
+      onBefore: () => { document.documentElement.dataset.mrVt = kind; },
+      onAbort: () => { captured(); viewTransitionDone(); },
+      onFinally: () => { delete document.documentElement.dataset.mrVt; },
+    });
   });
 }
 

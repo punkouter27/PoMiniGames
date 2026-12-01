@@ -43,9 +43,9 @@
     private bool _dialogOpen => Modals.IsOpen(_modal);
 
     private RenderFragment ModalContent => @<div class="gps-modal @(Moment.Vignette ? "gps-modal--loss" : null)" data-po-dialog="gameover" role="dialog" aria-modal="true" aria-label="Game over" data-fx-tilt="5" data-glass @ref="_dialog" @onkeydown="HandleKey">
-        <header class="gps-modal-header">
+        <div class="gps-modal-header">
             <div class="gps-modal-title">@Title</div>
-        </header>
+        </div>
 
         @if (GameSummary != null)
         {
@@ -151,14 +151,18 @@
             </div>
         }
 
-        <footer class="gps-play-again-actions">
+        <div class="gps-play-again-actions">
             <PoButton class="app-btn app-btn--primary" data-end-action
                     @ref="_backButton"
                     Click="Back" autofocus>
                 <span>Back to main menu</span>
                 <kbd class="gps-kbd gps-kbd--primary">Esc</kbd>
             </PoButton>
-        </footer>
+        </div>
+        @if (_ceremonyRunning)
+        {
+            <PoButton class="gps-ceremony-skip" aria-label="Skip result animation" Click="SkipCeremonyAsync">Skip</PoButton>
+        }
         <PoDialogLifecycle OnMounted="OnDialogMountedAsync" />
     </div>;
 
@@ -316,9 +320,21 @@
         }
     }
 
+    private bool _ceremonyRunning;
+
+    private async Task SkipCeremonyAsync()
+    {
+        _ceremonyRunning = false;
+        try { await JS.InvokeVoidAsync("PoCeremony.finish"); } catch { /* best effort */ }
+    }
+
     private async Task OnDialogMountedAsync()
     {
-        try { await JS.InvokeAsync<bool>("PoCeremony.start", _dialog, NewBest); }
+        try
+        {
+            _ceremonyRunning = await JS.InvokeAsync<bool>("PoCeremony.start", _dialog, NewBest);
+            if (_ceremonyRunning) StateHasChanged();
+        }
         catch
         {
             try { await JS.InvokeVoidAsync("PoImpact.countUp", _dialog); } catch { /* feel layer missing */ }

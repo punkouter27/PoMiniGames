@@ -25,9 +25,9 @@ export const DEFAULT_BINDINGS = Object.freeze({
 });
 export const BINDABLE = Object.freeze(Object.keys(DEFAULT_BINDINGS));
 const ONE_SHOT = Object.freeze(['fly', 'inspect', 'follow', 'director', 'pip']);
-// More fixed keys, all the HUD's own — `/` (and Ctrl/Cmd+K) opens the finder, L steps
-// through the lenses, H holds the key legend up.
-const FIXED = new Set(['Tab', 'Escape', 'Digit0', 'Digit1', 'Digit2', 'Digit3', 'Slash', 'KeyL', 'KeyH']);
+// More fixed keys, all the HUD's own — `I` opens the island dashboard, `/` (and Ctrl/Cmd+K)
+// opens the finder, L steps through the lenses, H holds the key legend up.
+const FIXED = new Set(['KeyI', 'Escape', 'Digit0', 'Digit1', 'Digit2', 'Digit3', 'Slash', 'KeyL', 'KeyH']);
 
 /** Defaults with the player's overrides laid over them (unknown actions and fixed keys ignored). */
 export function mergeBindings(overrides) {
@@ -115,7 +115,7 @@ export function createInput(canvas, { onAction = () => {}, onLook = () => {}, bi
   const onKeyDown = (e) => {
     if (isTyping(e) || disposed) return;
     const c = code(e);
-    if (c === 'Tab') {
+    if (c === 'KeyI') {
       if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat ||
           e.target.closest?.('button, a[href], [contenteditable="true"]') ||
           document.querySelector('dialog[open], [aria-modal="true"]')) return;
@@ -217,9 +217,6 @@ export function createInput(canvas, { onAction = () => {}, onLook = () => {}, bi
     }
   };
 
-  // Tab is this game's observation dashboard: tell the shared stats panel
-  // (js/platform/game-debug.js) to leave it alone while the game is up.
-  document.documentElement.setAttribute('data-po-owns-tab', '');
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
@@ -252,7 +249,6 @@ export function createInput(canvas, { onAction = () => {}, onLook = () => {}, bi
     dispose() {
       disposed = true;
       window.removeEventListener('keydown', onKeyDown);
-      document.documentElement.removeAttribute('data-po-owns-tab');
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('pointerlockchange', onLockChange);

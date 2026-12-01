@@ -1219,40 +1219,34 @@ export class BrawlGame {
     if (!splash.classList.contains('pb-splash--visible')) return;
     const huds = this.container.parentElement?.querySelectorAll('.pb-hp-name') || [];
     const names = [splash.querySelector('.pb-splash__p1'), splash.querySelector('.pb-splash__p2')];
-    if (typeof document.startViewTransition !== 'function' || huds.length < 2 || motionReduced()
-        || document.visibilityState !== 'visible') {
+    const vt = window.PoViewTransition;
+    if (!vt?.canTransition({ requireVisible: true }) || huds.length < 2 || motionReduced()) {
       splash.classList.remove('pb-splash--visible');
       return;
     }
     ensureViewTransitionStyle();
-    names[0].style.viewTransitionName = 'pb-name-1';
-    names[1].style.viewTransitionName = 'pb-name-2';
-    let vt;
-    try {
-      vt = document.startViewTransition(() => {
-        names[0].style.viewTransitionName = '';
-        names[1].style.viewTransitionName = '';
-        huds[0].style.viewTransitionName = 'pb-name-1';
-        huds[1].style.viewTransitionName = 'pb-name-2';
-        // The new state must have the splash fully gone, not mid-fade — the
-        // root cross-fade is what fades it.
-        splash.classList.add('pb-splash--instant');
-        splash.classList.remove('pb-splash--visible');
-      });
-    } catch {
-      splash.classList.remove('pb-splash--visible');
-      return;
-    }
-    // A second transition started before this one settles (the reel skips, the player
-    // navigates) aborts it, and BOTH promises reject. Unhandled, they surface as an
-    // uncaught "Transition was aborted because of invalid state" page error.
-    vt.ready.catch(() => {});
-    vt.finished.catch(() => {}).finally(() => {
-      huds[0].style.viewTransitionName = '';
-      huds[1].style.viewTransitionName = '';
+    vt.run(() => {
       names[0].style.viewTransitionName = '';
       names[1].style.viewTransitionName = '';
-    }).catch(() => { /* skipped transition */ });
+      huds[0].style.viewTransitionName = 'pb-name-1';
+      huds[1].style.viewTransitionName = 'pb-name-2';
+      // The new state must have the splash fully gone, not mid-fade — the
+      // root cross-fade is what fades it.
+      splash.classList.add('pb-splash--instant');
+      splash.classList.remove('pb-splash--visible');
+    }, {
+      requireVisible: true,
+      onBefore: () => {
+        names[0].style.viewTransitionName = 'pb-name-1';
+        names[1].style.viewTransitionName = 'pb-name-2';
+      },
+      onFinally: () => {
+        huds[0].style.viewTransitionName = '';
+        huds[1].style.viewTransitionName = '';
+        names[0].style.viewTransitionName = '';
+        names[1].style.viewTransitionName = '';
+      },
+    });
   }
 
   // ── simulation ──────────────────────────────────────────────────────────

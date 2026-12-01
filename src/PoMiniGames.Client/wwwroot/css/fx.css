@@ -1,5 +1,5 @@
 /*
- * fx.css — platform visual-effects layer.
+ * fx.css â€” platform visual-effects layer.
  *
  * Three jobs, all keyed off variables that visualRuntime.js publishes on <html>:
  *
@@ -8,12 +8,12 @@
  *   adaptive degradation (data-gfx="high|medium|low", --gfx-blur, --gfx-particles)
  *
  * Effects here are OPT-IN via utility classes. Nothing below restyles an
- * existing element, so adding this stylesheet cannot regress a game's look —
+ * existing element, so adding this stylesheet cannot regress a game's look â€”
  * it only makes the primitives available.
  */
 
 /* ===== Animatable gradient angle ========================================
- * A plain `background: conic-gradient(from 0deg, …)` cannot be transitioned or
+ * A plain `background: conic-gradient(from 0deg, â€¦)` cannot be transitioned or
  * animated, because the browser has no idea the token inside the function is an
  * angle. Registering it with @property gives it a type, and it becomes
  * interpolable like any other animatable value. This is the whole trick behind
@@ -80,7 +80,7 @@
     from { transform: translateX(0) skewX(-18deg); }
     to   { transform: translateX(420%) skewX(-18deg); }}
 
-/* 3D Holographic Foil Card — thin-film Bragg diffraction sheen */
+/* 3D Holographic Foil Card â€” thin-film Bragg diffraction sheen */
 .fx-holo-card {
     position: relative;
     overflow: hidden;
@@ -139,7 +139,7 @@
  * what those numbers look like.
  */
 
-/* Full-screen tint spike. Injected once by impactBus.js and left in the DOM —
+/* Full-screen tint spike. Injected once by impactBus.js and left in the DOM â€”
  * it is a single always-composited layer at opacity 0, which is cheaper than
  * creating and destroying an element per hit (each creation would force a
  * style/layout pass at exactly the moment the frame budget is tightest).
@@ -203,7 +203,7 @@
  * hands it to the panel as --glass-capture. It paints UNDER the panel's own
  * translucent tint, so the blur reads as refraction of the scene rather than a
  * flat smear. Without the attribute (low tier, reduced motion, tainted canvas)
- * the panel keeps its plain backdrop-filter look — same family, no capture.
+ * the panel keeps its plain backdrop-filter look â€” same family, no capture.
  */
 [data-glass-live] {
     /* !important, and that is the fix: every panel that opts in is styled by a scoped rule
@@ -230,7 +230,7 @@
  * LobbyPanel.razor.css. Low tier and reduced motion get neither: the icons are
  * movement, and the low tier is exactly the machine that cannot spare the repaint.
  */
-:root:not([data-gfx='low']):not([data-motion='reduce']) .gl-top-bar::after {
+:root:not([data-gfx='low']):not([data-motion='reduce']) .po-header::after {
     content: '';
     position: absolute;
     inset: auto 0 -1px 0;
@@ -280,13 +280,13 @@
  */
 .po-weather-canvas { mix-blend-mode: screen; }
 
-/* ── Route-transition wipe ─────────────────────────────────────────────────
+/* â”€â”€ Route-transition wipe â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Driven by js/routeFx.js, tinted to the DESTINATION route's accent pair so the
    transition introduces the page it reveals. See that file for why this is a DOM
    overlay rather than a post-process pass.
 
    Colours arrive as --wipe-a / --wipe-b set inline by routeFx (runtime values in
-   custom properties — the permitted use of inline style), with the neutral
+   custom properties â€” the permitted use of inline style), with the neutral
    accent tokens as the fallback so a wipe that fires before paletteBus has
    written anything is still themed rather than black. */
 .po-route-wipe {
@@ -302,7 +302,7 @@
         var(--wipe-a, var(--fx-accent, #818cf8)) 0%,
         var(--wipe-b, var(--fx-accent-2, #c084fc)) 100%);
     /* Painted on its own layer so the animation below never triggers layout or a
-       repaint of the page underneath — the whole point of animating only opacity
+       repaint of the page underneath â€” the whole point of animating only opacity
        and transform. */
     will-change: opacity, transform;
     transform: translate3d(-101%, 0, 0);

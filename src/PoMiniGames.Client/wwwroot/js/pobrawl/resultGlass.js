@@ -1,9 +1,9 @@
-// resultGlass.js — the frozen-frame glass behind the result. Showtime module (see show.js);
+// resultGlass.js â€” the frozen-frame glass behind the result. Showtime module (see show.js);
 // mixin, `this` is the live game.
 //
 // When the result modal (GameShell's GameOverModal, a top-layer <dialog>) opens over the arena,
-// the finished frame is captured in _onShowRender — the same task as composer.render(), so the
-// drawing buffer is still readable — into a texture on a small overlay WebGL2 canvas. The frame
+// the finished frame is captured in _onShowRender â€” the same task as composer.render(), so the
+// drawing buffer is still readable â€” into a texture on a small overlay WebGL2 canvas. The frame
 // is dual-Kawase blurred once (it is frozen), and every frame after that only a composite runs:
 // the frosted, dimmed frame, and a thick glass slab under the modal's bounding rect with
 // refraction off a rounded-rect SDF normal, chromatic dispersion at the bevel, a soft specular
@@ -16,13 +16,13 @@
 // adopts while the glass is up (data-pb-glass on <html>) and drops with it.
 //
 // Created lazily on the modal, destroyed on 'countdown' / 'reset' / dispose or when the modal
-// closes; the extra context is released with loseContext. Low tier: nothing here — the modal's
+// closes; the extra context is released with loseContext. Low tier: nothing here â€” the modal's
 // own CSS backdrop-filter is the fallback. Reduced motion: no sweep and a fixed highlight.
 // Presentation only.
 
 import * as Quality from './quality.js';
 
-const LEVELS = 5;          // dual-Kawase depth (1/2 … 1/32)
+const LEVELS = 5;          // dual-Kawase depth (1/2 â€¦ 1/32)
 const FADE_SEC = 0.5;
 const SWEEP_SEC = 1.3;
 const POLL_FRAMES = 6;     // look for the modal every Nth frame
@@ -171,7 +171,7 @@ const SHEET = `
   border-color: rgba(255, 255, 255, 0.7) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(15, 23, 42, 0.12) !important;
 }
-:root[data-pb-glass] .gl-top-bar,
+:root[data-pb-glass] .po-header,
 :root[data-pb-glass] .pb-canvas-host > :not(canvas),
 :root[data-pb-glass] .pb-wrap > :not(.pb-canvas-host) {
   filter: blur(5px) brightness(0.7);

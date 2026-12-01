@@ -37,26 +37,12 @@ public static class HealthEndpoints
             return Results.Content(json, "application/json", statusCode: statusCode);
         }
 
-        // Every /api/health/* route lives under the same
-        // group so the OpenAPI tag, auth gate (none — probes must stay anonymous),
-        // and route prefix are declared once.
-        var health = app.MapGroup("/api/health").WithTags("Health");
-
-        health.MapGet("", healthHandler)
-        .WithName("HealthCheck")
-        .WithSummary("Structured health report for all dependencies");
-
-        health.MapGet("/ping", () => Results.Ok("pong"))
-            .WithName("HealthPing")
-            .WithSummary("Simple liveness probe (no health-check service)");
-
-        // Root /health: the readiness probe (Po web standard) — the same JSON report as /api/health, for monitors
-        // and App Service. The human page is /diag only; this route never serves HTML.
+        // Root /health: the readiness probe (Po web standard) — the JSON dependency health report.
+        // Liveness is /health/live (PoPlatform); the human status page is /diag.
         app.MapGet("/health", healthHandler)
-            .WithName("HealthCheckRootAlias")
+            .WithName("HealthCheck")
             .WithTags("Health")
-            .WithSummary("Readiness: the dependency health report as JSON")
-            .ExcludeFromDescription();
+            .WithSummary("Structured health report for all dependencies");
 
         return app;
     }

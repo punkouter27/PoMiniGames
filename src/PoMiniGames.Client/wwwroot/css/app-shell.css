@@ -1,27 +1,27 @@
-/* ─────────────────────────────────────────────────────────────────────────
-   app-shell.css — the SHARED, NON-SCOPED top-bar chrome.
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   app-shell.css â€” the SHARED, NON-SCOPED top-bar chrome.
 
    The `.gl-*` top-bar classes were authored only in MainLayout.razor.css, which
-   Blazor compiles as *component-scoped* CSS (`.gl-top-bar[b-xxxxx]`). Any OTHER
-   layout that reuses the same markup — notably EmptyLayout.razor, which
-   copies the `gl-top-bar` header verbatim — received NONE of those styles, so
+   Blazor compiles as *component-scoped* CSS (`.po-header[b-xxxxx]`). Any OTHER
+   layout that reuses the same markup â€” notably EmptyLayout.razor, which
+   copies the `po-header` header verbatim â€” received NONE of those styles, so
    its top bar rendered unstyled (transparent bar, native-looking Sign out
    button, mis-tinted brand).
 
    These rules are the single source of truth for the app-wide top bar and MUST
-   stay non-scoped so every layout that renders the `gl-top-bar` header inherits
+   stay non-scoped so every layout that renders the `po-header` header inherits
    identical chrome.
 
    Anything rendered by more than one layout lives HERE, and
    MainLayout.razor.css keeps only what is unique to MainLayout's markup (the
-   status pills, .gl-content, the toast stack). A second scoped copy of these
+   status pills, .po-content, the toast stack). A second scoped copy of these
    selectors would drift, and which one a user saw would depend on which layout
    rendered the bar.
-   ───────────────────────────────────────────────────────────────────────── */
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-/* ── Page shell ──────────────────────────────────────────────────────────────
-   Shared: MainLayout and EmptyLayout both render `.gl-page` as their root. */
-.gl-page {
+/* â”€â”€ Page shell â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   Shared: MainLayout and EmptyLayout both render `.po-page` as their root. */
+.po-page {
     display: flex;
     flex-direction: column;
     min-height: 100svh;
@@ -33,33 +33,33 @@
     overflow-x: clip;
 }
 
-/* Page-entry animation — GPU-only transform/opacity, runs on the compositor.
+/* Page-entry animation â€” GPU-only transform/opacity, runs on the compositor.
    Pairs with the @view-transition block in css/app.css for browsers that
    support the cross-document navigation API. */
 @media (prefers-reduced-motion: no-preference) {
-    .gl-page {
+    .po-page {
         /* `backwards` (not `both`): fill the FROM state before the run to avoid an
            initial flash, but do NOT retain the final transform. A retained
-           `transform: translateY(0)` turns .gl-page into the containing block for
+           `transform: translateY(0)` turns .po-page into the containing block for
            every position:fixed descendant (game-over modal, toasts), anchoring
            them to the over-tall page instead of the viewport. */
-        animation: gl-page-enter var(--dur-base) var(--ease-out) backwards;
+        animation: po-page-enter var(--dur-base) var(--ease-out) backwards;
     }
 
-    @keyframes gl-page-enter {
+    @keyframes po-page-enter {
         from { opacity: 0; transform: translateY(6px); }
         to   { opacity: 1; transform: translateY(0); }
     }
 }
 
-/* Spatial contract: Left (branding) — Center (FPS + game status) — Right (session + gear).
+/* Spatial contract: Left (branding) â€” Center (FPS + game status) â€” Right (session + gear).
    The header is also the estate's .po-header (po-tokens.css): that rule owns its
    position, height, padding, surface and border. This one only adds the gap. */
-.gl-top-bar {
+.po-header {
     gap: var(--space-4);
 }
 
-.gl-top-bar-left {
+.po-header__left {
     display: flex;
     align-items: center;
     gap: var(--space-5);
@@ -67,7 +67,7 @@
     flex: 0 0 auto;
 }
 
-.gl-top-bar-center {
+.po-header__center {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
@@ -77,7 +77,7 @@
     padding: 0 var(--space-3);
 }
 
-.gl-top-bar-game {
+.po-header__game {
     display: flex;
     flex: 0 1 auto;
     align-items: center;
@@ -91,7 +91,7 @@
 /* FPS + graphics-API pill (js/platform/navFps.js fills it). Exact top centre of the bar where
    there is room; below 900px it stays in the flow (auto margins centre it in the free space),
    and on phones it stacks into two short lines so brand, game title and initials never overlap. */
-.gl-fps {
+.po-fps {
     display: inline-flex;
     align-items: baseline;
     gap: 0.4rem;
@@ -108,22 +108,22 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
-.gl-fps:empty { visibility: hidden; }
-.gl-fps__rate { font-weight: 700; color: var(--po-success); }
-.gl-fps[data-tier="warn"] .gl-fps__rate { color: var(--po-warning); }
-.gl-fps[data-tier="bad"] .gl-fps__rate { color: var(--po-danger); }
+.po-fps:empty { visibility: hidden; }
+.po-fps__rate { font-weight: 700; color: var(--po-success); }
+.po-fps[data-tier="warn"] .po-fps__rate { color: var(--po-warning); }
+.po-fps[data-tier="bad"] .po-fps__rate { color: var(--po-danger); }
 
 @media (min-width: 900px) {
-    .gl-fps { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
+    .po-fps { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
 }
 
 @media (max-width: 480px) {
-    .gl-fps { flex-direction: column; align-items: center; gap: 0; padding: 0.1rem 0.4rem; font-size: 0.62rem; border-radius: 0.5rem; }
+    .po-fps { flex-direction: column; align-items: center; gap: 0; padding: 0.1rem 0.4rem; font-size: 0.62rem; border-radius: 0.5rem; }
 }
 
-.gl-brand-icon { display: inline-flex; color: var(--po-accent); }
+.po-brand-icon { display: inline-flex; color: var(--po-accent); }
 
-.gl-auth {
+.po-header__actions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
@@ -172,10 +172,10 @@
 /* (Removed: `.gl-center-action*` and `.gl-sync-pill*`. The kiosk centre-action
    button and the pending-score sync pill were both dropped from the top bar in
    the 2026-07 cleanups; no layout renders either class. ScoreSyncService still
-   flushes parked scores on start and reconnect — it just reports through a toast now
+   flushes parked scores on start and reconnect â€” it just reports through a toast now
    instead of a persistent pill. */
 
-/* ── Account menu panel ───────────────────────────────────────────────────────
+/* â”€â”€ Account menu panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Native Popover API. The trigger is a plain <button popovertarget>, the panel a
    <div popover="auto">: the browser supplies light-dismiss, Escape-to-close,
    focus management and top-layer promotion. */
@@ -193,11 +193,11 @@
     overflow: visible;
     color: var(--color-text-primary);
 
-    /* ── Fallback path (no anchor positioning) ──
+    /* â”€â”€ Fallback path (no anchor positioning) â”€â”€
        The trigger lives in the top bar's right-hand rail, so pinning the panel
        under the bar's right edge lands it within a few pixels of where anchoring
        would put it. This is what Firefox and older Safari get, and it needs no
-       JS measurement — which is the whole reason the panel is positioned in CSS
+       JS measurement â€” which is the whole reason the panel is positioned in CSS
        rather than by a resize/scroll listener. */
     position: fixed;
     top: var(--po-header-h);
@@ -208,7 +208,7 @@
    `@starting-style` is what makes this possible without a keyframe: a popover
    goes from `display: none` to shown, and a transition normally has no "before"
    state to start from, so the panel used to just appear. This declares that
-   before-state. `allow-discrete` on `display` and `overlay` is the other half —
+   before-state. `allow-discrete` on `display` and `overlay` is the other half â€”
    without it the browser would snap both properties at the start of the
    transition and the exit animation would never be seen, because the element is
    already gone by the first frame.
@@ -331,35 +331,34 @@
     }
 }
 
-/* ── Mobile portrait: mirror MainLayout's top-bar compaction ── */
+/* â”€â”€ Mobile portrait: mirror MainLayout's top-bar compaction â”€â”€ */
 @media (max-width: 640px) {
-    .gl-top-bar {
+    .po-header {
         gap: var(--space-2);
     }
 
-    .gl-top-bar-left {
+    .po-header__left {
         gap: var(--space-3);
         flex-shrink: 0;
     }
 
-    .gl-top-bar-center {
+    .po-header__center {
         gap: var(--space-2);
         padding: 0 var(--space-2);
     }
 
-    .gl-top-bar-game { justify-content: flex-end; }
+    .po-header__game { justify-content: flex-end; }
 
     .gl-account-trigger { max-width: 9rem; padding: 0.3rem 0.6rem; font-size: 0.75rem; }
 }
 
 @media (max-width: 480px) {
     /* The app name stays visible at phone width (Po standard); the game title in
-       the centre rail is what yields. */
-    .gl-top-bar-center { padding: 0; }
-    .gl-top-bar-game .gps-game-title { max-width: 11ch; }   /* yields to the FPS pill */
+       the centre rail yields via game-shell.css. */
+    .po-header__center { padding: 0; }
 }
 
-.gl-page:has(.kiosk-bar) {
+.po-page:has(.kiosk-bar) {
     --kiosk-clearance: calc(5rem + env(safe-area-inset-bottom, 0px));
     /* Attract mode is a fixed-viewport showcase: the reserved bar height must come out
        of the page, not extend it, or every demo grew a scrollbar nobody could use. */
@@ -367,22 +366,22 @@
     overflow: hidden;
 }
 
-/* The reel bar floats over the bottom edge. DOM content — a board's last row, a
-   ticker, a HUD panel — must not sit under it, so the content well gives back the
+/* The reel bar floats over the bottom edge. DOM content â€” a board's last row, a
+   ticker, a HUD panel â€” must not sit under it, so the content well gives back the
    bar's height while the reel runs. Games that paint to the whole viewport keep
    their own bottom-inset rules (PoMule, Sand Playground). */
-.gl-page:has(.kiosk-bar) .gl-content {
+.po-page:has(.kiosk-bar) .po-content {
     padding-bottom: var(--kiosk-clearance);
 }
 
 @media (max-width: 480px) {
-    .gl-page:has(.kiosk-bar) {
+    .po-page:has(.kiosk-bar) {
         --kiosk-clearance: calc(7rem + env(safe-area-inset-bottom, 0px));
     }
 }
 
-/* ≤420 px with a game title in the centre rail the name would ellipsise to one
-   glyph ("t…"): below that width the trigger is a round initial. The name stays
+/* â‰¤420 px with a game title in the centre rail the name would ellipsise to one
+   glyph ("tâ€¦"): below that width the trigger is a round initial. The name stays
    in the button's aria-label. */
 @media (max-width: 420px) {
     .gl-account-trigger {
@@ -423,7 +422,7 @@
         min-height: 44px;
     }
     /* In a game the phone hides the title, leaving a 22px-wide logo: widen the target. */
-    .gl-brand { min-width: 44px; justify-content: center; }
+    .po-brand { min-width: 44px; justify-content: center; }
     @media (max-width: 420px) {
         .gl-account-trigger {
             width: 2.75rem;
@@ -441,7 +440,7 @@
 /* The title, upper left on every page: a phone used to show only the logo. It still steps
    aside while a game is up, because the game's own title fills the middle of the bar then. */
 @media (max-width: 480px) {
-    .gl-top-bar:not(:has(.gl-top-bar-game > *)) .gl-brand-text {
+    .po-header:not(:has(.po-header__game > *)) .po-brand-text {
         position: static;
         width: auto;
         height: auto;

@@ -78,9 +78,14 @@ answers with this commit's `X-Commit`. E2E tiers, Bicep, CSS and JS lint run loc
 stops the site (`QuotaExceeded`, deploys get a 403). So:
 - The deploy has no rollback step and never pulls a zip of the live site from Kudu.
 - `scripts/pre-deploy.ps1` deletes old run-from-package zips in `data/SitePackages`, and, when the
-  app has `PoMiniGames__Models__BaseUrl`, uploads changed `wwwroot/models` files to the public
-  `models` blob container and strips them from the package. The app then redirects `/models/*`
-  there (`UsePoMiniGamesModelRedirect`, also added to the CSP `connect-src`). Unset (dev, tests),
-  the models are served from wwwroot.
+  app has `PoMiniGames__Models__BaseUrl`, uploads changed `wwwroot/models` and large `wwwroot/data/pofighter`
+  media (`.webp`, `.mp4`, `.webm`) to the public `models` blob container and strips them from the package.
+  The app then redirects `/models/*` and `/data/pofighter/*` media there (`UsePoMiniGamesModelRedirect`,
+  also added to CSP `connect-src`, `img-src`, and `media-src`). Unset (dev, tests), they are served from wwwroot.
 - Release publishes Brotli copies only (`Directory.Build.props`), not gzip as well.
 - Pushes that touch only root `*.md` files or `SCREENSHOTS/` do not build or deploy.
+
+**Local verification & UNITE pointers.**
+- Quick gates (warnings are errors): `dotnet format PoMiniGames.slnx --verify-no-changes`, `dotnet build PoMiniGames.slnx -c Release`, `pwsh scripts/ci/css-lint.ps1`, `npm run lint --prefix scripts/ci/js-lint`.
+- Test tiers in `tests/`: `.Unit`, `.Integration`, `.E2EAPI`, `.E2EUI` (run trimmed E2E UI via `pwsh scripts/run-e2eui.ps1`, or run everything with `pwsh scripts/verify.ps1 -Full`).
+- For UNITE model and brain work, follow the shared guidance in `../PoPunkouterSoftware/docs/unite/docs/AGENTS-SECTION.md`.

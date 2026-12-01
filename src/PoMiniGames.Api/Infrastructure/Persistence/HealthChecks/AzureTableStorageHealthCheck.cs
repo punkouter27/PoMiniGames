@@ -24,7 +24,6 @@ public sealed class AzureTableStorageHealthCheck : IHealthCheck
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
-        var tableName = _configuration["PoMiniGames:Storage:TableService:TableName"] ?? "pominigameshealth";
         var connectionString = _configuration["PoMiniGames:Storage:TableService:ConnectionString"];
         var endpoint = _configuration["PoMiniGames:Storage:TableService:Endpoint"];
         var accountName = _configuration["PoMiniGames:Storage:TableService:AccountName"];
@@ -53,15 +52,7 @@ public sealed class AzureTableStorageHealthCheck : IHealthCheck
                 serviceClient = new TableServiceClient(serviceUri, new DefaultAzureCredential());
             }
 
-            var tableClient = serviceClient.GetTableClient(tableName);
-            await tableClient.CreateIfNotExistsAsync(cancellationToken: timeoutCts.Token);
-
-            await foreach (var _ in tableClient.QueryAsync<TableEntity>(
-                filter: "PartitionKey eq '__healthcheck__'", maxPerPage: 1,
-                cancellationToken: timeoutCts.Token))
-            {
-                break;
-            }
+            await serviceClient.GetPropertiesAsync(timeoutCts.Token);
 
             return HealthCheckResult.Healthy("Table storage is reachable.");
         }

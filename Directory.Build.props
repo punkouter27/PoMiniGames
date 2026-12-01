@@ -35,6 +35,10 @@
         <_Parameter1>BuildVersion</_Parameter1>
         <_Parameter2>$(PoStamp)</_Parameter2>
       </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute" Condition="'$(IsTestProject)' == 'true'">
+        <_Parameter1>RepoRoot</_Parameter1>
+        <_Parameter2>$(MSBuildThisFileDirectory)</_Parameter2>
+      </AssemblyAttribute>
     </ItemGroup>
   </Target>
 </Project>

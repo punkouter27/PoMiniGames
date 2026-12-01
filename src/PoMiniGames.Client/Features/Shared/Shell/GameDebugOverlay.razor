@@ -97,10 +97,9 @@
 
 @code {
     /// <summary>
-    /// Off for a page that already has its own Tab binding (PoEcosystem's world
-    /// dashboard), so Tab never opens two panels.
+    /// Opt-in: enabled by GameShell once a game's intro is dismissed and play is running.
     /// </summary>
-    [Parameter] public bool Enabled { get; set; } = true;
+    [Parameter] public bool Enabled { get; set; }
 
     /// <summary>Catalog key of the game, shown as a row. Optional.</summary>
     [Parameter] public string? GameKey { get; set; }
@@ -151,19 +150,27 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || !Enabled || _wired) return;
-        try
+        if (Enabled && !_wired)
         {
-            _wired = true;
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/platform/game-debug.js");
-            _ref ??= DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("poGameDebug.start", _ref);
-            await PushInfoAsync();
+            try
+            {
+                _wired = true;
+                _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/platform/game-debug.js");
+                _ref ??= DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("poGameDebug.start", _ref);
+                await PushInfoAsync();
+            }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "Could not initialize game diagnostics");
+                _wired = false;
+            }
         }
-        catch (JSException ex)
+        else if (!Enabled && _wired)
         {
-            Logger.LogWarning(ex, "Could not initialize game diagnostics");
+            try { await JS.InvokeVoidAsync("poGameDebug.stop"); } catch { /* best effort */ }
             _wired = false;
+            _open = false;
         }
     }
 

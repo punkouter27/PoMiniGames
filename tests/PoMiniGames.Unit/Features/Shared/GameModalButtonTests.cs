@@ -67,8 +67,19 @@ public sealed class GameModalButtonTests
     private static List<string> Buttons(string html) =>
         Regex.Matches(html, @"<button\b.*?</button>", RegexOptions.Singleline).Select(m => m.Value).ToList();
 
-    private static string Footer(string html) =>
-        Regex.Match(html, @"<footer class=""gps-intro-actions"">.*?</footer>", RegexOptions.Singleline).Value;
+    private static string Footer(string html)
+    {
+        const string marker = "<div class=\"gps-intro-actions\">";
+        var start = html.IndexOf(marker, StringComparison.Ordinal);
+        if (start < 0) return string.Empty;
+        var depth = 0;
+        foreach (Match m in Regex.Matches(html[start..], @"<div\b|</div>"))
+        {
+            depth += m.Value.StartsWith("</", StringComparison.Ordinal) ? -1 : 1;
+            if (depth == 0) return html.Substring(start, m.Index + m.Length);
+        }
+        return string.Empty;
+    }
 
     private static async Task<string> RenderAsync<T>(Dictionary<string, object?> parameters) where T : IComponent
     {

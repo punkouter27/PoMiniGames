@@ -113,6 +113,15 @@
         @* The ending is the shared GameOverModal on the page, not a lower-third banner:
            one end-of-game surface in every game. *@
 
+        @if (_reelOpen && !_dashboardOpen)
+        {
+            <ReelDrawer State="_reelState"
+                        OnClose="CloseReel"
+                        OnTakePhoto="TakeReelPhotoAsync"
+                        OnLongExposure="StartReelLongExposureAsync"
+                        OnShare="ShareReelPhotoAsync" />
+        }
+
         @if (_tourActive && !_dashboardOpen)
         {
             <TourOverlay Step="_tourStep" Done="_tourStepDone" OnNext="NextTourStepAsync" OnSkip="EndTourAsync" />

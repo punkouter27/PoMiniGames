@@ -159,6 +159,8 @@ export async function loadEngine(name) {
 
     if (!_pending.has(name)) {
         const p = (async () => {
+            // Pull in the game-only audio/FX stack alongside the first engine load.
+            const fxPromise = window.ensureGameFx ? window.ensureGameFx() : Promise.resolve();
             for (const dep of CLASSIC_DEPS[name] ?? []) {
                 await loadClassic(dep);
             }
@@ -174,7 +176,7 @@ export async function loadEngine(name) {
                 warn.apply(console, args);
             };
             try {
-                await import(resolve(modulePath));
+                await Promise.all([fxPromise, import(resolve(modulePath))]);
             } finally {
                 console.warn = warn;
             }

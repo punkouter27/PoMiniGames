@@ -19,7 +19,7 @@ public sealed class GridPriorStrengthCheck(ITestOutputHelper output)
     [Fact(Skip = "Offline check: remove Skip after scripts/boardai/train.mjs to play priors-vs-playouts MCTS (about 4 minutes).")]
     public void Priors_VersusPlayouts_Match()
     {
-        var net = Net.Load(Path.Combine(RepoRoot(), "artifacts", "boardai", "cf-weights.json"));
+        var net = Net.Load(Path.Combine(TestRepoRoot.Path, "artifacts", "boardai", "cf-weights.json"));
         Match(net, cached: false);
         Match(net, cached: true);
     }
@@ -62,9 +62,6 @@ public sealed class GridPriorStrengthCheck(ITestOutputHelper output)
         var losses = results.Count(r => r < 0);
         output.WriteLine($"MCTS {ThinkMs} ms, priors {(cached ? "from the cache (browser style)" : "for every leaf")}: with net priors {wins} wins, {losses} losses, {Games - wins - losses} draws over {Games} games (score {(wins + 0.5 * (Games - wins - losses)) / Games:P1})");
     }
-
-    private static string RepoRoot([CallerFilePath] string here = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", ".."));
 
     private sealed class Net
     {

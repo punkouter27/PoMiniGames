@@ -20,17 +20,11 @@
 // too, and then it shows the page's own frame rate and environment.
 
 (function () {
-  const FIRST_SAMPLE_MS = 120;
-  const SAMPLE_MS = 500;
   const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable="true"]';
 
   let dotnetRef = null;
   let open = false;
-  let raf = 0;
-  let last = 0;
-  let frames = 0;
-  let elapsed = 0;
-  let firstSample = true;
+  let unsubFps = null;
   let info = { gameKey: null, items: [] };   // pushed by GameDebugOverlay (setInfo)
   let watcherSeenAt = 0;                      // last hello from a pop-out window
   const WATCHER_TTL_MS = 3000;
@@ -38,7 +32,24 @@
 
   function watched() { return watcherSeenAt > 0 && Date.now() - watcherSeenAt < WATCHER_TTL_MS; }
   function sampling() { return open || watched(); }
-  function ensureLoop() { if (sampling() && !raf) { last = 0; startCollectors(); raf = requestAnimationFrame(tick); } }
+  function onSample(fps, frameMs) {
+    if (!sampling()) {
+      if (unsubFps) { unsubFps(); unsubFps = null; }
+      return;
+    }
+    if (location.pathname !== stats.route) { stats.route = location.pathname; stats.navigations++; }
+    if (open && dotnetRef) { try { dotnetRef.invokeMethodAsync('OnSample', fps, frameMs); } catch { /* gone */ } }
+    broadcast(fps, frameMs);
+  }
+  function ensureLoop() {
+    if (!sampling()) return;
+    startCollectors();
+    if (!unsubFps && window.PoNavFps) {
+      unsubFps = window.PoNavFps.subscribe(onSample);
+      const latest = window.PoNavFps.latest();
+      if (latest) onSample(latest.fps, latest.frameMs);
+    }
+  }
 
   // Counters that only exist once somebody looks (the first open or pop-out).
   const stats = { longTasks: 0, navigations: 0, route: location.pathname, collecting: false };
@@ -103,29 +114,6 @@
     return !!(el.closest && el.closest('.gps-game-area, .gps-shell'));
   }
 
-  function tick(now) {
-    if (!sampling()) { raf = 0; return; }
-    if (location.pathname !== stats.route) { stats.route = location.pathname; stats.navigations++; }
-    if (last) {
-      const delta = now - last;
-      if (delta < 1000) { // ignore the gap left by a hidden tab
-        frames++;
-        elapsed += delta;
-        if (elapsed >= (firstSample ? FIRST_SAMPLE_MS : SAMPLE_MS)) {
-          const fps = frames * 1000 / elapsed;
-          const frameMs = elapsed / frames;
-          frames = 0;
-          elapsed = 0;
-          firstSample = false;
-          if (open && dotnetRef) { try { dotnetRef.invokeMethodAsync('OnSample', fps, frameMs); } catch { /* gone */ } }
-          broadcast(fps, frameMs);
-        }
-      }
-    }
-    last = now;
-    raf = requestAnimationFrame(tick);
-  }
-
   function setOpen(next) {
     if (open === next) return;
     open = next;
@@ -133,19 +121,14 @@
     // Pages can keep their own HUD behind Tab with `:root.po-game-stats-open` (Brawl FFA does).
     document.documentElement.classList.toggle('po-game-stats-open', open);
     window.dispatchEvent(new CustomEvent('po-game-stats', { detail: { open } }));
-    last = 0;
-    frames = 0;
-    elapsed = 0;
-    firstSample = true;
-    ensureLoop();
+    if (sampling()) ensureLoop();
+    else if (unsubFps) { unsubFps(); unsubFps = null; }
     if (dotnetRef) { try { dotnetRef.invokeMethodAsync('OnToggle', open); } catch { /* gone */ } }
   }
 
   function onKeyDown(e) {
     if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
-    if (e.defaultPrevented) return; // a game already claimed Tab (PoEcosystem)
-    // PoEcosystem keeps Tab for its own observation dashboard and marks the page.
-    if (document.documentElement.hasAttribute('data-po-owns-tab')) return;
+    if (e.defaultPrevented) return;
     if (!isPlaying()) return;
     e.preventDefault();
     setOpen(!open);
@@ -168,7 +151,7 @@
       window.poGameStatsOpen = false;
       document.documentElement.classList.remove('po-game-stats-open');
       window.dispatchEvent(new CustomEvent('po-game-stats', { detail: { open: false } }));
-      if (raf && !watched()) { cancelAnimationFrame(raf); raf = 0; }
+      if (unsubFps && !watched()) { unsubFps(); unsubFps = null; }
       dotnetRef = null;
       info = { gameKey: null, items: [] };
     },

@@ -174,8 +174,50 @@ public sealed class PoEcosystemInteropService : IAsyncDisposable
     }
     public ValueTask SetDirectorAsync(bool on) => SafeInvokeAsync("PoEcosystem.setDirector", on);
     public ValueTask TogglePipAsync() => SafeInvokeAsync("PoEcosystem.togglePip");
-    /// <summary>Open or close the Island Reel drawer (engine-owned DOM: clips, photos).</summary>
-    public ValueTask ToggleReelAsync() => SafeInvokeAsync("PoEcosystem.toggleReel");
+    /// <summary>Photo reel capture and state (drawer UI lives in ReelDrawer.razor).</summary>
+    public async ValueTask<EcoReelState?> GetReelStateAsync()
+    {
+        if (!_started) return null;
+        try
+        {
+            var json = await _js.InvokeAsync<string?>("JSON.stringify", await _js.InvokeAsync<object?>("PoEcosystem.reelState"));
+            return string.IsNullOrWhiteSpace(json) ? null : Deserialize(json, EcoJsonContext.Default.EcoReelState);
+        }
+        catch (JSException) { return null; }
+        catch (JSDisconnectedException) { return null; }
+    }
+
+    public async ValueTask<EcoReelState?> ReelTakePhotoAsync(bool miniature)
+    {
+        if (!_started) return null;
+        try
+        {
+            var json = await _js.InvokeAsync<string?>("JSON.stringify", await _js.InvokeAsync<object?>("PoEcosystem.reelTakePhoto", miniature));
+            return string.IsNullOrWhiteSpace(json) ? null : Deserialize(json, EcoJsonContext.Default.EcoReelState);
+        }
+        catch (JSException) { return null; }
+        catch (JSDisconnectedException) { return null; }
+    }
+
+    public async ValueTask<EcoReelState?> ReelLongExposureAsync()
+    {
+        if (!_started) return null;
+        try
+        {
+            var json = await _js.InvokeAsync<string?>("JSON.stringify", await _js.InvokeAsync<object?>("PoEcosystem.reelLongExposure"));
+            return string.IsNullOrWhiteSpace(json) ? null : Deserialize(json, EcoJsonContext.Default.EcoReelState);
+        }
+        catch (JSException) { return null; }
+        catch (JSDisconnectedException) { return null; }
+    }
+
+    public async ValueTask<bool> ReelSharePhotoAsync(int index)
+    {
+        if (!_started) return false;
+        try { return await _js.InvokeAsync<bool>("PoEcosystem.reelSharePhoto", index); }
+        catch (JSException) { return false; }
+        catch (JSDisconnectedException) { return false; }
+    }
 
     // ── cloud saves ──────────────────────────────────────────────────────
     /// <summary>Ask the engine for a gzip'd snapshot; it answers through <see cref="SnapshotExported"/>.</summary>

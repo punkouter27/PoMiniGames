@@ -54,7 +54,7 @@
                 @* NoSeat: the browser was refused or removed and Status says so; nothing is loading. *@
                 @if (!NoSeat)
                 {
-                    <div class="app-loading"><span class="app-loading__spinner" aria-hidden="true"></span><span>Loading players…</span></div>
+                    <LoadingState Label="Loading players…" />
                 }
             }
             else if (State.Players.Count == 0)

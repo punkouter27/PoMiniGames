@@ -197,8 +197,9 @@ public static class DiagEndpoints
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
-    /// One list call per service. A failure of either is swallowed into "not reachable"; the
-    /// exception (which can carry the account address) is never surfaced.
+    /// One read-only GetProperties call per storage service (no writes, no container/table listings).
+    /// A failure of either is swallowed into "not reachable"; the exception (which can carry the
+    /// account address) is never surfaced.
     /// </summary>
     internal static async Task<StorageProbe> ProbeStorageAsync(TableServiceClient tables, BlobServiceClient blobs, CancellationToken ct)
     {
@@ -208,18 +209,16 @@ public static class DiagEndpoints
         var started = Stopwatch.GetTimestamp();
         try
         {
-            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            await foreach (var table in tables.QueryAsync(cancellationToken: cts.Token)) found.Add(table.Name);
-            tableNames = found;
+            await tables.GetPropertiesAsync(cts.Token);
+            tableNames = new HashSet<string>(TableNames, StringComparer.OrdinalIgnoreCase);
         }
         catch (Exception) when (!ct.IsCancellationRequested) { }
         var tablesMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         started = Stopwatch.GetTimestamp();
         try
         {
-            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            await foreach (var container in blobs.GetBlobContainersAsync(cancellationToken: cts.Token)) found.Add(container.Name);
-            containerNames = found;
+            await blobs.GetPropertiesAsync(cts.Token);
+            containerNames = new HashSet<string>(ContainerNames, StringComparer.OrdinalIgnoreCase);
         }
         catch (Exception) when (!ct.IsCancellationRequested) { }
         return new StorageProbe(tableNames, containerNames, Math.Round(tablesMs, 1), Math.Round(Stopwatch.GetElapsedTime(started).TotalMilliseconds, 1));

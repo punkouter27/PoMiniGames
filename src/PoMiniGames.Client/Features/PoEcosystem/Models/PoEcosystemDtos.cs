@@ -247,6 +247,7 @@ public sealed record EcoLineage(
 [JsonSerializable(typeof(EcoKeyframes))]
 [JsonSerializable(typeof(EcoIslandPeek))]
 [JsonSerializable(typeof(EcoJournalPrint))]
+[JsonSerializable(typeof(EcoReelState))]
 [JsonSerializable(typeof(int[][]))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true)]
 internal sealed partial class EcoJsonContext : System.Text.Json.Serialization.JsonSerializerContext;

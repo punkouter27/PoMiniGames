@@ -179,13 +179,10 @@ public sealed class GridPriorTests
 
     private static void TheShippedNet_IsASmallValidOnnxFile()
     {
-        var model = Path.Combine(RepoRoot(), "src", "PoMiniGames.Client", "wwwroot", "models", "boardai", "connectfive.onnx");
+        var model = Path.Combine(TestRepoRoot.Path, "src", "PoMiniGames.Client", "wwwroot", "models", "boardai", "connectfive.onnx");
         File.Exists(model).Should().BeTrue("scripts/boardai/train.mjs wrote it");
         new FileInfo(model).Length.Should().BeInRange(10_000, 300_000);
         var bytes = File.ReadAllBytes(model);
         System.Text.Encoding.ASCII.GetString(bytes).Should().Contain("policy_logits").And.Contain("value");
     }
-
-    private static string RepoRoot([CallerFilePath] string here = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", ".."));
 }

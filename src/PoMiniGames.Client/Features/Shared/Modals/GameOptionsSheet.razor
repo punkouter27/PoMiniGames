@@ -25,10 +25,10 @@
     private bool _open;
 
     private RenderFragment SheetContent => @<div class="game-opts-sheet" role="dialog" aria-modal="true" aria-labelledby="game-opts-title">
-        <header class="game-opts-head">
+        <div class="game-opts-head">
             <h2 id="game-opts-title" class="game-opts-title">@Heading</h2>
             <PoButton class="game-opts-close" aria-label="Close game options" Click="CloseAsync"><span class="material-symbols-outlined" aria-hidden="true">close</span></PoButton>
-        </header>
+        </div>
         <div class="game-opts-body">
             @ChildContent
         </div>

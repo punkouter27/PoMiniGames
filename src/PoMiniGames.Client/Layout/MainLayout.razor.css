@@ -2,25 +2,25 @@
    Design tokens (--color-*, --radius-*, --surface-*, --dur-*) are inherited from
    the global :root in css/app.css.
 
-   ── What is deliberately NOT here ──────────────────────────────────────────
-   The shared top-bar chrome (.gl-page, .gl-top-bar*, .gl-brand*,
-   .gl-auth*, .gl-overflow-*, .gl-dev-switch*) lives in css/app-shell.css and ONLY
+   â”€â”€ What is deliberately NOT here â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   The shared top-bar chrome (.po-page, .po-header*, .po-brand*,
+   .po-header__actions*, .gl-overflow-*, .gl-dev-switch*) lives in css/app-shell.css and ONLY
    there. It used to be duplicated into this file under an instruction to keep the
    two copies byte-identical; they had already drifted apart, and because Blazor
-   compiles this file as component-scoped CSS (`.gl-top-bar[b-xxxxx]`) the scoped
-   copy only ever applied to MainLayout's own markup — EmptyLayout and
+   compiles this file as component-scoped CSS (`.po-header[b-xxxxx]`) the scoped
+   copy only ever applied to MainLayout's own markup â€” EmptyLayout and
    EmptyLayout render the same header and always read app-shell.css. Editing
    the bar here would change one layout and silently not the other two.
 
    The test for whether a rule belongs in this file: does its markup appear ONLY
-   in MainLayout.razor? The status pills, .gl-content and the toast stack pass.
+   in MainLayout.razor? The status pills, .po-content and the toast stack pass.
    Everything else does not. */
 
-/* ── Offline status pill ─────────────────────────────────────────────────────
+/* â”€â”€ Offline status pill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    It sits in the top bar's right rail, so it changes no page's height: as a
    full-width banner above the bar, going offline pushed every game down until it
    scrolled. Calm on purpose: offline is a state the app keeps working in. */
-.gl-status-pill {
+.po-status-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -38,7 +38,7 @@
     cursor: help;
 }
 
-.gl-offline-dot {
+.po-offline-dot {
     width: 0.5rem;
     height: 0.5rem;
     border-radius: var(--radius-pill);
@@ -50,12 +50,12 @@
 /* Narrow phones: the right rail also holds the account initial, and the centre rail
    a game's title. The pill keeps its mark and drops its word to the a11y tree only. */
 @media (max-width: 420px) {
-    .gl-status-pill {
+    .po-status-pill {
         justify-content: center;
         width: 1.75rem;
         padding: 0;
     }
-    .gl-status-pill__label {
+    .po-status-pill__label {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -68,7 +68,7 @@
 
 /* Read by assistive technology, not drawn: the connectivity live region and the
    contentinfo landmark. */
-.gl-sr-only {
+.po-sr-only {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -80,20 +80,20 @@
     border: 0;
 }
 
-/* ── Skip link ──
+/* â”€â”€ Skip link â”€â”€
    The rule lives in wwwroot/css/app.css, not in this SCOPED stylesheet, which would
    make the class work only inside MainLayout: another layout would render its skip
    link as unstyled text sitting on top of the page. An accessibility affordance
    every layout is expected to carry cannot live in one layout's scoped file. */
 
 /* The skip target must not draw a focus ring of its own when focused
-   programmatically — that would outline the entire page. */
-.gl-content:focus {
+   programmatically â€” that would outline the entire page. */
+.po-content:focus {
     outline: none;
 }
 
-/* ── Content well ── */
-.gl-content {
+/* â”€â”€ Content well â”€â”€ */
+.po-content {
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -102,8 +102,8 @@
     padding-bottom: calc(var(--po-space-6) + env(safe-area-inset-bottom, 0px));
 }
 
-/* ── Toast stack — rendered by MainLayout's @foreach toast loop, and only there.
-     ── */
+/* â”€â”€ Toast stack â€” rendered by MainLayout's @foreach toast loop, and only there.
+     â”€â”€ */
 .toast-stack {
     position: fixed;
     bottom: 1.5rem;
@@ -158,7 +158,7 @@
 ::deep .toast-close:hover { opacity: 1; }
 
 /* Action button on an actionable toast (currently the service-worker update
-   prompt). Reads as the primary control on the toast — it is the only way to
+   prompt). Reads as the primary control on the toast â€” it is the only way to
    actually take the update. currentColor keeps it legible against all four
    toast tints in both schemes without four separate rules. */
 ::deep .toast-action {
@@ -175,7 +175,7 @@
 
 ::deep .toast-action:hover { background: color-mix(in srgb, currentColor 28%, transparent); }
 
-/* (`@keyframes gl-toast-in` removed — replaced by the @starting-style transition
+/* (`@keyframes gl-toast-in` removed â€” replaced by the @starting-style transition
    above, which is its only former consumer.) */
 
 /* Toasts are pinned to the bottom-right on desktop; on a phone that corner is
@@ -206,7 +206,7 @@
 /* Phones: the .po-version stamp follows the content (BuildVersion.razor.css), and its footer reserves the
    fixed BottomNav, so the well only keeps a small gap above the stamp. */
 @media (max-width: 768px) {
-    .gl-content {
+    .po-content {
         padding-bottom: var(--po-space-2);
     }
 }

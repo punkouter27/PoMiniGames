@@ -87,7 +87,7 @@ public partial class ApiService
         try
         {
             using var cts = new CancellationTokenSource(Timeout);
-            var response = await _http.GetAsync("/api/health/ping", cts.Token);
+            var response = await _http.GetAsync("/health/live", cts.Token);
             return response.IsSuccessStatusCode;
         }
         catch
@@ -225,7 +225,7 @@ public partial class ApiService
     {
         try
         {
-            using var response = await _http.GetAsync("/api/health", ct);
+            using var response = await _http.GetAsync("/health", ct);
             var report = await response.Content.ReadFromJsonAsync(
                 ApiJsonContext.Default.HealthReportDto, ct);
             return (report, null);

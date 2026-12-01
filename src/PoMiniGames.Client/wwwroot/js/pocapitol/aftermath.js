@@ -16,6 +16,7 @@
 // and log curve run on the CPU into a half-float texture. The picture is the same either way;
 // the grid is a few thousand cells, so the CPU path is cheap.
 import * as THREE from 'three-eco/webgpu';
+import { createRenderer } from '../platform/3d/renderer.js';
 import {
     Fn, abs, clamp, color, exp, float, floor, fract, int, instanceIndex, instancedArray, log, max, mix,
     mx_fractal_noise_float, mx_noise_float, normalize, positionGeometry, positionWorld, sin, smoothstep,
@@ -164,14 +165,11 @@ export async function createAftermathMap(canvas, {
         if (!canvas || !heat || !(cols > 0) || !(rows > 0) || !rect) throw new Error('aftermath: missing input');
         const own = o => { owned.push(o); return o; };
 
-        renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
-        await renderer.init();
+        renderer = await createRenderer(THREE, {
+            canvas, antialias: true, forceWebGL,
+            tone: 'aces', exposure: 1.05, shadows: 'pcf', clearColor: CLEAR,
+        });
         if (disposed) { renderer.dispose(); return none; }
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.05;
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFShadowMap;
-        renderer.setClearColor(CLEAR, 1);
         const gpu = !!renderer.backend?.isWebGPUBackend;
 
         // The field the ground samples, from whichever path the backend allows.

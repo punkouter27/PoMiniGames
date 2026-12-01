@@ -16,8 +16,8 @@ namespace PoMiniGames.E2EUI;
 /// Scope limit: the published service worker is NOT exercised here. The test host
 /// serves the no-op development worker (see wwwroot/service-worker.js), so real
 /// cache-first offline loading has to be verified against published output. What is
-/// covered here is the offline *UX contract* — banner shown, network-dependent games
-/// made unavailable — which is what regresses silently.
+/// covered here is the offline *UX contract* â€” banner shown, network-dependent games
+/// made unavailable â€” which is what regresses silently.
 /// </remarks>
 [Collection(KestrelServerCollection.Name)]
 public class ProfileCoverageUiTests
@@ -50,7 +50,7 @@ public class ProfileCoverageUiTests
 
         // Seed a session count for a game that has no outcome and no score. Play
         // counts are keyed by the stable player id (see GameStatsService), which the
-        // profile render above has already created — so unlike the mutable display
+        // profile render above has already created â€” so unlike the mutable display
         // name, this key can be reproduced here exactly. Reading the id rather than
         // hardcoding it keeps the test honest if the scheme changes.
         var playerId = await page.EvaluateAsync<string?>(
@@ -99,7 +99,7 @@ public class ProfileCoverageUiTests
             new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
 
         // The home page is one game-major grid: a card per game, a chip per mode,
-        // all of it visible at once. Nothing has to be expanded first — the four
+        // all of it visible at once. Nothing has to be expanded first â€” the four
         // collapsible mode sections (and their .home-section-toggle buttons) were
         // replaced when the page moved to GameCatalog.All.
         // Couple Quiz's chip points at /couplequiz/multi (GameCatalog ChipUrl); the bare
@@ -108,7 +108,7 @@ public class ProfileCoverageUiTests
             new LocatorWaitForOptions { Timeout = 30_000 });
 
         // Online: nothing is suppressed.
-        (await page.Locator(".gl-offline-pill").CountAsync()).Should().Be(0);
+        (await page.Locator(".po-offline-pill").CountAsync()).Should().Be(0);
         (await page.Locator(".home-mode-chip--offline").CountAsync()).Should().Be(0);
 
         await page.Context.SetOfflineAsync(true);
@@ -116,10 +116,10 @@ public class ProfileCoverageUiTests
         // The pill is the whole reason offline support is discoverable: with a
         // service worker installed the shell keeps working, so without it a failing
         // multiplayer game reads as a bug rather than as a connection problem.
-        await page.Locator(".gl-offline-pill").WaitForAsync(
+        await page.Locator(".po-offline-pill").WaitForAsync(
             new LocatorWaitForOptions { Timeout = 15_000 });
 
-        // Every hub-backed entry must stop being navigable — otherwise the player is
+        // Every hub-backed entry must stop being navigable â€” otherwise the player is
         // dropped into a lobby that can never connect.
         //
         // Asserted on aria-label rather than inner text: a mode chip's text is just
@@ -135,12 +135,12 @@ public class ProfileCoverageUiTests
         (await page.Locator("a.home-mode-chip[href='/couplequiz/multi']").CountAsync())
             .Should().Be(0, because: "an unreachable lobby must not stay navigable");
 
-        // Local games stay playable — that is the point of offline support.
+        // Local games stay playable â€” that is the point of offline support.
         (await page.Locator("a.home-mode-chip[href='/tictactoe/1player']").CountAsync())
             .Should().Be(1, because: "Tic-Tac-Toe runs entirely in the browser");
 
         await page.Context.SetOfflineAsync(false);
-        await page.Locator(".gl-offline-pill").WaitForAsync(new LocatorWaitForOptions
+        await page.Locator(".po-offline-pill").WaitForAsync(new LocatorWaitForOptions
         {
             State = WaitForSelectorState.Detached,
             Timeout = 15_000,

@@ -35,16 +35,16 @@ public sealed class HealthSnapshotCacheTests
         Task<HealthSnapshot> Build(CancellationToken _) { runs++; return Task.FromResult(Snapshot(clock.GetUtcNow())); }
 
         var first = await cache.GetAsync(Build, TestContext.Current.CancellationToken);
-        clock.Advance(TimeSpan.FromSeconds(59));
+        clock.Advance(TimeSpan.FromMinutes(4) + TimeSpan.FromSeconds(59));
         var second = await cache.GetAsync(Build, TestContext.Current.CancellationToken);
-        second.Diag.CheckedAt.Should().Be(first.Diag.CheckedAt, because: "/diag and /health read one run within 60 s");
+        second.Diag.CheckedAt.Should().Be(first.Diag.CheckedAt, because: "/diag and /health read one run within 5 min");
         runs.Should().Be(1);
 
         clock.Advance(TimeSpan.FromSeconds(2));
         var third = await cache.GetAsync(Build, TestContext.Current.CancellationToken);
         third.Diag.CheckedAt.Should().BeAfter(first.Diag.CheckedAt);
         runs.Should().Be(2);
-        HealthSnapshotCache.Ttl.Should().Be(TimeSpan.FromSeconds(60));
+        HealthSnapshotCache.Ttl.Should().Be(TimeSpan.FromMinutes(5));
     }
 
     private static async Task Cache_SharesAndRecovers()

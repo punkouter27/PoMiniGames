@@ -27,12 +27,10 @@ public sealed class HealthEndpointTests : IClassFixture<TestWebApplicationFactor
     /// (100/50/25/25 rule), so the slots were needed elsewhere.
     /// </summary>
     [DockerTheory]
-    // Bare reachability — the client's apiService.isAvailable() only reads the status code.
-    [InlineData("/api/health/ping", null, null, false)]
+    // Bare liveness — zero dependency, carries X-Commit.
+    [InlineData("/health/live", null, null, false)]
     // Root health carries both the overall status and the per-check breakdown.
     [InlineData("/health", "status", "checks", false)]
-    // The JSON health report the deploy smoke step reads.
-    [InlineData("/api/health", "status", "checks", false)]
     public async Task DiagnosticRoutes_ReturnOk_WithExpectedJsonShape(
         string route, string? statusKey, string? checksKey, bool expectJsonArray)
     {

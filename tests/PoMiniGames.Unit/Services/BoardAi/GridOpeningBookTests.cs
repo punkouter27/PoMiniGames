@@ -110,15 +110,12 @@ public sealed class GridOpeningBookTests
     [Fact(Skip = "Offline generator: remove Skip and run once to rewrite ConnectFiveDeepBook.g.cs / TicTacToeDeepBook.g.cs (about 5 minutes).")]
     public void Generate_DeepOpeningBooks()
     {
-        var features = Path.Combine(RepoRoot(), "src", "PoMiniGames.Client", "Features");
+        var features = Path.Combine(TestRepoRoot.Path, "src", "PoMiniGames.Client", "Features");
         Write(Path.Combine(features, "ConnectFive", "ConnectFiveDeepBook.g.cs"), "ConnectFive",
             Generate(ConnectFiveAI.Geometry, [1, 5, 4, 3, 3, 3, 2, 0], 8, 700, 500));
         Write(Path.Combine(features, "TicTacToe", "TicTacToeDeepBook.g.cs"), "TicTacToe",
             Generate(TicTacToeAI.Geometry, [1, 4, 4, 3, 3, 2, 2, 0], 8, 700, 500));
     }
-
-    private static string RepoRoot([CallerFilePath] string here = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", ".."));
 
     private static void Write(string path, string game, GridOpeningBook book)
     {

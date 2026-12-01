@@ -227,10 +227,7 @@
                         }
                         else if (IsMultiplayerMode && _phase == Phase.Racing && !string.IsNullOrEmpty(_status))
                         {
-                            <div class="pocabinet-reconnect" role="alert">
-                                <span class="pocabinet-reconnect__spinner" aria-hidden="true"></span>
-                                <span>@_status</span>
-                            </div>
+                            <LoadingState Inline="true" Role="alert" Class="pocabinet-reconnect" Label="@_status" />
                         }
                         else if (!string.IsNullOrEmpty(_status) && _phase == Phase.Racing)
                         {

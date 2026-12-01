@@ -10,11 +10,11 @@
     <div class="qm" role="status">
         @if (Phase == MatchPhase.Connecting)
         {
-            <div class="app-loading"><span class="app-loading__spinner" aria-hidden="true"></span><span>Connecting…</span></div>
+            <LoadingState Label="Connecting…" />
         }
         else if (Phase == MatchPhase.Joining)
         {
-            <div class="app-loading"><span class="app-loading__spinner" aria-hidden="true"></span><span>Joining the match…</span></div>
+            <LoadingState Label="Joining the match…" />
             <p class="qm__note">@JoiningHint</p>
             <div class="qm__actions">
                 <PoButton class="app-btn app-btn--secondary" Click="OnCancel">Cancel</PoButton>
@@ -30,7 +30,7 @@
         }
         else if (Phase == MatchPhase.Playing)
         {
-            <div class="app-loading"><span class="app-loading__spinner" aria-hidden="true"></span><span>@(Reconnecting ? "Reconnecting…" : $"{OpponentName} lost their connection — holding the game for {GraceSeconds} seconds…")</span></div>
+            <LoadingState Label="@(Reconnecting ? "Reconnecting…" : $"{OpponentName} lost their connection — holding the game for {GraceSeconds} seconds…")" />
         }
         else
         {

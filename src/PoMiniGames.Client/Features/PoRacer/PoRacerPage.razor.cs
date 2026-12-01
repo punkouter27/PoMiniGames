@@ -98,10 +98,10 @@ public partial class PoRacerPage
         var uri = new Uri(Nav.Uri);
         // On the way out to another page: this component is about to be disposed.
         if (_disposed || !uri.AbsolutePath.StartsWith("/poracer", StringComparison.OrdinalIgnoreCase)) return;
-        MatchCode = System.Web.HttpUtility.ParseQueryString(uri.Query)["code"];
         var mode = uri.AbsolutePath.Contains("/poracer/demo", StringComparison.OrdinalIgnoreCase) ? RaceMode.Demo
-            : uri.AbsolutePath.Contains("/poracer/multi", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(MatchCode) ? RaceMode.Online
+            : uri.AbsolutePath.Contains("/poracer/multi", StringComparison.OrdinalIgnoreCase) ? RaceMode.Online
             : RaceMode.Solo;
+        if (mode != RaceMode.Online) MatchCode = null;
         var changed = mode != _mode;
         _mode = mode;
         // Another mode of this page, reached in place (leaving the lobby lands on the solo
@@ -160,10 +160,13 @@ public partial class PoRacerPage
         return Task.CompletedTask;
     }
 
-    // The code goes in the address so a reload during the race rejoins it (seats are bound
-    // to the claim identity) instead of landing back in a lobby that has already started.
-    private void OnLobbyStarted(OnlineLobbyStart start) =>
-        Nav.NavigateTo($"/poracer/multi?code={Uri.EscapeDataString(start.MatchCode)}");
+    // Start the multiplayer race in place without exposing an internal match code in the URL.
+    private async Task OnLobbyStarted(OnlineLobbyStart start)
+    {
+        MatchCode = start.MatchCode;
+        await SyncModeAsync();
+        if (!_disposed) StateHasChanged();
+    }
 
     private void LeaveLobby() => Nav.NavigateTo("/poracer/1player");
 

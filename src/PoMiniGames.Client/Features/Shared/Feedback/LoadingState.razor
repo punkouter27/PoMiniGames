@@ -1,20 +1,40 @@
 @namespace PoMiniGames.Client.Features.Shared
 
 @*
-    The one "waiting for data" view: a centred spinner and a muted label.
-
-    The sibling of <EmptyState> (nothing here) and <ErrorState> (it failed). The look is
-    the shared `.app-loading` primitive in wwwroot/css/app.css, so a page never writes its
-    own spinner. Announced politely as a status. For a whole-game load use GameShell's
-    `Loading` parameter (the skeleton) instead.
+    The one loading view across the app:
+      • default       — centred spinner + muted label (waiting for data/opponent/lobby)
+      • Inline=true   — compact single-row spinner + label (demo hint, reconnect banner)
+      • Overlay=true  — full-area shimmer skeleton over a game stage (GameShell Loading)
 *@
 
-<div class="app-loading" role="status" aria-live="polite">
-    <span class="app-loading__spinner" aria-hidden="true"></span>
-    <span>@Label</span>
-</div>
+@if (Overlay)
+{
+    <div class="game-skeleton" role="status" aria-live="polite">
+        <div class="game-skeleton__stage skeleton" aria-hidden="true"></div>
+        <span class="game-skeleton__label">@Label</span>
+    </div>
+}
+else
+{
+    <div class="app-loading @(Inline ? "app-loading--inline" : null) @Class" role="@Role" aria-live="polite">
+        <span class="app-loading__spinner" aria-hidden="true"></span>
+        <span>@Label</span>
+    </div>
+}
 
 @code {
     /// <summary>What is being waited on, for example "Loading the boards…".</summary>
     [Parameter] public string Label { get; set; } = "Loading…";
+
+    /// <summary>Compact horizontal row for banners and hints.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>Full-stage shimmer overlay laid over a loading game canvas.</summary>
+    [Parameter] public bool Overlay { get; set; }
+
+    /// <summary>ARIA role (defaults to "status"; reconnect banners may pass "alert").</summary>
+    [Parameter] public string Role { get; set; } = "status";
+
+    /// <summary>Optional extra CSS class on the root element.</summary>
+    [Parameter] public string? Class { get; set; }
 }

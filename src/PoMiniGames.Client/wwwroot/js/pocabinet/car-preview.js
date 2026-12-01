@@ -9,7 +9,7 @@ import { mountCar, unmountCar } from './cars.js';
 import { pulseUiShader } from './uishader.js';
 import { uiClick } from './audio.js';
 import { createStage } from '../platform/stage/stage.js';
-import { attachRenderer, configureRenderer } from '../platform/3d/renderer.js';
+import { attachRenderer, createRendererPending } from '../platform/3d/renderer.js';
 
 /**
  * Mount a 3D car preview turntable inside `canvasId`.
@@ -22,14 +22,15 @@ export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1)
     if (!canvas) return null;
 
     let renderer;
+    let rendererReady;
     try {
-        // r186: the WebGPURenderer on its WebGL2 backend (lightweight preview turntable, no adapter probe warning).
-        renderer = new THREE.WebGPURenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power', forceWebGL: true });
+        ({ renderer, ready: rendererReady } = createRendererPending(THREE, {
+            canvas, alpha: true, antialias: true, powerPreference: 'low-power', forceWebGL: true,
+            tone: 'aces', exposure: 1.18, shadows: false,
+        }));
     } catch {
         return null;
     }
-
-    configureRenderer(THREE, renderer, { tone: 'aces', exposure: 1.18 });
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 280 / 136, 0.1, 40);
@@ -121,7 +122,7 @@ export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1)
     stage.listen(canvas, 'pointerdown', onDown);
     stage.listen(canvas, 'pointermove', onMove);
     stage.listen(window, 'pointerup', onUp);
-    renderer.init().then(() => { if (!disposed) stage.start(); }).catch((e) => console.warn('pocabinet/car-preview: renderer init failed', e));
+    rendererReady.then(() => { if (!disposed) stage.start(); }).catch((e) => console.warn('pocabinet/car-preview: renderer init failed', e));
 
     return {
         setLook(nextHex, nextLivery) {

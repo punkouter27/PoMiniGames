@@ -68,7 +68,7 @@
     else if (_state is null)
     {
         <div class="fq-join">
-            <div class="app-loading" role="status"><span class="app-loading__spinner" aria-hidden="true"></span>Waiting for your opponent…</div>
+            <LoadingState Label="Waiting for your opponent…" />
             <InlineError Message="@_error" />
         </div>
     }

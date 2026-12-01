@@ -1,9 +1,9 @@
-/* ─────────────────────────────────────────────────────────────────────────
-   glass.css — the APPLIED glassmorphism layer.
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   glass.css â€” the APPLIED glassmorphism layer.
 
    fx.css defines primitives and deliberately restyles nothing. This file is the
    other half: it puts those primitives onto the app's real chrome surfaces.
-   Keeping them apart matters — fx.css can be loaded anywhere without risk,
+   Keeping them apart matters â€” fx.css can be loaded anywhere without risk,
    while this file is by definition opinionated and has to load last.
 
    WHY SELECTORS AND NOT MARKUP
@@ -17,14 +17,14 @@
    Several targets are styled by Blazor scoped CSS, whose rules carry an extra
    `[b-xxxxxxxxxx]` attribute selector and therefore beat a single class. Doubling
    the class raises specificity to match, and this file loading after
-   PoMiniGames.Client.styles.css wins the tie. It is not a hack for its own sake —
+   PoMiniGames.Client.styles.css wins the tie. It is not a hack for its own sake â€”
    without it, exactly the game HUDs that most want the treatment would silently
    not get it.
 
    ORDER: this file MUST stay last in index.html's stylesheet list.
-   ───────────────────────────────────────────────────────────────────────── */
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-/* ── Shared recipe ────────────────────────────────────────────────────────
+/* â”€â”€ Shared recipe â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    One place to change what "a glass surface in this app" means. Everything
    below composes from these. */
 :root {
@@ -34,7 +34,7 @@
     --glass-edge-lit: color-mix(in srgb, var(--color-text-primary) 26%, transparent);
     --glass-inner: inset 0 1px 0 var(--glass-edge-lit);
 
-    /* ── Over-canvas glass ──
+    /* â”€â”€ Over-canvas glass â”€â”€
        HUDs that float on a game's own 3D scene rather than on an app surface.
        That scene is dark in every colour scheme, so these tokens are
        deliberately NOT re-pointed in the light block below (the rule for
@@ -48,7 +48,7 @@
     --glass-inner-canvas: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
-/* Light mode needs a *lighter* fill, not the same dark one at lower opacity —
+/* Light mode needs a *lighter* fill, not the same dark one at lower opacity â€”
    re-pointing the two fills is enough because everything else is derived. */
 @media (prefers-color-scheme: light) {
     :root {
@@ -59,7 +59,7 @@
     }
 }
 
-/* ── Top bar ──────────────────────────────────────────────────────────────
+/* â”€â”€ Top bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    No glass: the header is the estate's .po-header (po-tokens.css), a solid
    surface in the Po page shell. */
 
@@ -71,9 +71,9 @@
     backdrop-filter: var(--glass-2);
 }
 
-/* ── The end-of-game modal ────────────────────────────────────────────────
+/* â”€â”€ The end-of-game modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Every game funnels into this. It gets the full treatment: heavy backdrop
-   blur, a lit top edge, grain, and a rotating conic ring — this is the app's
+   blur, a lit top edge, grain, and a rotating conic ring â€” this is the app's
    single most-seen moment and the one place the extra compositor cost is
    unambiguously worth it. */
 .gps-modal-overlay.gps-modal-overlay {
@@ -108,7 +108,7 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* The result headline is the emotional peak of a session — the one place an
+/* The result headline is the emotional peak of a session â€” the one place an
    animated gradient on text earns its keep. */
 .gps-modal-title.gps-modal-title {
     background: linear-gradient(var(--fx-angle),
@@ -130,14 +130,14 @@
 }
 
 /* On-canvas HUD surfaces (corner panels, single HUD bars) belong in the game's own
-   scoped stylesheet, using the `--glass-*-canvas` tokens above — those are the ones
+   scoped stylesheet, using the `--glass-*-canvas` tokens above â€” those are the ones
    that deliberately do not follow the app colour scheme. A full-bleed HUD container
    is never a glass surface: `position: absolute; inset: 0` would paint the 72%-opaque
    canvas fill over the whole game and blur everything behind it. */
 
-/* ── Cards, tiles and panels ──────────────────────────────────────────────
-   NOT given backdrop-filter. These repeat — a home screen has a dozen game
-   chips, a leaderboard has fifty rows — and each blurred surface forces its own
+/* â”€â”€ Cards, tiles and panels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   NOT given backdrop-filter. These repeat â€” a home screen has a dozen game
+   chips, a leaderboard has fifty rows â€” and each blurred surface forces its own
    compositor layer plus a re-sample of everything beneath it. A dozen of them
    halves the frame rate on integrated graphics for a difference nobody would
    notice on a 90 px tile. They get the lit edge and the sheen, which is where
@@ -186,7 +186,7 @@
 }
 .gps-modal-overlay.gps-modal-overlay { perspective: 1400px; }
 
-/* ── Toasts ───────────────────────────────────────────────────────────────
+/* â”€â”€ Toasts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Few on screen at once and always over arbitrary content, so blur is
    affordable and genuinely helps legibility. */
 .toast.toast {
@@ -197,11 +197,11 @@
     backdrop-filter: var(--glass-2);
 }
 
-/* ── Adaptive degradation ─────────────────────────────────────────────────
+/* â”€â”€ Adaptive degradation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Mirrors fx.css's policy for the surfaces this file introduced. `low` drops
    every backdrop-filter to an opaque fill: the blur is the expensive part, and
    an opaque panel is a legitimate look rather than a broken one. */
-:root[data-gfx='low'] .gl-top-bar.gl-top-bar,
+:root[data-gfx='low'] .po-header.po-header,
 :root[data-gfx='low'] .gps-modal.gps-modal,
 :root[data-gfx='low'] .toast.toast,
 :root[data-gfx='low'] .gl-overflow-panel.gl-overflow-panel,
@@ -212,7 +212,7 @@
 }
 
 /* Same "drop the blur" treatment for the over-canvas HUDs, but landing on an
-   opaque DARK panel rather than `--color-surface` — which in light mode is the
+   opaque DARK panel rather than `--color-surface` â€” which in light mode is the
    white that would make this HUD text unreadable.
 
    `.pb-hud` is deliberately NOT in this group: PoBrawl's health bars sit in

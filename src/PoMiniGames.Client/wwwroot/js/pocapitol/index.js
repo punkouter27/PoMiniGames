@@ -1030,25 +1030,15 @@ function downloadBytes(name, bytes, type = 'application/octet-stream') {
     download(name, new Blob([bytes], { type }));
 }
 
-/** Copy text, falling back to the old selection trick where the clipboard API is blocked. */
+/** Copy text via the shared clipboard helper (handles Clipboard API + fallback). */
 async function copyText(text) {
+    if (typeof window !== 'undefined' && typeof window.poCopyToClipboard === 'function') {
+        try { return Boolean(await window.poCopyToClipboard(String(text))); } catch { return false; }
+    }
     try {
         await navigator.clipboard.writeText(String(text));
         return true;
-    } catch {
-        try {
-            const area = document.createElement('textarea');
-            area.value = String(text);
-            area.setAttribute('readonly', '');
-            area.style.position = 'fixed';
-            area.style.opacity = '0';
-            document.body.append(area);
-            area.select();
-            const copied = document.execCommand('copy');
-            area.remove();
-            return Boolean(copied);
-        } catch { return false; }
-    }
+    } catch { return false; }
 }
 
 function download(name, data) {

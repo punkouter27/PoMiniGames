@@ -15,30 +15,23 @@ import './errorReporter.js';  // POST /client-errors; ABOVE consoleFilter so the
 import './consoleFilter.js';  // drops the harmless "AudioContext closed" noise before the audio modules install
 
 // Shell helpers (view transitions, clipboard fallback, Radzen popups in modal dialogs, <dialog> interop).
+import './viewTransition.js';
 import './app.js';
 import './appErrorBoundary.js';
 import './radzenTopLayer.js'; // wraps window.Radzen, which Radzen.Blazor.js (classic, earlier in the page) defined
 import './dialogInterop.js';  // window.PoDialogInterop; GameOverModal needs it on first render
 
-// Route-gated engine loader.
+// Route-gated engine & game-FX loaders.
+import './gameFxLoader.js';
 import './engineLoader.js';
 
-// Audio and visual runtime. audioBus owns the app's one AudioContext and must come before any module that plays.
+// Core audio/motion used on the hub. Heavy game-only audio & FX modules load lazily via ensureGameFx().
 import './audioBus.js';
-import './richAudio.js';
-import './speechBus.js';
 import './uiAudio.js';        // keyboard data-sonify cues; without it the hub is silent
 import './visualRuntime.js';  // the single rAF loop for reactive bands and the adaptive-quality tier
-import './dsp.js';
-import './acoustics.js';
-import './gameCues.js';
-import './impactBus.js';
-import './gpuFx.js';
-import './fxTilt.js';
 import './springUi.js';
-import './resultCeremony.js';
 
-// Quality tier, accent palette and the WebGPU probe: decided before any game asks.
+// Quality tier, accent palette and route wipe: decided before first paint.
 import './fxBootstrap.js';
 // PWA connectivity signals (the service worker itself is registered from MainLayout).
 import './pwa.js';

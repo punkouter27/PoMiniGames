@@ -1,9 +1,9 @@
-/* ── Reset & Base ── */
+/* â”€â”€ Reset & Base â”€â”€ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-/* ── Global keyboard focus ring (WCAG AAA High Contrast) ──
+/* â”€â”€ Global keyboard focus ring (WCAG AAA High Contrast) â”€â”€
    Applies to every interactive element by default. The :focus-visible selector
-   excludes mouse clicks, so the ring never flashes on tap — only on Tab/Space/
+   excludes mouse clicks, so the ring never flashes on tap â€” only on Tab/Space/
    Enter navigation. Resolves to high-contrast cyan/indigo halo with offset. */
 :where(a, button, [role="button"], [role="link"], [role="menuitem"], [role="tab"],
        input, select, textarea, summary, label[tabindex]):focus-visible {
@@ -13,16 +13,16 @@
     box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.25);
 }
 
-/* ── Focus rings the zero-specificity rule above cannot reach ──
+/* â”€â”€ Focus rings the zero-specificity rule above cannot reach â”€â”€
    That rule is :where(), so any component that styles its own outline or shadow wins over
    it. Three surfaces need a ring that holds:
-     • Hub cards. Their chips take focus, not the card, and the card's paint containment
+     â€¢ Hub cards. Their chips take focus, not the card, and the card's paint containment
        clips an outline drawn outside a chip, so the card itself lights up while a chip
        inside it has keyboard or gamepad focus.
-     • Dialog buttons. `.gps-shell :focus-visible` (games.css) swaps the outline for a 45%
+     â€¢ Dialog buttons. `.gps-shell :focus-visible` (games.css) swaps the outline for a 45%
        alpha shadow that disappears on the modal scrim; the :is() below outranks it on
        specificity, whatever order the sheets load in.
-     • Gamepad navigation. gamepadBus.js moves focus with el.focus(), which a browser may not
+     â€¢ Gamepad navigation. gamepadBus.js moves focus with el.focus(), which a browser may not
        mark :focus-visible after a pointer click; html[data-input="pad"] (set while a pad
        drives the page) shows the ring on plain :focus as well.
    Colour is the same --accent-cyan halo as the global ring, so a theme swap is one token. */
@@ -57,12 +57,12 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
 }
 
 /* Tabular figures for numbers, counters, leaderboards & timestamps to avoid layout jitter.
-   Broadened from an explicit class list to the "this surface holds numbers" pattern — every
-   HUD chip, score tile, time display, badge and percentage cell — so a new surface inherits
+   Broadened from an explicit class list to the "this surface holds numbers" pattern â€” every
+   HUD chip, score tile, time display, badge and percentage cell â€” so a new surface inherits
    this without having to be added to a list. `:where()` keeps specificity at zero so a
    component can still opt OUT by declaring its own font-variant. */
 :where(.gps-stat-value, .prf-chip-val, .timer, [data-tabular],
-       /* Generic "this surface holds a number" hooks — match by suffix so a component that
+       /* Generic "this surface holds a number" hooks â€” match by suffix so a component that
           surfaces scores ("-score"), ELOs ("-elo"), times ("-time") and counts ("-count")
           inherits without being added. */
        [class$="-score"], [class$="-elo"], [class$="-time"], [class$="-count"],
@@ -71,11 +71,11 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
     font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
-/* ── Skip link (global so every layout can use it).
+/* â”€â”€ Skip link (global so every layout can use it).
    Off-screen rather than `display: none` / `visibility: hidden`, both of which
    would take it out of the tab order and defeat the point. It reveals itself on
    :focus-visible only, so a pointer user never sees it. */
-.gl-skip-link {
+.po-skip-link {
     position: absolute;
     top: var(--space-2);
     left: var(--space-2);
@@ -85,7 +85,7 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
     /* Not `--color-accent`: white on #6366f1 measures 4.47:1, a hair under the
        4.5:1 AA floor. A link that exists purely for accessibility has no excuse
        to miss it, so this uses a darkened accent that clears the bar in both
-       schemes (white on #4338ca ≈ 8.2:1). */
+       schemes (white on #4338ca â‰ˆ 8.2:1). */
     background: #4338ca;
     color: var(--po-white);
     font-size: 0.85rem;
@@ -95,13 +95,13 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
     transform: translateY(-200%);
 }
 
-.gl-skip-link:focus-visible {
+.po-skip-link:focus-visible {
     transform: translateY(0);
     outline: 2px solid var(--color-text-primary);
     outline-offset: 2px;
 }
 
-/* ── App Loading Spinner & Blazor Error UI ── */
+/* â”€â”€ App Loading Spinner & Blazor Error UI â”€â”€ */
 .loading-progress {
     position: absolute;
     display: block;
@@ -131,7 +131,7 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
     inset: calc(38vh + 6rem) 0 auto 0;
 }
 .loading-progress-text:after {
-    content: var(--blazor-load-percentage-text, "Loading…");
+    content: var(--blazor-load-percentage-text, "Loadingâ€¦");
 }
 
 #blazor-error-ui {
@@ -167,11 +167,11 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
     font-size: 1.1rem;
 }
 
-/* ── Minimum touch target ─────────────────────────────────────────────────────
-   Interactive controls under 44×44 CSS px on a phone are below Apple's 44pt
+/* â”€â”€ Minimum touch target â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   Interactive controls under 44Ã—44 CSS px on a phone are below Apple's 44pt
    guidance and WCAG 2.5.8's 24px floor.
 
-   The fix is to GROW THE CONTROL (`min-height`) — it is the honest one, because
+   The fix is to GROW THE CONTROL (`min-height`) â€” it is the honest one, because
    the thing you aim at is the thing you hit. Do not use an invisible `::after`
    expansion instead: a 44px invisible box on a chip 8px from its neighbour
    overlaps that neighbour and silently steals its taps.
@@ -179,7 +179,7 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
    Scoped to `pointer: coarse` so mouse-driven desktop layouts keep their
    current density. */
 @media (pointer: coarse) {
-    :where(.gl-brand, .gl-account-trigger, .gl-skip-link,
+    :where(.po-brand, .gl-account-trigger, .po-skip-link,
            .gl-overflow-item,
            .home-mode-chip, .home-action, .home-card-head,
            .app-notfound__link, .app-fallback-link,
@@ -193,8 +193,8 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
         min-height: 44px;
     }
 
-    /* Height alone is not a 44px target — these are the controls narrow enough
-       that the horizontal axis was still the limiting one (the 🎮 switcher at
+    /* Height alone is not a 44px target â€” these are the controls narrow enough
+       that the horizontal axis was still the limiting one (the ðŸŽ® switcher at
        42px, the 1P/2P mode chips at 37px). */
     :where(.home-mode-chip) {
         min-width: 44px;
@@ -202,7 +202,7 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
 
     /* min-height is inert on an inline box, and several of the above are plain
        <a>. Flex centring makes the extra height actually surround the label. */
-    :where(.gl-brand, .gl-skip-link, .home-mode-chip) {
+    :where(.po-brand, .po-skip-link, .home-mode-chip) {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -280,7 +280,7 @@ h3[tabindex="0"]:focus-visible {
   border-radius: var(--radius-sm);
 }
 
-/* ── Skeleton Loading ──
+/* â”€â”€ Skeleton Loading â”€â”€
    The base class only: the shared stage is the shimmer block below. The old
    .skeleton--card / --text / --text-short / --btn / --search shapes belonged to the
    home-page skeleton that GameSkeleton replaced; nothing rendered them. */
@@ -295,7 +295,7 @@ h3[tabindex="0"]:focus-visible {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }}
 
-/* ── Shared inline loader (single source of truth for "Loading…" states) ──
+/* â”€â”€ Shared inline loader (single source of truth for "Loadingâ€¦" states) â”€â”€
    Replaces the app's three ad-hoc idioms (bare left-aligned <p>Loading...</p>,
    themed one-offs, etc.) with one centered spinner + muted label so every list
    / lobby / leaderboard that can't use a skeleton reads identically. */
@@ -310,6 +310,11 @@ h3[tabindex="0"]:focus-visible {
   font-size: var(--text-sm);
   text-align: center;
 }
+.app-loading--inline {
+  flex-direction: row;
+  gap: var(--space-2);
+  padding: 0;
+}
 .app-loading__spinner {
   width: 1.75rem;
   height: 1.75rem;
@@ -317,6 +322,12 @@ h3[tabindex="0"]:focus-visible {
   border-top-color: var(--color-accent);
   border-radius: var(--radius-pill);
   animation: app-spin 0.8s linear infinite;
+}
+.app-loading--inline .app-loading__spinner {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-width: 2px;
+  flex-shrink: 0;
 }
 @keyframes app-spin { to { transform: rotate(360deg); }}
 @media (prefers-reduced-motion: reduce) {
@@ -333,7 +344,7 @@ h3[tabindex="0"]:focus-visible {
 
 /* All .home-* selectors migrated to scoped Pages/Index.razor.css. */
 
-/* ── Single Player Page + shared button ──
+/* â”€â”€ Single Player Page + shared button â”€â”€
    .sp-page / .sp-card frame a lobby (LobbyPanel) and .sp-btn is the sandbox's
    button; .sp-back / .sp-title / .sp-subtitle went with the old single-player
    page shell that PageHeader and LobbyPanel replaced. */
@@ -355,24 +366,24 @@ h3[tabindex="0"]:focus-visible {
   backdrop-filter: blur(12px);
 }
 
-/* ── High Scores — moved to scoped
-     Pages/Index.razor.css and Components/HomeHighScores.razor.css ── */
+/* â”€â”€ High Scores â€” moved to scoped
+     Pages/Index.razor.css and Components/HomeHighScores.razor.css â”€â”€ */
 
-/* ── Responsive ──────────────────────────────────────────────────────────────
+/* â”€â”€ Responsive â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Canonical breakpoint scale (see --bp-* documentation in the token block).
    App chrome uses ONLY these three widths:
-     ≤480px  compact phone portrait
-     ≤640px  phone / small tablet portrait
-     ≤960px  tablet landscape / small desktop
+     â‰¤480px  compact phone portrait
+     â‰¤640px  phone / small tablet portrait
+     â‰¤960px  tablet landscape / small desktop
    Anything between them (the old 560/600/680/768/900/920/1100 one-offs) made the
    same component reflow at a different width depending on which page it was on.
-   Per-game boards under css/games.css keep their own board-specific widths —
+   Per-game boards under css/games.css keep their own board-specific widths â€”
    those are tuned to a fixed aspect grid, not to the chrome. */
 @media (max-width: 640px) {
   .sp-page { padding: 1rem; }
   .sp-card { padding: 1.25rem; }}
 
-/* ── Accessibility: reduced motion ───────────────────────────────────────────
+/* â”€â”€ Accessibility: reduced motion â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    ONE universal-selector guard, keyed on `<html data-motion="reduce">`, defined
    next to the token collapse in the :root[data-motion] block above.
 
@@ -380,33 +391,33 @@ h3[tabindex="0"]:focus-visible {
    universal rule. Two `*, *::before, *::after` blocks meant every element on the
    page was matched twice on every style recalc, for one behaviour.
 
-   The OS preference is now resolved into the same attribute — by the pre-paint
-   script in index.html, and kept live by appPrefs.js — exactly as the OS colour
+   The OS preference is now resolved into the same attribute â€” by the pre-paint
+   script in index.html, and kept live by appPrefs.js â€” exactly as the OS colour
    preference is resolved into `data-theme`. Same reasoning as the light palette:
    resolve the media query to a concrete value once, in one place, so an explicit
    user choice can win and the stylesheet has a single source of truth.
 
    The per-component `@media (prefers-reduced-motion: reduce)` opt-outs elsewhere
    (the spinner, the mock banner, the view transition) are narrow and still stand
-   on their own — they are not universal selectors. */
+   on their own â€” they are not universal selectors. */
 
-/* ─────────────────────────────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Universal primitives.
 
-   Everything below this line is a CONSUMABLE — pages and components should
+   Everything below this line is a CONSUMABLE â€” pages and components should
    prefer these classes/tokens over inventing per-component CSS. Where a page
    still has its own copy of a primitive (e.g. a `.app-loading` variant),
    it is being phased in via per-game refactors; do not write new ones.
 
    Sections:
-     · Viewport-fit tokens      (--gps-area-h, --gps-topbar-h)
-     · State primitives         (.app-loading, .app-empty-state)
-     · Component primitives     (.app-btn, .app-chip)
-     · Typography defaults      (text-wrap balance/pretty, fluid-scale anchors)
-     · Touch target floor       (extended selector list under @media coarse)
-   ───────────────────────────────────────────────────────────────────────── */
+     Â· Viewport-fit tokens      (--gps-area-h, --gps-topbar-h)
+     Â· State primitives         (.app-loading, .app-empty-state)
+     Â· Component primitives     (.app-btn, .app-chip)
+     Â· Typography defaults      (text-wrap balance/pretty, fluid-scale anchors)
+     Â· Touch target floor       (extended selector list under @media coarse)
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-/* ── Viewport-fit tokens ─────────────────────────────────────────────────────
+/* â”€â”€ Viewport-fit tokens â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Mobile portrait fit is the brief's #1 explicit ask: "fit content within
    the viewport to eliminate vertical scrolling in mobile portrait without
    truncation". Each game/canvas page used to compute its own height from
@@ -415,7 +426,7 @@ h3[tabindex="0"]:focus-visible {
    `--gps-area-h` value that descendants can `min(...)` against.
 
    `100dvh` is used in preference to `100vh` because `dvh` excludes the
-   on-screen keyboard and address-bar UI on phones — `vh` over-allocates by
+   on-screen keyboard and address-bar UI on phones â€” `vh` over-allocates by
    ~80-120px on portrait phones and pushes the game board off the fold. The
    existing `100svh` rules stay where they are (they govern the page shell,
    not the game area). */
@@ -433,50 +444,13 @@ h3[tabindex="0"]:focus-visible {
      leaderboards, profile, game shells), so navigating does not read as drift.
      Pages may still opt narrower for prose. */
   --content-max: 960px;
-  /* Bottom safe-area for iOS notch / gesture bar; honoured by the `.gl-page`
+  /* Bottom safe-area for iOS notch / gesture bar; honoured by the `.po-page`
      padding and the GameShell's `--gps-area-h` calc. */
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
 }
 
-/* ── State primitives ─────────────────────────────────────────────────────
-   Three viewable outcomes every list/lobby/leaderboard can be in:
-     loading   — a spinner + muted label, single source of truth (was scattered
-                 across the tree as ad-hoc <p>Loading...</p>)
-     empty     — an illustration slot + headline + optional CTA
-     error     — a recoverable failure, with retry button when a callback
-                 is supplied
-
-   Pages that currently roll their own (`<p>Loading…</p>` etc.) should
-   migrate to these. */
-.app-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-6) var(--space-4);
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-  text-align: center;
-}
-
-.app-loading__spinner {
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 3px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: var(--radius-pill);
-  animation: app-spin 0.8s linear infinite;
-}
-
-@keyframes app-spin { to { transform: rotate(360deg); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .app-loading__spinner { animation: none; }
-}
-
-/* Inline error strip — the failures that do not replace the card they sit in
+/* Inline error strip â€” the failures that do not replace the card they sit in
    (a lobby whose hub dropped, a quiz that could not connect). The page-level
    shape is .app-empty-state--error. Owned by Feedback/InlineError.razor so the
    three lobbies that used to hand-roll it read identically. */
@@ -501,7 +475,7 @@ h3[tabindex="0"]:focus-visible {
   min-width: 0;
 }
 
-/* Empty state — the "no rows yet" view on a leaderboard/lobby. Composition:
+/* Empty state â€” the "no rows yet" view on a leaderboard/lobby. Composition:
    an icon (emoji, supplied by caller), a headline, a body sentence, an
    optional action button. The icon is large (clamp-scaled) and dimmed so
    the headline reads first. */
@@ -517,7 +491,7 @@ h3[tabindex="0"]:focus-visible {
   padding: var(--space-5) var(--space-4);
   text-align: center;
   color: var(--color-text-secondary);
-  /* Keep empty states inside the viewport on a portrait phone — an empty
+  /* Keep empty states inside the viewport on a portrait phone â€” an empty
      board should never have to scroll to read. The 28dvh middle term is the
      binding one on short viewports: this is a placeholder, not a hero. */
   min-height: clamp(9rem, 28dvh, 18rem);
@@ -525,7 +499,7 @@ h3[tabindex="0"]:focus-visible {
 
 /* Short viewports: the placeholder gives up its remaining generosity so the
    page around it fits. The icon is decorative and the min-height is a comfort
-   floor, not content — both yield before anything with words in it does. */
+   floor, not content â€” both yield before anything with words in it does. */
 @media (max-height: 780px) {
   .app-empty-state {
     padding: var(--space-3) var(--space-4);
@@ -564,7 +538,7 @@ h3[tabindex="0"]:focus-visible {
   margin-top: var(--space-2);
 }
 
-/* Error tone — the same card, tinted and raised. One implementation, two call
+/* Error tone â€” the same card, tinted and raised. One implementation, two call
    sites: <EmptyState Tone="error"> and the <ErrorState> wrapper over it. */
 .app-empty-state--error {
   padding: var(--space-6) var(--space-4);
@@ -588,9 +562,9 @@ h3[tabindex="0"]:focus-visible {
   color: var(--color-text-primary);
 }
 
-/* ── Component primitives ──────────────────────────────────────────────────
+/* â”€â”€ Component primitives â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Drop-in classes for buttons, cards, chips, and links. Pages should prefer
-   these over per-page copies — both for bundle size (the WASM trim audit
+   these over per-page copies â€” both for bundle size (the WASM trim audit
    removes duplicated CSS) and for the visual cohesion the brief asks for.
 
    Where a game needs a different visual treatment (Sand
@@ -669,7 +643,7 @@ h3[tabindex="0"]:focus-visible {
   color: var(--color-text-primary);
 }
 
-/* Size modifiers — applied via the same `app-btn` class. */
+/* Size modifiers â€” applied via the same `app-btn` class. */
 .app-btn--sm { padding: 0.35rem 0.75rem; font-size: var(--text-xs); }
 .app-btn--lg { padding: 0.75rem 1.4rem; font-size: var(--text-base); }
 
@@ -776,19 +750,18 @@ h3[tabindex="0"]:focus-visible {
   .app-seg__btn { min-height: 44px; }
 }
 
-/* ── Typography defaults ───────────────────────────────────────────────────
+/* â”€â”€ Typography defaults â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    `text-wrap: balance` for headings and `text-wrap: pretty` for body copy
    eliminates orphan / widow lines without any JS or layout work. Applied
    globally so a new component inherits it for free.
 
    Both are CSS Text Module Level 4; baseline support is safe enough now
    (Chrome 114+, Firefox 121+, Safari 17.5+). Browsers that don't recognise
-   the property silently ignore it — the property is a layout hint, not a
+   the property silently ignore it â€” the property is a layout hint, not a
    transform, so a no-op render is identical to today's. */
 h1, h2, h3, h4, h5, h6,
 .app-empty-state__title,
-.gps-modal-title,
-.gps-game-title {
+.gps-modal-title {
   text-wrap: balance;
 }
 
@@ -803,11 +776,11 @@ p, li, dd, blockquote,
    rule below: zero specificity, easy to opt out by setting `text-wrap: wrap`
    in a component rule if a balance wraps the wrong element. */
 
-/* ── Touch target floor — extension ──────────────────────────────────────────
+/* â”€â”€ Touch target floor â€” extension â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    The component primitives (the `.app-btn` family, `.app-chip`, `.app-link`)
    are routed through this `:where()` extension list rather than appended to the
    explicit selector list above, so the floor applies to every new component
-   without re-editing the older rule. The two rules compose — the older list
+   without re-editing the older rule. The two rules compose â€” the older list
    sets its selectors to 44px; this list adds the primitives. */
 @media (pointer: coarse) {
   /* A chip gets the floor only when it is something to press: most are status
@@ -828,16 +801,16 @@ p, li, dd, blockquote,
     min-width: 44px;
   }
 
-  /* ── The native controls the lists above never cover.
+  /* â”€â”€ The native controls the lists above never cover.
      Both rules above enumerate CLASSES, so anything rendered as a bare
      <select>, <input type="range"> or a game-local button class would
-     otherwise miss the floor (e.g. button.toast-close is 12 × 18).
+     otherwise miss the floor (e.g. button.toast-close is 12 Ã— 18).
 
      `min-height` alone is not enough here: .toast-close fails on WIDTH too, so
      both axes are set. Still zero-specificity via `:where()`, so any component
      rule can opt out by stating its own size. */
-  /* A checkbox or radio inside a <label> is excluded — the label is its hit
-     target, and stretching the native box to 44×44 paints a large EMPTY square
+  /* A checkbox or radio inside a <label> is excluded â€” the label is its hit
+     target, and stretching the native box to 44Ã—44 paints a large EMPTY square
      (no tick glyph scales with it) that reads as a broken text field. Labels get
      the floor instead. */
   :where(select,
@@ -860,7 +833,7 @@ p, li, dd, blockquote,
   }
 
   /* The catch-all: every button, tab, disclosure and link-styled-as-a-button, so a new
-     component cannot ship under the floor (LinkAuditUiTests checks every route on a 375×667
+     component cannot ship under the floor (LinkAuditUiTests checks every route on a 375Ã—667
      touch phone). Zero specificity, so a component can still state its own size; an inline
      text link is exempt (WCAG 2.5.8), and [data-tap-exempt] opts out a control that is not
      meant for a thumb. */
@@ -876,7 +849,7 @@ p, li, dd, blockquote,
   }
 }
 
-/* ── Connect Five physics clone ──────────────────────────────────────────────
+/* â”€â”€ Connect Five physics clone â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    js/connectfive/index.js parents the falling disc to document.body so matter.js
    can drive it in viewport coordinates without disturbing the grid. That puts it
    OUTSIDE the ConnectFivePage scoped-CSS boundary: every disc rule there compiles
@@ -884,7 +857,7 @@ p, li, dd, blockquote,
    attribute, so the clone matched nothing and fell as a fully transparent box.
    With its cell's static disc hidden for the flight, the board would play the
    drop sound and show nothing. These rules are
-   global on purpose — the element cannot be scoped. Geometry (size, position,
+   global on purpose â€” the element cannot be scoped. Geometry (size, position,
    transform) stays inline in the JS, which owns it per frame. */
 .cf-physics-clone {
   border-radius: 50%;
@@ -902,7 +875,7 @@ p, li, dd, blockquote,
     var(--disc-yellow-lit) 0%, var(--disc-yellow-mid) 46%, var(--disc-yellow-core) 100%);
 }
 
-/* ── Safe areas ──────────────────────────────────────────────────────────────
+/* â”€â”€ Safe areas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    index.html asks for viewport-fit=cover, which is what makes every
    env(safe-area-inset-*) in the app non-zero on a notched phone. It also lets
    the page run under the notch, so the body keeps clear of it on the three
@@ -913,7 +886,7 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* ── Dialog entry ────────────────────────────────────────────────────────────
+/* â”€â”€ Dialog entry â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Every native <dialog> lands on the spring instead of snapping in. Uses the
    individual scale/translate properties so it composes with a dialog that
    positions itself with `transform`.

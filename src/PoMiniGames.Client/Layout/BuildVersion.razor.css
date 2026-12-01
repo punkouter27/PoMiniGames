@@ -1,7 +1,7 @@
-/* Read by assistive technology, not drawn. MainLayout's .gl-sr-only is scoped to its own
+/* Read by assistive technology, not drawn. MainLayout's .po-sr-only is scoped to its own
    markup, so this component carries its own copy. The stamp itself is styled by
    po-tokens.css (.po-version). */
-.gl-sr-only {
+.po-sr-only {
     position: absolute;
     width: 1px;
     height: 1px;

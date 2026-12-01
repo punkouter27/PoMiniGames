@@ -14,24 +14,24 @@
 @inject PlaySessionService PlaySessions
 @inject NavigationManager NavigationManager
 
-<div class="gl-page">
+<div class="po-page">
     @* First tab stop on every route. The header is persistent chrome (brand, game
        title, identity, account menu), so without this a keyboard or screen-reader
        user would have to walk all of it again on every single navigation before
        reaching the game. Visually hidden until focused. *@
-    <a class="gl-skip-link" href="#main-content">Skip to content</a>
+    <a class="po-skip-link" href="#main-content">Skip to content</a>
 
     @* The Po page shell header (.po-header, po-tokens.css, AGENTS.md): the app name upper-left and the settings
        gear upper-right, on every route. No sign-in here, so nothing stands in for an email: the player's
        initials live in the settings sheet (Player) and the first-visit prompt. *@
-    <header class="gl-top-bar po-header">
+    <header class="po-header">
         @* <nav> landmark. The brand link IS this app's persistent navigation on
            every route, so a screen-reader user needs a landmark to jump to.
            Labelled because a second <nav> (in-game) may appear, and unlabelled
            sibling landmarks are indistinguishable in a landmark list. *@
-        <nav class="gl-top-bar-left" aria-label="Main">
-            <a href="/" class="gl-brand po-header__title">
-                <span class="gl-brand-icon">
+        <nav class="po-header__left" aria-label="Main">
+            <a href="/" class="po-brand po-header__title">
+                <span class="po-brand-icon">
                     <svg width="22" height="22" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <rect x="3" y="5" width="14" height="14" rx="2" fill="currentColor" opacity="0.8"/>
                         <rect x="23" y="5" width="14" height="14" rx="2" fill="currentColor" opacity="0.5"/>
@@ -39,7 +39,7 @@
                         <rect x="23" y="23" width="14" height="14" rx="2" fill="currentColor" opacity="0.8"/>
                     </svg>
                 </span>
-                <span class="gl-brand-text">PoMiniGames</span>
+                <span class="po-brand-text">PoMiniGames</span>
             </a>
 
             @* The brand already returns to the catalog grid, one tap from any game,
@@ -53,14 +53,14 @@
            status lives in the middle rail, between the brand on the left and the
            initials on the right. The FPS + graphics-API pill sits at the true centre
            of the bar on every page; js/platform/navFps.js fills it (no Blazor interop). *@
-        <div class="gl-top-bar-center">
-            <span id="gl-fps" class="gl-fps" data-testid="nav-fps"></span>
-            <div class="gl-top-bar-game">
+        <div class="po-header__center">
+            <span id="po-fps" class="po-fps" data-testid="nav-fps"></span>
+            <div class="po-header__game">
                 <SectionOutlet SectionName="game-header" />
             </div>
         </div>
 
-        <div class="gl-auth po-header__actions">
+        <div class="po-header__actions">
             @* Offline status pill. It used to be a full-width banner above the bar, and
                going offline pushed every game page down until it scrolled. The service
                worker serves a working shell with no network, so without a signal an
@@ -68,13 +68,13 @@
                The tooltip says scores are parked, not lost; the live region says it aloud. *@
             @if (!OnlineStatus.IsOnline)
             {
-                <span class="gl-status-pill gl-offline-pill" title="Offline — you can keep playing. Scores will sync when you reconnect.">
-                    <span class="gl-offline-dot" aria-hidden="true"></span>
-                    <span class="gl-status-pill__label">Offline</span>
+                <span class="po-status-pill po-offline-pill" title="Offline â€” you can keep playing. Scores will sync when you reconnect.">
+                    <span class="po-offline-dot" aria-hidden="true"></span>
+                    <span class="po-status-pill__label">Offline</span>
                 </span>
             }
             @* Always in the DOM: a live region only announces changes to one that already exists. *@
-            <span class="gl-sr-only" role="status" aria-live="polite">@_connectivityAnnouncement</span>
+            <span class="po-sr-only" role="status" aria-live="polite">@_connectivityAnnouncement</span>
             @* The only player setting left: the initials shown on the leaderboards. Everything
                else runs on fixed defaults (graphics high, rich audio on). *@
             <PoButton class="po-header__initials" data-no-press-sound
@@ -87,7 +87,7 @@
     @* tabindex="-1" so the skip link can actually move focus here: without it the
        browser scrolls to <main> but leaves focus on the link, and the next Tab
        goes straight back into the header. *@
-    <main class="gl-content" id="main-content" tabindex="-1">
+    <main class="po-content" id="main-content" tabindex="-1">
         @Body
     </main>
 
@@ -173,7 +173,7 @@
         _onScoresFlushed = count => InvokeAsync(() => CelebrateFlushAsync(count));
         ScoreSync.Flushed += _onScoresFlushed;
 
-        // Coming back online is the canonical moment to drain the queue — the
+        // Coming back online is the canonical moment to drain the queue â€” the
         // service's own summary has always promised "whenever the API is reachable
         // again".
         _onOnlineFlush = () =>
@@ -186,13 +186,13 @@
         // by whatever page happens to be inside @Body. Blazor re-renders only the
         // component that handled an event, so without this subscription a toast
         // raised from a page or a background flush did not appear until something
-        // unrelated — an auth change, an online/offline flip — re-rendered the
+        // unrelated â€” an auth change, an online/offline flip â€” re-rendered the
         // layout for other reasons.
         _onToastsChanged = () => InvokeAsync(StateHasChanged);
         ToastService.StateChanged += _onToastsChanged;
 
         // Route-transition wipe, tinted to the destination's accent. Driven from here
-        // because Blazor WASM navigation raises no DOM event a JS module could hear —
+        // because Blazor WASM navigation raises no DOM event a JS module could hear â€”
         // paletteBus only catches popstate. routeFx also hands the destination to
         // paletteBus, so the accent and the acoustic space follow the route.
         _onLocationChanged = (_, args) => _ = PlayRouteWipeAsync(args.Location);
@@ -213,17 +213,17 @@
         await FlushToastFxAsync();
 
         // JS interop is only legal after the first render on WASM. Both calls are
-        // idempotent and swallow their own failures — offline support is an
+        // idempotent and swallow their own failures â€” offline support is an
         // enhancement, so a browser without service workers just gets the app.
         if (!firstRender) return;
         await OnlineStatus.InitializeAsync();
         await AppUpdate.InitializeAsync();
         // Score integrity: subscribes to LocationChanged and mints a play session for whatever
-        // game route is showing. Started here, once, for the same reason the two above are —
+        // game route is showing. Started here, once, for the same reason the two above are â€”
         // it is app-wide behaviour, and no individual game page should have to remember it.
         await PlaySessions.InitializeAsync();
         // Second flush trigger: a queue that survived a reload (localStorage-backed)
-        // should drain as soon as the app is up. Deliberately not awaited — a slow or unreachable API must
+        // should drain as soon as the app is up. Deliberately not awaited â€” a slow or unreachable API must
         // not delay the rest of this after-render pass, and FlushAsync is
         // re-entrancy guarded so racing the reconnect handler is harmless.
         _ = ScoreSync.FlushAsync();
@@ -255,7 +255,7 @@
         }
         catch
         {
-            // Module not loaded yet, or reduced motion pruned it — either way the
+            // Module not loaded yet, or reduced motion pruned it â€” either way the
             // navigation itself has already happened and nothing is owed.
         }
     }
@@ -265,7 +265,7 @@
     /// confetti scaled by the size of the backlog that just cleared.
     /// </summary>
     /// <remarks>
-    /// The scale is deliberately sub-linear and capped — a player returning from a
+    /// The scale is deliberately sub-linear and capped â€” a player returning from a
     /// long offline stretch might flush a dozen runs, and a strictly proportional
     /// celebration would bury the screen. Confetti is the one effect that delegates
     /// to the WebGPU compute backend, so the big end of this range is also the
@@ -286,7 +286,7 @@
 
     /// <summary>
     /// Fire the entry effect for any toast that has been rendered but not yet
-    /// decorated. ToastService already played the sound on creation — this is the
+    /// decorated. ToastService already played the sound on creation â€” this is the
     /// half that needs the element to exist, so it runs here rather than there.
     /// </summary>
     /// <remarks>
@@ -294,14 +294,14 @@
     /// worth a flourish, and the "chime" cue ToastService fires for it would
     /// otherwise burst from the centre of the viewport (gameCues falls back to
     /// screen centre when given no position), which reads as unrelated to the
-    /// notification that caused it. Every other type gets only the scale pop —
+    /// notification that caused it. Every other type gets only the scale pop â€”
     /// an error that threw confetti would be absurd, and an info toast is too
     /// frequent to decorate at all.
     /// </remarks>
     private async Task FlushToastFxAsync()
     {
         // Snapshot before iterating. ToastService.Toasts is the live backing list and
-        // the 5-second auto-dismiss removes from it on a timer continuation — which,
+        // the 5-second auto-dismiss removes from it on a timer continuation â€” which,
         // on WASM's single thread, lands during one of the awaits below. Enumerating
         // the live list would then throw "collection was modified", from a decoration
         // path, for every toast that happened to expire mid-effect.

@@ -79,8 +79,6 @@ if ($Smoke) {
     Write-Host "Smoke test against $BaseUrl" -ForegroundColor Cyan
     Test-Endpoint '/health'
     Test-Endpoint '/health/live'
-    Test-Endpoint '/api/health'
-    Test-Endpoint '/api/health/ping'
     # /api/diag is the JSON behind the Blazor /diag page; a bare /diag returns the WASM shell.
     Test-Endpoint '/api/diag'
     # OpenAPI is mapped for Development and Test only.
@@ -116,8 +114,9 @@ Invoke-Step 'Integration tests' { dotnet test tests/PoMiniGames.Integration -c R
 Invoke-Step 'CSS lint' { & (Join-Path $PSScriptRoot 'ci/css-lint.ps1') }
 # A stale identifier in an engine throws on every frame and no test sees it; ESLint with correctness rules only.
 Invoke-Step 'JS lint' {
-    npm ci --prefix scripts/ci/js-lint --no-audit --no-fund
-    if ($LASTEXITCODE -eq 0) { npm run lint --prefix scripts/ci/js-lint }
+    $npm = if (Get-Command npm.cmd -ErrorAction SilentlyContinue) { 'npm.cmd' } else { 'npm' }
+    & $npm ci --prefix scripts/ci/js-lint --no-audit --no-fund
+    if ($LASTEXITCODE -eq 0) { & $npm run lint --prefix scripts/ci/js-lint }
 }
 
 # ── Full tier ─────────────────────────────────────────────────────────────────

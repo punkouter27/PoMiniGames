@@ -16,7 +16,7 @@ public sealed record HealthSnapshot(HealthReport Health, DiagReportDto Diag);
 public sealed class HealthSnapshotCache(TimeProvider time) : IDisposable
 {
     /// <summary>How long one health run is served before the next request starts a new one.</summary>
-    public static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan Ttl = TimeSpan.FromMinutes(5);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private (DateTimeOffset At, HealthSnapshot Snapshot)? _last;
