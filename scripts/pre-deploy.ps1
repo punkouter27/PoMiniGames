@@ -35,22 +35,40 @@ catch {
 }
 
 # ── 2. Old run-from-package zips ──────────────────────────────────────────────
+# Two independent steps: on 2026-12-01 a 404 while pruning (packagename.txt named a zip that was already
+# gone) skipped the local-cache cleanup below in the same try, the full local disk failed OneDeploy with
+# 500 again and the site stayed 503.
 try {
     $pkgUrl = "$scmBaseUrl/api/vfs/data/SitePackages"
-    $live = (Invoke-RestMethod -Uri "$pkgUrl/packagename.txt" -Headers $kudu -TimeoutSec 60).ToString().Trim()
-    $old = @(Invoke-RestMethod -Uri "$pkgUrl/" -Headers $kudu -TimeoutSec 60 |
-        Where-Object { $_.name -like '*.zip' -and $_.name -ne $live })
-    foreach ($zip in $old) {
-        Invoke-RestMethod -Uri "$pkgUrl/$($zip.name)" -Method Delete -TimeoutSec 60 `
-            -Headers ($kudu + @{ 'If-Match' = '*' }) | Out-Null
-        Write-Host "Deleted old package $($zip.name) ($([math]::Round($zip.size / 1MB)) MB)."
+    $live = ''
+    try { $live = (Invoke-RestMethod -Uri "$pkgUrl/packagename.txt" -Headers $kudu -TimeoutSec 60).ToString().Trim() }
+    catch { Write-Host 'No packagename.txt; no live package to keep.' }
+    $zips = @((Invoke-RestMethod -Uri "$pkgUrl/" -Headers $kudu -TimeoutSec 60) | ForEach-Object { $_ } |
+        Where-Object { $_.name -like '*.zip' })
+    if ($live -and -not ($zips | Where-Object { $_.name -eq $live })) {
+        Write-Warning "packagename.txt names $live, which is not in data/SitePackages; the site has no package until this deploy lands."
     }
-    Write-Host "Kept the live package $live; removed $($old.Count) old one(s)."
+    $old = @($zips | Where-Object { $_.name -ne $live })
+    foreach ($zip in $old) {
+        try {
+            Invoke-RestMethod -Uri "$pkgUrl/$($zip.name)" -Method Delete -TimeoutSec 60 `
+                -Headers ($kudu + @{ 'If-Match' = '*' }) | Out-Null
+            Write-Host "Deleted old package $($zip.name) ($([math]::Round($zip.size / 1MB)) MB)."
+        }
+        catch { Write-Warning "Could not delete old package $($zip.name): $($_.Exception.Message)" }
+    }
+    Write-Host "Kept the live package '$live'; removed $($old.Count) old one(s)."
+}
+catch {
+    Write-Warning "Could not prune data/SitePackages; old packages keep using disk. $($_.Exception.Message)"
+}
 
-    # The instance caches the package on its small local disk (C:\local\SitePackages), and Kudu buffers the
-    # upload there too; a stale cached copy left the disk full and OneDeploy failing with 500 (2026-11-28).
+# The instance caches the package on its small local disk (C:\local\SitePackages), and Kudu buffers the
+# upload there too; a stale cached copy left the disk full and OneDeploy failing with 500 (2026-11-28, 2026-12-01).
+try {
     $cacheUrl = "$scmBaseUrl/api/vfs/LocalSiteRoot/SitePackages"
-    foreach ($zip in @(Invoke-RestMethod -Uri "$cacheUrl/" -Headers $kudu -TimeoutSec 60 | Where-Object { $_.name -like '*.zip' })) {
+    foreach ($zip in @((Invoke-RestMethod -Uri "$cacheUrl/" -Headers $kudu -TimeoutSec 60) | ForEach-Object { $_ } |
+            Where-Object { $_.name -like '*.zip' })) {
         try {
             Invoke-RestMethod -Uri "$cacheUrl/$($zip.name)" -Method Delete -TimeoutSec 60 `
                 -Headers ($kudu + @{ 'If-Match' = '*' }) | Out-Null
@@ -60,7 +78,7 @@ try {
     }
 }
 catch {
-    Write-Warning "Could not prune data/SitePackages; old packages keep using disk. $($_.Exception.Message)"
+    Write-Warning "Could not clear the local package cache; the upload may run out of local disk. $($_.Exception.Message)"
 }
 
 # ── 3. 3D models & large PoFighter media to Blob Storage ──────────────────────
