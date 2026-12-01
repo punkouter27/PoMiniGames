@@ -314,6 +314,7 @@
     private bool _started;
     private bool _disposed;
     private bool _cancelled;
+    private bool _mounted;
     private bool _demoElapsed;
     private bool _lastShowStart;
 
@@ -395,9 +396,18 @@
             return;
         }
 
-        // If RadzenDialog's LocationChanged handler closed the dialog opened during
-        // OnInitialized() for an incoming SPA navigation, reopen it now that navigation settled.
-        if (!_dialogOpen)
+        // Wait briefly past the synchronous NavigationManager.LocationChanged sweep and
+        // RadzenDialog's own mount cycle: RadzenDialog clears its internal dialog list on
+        // LocationChanged without firing DialogService.OnClose, which wipes a GameIntro
+        // opened during Router's OnInitialized() on SPA navigation. On cold loads _mounted
+        // is already true so this is a no-op; on SPA nav it reopens the dialog cleanly once.
+        await Task.Delay(50);
+        if (_disposed || _cancelled || _started || _mounted) return;
+        if (_modal is not null)
+        {
+            Modals.Reopen(_modal);
+        }
+        else
         {
             OpenIntroDialog();
         }
@@ -406,6 +416,7 @@
     private async Task OnDialogMountedAsync()
     {
         if (_disposed) return;
+        _mounted = true;
         try { await JS.InvokeVoidAsync("PoDialogInterop.trapFocus", _root); }
         catch { /* torn down */ }
 

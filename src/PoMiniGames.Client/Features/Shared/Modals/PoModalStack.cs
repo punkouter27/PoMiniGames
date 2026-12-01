@@ -76,6 +76,17 @@ public sealed class PoModalStack : IDisposable
         if (_open.Count > 0) _dialogs.Refresh();
     }
 
+    /// <summary>
+    /// Re-issues OpenAsync for a handle whose underlying RadzenDialog was cleared during
+    /// a synchronous NavigationManager.LocationChanged sweep without firing OnClose.
+    /// </summary>
+    public void Reopen(Handle? handle)
+    {
+        if (handle is null) return;
+        if (!_open.Contains(handle)) _open.Add(handle);
+        _ = _dialogs.OpenAsync(handle.Title, handle.Content, handle.Options);
+    }
+
     // A close Radzen made by itself (Esc on a dialog that allows it) took the top dialog.
     private void OnRadzenClose(dynamic? _)
     {
