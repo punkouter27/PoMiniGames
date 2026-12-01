@@ -18,3 +18,9 @@
 - **WASM & CSP:** Register new client DTOs in `ApiJsonContext.cs` (trimmed WASM); no `'unsafe-eval'`.
 - **Config & Ops:** No `dotnet user-secrets`. Keep RBAC in `scripts/ci/ensure-azure-access.ps1`. New external dependencies need overrides in all three test host fixtures.
 - **Workflow:** Run commands directly, update `README.md`/`docs/` when behavior changes, and use `pwsh scripts/screenshots.ps1 -Feature <name>` for UI changes.
+
+## Do NOT use the UNITE framework
+
+Owner rule (2026-11-30): **Unreal apps use UNITE; non-Unreal apps do not.** This repo is not an Unreal app, so it
+does not use UNITE (`../PoPunkouterSoftware/docs/unite`). Any RL training here uses this repo's own pipeline. Do not
+adopt UNITE contracts, sidecars or `unite_train.py`. This replaces the earlier "RL training must use UNITE" rule.
