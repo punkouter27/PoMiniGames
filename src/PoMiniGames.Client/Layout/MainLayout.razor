@@ -51,9 +51,10 @@
            status + settings into this single top bar, so game pages no longer
            render a separate second row. Empty on non-game pages. The game's
            status lives in the middle rail, between the brand on the left and the
-           initials on the right. (The frame-rate readout is not here: it lives in
-           the Tab stats panel, GameDebugOverlay.) *@
+           initials on the right. The FPS + graphics-API pill sits at the true centre
+           of the bar on every page; js/platform/navFps.js fills it (no Blazor interop). *@
         <div class="gl-top-bar-center">
+            <span id="gl-fps" class="gl-fps" data-testid="nav-fps"></span>
             <div class="gl-top-bar-game">
                 <SectionOutlet SectionName="game-header" />
             </div>

@@ -13,7 +13,13 @@ public sealed class PoFighterDemoEloTests
 {
 
     [Fact]
-    public void ACompletedDemoMatch_MovesBothRatings_AndTheWinCardShowsTheChange()
+    public void DemoElo_Rules()
+    {
+        ACompletedDemoMatch_MovesBothRatings_AndTheWinCardShowsTheChange();
+        AMatchCountsOnce_StudioFightersAreUnrated_AndNoFighterPlaysItself();
+    }
+
+    private static void ACompletedDemoMatch_MovesBothRatings_AndTheWinCardShowsTheChange()
     {
         var demo = new PoFighterDemoElo();
         var bout = demo.Admit(1, "kim", "P1", isDraw: false);
@@ -40,8 +46,7 @@ public sealed class PoFighterDemoEloTests
         PoFighterDemoElo.Change(draw, before, null).Should().BeNull(because: "a post that failed shows no numbers");
     }
 
-    [Fact]
-    public void AMatchCountsOnce_StudioFightersAreUnrated_AndNoFighterPlaysItself()
+    private static void AMatchCountsOnce_StudioFightersAreUnrated_AndNoFighterPlaysItself()
     {
         var demo = new PoFighterDemoElo();
         // A demo left mid-match never reaches Admit (demo.js reports only its 'match' event), so

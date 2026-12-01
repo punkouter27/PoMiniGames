@@ -55,7 +55,13 @@ public sealed class GridOpeningBookTests
     }
 
     [Fact]
-    public void BookHit_SkipsTheSearchAndOnlyTheTopRungUsesIt()
+    public void Book_Behaviour()
+    {
+        BookHit_SkipsTheSearchAndOnlyTheTopRungUsesIt();
+        BookMirror_MapsTheStoredMoveAcrossTheBoard();
+    }
+
+    private static void BookHit_SkipsTheSearchAndOnlyTheTopRungUsesIt()
     {
         var g = ConnectFiveAI.Geometry;
         var empty = new GridPosition(g);
@@ -82,8 +88,7 @@ public sealed class GridOpeningBookTests
             .Choose(empty, slow with { BudgetMs = 20, MaxDepth = 3 }).Should().NotBe(0);
     }
 
-    [Fact]
-    public void BookMirror_MapsTheStoredMoveAcrossTheBoard()
+    private static void BookMirror_MapsTheStoredMoveAcrossTheBoard()
     {
         var g = ConnectFiveAI.Geometry;
         var pos = new GridPosition(g);

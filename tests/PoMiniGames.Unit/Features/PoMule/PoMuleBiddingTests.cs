@@ -17,7 +17,14 @@ public sealed class PoMuleBiddingTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Bids_AreDeterministicFromTheMatchSeed_AndDoNotTouchTheMatchRandomStream()
+    public void Bids_Rules()
+    {
+        Bids_AreDeterministicFromTheMatchSeed_AndDoNotTouchTheMatchRandomStream();
+        Bids_NeverExceedTheColonistsMoney_AndKeepBackWhatAMuleCosts();
+        RolloutBidders_BeatTheFlatShareRule_HeadToHeadOverManySeeds();
+    }
+
+    private static void Bids_AreDeterministicFromTheMatchSeed_AndDoNotTouchTheMatchRandomStream()
     {
         var a = Auction(41, 4, 1_200);
         var b = Auction(41, 4, 1_200);
@@ -35,8 +42,7 @@ public sealed class PoMuleBiddingTests(ITestOutputHelper output)
             .Should().NotEqual(Enumerable.Range(0, 16).Select(s => PoMuleAi.AuctionLimit(a, s)), "another seed is another match");
     }
 
-    [Fact]
-    public void Bids_NeverExceedTheColonistsMoney_AndKeepBackWhatAMuleCosts()
+    private static void Bids_NeverExceedTheColonistsMoney_AndKeepBackWhatAMuleCosts()
     {
         var bids = 0;
         for (ulong seed = 1; seed <= 30; seed++)
@@ -62,8 +68,7 @@ public sealed class PoMuleBiddingTests(ITestOutputHelper output)
         bids.Should().BeGreaterThan(100, "rich colonists do bid");
     }
 
-    [Fact]
-    public void RolloutBidders_BeatTheFlatShareRule_HeadToHeadOverManySeeds()
+    private void RolloutBidders_BeatTheFlatShareRule_HeadToHeadOverManySeeds()
     {
         const int seeds = 150;
         double newWorth = 0, oldWorth = 0;

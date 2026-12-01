@@ -21,18 +21,12 @@
        disabled while the rule is being added (forms standard, 2026-11-17). *@
     <EditForm EditContext="_context" OnValidSubmit="Add" class="poeco-alert-form" novalidate>
         <FluentValidationValidator TModel="EcoAlertInput" Validator="Validator" />
-        <InputSelect @bind-Value="_input.Species" aria-label="Which creatures">
-            <option value="-1">All creatures</option>
-            @for (var s = 0; s < EcoSpeciesInfo.Count; s++)
-            {
-                <option value="@s">@EcoSpeciesInfo.PluralOf(s)</option>
-            }
-        </InputSelect>
-        <InputSelect @bind-Value="_input.Op" aria-label="Below or above">
-            <option value="below">fall below</option>
-            <option value="above">rise above</option>
-        </InputSelect>
-        <InputNumber @bind-Value="_input.Value" min="0" max="@EcoAlertInput.MaxValue" aria-label="How many" />
+        <PoSelect AriaLabel="Which creatures" Options="@SpeciesOptions"
+                  Value="@_input.Species.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                  ValueChanged="@(v => _input.Species = int.Parse(v, System.Globalization.CultureInfo.InvariantCulture))" />
+        <PoSelect AriaLabel="Below or above" Options="@OpOptions" Value="@_input.Op" ValueChanged="@(v => _input.Op = v)" />
+        <RadzenNumeric TValue="int?" @bind-Value="_input.Value" Min="0" Max="@EcoAlertInput.MaxValue" ShowUpDown="false"
+                       InputAttributes="@(new Dictionary<string, object> { ["aria-label"] = "How many" })" />
         <PoButton ButtonType="ButtonType.Submit" class="poeco-pill poeco-pill--on" Disabled="@(_submitting || Book.Rules.Count >= EcoAlertBook.MaxRules)">Alert me</PoButton>
         <div class="poeco-field-error" aria-live="polite">
             <ValidationMessage For="() => _input.Species" />
@@ -47,6 +41,13 @@
     [Parameter] public EcoStats? Stats { get; set; }
 
     private readonly EcoAlertInput _input = new();
+
+    private static readonly IReadOnlyList<(string Value, string Text)> SpeciesOptions =
+        [("-1", "All creatures"), .. Enumerable.Range(0, EcoSpeciesInfo.Count)
+            .Select(s => (s.ToString(System.Globalization.CultureInfo.InvariantCulture), EcoSpeciesInfo.PluralOf(s)))];
+
+    private static readonly IReadOnlyList<(string Value, string Text)> OpOptions =
+        [("below", "fall below"), ("above", "rise above")];
     private EditContext _context = default!;
     private bool _submitting;
 

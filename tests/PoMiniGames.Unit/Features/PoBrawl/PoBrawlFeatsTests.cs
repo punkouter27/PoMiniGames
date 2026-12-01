@@ -13,7 +13,15 @@ namespace PoMiniGames.Unit.Features.PoBrawl;
 public sealed class PoBrawlFeatsTests
 {
     [Fact]
-    public void Parse_KeepsKnownIdsWithPositiveCounts_AndDropsEverythingElse()
+    public void Feats_ParseFormatAddAndAchievements()
+    {
+        Parse_KeepsKnownIdsWithPositiveCounts_AndDropsEverythingElse();
+        Format_RoundTripsInCatalogueOrder();
+        Add_CountsEachKnownIdOncePerReport_AndReturnsOnlyFirstTimers();
+        EveryFeat_HasItsOwnAchievement_UnlockedByItsIdAlone();
+    }
+
+    private static void Parse_KeepsKnownIdsWithPositiveCounts_AndDropsEverythingElse()
     {
         var counts = PoBrawlFeats.Parse("flawless:3, comeback:1,made-up:9,showboat:0,combo-5:-2,no-kicks:x,quick-ko,,:4");
 
@@ -22,8 +30,7 @@ public sealed class PoBrawlFeatsTests
         PoBrawlFeats.Parse("").Should().BeEmpty();
     }
 
-    [Fact]
-    public void Format_RoundTripsInCatalogueOrder()
+    private static void Format_RoundTripsInCatalogueOrder()
     {
         var counts = new Dictionary<string, int> { ["showboat"] = 2, ["flawless"] = 1, ["comeback"] = 0 };
 
@@ -33,8 +40,7 @@ public sealed class PoBrawlFeatsTests
         PoBrawlFeats.Parse(stored).Should().BeEquivalentTo(new Dictionary<string, int> { ["flawless"] = 1, ["showboat"] = 2 });
     }
 
-    [Fact]
-    public void Add_CountsEachKnownIdOncePerReport_AndReturnsOnlyFirstTimers()
+    private static void Add_CountsEachKnownIdOncePerReport_AndReturnsOnlyFirstTimers()
     {
         var counts = new Dictionary<string, int> { ["flawless"] = 2 };
 
@@ -45,8 +51,7 @@ public sealed class PoBrawlFeatsTests
         PoBrawlFeats.Add(counts, null).Should().BeEmpty();
     }
 
-    [Fact]
-    public void EveryFeat_HasItsOwnAchievement_UnlockedByItsIdAlone()
+    private static void EveryFeat_HasItsOwnAchievement_UnlockedByItsIdAlone()
     {
         PoBrawlFeats.All.Select(f => f.Id).Should().OnlyHaveUniqueItems();
         AchievementService.All.Select(a => a.Id).Should().OnlyHaveUniqueItems();

@@ -16,7 +16,7 @@
 @* Every way into a game opens on the same card: the opening card sits in front of the
    lobby, and the seat is taken when it is dismissed. The fighter is picked on that card
    (Setup, by face) and remembered, so the lobby itself asks for one thing: Ready. *@
-<GameShell Title="@TitleContent" BackTo="/">
+<GameShell Title="@TitleContent" BackTo="/" TabDebug="false">@* lobby, not gameplay: Tab stays focus *@
 @* .pbl-room: this page's handle on the shared LobbyPanel (see the .razor.css). *@
 <div class="pbl-room">
 @if (!_introDone)

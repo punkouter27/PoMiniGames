@@ -144,6 +144,7 @@ export function createChronicle(host, { reducedMotion = () => false, onPresent =
       later(() => chip.classList.remove('poeco-chip--news'), 2400);
       finish();
     };
+    vt.ready.catch(() => {});   // an aborted morph (resize, hidden tab) rejects ready; finished still runs done
     vt.finished.then(done, done);
   }
 

@@ -40,49 +40,42 @@ public sealed class ScoreRulesTests
     }
 
     [Theory]
-    [InlineData("Alice", DisplayNameVerdict.Accepted, "Alice")]
+    [InlineData("Alice", DisplayNameVerdict.Accepted, null, "Alice")]
     // "ass" is blocked only as a whole token, never as a substring.
-    [InlineData("Cassandra", DisplayNameVerdict.Accepted, "Cassandra")]
+    [InlineData("Cassandra", DisplayNameVerdict.Accepted, null, "Cassandra")]
     // "as" squeezes to the same letters as "ass" but is an ordinary word.
-    [InlineData("Cool As Ice", DisplayNameVerdict.Accepted, "Cool As Ice")]
+    [InlineData("Cool As Ice", DisplayNameVerdict.Accepted, null, "Cool As Ice")]
     // Leet is undone for matching only; the stored name keeps it.
-    [InlineData("L33T Player", DisplayNameVerdict.Accepted, "L33T Player")]
-    [InlineData("  Bob   Smith ", DisplayNameVerdict.Sanitized, "Bob Smith")]
+    [InlineData("L33T Player", DisplayNameVerdict.Accepted, null, "L33T Player")]
+    [InlineData("  Bob   Smith ", DisplayNameVerdict.Sanitized, null, "Bob Smith")]
     // Full-width look-alikes fold onto ASCII; zero-width padding is dropped.
-    [InlineData("Ａｌｉｃｅ", DisplayNameVerdict.Sanitized, "Alice")]
-    [InlineData("Al​ice", DisplayNameVerdict.Sanitized, "Alice")]
-    [InlineData("ABCDEFGHIJKLMNOPQRSTUVWXYZ1234", DisplayNameVerdict.Sanitized, "ABCDEFGHIJKLMNOPQRSTUVWX")]
-    public void Sanitize_KeepsPublishableNames(string raw, DisplayNameVerdict verdict, string stored)
+    [InlineData("Ａｌｉｃｅ", DisplayNameVerdict.Sanitized, null, "Alice")]
+    [InlineData("Al​ice", DisplayNameVerdict.Sanitized, null, "Alice")]
+    [InlineData("ABCDEFGHIJKLMNOPQRSTUVWXYZ1234", DisplayNameVerdict.Sanitized, null, "ABCDEFGHIJKLMNOPQRSTUVWX")]
+    [InlineData(null, DisplayNameVerdict.Rejected, "empty", "Guest")]
+    [InlineData("   ", DisplayNameVerdict.Rejected, "empty", "Guest")]
+    [InlineData("A", DisplayNameVerdict.Rejected, "too-short", "Guest")]
+    [InlineData("---", DisplayNameVerdict.Rejected, "no-letters", "Guest")]
+    [InlineData("sh1t", DisplayNameVerdict.Rejected, "blocked", "Guest")]
+    [InlineData("f u c k", DisplayNameVerdict.Rejected, "blocked", "Guest")]
+    [InlineData("fuuuuck", DisplayNameVerdict.Rejected, "blocked", "Guest")]
+    [InlineData("cunt", DisplayNameVerdict.Rejected, "blocked", "Guest")]
+    [InlineData("Admin", DisplayNameVerdict.Rejected, "reserved", "Guest")]
+    // Listed words that contain a doubled letter, and stretched spellings of them.
+    [InlineData("ass", DisplayNameVerdict.Rejected, "blocked", "Guest")]
+    [InlineData("asss", DisplayNameVerdict.Rejected, "blocked", "Guest")]
+    [InlineData("b00bs", DisplayNameVerdict.Rejected, "blocked", "Guest")]
+    [InlineData("root", DisplayNameVerdict.Rejected, "reserved", "Guest")]
+    [InlineData("Staff", DisplayNameVerdict.Rejected, "reserved", "Guest")]
+    public void Sanitize_JudgesNames_KeepingPublishableOnesAndReturningTheFallbackForTheRest(
+        string? raw, DisplayNameVerdict verdict, string? reason, string stored)
     {
         var result = DisplayNameSanitizer.Sanitize(raw, "Guest");
 
         result.Verdict.Should().Be(verdict);
+        if (verdict == DisplayNameVerdict.Rejected)
+            result.Reason.Should().Be(reason);
         result.Value.Should().Be(stored);
-    }
-
-    [Theory]
-    [InlineData(null, "empty")]
-    [InlineData("   ", "empty")]
-    [InlineData("A", "too-short")]
-    [InlineData("---", "no-letters")]
-    [InlineData("sh1t", "blocked")]
-    [InlineData("f u c k", "blocked")]
-    [InlineData("fuuuuck", "blocked")]
-    [InlineData("cunt", "blocked")]
-    [InlineData("Admin", "reserved")]
-    // Listed words that contain a doubled letter, and stretched spellings of them.
-    [InlineData("ass", "blocked")]
-    [InlineData("asss", "blocked")]
-    [InlineData("b00bs", "blocked")]
-    [InlineData("root", "reserved")]
-    [InlineData("Staff", "reserved")]
-    public void Sanitize_RejectsUnpublishableNames_AndReturnsTheFallback(string? raw, string reason)
-    {
-        var result = DisplayNameSanitizer.Sanitize(raw, "Guest");
-
-        result.Verdict.Should().Be(DisplayNameVerdict.Rejected);
-        result.Reason.Should().Be(reason);
-        result.Value.Should().Be("Guest");
     }
 
     [Theory]

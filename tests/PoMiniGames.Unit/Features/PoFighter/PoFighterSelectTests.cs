@@ -14,7 +14,14 @@ public sealed class PoFighterSelectTests
     private static readonly PoFighterCustom[] Studio = [new("studio-ab12", "Robo", "data:image/webp;base64,AAAA")];
 
     [Fact]
-    public void TheCursor_StepsInGridOrder_AndWrapsAtBothEnds()
+    public void Select_Rules()
+    {
+        TheCursor_StepsInGridOrder_AndWrapsAtBothEnds();
+        ACorner_NamesTheFighter_ItsArt_AndItsRating();
+        EveryRosterFighter_ShipsItsSheet_ItsData_AndBothSelectPictures();
+    }
+
+    private static void TheCursor_StepsInGridOrder_AndWrapsAtBothEnds()
     {
         var ids = PoFighterRoster.Fighters.Select(f => f.Id).Append(Studio[0].Id).ToArray();
 
@@ -27,8 +34,7 @@ public sealed class PoFighterSelectTests
         PoFighterSelect.Step("gone", 1, Studio).Should().Be(ids[0], because: "a pick that left the grid starts over at the first tile");
     }
 
-    [Fact]
-    public void ACorner_NamesTheFighter_ItsArt_AndItsRating()
+    private static void ACorner_NamesTheFighter_ItsArt_AndItsRating()
     {
         var ratings = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["kim"] = 1016 };
 
@@ -43,8 +49,7 @@ public sealed class PoFighterSelectTests
         PoFighterSelect.SideFor(null, "1P", ratings, Studio).Should().BeNull();
     }
 
-    [Fact]
-    public void EveryRosterFighter_ShipsItsSheet_ItsData_AndBothSelectPictures()
+    private static void EveryRosterFighter_ShipsItsSheet_ItsData_AndBothSelectPictures()
     {
         var data = Path.Combine(RepoRoot(), "src", "PoMiniGames.Client", "wwwroot", "data", "pofighter");
         foreach (var f in PoFighterRoster.Fighters)

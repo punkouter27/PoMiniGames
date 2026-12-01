@@ -12,17 +12,23 @@ public sealed class PoCapitolSafeSvgTests
 """;
 
     [Fact]
-    public void TheReportChart_IsShown() => PoCapitolSafeSvg.IsAllowed(Chart).Should().BeTrue();
+    public void TheReportChart_IsShown_AndAnythingElseIsNot()
+    {
+        PoCapitolSafeSvg.IsAllowed(Chart).Should().BeTrue();
+        foreach (var svg in Rejected)
+            PoCapitolSafeSvg.IsAllowed(svg).Should().BeFalse(svg);
+    }
 
-    [Theory]
-    [InlineData("<svg xmlns=\"x\"><script>alert(1)</script></svg>")]
-    [InlineData("<svg xmlns=\"x\"><a href=\"javascript&#58;alert(1)\"><text>x</text></a></svg>")]
-    [InlineData("<svg xmlns=\"x\" onload=\"alert(1)\"></svg>")]
-    [InlineData("<svg xmlns=\"x\"><rect fill=\"url(javascript&colon;x)\"/></svg>")]
-    [InlineData("<svg xmlns=\"x\"><foreignObject><img src=x onerror=alert(1)></foreignObject></svg>")]
-    [InlineData("<svg xmlns=\"x\"><text fill='red'>single quotes</text></svg>")]
-    [InlineData("<svg xmlns=\"x\"><text>&lt;b&gt;</text></svg>")]
-    [InlineData("<div>not svg</div>")]
-    [InlineData("")]
-    public void AnythingElse_IsNotShown(string svg) => PoCapitolSafeSvg.IsAllowed(svg).Should().BeFalse();
+    private static readonly string[] Rejected =
+    [
+        "<svg xmlns=\"x\"><script>alert(1)</script></svg>",
+        "<svg xmlns=\"x\"><a href=\"javascript&#58;alert(1)\"><text>x</text></a></svg>",
+        "<svg xmlns=\"x\" onload=\"alert(1)\"></svg>",
+        "<svg xmlns=\"x\"><rect fill=\"url(javascript&colon;x)\"/></svg>",
+        "<svg xmlns=\"x\"><foreignObject><img src=x onerror=alert(1)></foreignObject></svg>",
+        "<svg xmlns=\"x\"><text fill='red'>single quotes</text></svg>",
+        "<svg xmlns=\"x\"><text>&lt;b&gt;</text></svg>",
+        "<div>not svg</div>",
+        "",
+    ];
 }

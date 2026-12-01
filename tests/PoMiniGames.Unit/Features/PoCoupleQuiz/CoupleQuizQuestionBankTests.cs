@@ -21,6 +21,16 @@ public sealed class CoupleQuizQuestionBankTests
 
         all.Select(q => q.Text).Should().OnlyHaveUniqueItems();
         all.Should().NotContain(q => q.Text.StartsWith("Who ", StringComparison.OrdinalIgnoreCase));
+
+        // NormalizeTopic knows only the bank topics.
+        foreach (var (topic, expected) in new (string?, string)[]
+        {
+            ("Everything", "Everything"),
+            ("homelife", "HomeLife"),
+            ("WorldTravel", "Everything"), // the old trivia packs are gone
+            (null, "Everything"),
+        })
+            CoupleQuizQuestionBank.NormalizeTopic(topic).Should().Be(expected);
     }
 
     [Theory]
@@ -42,12 +52,4 @@ public sealed class CoupleQuizQuestionBankTests
         // Asked out: it keeps dealing from the same topic rather than running dry.
         CoupleQuizQuestionBank.Draw(asked, topic).Category.Should().Be(category);
     }
-
-    [Theory]
-    [InlineData("Everything", "Everything")]
-    [InlineData("homelife", "HomeLife")]
-    [InlineData("WorldTravel", "Everything")]   // the old trivia packs are gone
-    [InlineData(null, "Everything")]
-    public void NormalizeTopic_KnowsOnlyTheBankTopics(string? topic, string expected) =>
-        CoupleQuizQuestionBank.NormalizeTopic(topic).Should().Be(expected);
 }

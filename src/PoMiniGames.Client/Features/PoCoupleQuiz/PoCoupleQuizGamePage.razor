@@ -69,14 +69,13 @@
                 <EditForm EditContext="_editContext" OnValidSubmit="Submit" novalidate>
                     <FluentValidationValidator TModel="CoupleAnswerInput" Validator="Validator" />
                     <label class="gps-sr-only" for="cq-answer">@(_isKing ? "Your secret answer" : "Your guess")</label>
-                    @* InputTextLive, not InputText + @bind-Value:event="oninput": on a component that
-                       binding throws on the first keystroke (see InputTextLive). *@
-                    <InputTextLive id="cq-answer"
+                    @* PoTextBox (Radzen) with Immediate: the value updates on every keystroke, so Submit enables as the player types. *@
+                    <PoTextBox id="cq-answer" Immediate="true"
                                @bind-Value="_model.Answer"
-                               placeholder="@(_isKing ? "Your secret answer (1-2 words)" : "Your guess")"
-                               maxlength="60"
+                               Placeholder="@(_isKing ? "Your secret answer (1-2 words)" : "Your guess")"
+                               MaxLength="60"
                                autocomplete="off"
-                               disabled="@_submitted"
+                               Disabled="@_submitted"
                                aria-describedby="cq-answer-error" />
                     <div id="cq-answer-error" aria-live="polite">
                         <ValidationMessage For="() => _model.Answer" class="arcade-field-error" />

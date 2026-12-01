@@ -88,6 +88,39 @@
     overflow: hidden;
 }
 
+/* FPS + graphics-API pill (js/platform/navFps.js fills it). Exact top centre of the bar where
+   there is room; below 900px it stays in the flow (auto margins centre it in the free space),
+   and on phones it stacks into two short lines so brand, game title and initials never overlap. */
+.gl-fps {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    flex: 0 0 auto;
+    margin-inline: auto;
+    padding: 0.15rem 0.55rem;
+    border: 1px solid var(--po-border);
+    border-radius: 999px;
+    background: var(--po-surface-2);
+    color: var(--po-text-muted);
+    font-family: var(--po-font-mono);
+    font-size: 0.72rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.gl-fps:empty { visibility: hidden; }
+.gl-fps__rate { font-weight: 700; color: var(--po-success); }
+.gl-fps[data-tier="warn"] .gl-fps__rate { color: var(--po-warning); }
+.gl-fps[data-tier="bad"] .gl-fps__rate { color: var(--po-danger); }
+
+@media (min-width: 900px) {
+    .gl-fps { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
+}
+
+@media (max-width: 480px) {
+    .gl-fps { flex-direction: column; align-items: center; gap: 0; padding: 0.1rem 0.4rem; font-size: 0.62rem; border-radius: 0.5rem; }
+}
+
 .gl-brand-icon { display: inline-flex; color: var(--po-accent); }
 
 .gl-auth {
@@ -323,7 +356,7 @@
     /* The app name stays visible at phone width (Po standard); the game title in
        the centre rail is what yields. */
     .gl-top-bar-center { padding: 0; }
-    .gl-top-bar-game .gps-game-title { max-width: none; }
+    .gl-top-bar-game .gps-game-title { max-width: 11ch; }   /* yields to the FPS pill */
 }
 
 .gl-page:has(.kiosk-bar) {

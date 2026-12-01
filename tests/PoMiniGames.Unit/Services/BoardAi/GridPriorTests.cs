@@ -23,7 +23,13 @@ public sealed class GridPriorTests
     }
 
     [Fact]
-    public void NoPriors_LeavesTheSearchUnchanged()
+    public void Priors_SearchBehaviour()
+    {
+        NoPriors_LeavesTheSearchUnchanged();
+        Priors_SteerTheSearchTowardTheirFavouriteMove();
+    }
+
+    private static void NoPriors_LeavesTheSearchUnchanged()
     {
         var plain = Search(null);
         var asked = 0;
@@ -35,8 +41,7 @@ public sealed class GridPriorTests
         silent.WinRates.Should().Equal(plain.WinRates);
     }
 
-    [Fact]
-    public void Priors_SteerTheSearchTowardTheirFavouriteMove()
+    private static void Priors_SteerTheSearchTowardTheirFavouriteMove()
     {
         // Every column equally likely except column 0, which the "net" loves.
         var favoured = (G.Rows - 1) * G.Cols;
@@ -59,7 +64,13 @@ public sealed class GridPriorTests
     private static int VisitsOf(MctsResult r, int move) => r.Visits[Array.IndexOf(r.Moves, move)];
 
     [Fact]
-    public void Cache_AnswersOnlyFromItsMemory_KeepsOneRequestOut_AndDecodesLegalPriors()
+    public void Cache_Behaviour()
+    {
+        Cache_AnswersOnlyFromItsMemory_KeepsOneRequestOut_AndDecodesLegalPriors();
+        Cache_AsksForTheShallowestPosition_WaitsOutASilentNet_AndGivesUpOnFailures();
+    }
+
+    private static void Cache_AnswersOnlyFromItsMemory_KeepsOneRequestOut_AndDecodesLegalPriors()
     {
         var gate = new TaskCompletionSource<float[]?>();
         var calls = 0;
@@ -93,8 +104,7 @@ public sealed class GridPriorTests
         cache.Hits.Should().BeGreaterThan(0);
     }
 
-    [Fact]
-    public void Cache_AsksForTheShallowestPosition_WaitsOutASilentNet_AndGivesUpOnFailures()
+    private static void Cache_AsksForTheShallowestPosition_WaitsOutASilentNet_AndGivesUpOnFailures()
     {
         string? seen = null;
         var silent = true;
@@ -142,7 +152,13 @@ public sealed class GridPriorTests
     }
 
     [Fact]
-    public async Task ConnectFiveAi_PumpsTheNetBetweenSlices_AndStillPlaysALegalMove()
+    public async Task Net_PlaysAndShips()
+    {
+        await ConnectFiveAi_PumpsTheNetBetweenSlices_AndStillPlaysALegalMove();
+        TheShippedNet_IsASmallValidOnnxFile();
+    }
+
+    private static async Task ConnectFiveAi_PumpsTheNetBetweenSlices_AndStillPlaysALegalMove()
     {
         var cache = new GridPriorCache(G, (_, _) => Task.FromResult<float[]?>([0, 0, 0, 0, 5, 0, 0, 0, 0, 0.1f]));
         var ai = new ConnectFiveAI(new Random(9)) { Priors = cache };
@@ -161,8 +177,7 @@ public sealed class GridPriorTests
         again.Should().BeInRange(0, ConnectFiveBoard.Cols - 1);
     }
 
-    [Fact]
-    public void TheShippedNet_IsASmallValidOnnxFile()
+    private static void TheShippedNet_IsASmallValidOnnxFile()
     {
         var model = Path.Combine(RepoRoot(), "src", "PoMiniGames.Client", "wwwroot", "models", "boardai", "connectfive.onnx");
         File.Exists(model).Should().BeTrue("scripts/boardai/train.mjs wrote it");

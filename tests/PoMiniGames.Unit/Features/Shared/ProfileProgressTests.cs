@@ -9,32 +9,42 @@ namespace PoMiniGames.Unit.Features.Shared;
 /// </summary>
 public sealed class ProfileProgressTests
 {
-    [Theory]
-    [InlineData("pomule/1player?kiosk=2", "pomule")]
-    [InlineData("/poecosystem/demo", "poecosystem")]
-    [InlineData("sandplayground/1player", "sandplayground")]
-    [InlineData("pocabinet/multi#lobby", "pocabinet")]
-    // The route and the stat key differ for Fun Quiz: the stat key is what is counted.
-    [InlineData("funquiz/multi", "pofunquiz")]
-    [InlineData("couplequiz", "pocouplequiz")]
-    [InlineData("profile", null)]
-    [InlineData("", null)]
-    public void PlayKeyForPath_ResolvesTheCatalogueGame(string path, string? expected) =>
-        GameStatsService.PlayKeyForPath(path).Should().Be(expected);
+    [Fact]
+    public void PlayKeyForPath_ResolvesTheCatalogueGame_AndAchievementsUnlockExactlyAtTheirThreshold()
+    {
+        foreach (var (path, expected) in new (string, string?)[]
+        {
+            ("pomule/1player?kiosk=2", "pomule"),
+            ("/poecosystem/demo", "poecosystem"),
+            ("sandplayground/1player", "sandplayground"),
+            ("pocabinet/multi#lobby", "pocabinet"),
+            ("funquiz/multi", "pofunquiz"),
+            ("couplequiz", "pocouplequiz"),
+            ("profile", null),
+            ("", null),
+        })
+            GameStatsService.PlayKeyForPath(path).Should().Be(expected);
 
-    [Theory]
-    [InlineData("first-win", nameof(AchievementFacts.Wins), 0, false)]
-    [InlineData("first-win", nameof(AchievementFacts.Wins), 1, true)]
-    [InlineData("wins-50", nameof(AchievementFacts.Wins), 49, false)]
-    [InlineData("hot-streak", nameof(AchievementFacts.Streak), 3, true)]
-    [InlineData("rising-star", nameof(AchievementFacts.TopElo), 1399, false)]
-    [InlineData("explorer", nameof(AchievementFacts.GamesTried), 5, true)]
-    [InlineData("three-days", nameof(AchievementFacts.DayStreak), 3, true)]
-    [InlineData("contender", nameof(AchievementFacts.BrawlClears), 1, true)]
-    [InlineData("podium", nameof(AchievementFacts.BestBoardRank), 3, true)]
-    [InlineData("number-one", nameof(AchievementFacts.BestBoardRank), 2, false)]
-    [InlineData("nature-watcher", nameof(AchievementFacts.SimSessions), 1, true)]
-    public void Achievement_UnlocksExactlyAtItsThreshold(string id, string fact, int value, bool expected)
+        foreach (var (id, fact, value, expected) in AchievementRows)
+            Achievement_UnlocksExactlyAtItsThreshold(id, fact, value, expected);
+    }
+
+    private static readonly (string, string, int, bool)[] AchievementRows =
+    [
+        ("first-win", nameof(AchievementFacts.Wins), 0, false),
+        ("first-win", nameof(AchievementFacts.Wins), 1, true),
+        ("wins-50", nameof(AchievementFacts.Wins), 49, false),
+        ("hot-streak", nameof(AchievementFacts.Streak), 3, true),
+        ("rising-star", nameof(AchievementFacts.TopElo), 1399, false),
+        ("explorer", nameof(AchievementFacts.GamesTried), 5, true),
+        ("three-days", nameof(AchievementFacts.DayStreak), 3, true),
+        ("contender", nameof(AchievementFacts.BrawlClears), 1, true),
+        ("podium", nameof(AchievementFacts.BestBoardRank), 3, true),
+        ("number-one", nameof(AchievementFacts.BestBoardRank), 2, false),
+        ("nature-watcher", nameof(AchievementFacts.SimSessions), 1, true),
+    ];
+
+    private static void Achievement_UnlocksExactlyAtItsThreshold(string id, string fact, int value, bool expected)
     {
         var facts = fact switch
         {

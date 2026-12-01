@@ -20,7 +20,7 @@
 
 @* Every way into a game opens on the same card: the opening card comes first, and the seat is
    taken when it is dismissed. *@
-<GameShell Title=@TitleContent Player="@_playerName" BackTo="/">
+<GameShell Title=@TitleContent Player="@_playerName" BackTo="/" TabDebug="false">@* lobby, not gameplay *@
     @if (!_introDone)
     {
         <GameIntro CueScope="pocouplequiz"

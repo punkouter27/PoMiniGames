@@ -31,10 +31,18 @@ public sealed class PoCapitolReportCardTests
     };
 
     [Fact]
-    public void Good_request_is_valid() => Validator.Validate(Good()).IsValid.Should().BeTrue();
+    public void ReportCard_ValidatesAndRenders()
+    {
+        Good_request_is_valid();
+        Empty_series_are_valid();
+        Renderer_draws_a_1200_by_630_png_with_content();
+        Renderer_copes_with_empty_series();
+        Route_transform_puts_the_lawn_left_and_the_house_right();
+    }
 
-    [Fact]
-    public void Empty_series_are_valid() =>
+    private static void Good_request_is_valid() => Validator.Validate(Good()).IsValid.Should().BeTrue();
+
+    private static void Empty_series_are_valid() =>
         Validator.Validate(new PoCapitolReportCardRequest()).IsValid.Should().BeTrue();
 
     [Theory]
@@ -63,8 +71,7 @@ public sealed class PoCapitolReportCardTests
         Validator.Validate(r).IsValid.Should().BeFalse();
     }
 
-    [Fact]
-    public void Renderer_draws_a_1200_by_630_png_with_content()
+    private static void Renderer_draws_a_1200_by_630_png_with_content()
     {
         var png = PoCapitolReportCardRenderer.Render(Good());
 
@@ -79,16 +86,14 @@ public sealed class PoCapitolReportCardTests
         colors.Count.Should().BeGreaterThan(10);
     }
 
-    [Fact]
-    public void Renderer_copes_with_empty_series()
+    private static void Renderer_copes_with_empty_series()
     {
         var png = PoCapitolReportCardRenderer.Render(new PoCapitolReportCardRequest());
         using var bitmap = SKBitmap.Decode(png);
         bitmap.Width.Should().Be(1200);
     }
 
-    [Fact]
-    public void Route_transform_puts_the_lawn_left_and_the_house_right()
+    private static void Route_transform_puts_the_lawn_left_and_the_house_right()
     {
         var m = PoCapitolReportCardRenderer.RouteTransform(new SKRect(0, 0, 1000, 100));
         var lawn = System.Numerics.Vector2.Transform(new System.Numerics.Vector2(0, 108), m);

@@ -17,8 +17,8 @@
                     <FluentValidationValidator TModel="CreatureRenameInput" Validator="RenameValidator" />
                     @* Focused from code (OnAfterRenderAsync): `autofocus` does nothing on an input
                        Blazor inserts after load, and the keys typed then steered the camera. *@
-                    <InputTextLive @ref="_renameInput" @bind-Value="_rename.Name" maxlength="@CreatureRenameInput.MaxLength"
-                               placeholder="@($"A name for {Detail.Name}")" aria-label="New name"
+                    <PoTextBox @ref="_renameInput" Immediate="true" @bind-Value="_rename.Name" MaxLength="@CreatureRenameInput.MaxLength"
+                               Placeholder="@($"A name for {Detail.Name}")" aria-label="New name"
                                @onkeydown="RenameKey" aria-describedby="poeco-rename-error" />
                     <PoButton ButtonType="ButtonType.Submit" class="poeco-pill poeco-pill--on" Disabled="@_renameSubmitting">Name</PoButton>
                     <PoButton class="poeco-pill" Disabled="@_renameSubmitting" Click="() => _renaming = false">Cancel</PoButton>
@@ -137,7 +137,7 @@
     private CreatureRenameInput _rename = new();
     private EditContext _renameContext = new(new CreatureRenameInput());
 
-    private InputTextLive? _renameInput;
+    private PoTextBox? _renameInput;
     private bool _focusRename;
 
     private void BeginRename()

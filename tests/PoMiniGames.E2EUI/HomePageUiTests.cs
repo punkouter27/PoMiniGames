@@ -73,6 +73,14 @@ public class HomePageUiTests
         (await page.Locator("h1").CountAsync()).Should().Be(1);
         (await page.Locator("footer .po-version").CountAsync()).Should().Be(1);
 
+        // Profile B: the FPS + graphics-API pill sits at the top centre of the nav bar (navFps.js fills it).
+        await page.WaitForFunctionAsync(
+            "() => /^\\d+ FPS(WebGPU|WebGL 2|WebGL|2D)$/.test(document.querySelector('[data-testid=nav-fps]')?.textContent ?? '')",
+            null, new PageWaitForFunctionOptions { Timeout = 15_000 });
+        var pillCentre = await page.EvaluateAsync<double>(
+            "() => { const r = document.querySelector('[data-testid=nav-fps]').getBoundingClientRect(); return r.x + r.width / 2; }");
+        pillCentre.Should().BeApproximately(683, 2, because: "the pill is centred on the 1366px bar");
+
         // A Radzen page (Leaderboards) keeps the same two links: nothing added, nothing removed.
         await page.EvaluateAsync("() => Blazor.navigateTo('/leaderboards')");
         await page.WaitForFunctionAsync("() => location.pathname === '/leaderboards'");

@@ -39,7 +39,7 @@ public sealed class PoMuleScoringTests
     }
 
     [Fact]
-    public void NetWorth_IsCashPlusLandPlusMulesPlusGoodsAtStorePrices_AndStandingsRankByIt()
+    public void NetWorth_IsCashPlusLandPlusMulesPlusGoodsAtStorePrices_StandingsRankByIt_AndColonySurvivesOnlyWithEnoughWealth()
     {
         var match = MatchState.New(seed: 9, humanSpecies: Species.Humanoid);
         var you = match.Players[0];
@@ -57,13 +57,9 @@ public sealed class PoMuleScoringTests
         standings.Select(s => s.Rank).Should().Equal(Enumerable.Range(1, PoMuleTuning.Seats));
         standings.Select(s => s.NetWorth).Should().BeInDescendingOrder();
         standings[0].Seat.Should().Be(0);
-    }
 
-    [Theory]
-    [InlineData(120_000, 0, true)]
-    [InlineData(120_000, 1, true)]
-    [InlineData(119_999, 0, false)]
-    [InlineData(180_000, 2, false)]
-    public void Colony_SurvivesOnlyWithEnoughCombinedWealth_AndFewCrisisMonths(int combined, int crisisMonths, bool survives) =>
-        PoMuleScoring.ColonySurvives(combined, crisisMonths).Should().Be(survives);
+        // The colony survives only with enough combined wealth and few crisis months.
+        foreach (var (combined, crisisMonths, survives) in new[] { (120_000, 0, true), (120_000, 1, true), (119_999, 0, false), (180_000, 2, false) })
+            PoMuleScoring.ColonySurvives(combined, crisisMonths).Should().Be(survives);
+    }
 }

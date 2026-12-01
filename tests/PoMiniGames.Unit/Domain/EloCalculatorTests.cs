@@ -63,7 +63,7 @@ public sealed class EloCalculatorTests
     }
 
     [Fact]
-    public void ApplyAll_ComputesAndSetsEloOnAllThreeBucketsIndependently()
+    public void ApplyAll_SetsEloOnAllThreeBuckets_AndHarderAiWinsOutrankEasyWins()
     {
         var stats = new PlayerStats
         {
@@ -77,21 +77,15 @@ public sealed class EloCalculatorTests
         stats.Easy.EloRating.Should().BeGreaterThan(1000);
         stats.Medium.EloRating.Should().Be(1000);    // zero games → reference ELO
         stats.Hard.EloRating.Should().BeInRange(980, 1000);
-    }
 
-    [Theory]
-    [InlineData(1200, "Win")] // medium AI > easy AI reward
-    [InlineData(1600, "Win")] // hard AI   > easy AI reward
-    public void Compute_HarderAiWinsOutrankEasyWins(int opponentElo, string result)
-    {
-        // Beating harder AI should yield a strictly higher gain than beating easier AI.
-        var easyWin = new DifficultyStats { Wins = 1, TotalGames = 1 };
-        var harderWin = new DifficultyStats { Wins = 1, TotalGames = 1 };
-        var easyElo = EloCalculator.Compute(easyWin, 800);
-        var harderElo = EloCalculator.Compute(harderWin, opponentElo);
-        harderElo.Should()
-            .BeGreaterThan(easyElo, $"beating {opponentElo}-Elo AI yields a larger reward than 800");
-        harderElo.Should().BeGreaterThan(1000);
-        _ = result;
+        // Beating harder AI (medium 1200, hard 1600) should yield a strictly higher gain than beating easier AI.
+        foreach (var opponentElo in new[] { 1200, 1600 })
+        {
+            var easyElo = EloCalculator.Compute(new DifficultyStats { Wins = 1, TotalGames = 1 }, 800);
+            var harderElo = EloCalculator.Compute(new DifficultyStats { Wins = 1, TotalGames = 1 }, opponentElo);
+            harderElo.Should()
+                .BeGreaterThan(easyElo, $"beating {opponentElo}-Elo AI yields a larger reward than 800");
+            harderElo.Should().BeGreaterThan(1000);
+        }
     }
 }

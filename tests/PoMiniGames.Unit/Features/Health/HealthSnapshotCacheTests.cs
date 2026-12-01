@@ -21,7 +21,13 @@ public sealed class HealthSnapshotCacheTests
         new DiagReportDto("Healthy", "Test", "261124", at, 1, []));
 
     [Fact]
-    public async Task ReusesOneRun_ForSixtySeconds_ThenRebuilds()
+    public async Task Cache_ReusesForSixtySeconds_SharesConcurrentCallers_AndDoesNotCacheFailures()
+    {
+        await ReusesOneRun_ForSixtySeconds_ThenRebuilds();
+        await Cache_SharesAndRecovers();
+    }
+
+    private static async Task ReusesOneRun_ForSixtySeconds_ThenRebuilds()
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         using var cache = new HealthSnapshotCache(clock);
@@ -41,8 +47,13 @@ public sealed class HealthSnapshotCacheTests
         HealthSnapshotCache.Ttl.Should().Be(TimeSpan.FromSeconds(60));
     }
 
-    [Fact]
-    public async Task ConcurrentCallers_ShareOneRun()
+    private static async Task Cache_SharesAndRecovers()
+    {
+        await ConcurrentCallers_ShareOneRun();
+        await AFailedRun_IsNotCached();
+    }
+
+    private static async Task ConcurrentCallers_ShareOneRun()
     {
         using var cache = new HealthSnapshotCache(new FakeTimeProvider(DateTimeOffset.UtcNow));
         var runs = 0;
@@ -56,8 +67,7 @@ public sealed class HealthSnapshotCacheTests
         all.Select(s => s.Diag.CheckedAt).Distinct().Should().ContainSingle();
     }
 
-    [Fact]
-    public async Task AFailedRun_IsNotCached()
+    private static async Task AFailedRun_IsNotCached()
     {
         using var cache = new HealthSnapshotCache(new FakeTimeProvider(DateTimeOffset.UtcNow));
         var act = () => cache.GetAsync(_ => throw new InvalidOperationException("boom"));

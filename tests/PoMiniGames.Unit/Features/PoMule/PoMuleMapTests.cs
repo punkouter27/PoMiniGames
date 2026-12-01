@@ -9,22 +9,15 @@ namespace PoMiniGames.Unit;
 /// </summary>
 public sealed class PoMuleMapTests
 {
-    [Theory]
-    [InlineData(0, 23, 1)]
-    [InlineData(23, 0, 1)]
-    [InlineData(2, 14, 12)]
-    [InlineData(5, 5, 0)]
-    [InlineData(1, 20, 5)]
-    public void ColumnDistance_GoesTheShortWayRound(int a, int b, int expected) =>
-        PoMuleMap.ColumnDistance(a, b).Should().Be(expected);
+    [Fact]
+    public void ColumnDistance_GoesTheShortWayRound_AndWrap_BringsAnyColumnBackOntoThePlanet()
+    {
+        foreach (var (a, b, expected) in new[] { (0, 23, 1), (23, 0, 1), (2, 14, 12), (5, 5, 0), (1, 20, 5) })
+            PoMuleMap.ColumnDistance(a, b).Should().Be(expected);
 
-    [Theory]
-    [InlineData(24, 0)]
-    [InlineData(-1, 23)]
-    [InlineData(47, 23)]
-    [InlineData(7, 7)]
-    public void Wrap_BringsAnyColumnBackOntoThePlanet(int column, int expected) =>
-        PoMuleMap.Wrap(column).Should().Be(expected);
+        foreach (var (column, expected) in new[] { (24, 0), (-1, 23), (47, 23), (7, 7) })
+            PoMuleMap.Wrap(column).Should().Be(expected);
+    }
 
     /// <summary>
     /// Each row runs one scenario: a private method below, named after what it checks.

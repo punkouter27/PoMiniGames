@@ -31,7 +31,15 @@ public class TurnMatchClockAndEloTests
     }
 
     [Fact]
-    public async Task Clock_PlaysARandomLegalColumn_WhenTimeRunsOut_AndRestartsForTheNextSeat()
+    public async Task Clock_Rules()
+    {
+        await Clock_PlaysARandomLegalColumn_WhenTimeRunsOut_AndRestartsForTheNextSeat();
+        await Clock_SkipsFullColumns();
+        await Clock_IsPausedWhileASeatIsAway_AndResumesOnRejoin();
+        await NoClock_NoDeadline_NoAutoMove();
+    }
+
+    private static async Task Clock_PlaysARandomLegalColumn_WhenTimeRunsOut_AndRestartsForTheNextSeat()
     {
         var hub = new CapturingHub();
         var svc = Create(hub, pick: _ => 0);
@@ -48,8 +56,7 @@ public class TurnMatchClockAndEloTests
         svc.Place("c2", 0, 4).MoveCount.Should().Be(2);
     }
 
-    [Fact]
-    public async Task Clock_SkipsFullColumns()
+    private static async Task Clock_SkipsFullColumns()
     {
         var hub = new CapturingHub();
         var svc = Create(hub, pick: _ => 0, clock: TimeSpan.FromMilliseconds(400));
@@ -61,8 +68,7 @@ public class TurnMatchClockAndEloTests
         state.LastMove!.Col.Should().Be(1);
     }
 
-    [Fact]
-    public async Task Clock_IsPausedWhileASeatIsAway_AndResumesOnRejoin()
+    private static async Task Clock_IsPausedWhileASeatIsAway_AndResumesOnRejoin()
     {
         var hub = new CapturingHub();
         var svc = Create(hub, pick: _ => 0);
@@ -80,8 +86,7 @@ public class TurnMatchClockAndEloTests
         state.LastMove!.Side.Should().Be(TurnMatchSide.First);
     }
 
-    [Fact]
-    public async Task NoClock_NoDeadline_NoAutoMove()
+    private static async Task NoClock_NoDeadline_NoAutoMove()
     {
         var hub = new CapturingHub();
         var svc = new TurnMatchService<ConnectFiveHub>(ConnectFiveRules.Instance, hub, NullLogger<TurnMatchService<ConnectFiveHub>>.Instance);
@@ -92,7 +97,13 @@ public class TurnMatchClockAndEloTests
     }
 
     [Fact]
-    public async Task Finish_ScoresTheMatchOnce_ByPrincipalId_AndBroadcastsTheRatings()
+    public async Task Finish_AndLeave_ScoreTheMatch()
+    {
+        await Finish_ScoresTheMatchOnce_ByPrincipalId_AndBroadcastsTheRatings();
+        await Leave_InProgress_IsScoredAsAForfeitLoss();
+    }
+
+    private static async Task Finish_ScoresTheMatchOnce_ByPrincipalId_AndBroadcastsTheRatings()
     {
         var hub = new CapturingHub();
         var sink = new FakeSink();
@@ -124,8 +135,7 @@ public class TurnMatchClockAndEloTests
         sink.Results.Should().ContainSingle();
     }
 
-    [Fact]
-    public async Task Leave_InProgress_IsScoredAsAForfeitLoss()
+    private static async Task Leave_InProgress_IsScoredAsAForfeitLoss()
     {
         var hub = new CapturingHub();
         var sink = new FakeSink();

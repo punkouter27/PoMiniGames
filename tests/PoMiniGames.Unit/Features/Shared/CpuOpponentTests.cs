@@ -10,7 +10,15 @@ namespace PoMiniGames.Unit.Features.Shared;
 public sealed class CpuOpponentTests
 {
     [Fact]
-    public void PidDifficultyDirector_AdaptsSmoothlyAndRespectsBounds()
+    public void CpuOpponents_BehaveAsDesigned()
+    {
+        PidDifficultyDirector_AdaptsSmoothlyAndRespectsBounds();
+        PoMuleGoapPlanner_ChainsPrerequisitesBeforeMining();
+        GridMcts_WithRaveAndNeuralPriorHook_FindsImmediateWinningMove();
+        PoRacerAiDriver_PlanTacticalLane_DefendsInsideWhenRivalClosing();
+    }
+
+    private static void PidDifficultyDirector_AdaptsSmoothlyAndRespectsBounds()
     {
         var director = new PidDifficultyDirector(initialSkill: 0.5, minSkill: 0.2, maxSkill: 0.9);
 
@@ -36,8 +44,7 @@ public sealed class CpuOpponentTests
         Assert.InRange(profile.MistakeRate, 0.0, 0.4);
     }
 
-    [Fact]
-    public void PoMuleGoapPlanner_ChainsPrerequisitesBeforeMining()
+    private static void PoMuleGoapPlanner_ChainsPrerequisitesBeforeMining()
     {
         var match = MatchState.New(seed: 42, humanSpecies: Species.Humanoid);
         var facts = PoMuleGoapPlanner.WorldFacts.HasEmptyPlot | PoMuleGoapPlanner.WorldFacts.HasCashForMule;
@@ -50,8 +57,7 @@ public sealed class CpuOpponentTests
         Assert.Contains(Good.Smithore, seq);
     }
 
-    [Fact]
-    public void GridMcts_WithRaveAndNeuralPriorHook_FindsImmediateWinningMove()
+    private static void GridMcts_WithRaveAndNeuralPriorHook_FindsImmediateWinningMove()
     {
         var geom = new GridGeometry(6, 7, 4, gravity: true, seed: 12345);
         var cells = new byte[geom.Total];
@@ -77,8 +83,7 @@ public sealed class CpuOpponentTests
         Assert.True(result.Iterations > 0);
     }
 
-    [Fact]
-    public void PoRacerAiDriver_PlanTacticalLane_DefendsInsideWhenRivalClosing()
+    private static void PoRacerAiDriver_PlanTacticalLane_DefendsInsideWhenRivalClosing()
     {
         ReadOnlySpan<double> rightBend = [0.02, 0.02, 0.015, 0.01, 0.0];
         double lane = PoRacerAiDriver.PlanTacticalLane(

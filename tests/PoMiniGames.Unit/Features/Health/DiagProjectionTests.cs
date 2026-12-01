@@ -54,7 +54,13 @@ public sealed class DiagProjectionTests
     }
 
     [Fact]
-    public void Report_LeaksNoSecretsAddressesOrExceptionText()
+    public void Report_LeaksNothing_AndUsesStandardVocabulary()
+    {
+        Report_LeaksNoSecretsAddressesOrExceptionText();
+        Report_UsesOnlyTheStandardGroupsAndStatuses();
+    }
+
+    private static void Report_LeaksNoSecretsAddressesOrExceptionText()
     {
         var json = SerializeReport();
 
@@ -70,8 +76,7 @@ public sealed class DiagProjectionTests
         json.Should().NotMatchRegex(@"[A-Za-z0-9+/]{32,}", "no raw key-like token may appear");
     }
 
-    [Fact]
-    public void Report_UsesOnlyTheStandardGroupsAndStatuses()
+    private static void Report_UsesOnlyTheStandardGroupsAndStatuses()
     {
         using var doc = JsonDocument.Parse(SerializeReport());
         foreach (var check in doc.RootElement.GetProperty("checks").EnumerateArray())

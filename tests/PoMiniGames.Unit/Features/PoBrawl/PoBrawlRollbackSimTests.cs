@@ -34,7 +34,15 @@ public sealed class PoBrawlRollbackSimTests
     private static int Hold(int held) => Sim.EncodeInput(held, Sim.PressNone);
 
     [Fact]
-    public void Grab_GoesThroughAHeldGuard_Throws_AndRollsNoDice()
+    public void Grab_RulesHold()
+    {
+        Grab_GoesThroughAHeldGuard_Throws_AndRollsNoDice();
+        Grab_LosesToAnyStrike();
+        Grab_WhiffsOutOfReach_AndTwoAtOnceBreak();
+        Grab_IsNeverTheKnockout();
+    }
+
+    private static void Grab_GoesThroughAHeldGuard_Throws_AndRollsNoDice()
     {
         var s = FightAt(1200);
         Sim.Step(ref s, 0, Hold(Sim.HeldBlock));
@@ -51,8 +59,7 @@ public sealed class PoBrawlRollbackSimTests
         s.P1.Cooldown.Should().Be(Sim.GrabHitCooldown - 1);
     }
 
-    [Fact]
-    public void Grab_LosesToAnyStrike()
+    private static void Grab_LosesToAnyStrike()
     {
         // The corner that swings on the same frame cannot be grabbed...
         var s = FightAt(1200);
@@ -70,8 +77,7 @@ public sealed class PoBrawlRollbackSimTests
         r.P1.Outcome.Should().Be(Sim.OutcomeWhiff);
     }
 
-    [Fact]
-    public void Grab_WhiffsOutOfReach_AndTwoAtOnceBreak()
+    private static void Grab_WhiffsOutOfReach_AndTwoAtOnceBreak()
     {
         var far = FightAt(Sim.GrabReachMm + 1);
         Sim.Step(ref far, Press(Sim.PressGrab), 0);
@@ -85,8 +91,7 @@ public sealed class PoBrawlRollbackSimTests
         (both.P2.X - both.P1.X).Should().Be(1200 + (2 * Sim.GrabBreakMm));
     }
 
-    [Fact]
-    public void Grab_IsNeverTheKnockout()
+    private static void Grab_IsNeverTheKnockout()
     {
         var s = FightAt(1200);
         s.P2.Hp = 3;
@@ -98,7 +103,14 @@ public sealed class PoBrawlRollbackSimTests
     }
 
     [Fact]
-    public void Taunt_IsRefusedInRange_TakenOutOfRange_AndPaysOnItsLastFrame()
+    public void Taunt_RulesHoldAndPackRoundTrips()
+    {
+        Taunt_IsRefusedInRange_TakenOutOfRange_AndPaysOnItsLastFrame();
+        Taunt_CaughtByABlowOrAGrab_TakesMoreAndEnds();
+        Pack_RoundTrips_WithTheTauntInts();
+    }
+
+    private static void Taunt_IsRefusedInRange_TakenOutOfRange_AndPaysOnItsLastFrame()
     {
         var near = FightAt(Sim.KickReachMm + Sim.TauntClearMm);
         Sim.Step(ref near, Press(Sim.PressTaunt), 0);
@@ -126,8 +138,7 @@ public sealed class PoBrawlRollbackSimTests
         s.P1.Taunt.Should().Be(0, "on cooldown the press is spent");
     }
 
-    [Fact]
-    public void Taunt_CaughtByABlowOrAGrab_TakesMoreAndEnds()
+    private static void Taunt_CaughtByABlowOrAGrab_TakesMoreAndEnds()
     {
         var s = FightAt(4000);
         Sim.Step(ref s, Press(Sim.PressTaunt), 0);
@@ -151,8 +162,7 @@ public sealed class PoBrawlRollbackSimTests
         g.P1.Hp.Should().Be(100 - (((Sim.GrabDamage * Sim.TauntPunishPct) + 50) / 100));
     }
 
-    [Fact]
-    public void Pack_RoundTrips_WithTheTauntInts()
+    private static void Pack_RoundTrips_WithTheTauntInts()
     {
         var s = FightAt(4000);
         Sim.Step(ref s, Press(Sim.PressTaunt), 0);

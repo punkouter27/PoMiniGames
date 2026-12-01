@@ -10,6 +10,7 @@
 // Platform globals every engine reads at setup. Order matters:
 import './canvasDpr.js';      // window.PoCanvasDpr, read by the renderers' own setup
 import './gpuBackend.js';     // wraps getContext before any game creates one (top-nav FPS pill)
+import './navFps.js';         // fills the top-centre FPS + WebGPU/WebGL pill (MainLayout #gl-fps)
 import './errorReporter.js';  // POST /client-errors; ABOVE consoleFilter so the filter wraps its console.error
 import './consoleFilter.js';  // drops the harmless "AudioContext closed" noise before the audio modules install
 
