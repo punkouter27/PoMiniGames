@@ -30,11 +30,21 @@
             if (!sourceCanvas.width || !sourceCanvas.height) return;
             const w = CAPTURE_W;
             const h = Math.max(24, Math.round(CAPTURE_W * sourceCanvas.height / sourceCanvas.width));
+            // The game canvas is read ONCE, into a thumbnail; the blurred passes below draw from
+            // that. Drawing a full-resolution WebGL/WebGPU canvas costs a copy of the whole frame
+            // across contexts, and the three draws this used to make from it showed up as the
+            // glass sweep in Marble Race's long frames. Sizes are set only when they change,
+            // since assigning a canvas's width reallocates it.
+            const thumb = glassFx._thumb || (glassFx._thumb = document.createElement('canvas'));
             const off = glassFx._off || (glassFx._off = document.createElement('canvas'));
-            off.width = w; off.height = h;
+            if (thumb.width !== w || thumb.height !== h) { thumb.width = w; thumb.height = h; off.width = w; off.height = h; }
+            const tg = thumb.getContext('2d');
+            tg.clearRect(0, 0, w, h);
+            tg.drawImage(sourceCanvas, 0, 0, w, h);
             const g = off.getContext('2d');
+            g.clearRect(0, 0, w, h);
             g.filter = 'blur(5px) saturate(1.28) brightness(1.10)';
-            g.drawImage(sourceCanvas, 0, 0, w, h);
+            g.drawImage(thumb, 0, 0);
             g.filter = 'none';
 
             // High-tier Chromatic Dispersion & Caustic Refraction Sheen
@@ -46,8 +56,8 @@
 
                 // Prismatic chromatic dispersion on edges
                 g.filter = 'blur(3px)';
-                g.drawImage(sourceCanvas, -1.8, 0, w, h);
-                g.drawImage(sourceCanvas, 1.8, 0, w, h);
+                g.drawImage(thumb, -1.8, 0);
+                g.drawImage(thumb, 1.8, 0);
                 g.filter = 'none';
 
                 const grad = g.createLinearGradient(0, 0, w, h);
