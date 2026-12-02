@@ -7,11 +7,10 @@ namespace PoMiniGames.Unit.Features.PoRacer;
 public class PoRacerTrackRegistryTests
 {
     [Theory]
-    // One consolidated circuit (owner 5bc1f7f7): tarmac plus the desert sand run-off at the east hairpin; any
-    // other id falls back to it.
-    [InlineData("circuit", 230.0, true)]
-    [InlineData("unknown_fallback", 230.0, true)]
-    public void TrackRegistry_ProvidesValidTrackGeometryAndFallbacks(string trackId, double expectedWidth, bool expectSand)
+    // One consolidated circuit (owner 5bc1f7f7); any other id falls back to it.
+    [InlineData("circuit", 230.0)]
+    [InlineData("unknown_fallback", 230.0)]
+    public void TrackRegistry_ProvidesValidTrackGeometryAndFallbacks(string trackId, double expectedWidth)
     {
         var track = PoRacerTrackRegistry.GetTrack(trackId);
 
@@ -41,8 +40,10 @@ public class PoRacerTrackRegistryTests
         PoMiniGames.Shared.Games.PoRacerWeather.Grip("fog").Should().Be(1.0);
         PoMiniGames.Shared.Games.PoRacerWeather.Grip("snow").Should().BeLessThan(PoMiniGames.Shared.Games.PoRacerWeather.Grip("rain")).And.BeGreaterThan(0.5);
 
-        // Sand zones check
-        track.HasSandZones.Should().Be(expectSand);
+        // Nothing on the road (owner, 2026-12-02): no boost pads, no sand.
+        track.BoostPads.Should().BeEmpty();
+        track.SurfaceZones.Should().BeEmpty();
+        track.HasSandZones.Should().BeFalse();
 
         // Loop continuity: first and last centerline points should connect smoothly
         var first = track.Centerline[0];

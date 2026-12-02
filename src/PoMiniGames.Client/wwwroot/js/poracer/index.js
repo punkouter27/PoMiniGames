@@ -141,19 +141,13 @@ function hud(me, newest, ts) {
     // at 20 Hz.
     if ((hudTick++ & 3) === 0) Render.drawMinimap();
 
-    // Tow / boost / drift chips. Blazor renders them hidden and never sets the attribute again,
-    // so showing one here costs no render either. The drift chip fills as the charge builds and
-    // turns once letting go would pay out (0.3, PoRacerSim.ApplyControl).
+    // The tow chip. Blazor renders it hidden and never sets the attribute again, so showing it
+    // here costs no render either. (No boost or drift chips: there are no power-ups.)
     if (!chipEls || !chipEls.every(e => e?.isConnected)) {
-        chipEls = ['tow', 'boost', 'drift'].map(n => document.querySelector('.race-chip--' + n));
+        chipEls = [document.querySelector('.race-chip--tow')];
     }
-    const show = [!!me?.tow, (me?.boostT || 0) > 0, (me?.drift || 0) > 0.02];
+    const show = [!!me?.tow];
     chipEls.forEach((el, i) => { if (el && el.hidden === show[i]) el.hidden = !show[i]; });
-    const drift = chipEls[2];
-    if (drift && show[2]) {
-        drift.style.setProperty('--charge', me.drift.toFixed(2));
-        drift.classList.toggle('is-ready', me.drift >= 0.3);
-    }
 }
 
 function frame() {

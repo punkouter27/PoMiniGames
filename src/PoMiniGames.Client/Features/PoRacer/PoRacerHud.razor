@@ -39,12 +39,10 @@
                 <span>Last <strong>@PoRacerFormatting.Time(last)</strong>@if (last > 0 && best > 0 && last > best) { <em>@PoRacerFormatting.Delta(last - best)</em> }</span>
                 <span>Best <strong>@PoRacerFormatting.Time(best)</strong></span>
             </div>
-            @* Tow / boost / drift: rendered hidden, shown and filled by js/poracer/index.js every
-               frame. Blazor never writes `hidden` again after this, so a re-render cannot undo it. *@
+            @* Tow: rendered hidden, shown by js/poracer/index.js every frame. Blazor never writes
+               `hidden` again after this, so a re-render cannot undo it. *@
             <div class="race-chips" aria-hidden="true">
                 <span class="race-chip race-chip--tow" hidden>Tow</span>
-                <span class="race-chip race-chip--boost" hidden>Boost</span>
-                <span class="race-chip race-chip--drift" hidden>Drift</span>
             </div>
         }
         @if (PoRacerWeather.Note(Weather) is { } weatherNote)

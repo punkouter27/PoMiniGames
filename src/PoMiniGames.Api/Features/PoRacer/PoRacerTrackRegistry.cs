@@ -6,19 +6,15 @@ public static class PoRacerTrackRegistry
 {
     private static readonly Dictionary<string, PoRacerTrackData> _tracks = new(StringComparer.OrdinalIgnoreCase);
 
-    // One row per track: road width, spline steps per knot, where on the lap the two boost pads
-    // sit, and the surface zones. The knots, names and medal laps are in the shared PoRacerCatalog.
+    // One row per track: road width and spline steps per knot. The knots, names and medal laps
+    // are in the shared PoRacerCatalog. The road is bare: no boost pads and no surface zones
+    // (owner, 2026-12-02), so the track is the same tarmac all the way round.
     static PoRacerTrackRegistry()
     {
-        // Consolidated circuit: stadium tarmac + desert sand run-off at the east hairpin,
-        // with boost pads on the front straight and exiting the hairpin into the S-chicane.
-        Register("circuit", trackWidth: 230, stepsPerKnot: 12, pads: (0.08, 0.56),
-            Zone("Main Tarmac", SurfaceKind.Asphalt, 600, 420, 2200, grip: 1.0),
-            Zone("Dune Run-off East", SurfaceKind.Sand, 1860, 620, 240, grip: 0.65));
+        Register("circuit", trackWidth: 230, stepsPerKnot: 12);
     }
 
-    private static void Register(string id, double trackWidth, int stepsPerKnot, (double First, double Second) pads,
-        params PoRacerSurfaceZoneDefinition[] zones)
+    private static void Register(string id, double trackWidth, int stepsPerKnot)
     {
         var centerline = ResampleClosedSpline(Knots(id), stepsPerKnot);
         _tracks[id] = new PoRacerTrackData
@@ -27,31 +23,16 @@ public static class PoRacerTrackRegistry
             TrackWidth = trackWidth,
             Centerline = centerline,
             Walls = GenerateWalls(centerline, trackWidth),
-            BoostPads = [PadAt(centerline, pads.First), PadAt(centerline, pads.Second)],
-            SurfaceZones = zones,
+            BoostPads = [],
+            SurfaceZones = [],
             // The renderer's theme is named after the track.
             EnvironmentTheme = id,
         };
     }
 
-    private static PoRacerSurfaceZoneDefinition Zone(string name, SurfaceKind kind, double x, double y, double radius, double grip) =>
-        new() { Name = name, SurfaceType = kind, Center = new Vec2(x, y), Radius = radius, GripMultiplier = grip };
-
     public static PoRacerTrackData GetTrack(string? trackId) =>
         !string.IsNullOrWhiteSpace(trackId) && _tracks.TryGetValue(trackId, out var track)
             ? track : _tracks[PoRacerCatalog.DefaultTrackId];
-
-    /// <summary>
-    /// A boost pad on the centerline at a fraction of the lap, pointing the way the track runs
-    /// there. Every track needs pads, because the start card tells drivers to aim for them.
-    /// </summary>
-    private static PoRacerBoostPadDefinition PadAt(IReadOnlyList<Vec2> line, double lapFraction)
-    {
-        int i = (int)(lapFraction * line.Count) % line.Count;
-        var a = line[i];
-        var b = line[(i + 1) % line.Count];
-        return new() { Position = a, Radius = 46, DirectionAngle = Math.Atan2(b.Y - a.Y, b.X - a.X) };
-    }
 
     // Knots live in the shared catalog so the client draws its track cards from the same points.
     private static List<Vec2> Knots(string id) => PoRacerCatalog.GetTrack(id).Knots.Select(p => new Vec2(p.X, p.Y)).ToList();

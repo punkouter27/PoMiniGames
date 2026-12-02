@@ -178,7 +178,7 @@ public class PoRacerSimAiTests
     public void RaceCompletion_FinishesBotsOrSerializesDnf(string trackId, bool expireRace = false, string weather = "clear")
     {
         PrecomputedUpcomingBend_MatchesCenterlineCalculation(trackId);
-        // Seeded: the boost/sand/finish assertions below hold for this race every run.
+        // Seeded: the finish assertions below hold for this race every run.
         var sim = new PoRacerSim(Array.Empty<PoRacerLobbyPlayer>(), trackId, seed: 7, weather: weather);
         sim.Static.Weather.Should().Be(weather, "the client draws the weather the sim raced in");
         var noInput = new Dictionary<string, PoRacerInput>();
@@ -208,8 +208,6 @@ public class PoRacerSimAiTests
         int carCount = sim.Snapshot("t").Cars.Count;
 
         bool anyCarBoosted = false;
-        bool anyCarHitSand = false;
-        double fastest = 0;
 
         int tick = 0;
         for (; tick < maxTicks; tick++)
@@ -218,9 +216,7 @@ public class PoRacerSimAiTests
             var snap = sim.Snapshot("t");
             foreach (var car in snap.Cars)
             {
-                fastest = Math.Max(fastest, car.Speed);
-                if (car.BoostTimer > 0) anyCarBoosted = true;
-                if (car.Surface == "sand") anyCarHitSand = true;
+                if (car.BoostTimer > 0 || car.BoostGlow > 0) anyCarBoosted = true;
                 if (car.Finished && !finishSec.ContainsKey(car.Id))
                     finishSec[car.Id] = (tick + 1) * dt;
             }
@@ -262,17 +258,12 @@ public class PoRacerSimAiTests
         }
         (last - winner).Should().BeGreaterThan(0.2, "racing should produce a spread");
 
-        // Verify boost pad triggering on all tracks
-        // Every track has pads, a pad lifts top
-        // speed as well as push, and a bot must not brake for the extra: the quickest bot's
-        // nominal top speed is 325, so anything past 335 was a boost carried at full throttle.
-        PoRacerTrackRegistry.GetTrack(trackId).BoostPads.Should().NotBeEmpty();
-        anyCarBoosted.Should().BeTrue("at least one car should drive over the track's boost pads");
-        fastest.Should().BeGreaterThan(335, "a boost pad raises top speed");
-
-        // The circuit's dune run-off (owner 5bc1f7f7) sits off the racing line: the bots are not required to touch
-        // it; that the zone exists is pinned in PoRacerTrackRegistryTests (HasSandZones).
-        _ = anyCarHitSand;
+        // No power-ups and nothing on the road (owner, 2026-12-02): no pads, no sand, so no car
+        // is ever on a boost.
+        var track = PoRacerTrackRegistry.GetTrack(trackId);
+        track.BoostPads.Should().BeEmpty();
+        track.SurfaceZones.Should().BeEmpty();
+        anyCarBoosted.Should().BeFalse("there is nothing on the track to boost a car");
     }
 
     /// <summary>The same seeded race on a dry track: what a wet one is measured against.</summary>
@@ -390,7 +381,7 @@ public class PoRacerSimAiTests
     }
 
     // Rules: a human gets a tow and a non-drafting bot does not, a held drift keeps
-    // its speed and pays out a boost on release, and a seat handed to the stand-in bot is driven
+    // its speed and pays out nothing on release (no power-ups), and a seat handed to the stand-in bot is driven
     // but loses its claim to the board. (Called from the helper above: the Unit tier is at its
     // 100-method ceiling.)
     private static void VerifyTowDriftAndStandIn()
@@ -405,7 +396,7 @@ public class PoRacerSimAiTests
         towed[0].Drafting.Should().BeTrue("every human gets the slipstream");
         towed[2].Drafting.Should().BeFalse("among the bots only the drafting personalities do, so the solo tiers keep their pace");
 
-        // Drift. 1.2 s of throttle (short of the first boost pad), then 0.6 s of handbrake with the wheel turned.
+        // Drift. 1.2 s of throttle, then 0.6 s of handbrake with the wheel turned.
         var sim = new PoRacerSim([new("connection", "Player", true, true, "owner")], bots: false);
         for (var i = 0; i < 60; i++) sim.Tick(0.02, Keys(new() { Up = true }));
         var entry = sim.Snapshot("drift").Cars[0].Speed;
@@ -416,14 +407,8 @@ public class PoRacerSimAiTests
         sliding.BoostTimer.Should().Be(0);
         sim.Tick(0.02, Keys(new() { Up = true }));
         var released = sim.Snapshot("drift").Cars[0];
-        released.BoostTimer.Should().BeGreaterThan(0.3, "letting go of a charged drift pays out a boost");
+        released.BoostTimer.Should().Be(0, "letting go of a drift pays out nothing: there are no power-ups");
         released.Drift.Should().Be(0);
-        // A dab too short to charge pays nothing.
-        var dab = new PoRacerSim([new("connection", "Player", true, true, "owner")], bots: false);
-        for (var i = 0; i < 60; i++) dab.Tick(0.02, Keys(new() { Up = true }));
-        for (var i = 0; i < 8; i++) dab.Tick(0.02, Keys(new() { Up = true, Right = true, Space = true }));
-        dab.Tick(0.02, Keys(new() { Up = true }));
-        dab.Snapshot("drift").Cars[0].BoostTimer.Should().Be(0);
 
         // Stand-in. The seat is driven with no input at all, and is no longer anyone's to submit.
         var absent = new PoRacerSim([new("connection", "Player", true, true, "owner")], bots: false);

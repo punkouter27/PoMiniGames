@@ -2,8 +2,8 @@
 // running. Lifecycle is owned by index.js; nothing in here listens or schedules, and the only
 // thing it fetches is the trackside sprites (see "Trackside props" below).
 //
-// The effect layer that sits on top of this scene — particles, the night light pass, track
-// wear, speed streaks, ambient motes and the minimap — lives in fx.js.
+// What sits on top of this scene (car shadows, speed streaks, ambient motes and the minimap)
+// lives in fx.js. The road carries no objects and the cars no special effects (owner, 2026-12-02).
 import * as Fx from './fx.js';
 import { addTrauma } from '../platform/impactBus.js';
 import { makeLayer } from '../platform/2d/canvas2d.js';
@@ -13,8 +13,6 @@ import { mulberry32 } from '../platform/rng.js';
 let centerXY = null;
 let centerN = 0, wallsXY = null, wallsM = 0, trackWidth = 0;
 let currentTheme = 'circuit';
-let boostPadsData = [];
-let surfaceZonesData = [];
 let parallaxTheme = null;
 let grassTheme = null;
 
@@ -64,16 +62,6 @@ const bgPatterns = new Map();
 // fill cost of the largest layers on the frame and is invisible on that content.
 const bgScale = () => (Fx.getTier() === 'low' ? 0.5 : 0.75);
 
-// ── Track-side effects ──────────────────────────────────────────────────────
-// Skid marks stay here: they are part of the road surface and need the track's world space.
-// Everything airborne (smoke, spray, dust, sparks, debris) lives in fx.js.
-const SKID_MAX = 900;
-const skids = new Float32Array(SKID_MAX * 5);   // x1, y1, x2, y2, alpha
-const activeSkidIndices = new Uint16Array(SKID_MAX);
-let activeSkidCount = 0;
-let skidHead = 0;
-const wheelWas = [];                            // per car index: { lx, ly, rx, ry, t }
-let fxAt = 0;
 const carSprites = new Map();
 const profiled = new URLSearchParams(location.search).get('perf') === '1';
 const drawProfile = { count: 0, backgroundMs: 0, trackMs: 0, effectsMs: 0, carsMs: 0, totalMs: 0 };
@@ -81,102 +69,17 @@ const drawProfile = { count: 0, backgroundMs: 0, trackMs: 0, effectsMs: 0, carsM
 const calm = () => document.documentElement.dataset.motion === 'reduce'
     || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-function clearFx() {
-    skids.fill(0); activeSkidCount = 0; skidHead = 0; wheelWas.length = 0; fxAt = 0;
-    Fx.clearParticles(); Fx.clearWear();
-}
-
 /**
- * A car just hit something: sparks and dust in the effect layer, and the impact's weight on
- * the camera. `strength` is 0..1 (the damage the hit added, capped).
+ * A car just hit something: the impact's weight on the camera (no sparks: the cars carry no
+ * effects). `strength` is 0..1 (the damage the hit added, capped).
  */
 export function impact(x, y, heading, strength) {
     if (calm()) return;
-    Fx.impact(x, y, heading, strength);
     addTrauma(0.12 + strength * 0.5);
     // A real hit holds the camera still for a moment before the shake starts to decay. The
     // race clock and the HUD keep running: only the view locks, so a hit reads as force
     // rather than as a dropped frame.
     if (strength > 0.45) hitstopUntil = performance.now() + 55;
-}
-
-function stepFx(cars, now) {
-    const dt = fxAt ? Math.min(0.05, (now - fxAt) / 1000) : 0;
-    fxAt = now;
-    // Marks fade over about twenty seconds, so a lap later the line you slid is still there.
-    const fade = 1 - 0.06 * dt;
-    let active = 0;
-    for (let i = 0; i < activeSkidCount; i++) {
-        const index = activeSkidIndices[i], alpha = index * 5 + 4;
-        skids[alpha] *= fade;
-        if (skids[alpha] < 0.03) skids[alpha] = 0;
-        else activeSkidIndices[active++] = index;
-    }
-    activeSkidCount = active;
-    for (let i = 0; i < cars.length; i++) {
-        const c = cars[i], cos = Math.cos(c.h), sin = Math.sin(c.h);
-        // Rear wheels, in the car's frame (-11, +-7).
-        const lx = c.x - cos * 11 + sin * 7, ly = c.y - sin * 11 - cos * 7;
-        const rx = c.x - cos * 11 - sin * 7, ry = c.y - sin * 11 + cos * 7;
-        const was = wheelWas[i];
-        const sliding = ((c.skid || 0) > 0.5 || Math.abs(c.slip || 0) > 0.2) && Math.abs(c.v) > 70;
-        if (sliding && was && now - was.t < 200 && Math.hypot(lx - was.lx, ly - was.ly) < 40) {
-            const a = Math.min(0.5, 0.2 + ((c.skid || 0) - 0.5) * 0.6 + Math.abs(c.slip || 0) * 0.3);
-            for (const seg of [[was.lx, was.ly, lx, ly], [was.rx, was.ry, rx, ry]]) {
-                const o = (skidHead++ % SKID_MAX) * 5;
-                if (skids[o + 4] <= 0) activeSkidIndices[activeSkidCount++] = o / 5;
-                skids[o] = seg[0]; skids[o + 1] = seg[1]; skids[o + 2] = seg[2]; skids[o + 3] = seg[3]; skids[o + 4] = a;
-            }
-        }
-        wheelWas[i] = sliding ? { lx, ly, rx, ry, t: now } : null;
-    }
-}
-
-function drawSkids(g, camX, camY, scale, w, h) {
-    const hw = w * 0.5, hh = h * 0.5;
-    // Skids: three alpha bands, one path each.
-    g.lineCap = 'round'; g.lineWidth = Math.max(1.5, 3.2 * scale);
-    for (let band = 0; band < 3; band++) {
-        const lo = band * 0.17, hi = band === 2 ? 1 : lo + 0.17;
-        let any = false;
-        g.beginPath();
-        for (let i = 0; i < activeSkidCount; i++) {
-            const o = activeSkidIndices[i] * 5, a = skids[o + 4];
-            if (a <= lo || a > hi) continue;
-            const x1 = hw + (skids[o] - camX) * scale, y1 = hh + (skids[o + 1] - camY) * scale;
-            if (x1 < -40 || x1 > w + 40 || y1 < -40 || y1 > h + 40) continue;
-            const x2 = hw + (skids[o + 2] - camX) * scale, y2 = hh + (skids[o + 3] - camY) * scale;
-            if (x2 < -40 || x2 > w + 40 || y2 < -40 || y2 > h + 40) continue;
-            g.moveTo(x1, y1); g.lineTo(x2, y2);
-            any = true;
-        }
-        if (any) { g.strokeStyle = 'rgba(10,10,12,' + (lo + 0.12).toFixed(2) + ')'; g.stroke(); }
-    }
-}
-
-/**
- * The live half of a boost pad: the arrows are baked into the track bitmap, this is one bright
- * chevron running down each pad and a flash while a car is on it.
- */
-function drawPads(g, cars, camX, camY, scale, w, h, now) {
-    if (!boostPadsData.length) return;
-    const still = calm();
-    for (const pad of boostPadsData) {
-        const px = w * 0.5 + (pad.x - camX) * scale, py = h * 0.5 + (pad.y - camY) * scale;
-        const pr = pad.radius || 45;
-        if (px < -pr * scale * 2 || px > w + pr * scale * 2 || py < -pr * scale * 2 || py > h + pr * scale * 2) continue;
-        const lit = cars.some(c => (c.x - pad.x) ** 2 + (c.y - pad.y) ** 2 < pr * pr);
-        g.save();
-        g.translate(px, py); g.rotate(pad.directionAngle || 0); g.scale(scale, scale);
-        if (lit) { g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.roundRect(-pr, -pr * 0.5, pr * 2, pr, 8); g.fill(); }
-        if (!still) {
-            const phase = (now / 700) % 1, x = -pr + phase * pr * 2;
-            g.strokeStyle = 'rgba(255,255,255,' + (Math.sin(phase * Math.PI) * 0.85).toFixed(2) + ')';
-            g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
-            g.beginPath(); g.moveTo(x - 8, -pr * 0.32); g.lineTo(x + 8, 0); g.lineTo(x - 8, pr * 0.32); g.stroke();
-        }
-        g.restore();
-    }
 }
 
 // ── Trackside props ─────────────────────────────────────────────────────────
@@ -526,19 +429,6 @@ function ensureGrass(w, h, dpr) {
     grassTex = off; grassW = w; grassH = h;
 }
 
-function getTrackHeadingAt(x, y) {
-    if (!centerXY || centerN < 2) return 0;
-    let bestDist = 1e9, bestIdx = 0;
-    for (let i = 0; i < centerN; i++) {
-        const dx = centerXY[i * 2] - x, dy = centerXY[i * 2 + 1] - y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < bestDist) { bestDist = d2; bestIdx = i; }
-    }
-    const prev = (bestIdx - 1 + centerN) % centerN;
-    const next = (bestIdx + 1) % centerN;
-    return Math.atan2(centerXY[next * 2 + 1] - centerXY[prev * 2 + 1], centerXY[next * 2] - centerXY[prev * 2]);
-}
-
 // ── Track bitmap ───────────────────────────────────────────────────────────
 //
 // PERF: The track is rasterized ONCE into a world-space offscreen bitmap
@@ -668,105 +558,6 @@ function buildTrackBitmap(scale, dpr) {
         g.stroke();
     }
 
-    // Surface Zones (e.g. sand drift zones)
-    if (surfaceZonesData && surfaceZonesData.length > 0) {
-        for (let i = 0; i < surfaceZonesData.length; i++) {
-            const zone = surfaceZonesData[i];
-            if (!zone || !zone.radius) continue;
-            const isSand = zone.surfaceType === 'sand' || (zone.name && zone.name.toLowerCase().includes('sand')) || (zone.name && zone.name.toLowerCase().includes('dune'));
-            if (isSand) {
-                const [zx, zy] = trackTx(zone.x, zone.y);
-                const zr = zone.radius * scale;
-                const sandGrad = g.createRadialGradient(zx, zy, zr * 0.15, zx, zy, zr);
-                sandGrad.addColorStop(0, 'rgba(224, 182, 114, 0.85)');
-                sandGrad.addColorStop(0.65, 'rgba(196, 149, 82, 0.7)');
-                sandGrad.addColorStop(0.9, 'rgba(168, 122, 58, 0.35)');
-                sandGrad.addColorStop(1, 'rgba(140, 96, 40, 0)');
-                g.save();
-                g.fillStyle = sandGrad;
-                g.beginPath();
-                g.arc(zx, zy, zr, 0, Math.PI * 2);
-                g.fill();
-                g.strokeStyle = 'rgba(245, 210, 150, 0.3)';
-                g.lineWidth = 2.5;
-                for (let r = zr * 0.25; r < zr * 0.8; r += 16) {
-                    g.beginPath();
-                    g.arc(zx, zy, r, 0.2, Math.PI * 1.6);
-                    g.stroke();
-                }
-                g.restore();
-            }
-        }
-    }
-
-    // Boost Pads
-    if (boostPadsData && boostPadsData.length > 0) {
-        for (let i = 0; i < boostPadsData.length; i++) {
-            const pad = boostPadsData[i];
-            if (!pad) continue;
-            const [px, py] = trackTx(pad.x, pad.y);
-            const pr = (pad.radius || 45) * scale;
-            const angle = (pad.directionAngle && Math.abs(pad.directionAngle) > 0.001)
-                ? pad.directionAngle
-                : getTrackHeadingAt(pad.x, pad.y);
-
-            g.save();
-            g.translate(px, py);
-            g.rotate(angle);
-
-            const padGrad = g.createRadialGradient(0, 0, 2, 0, 0, pr);
-            if (currentTheme === 'neonskyline') {
-                padGrad.addColorStop(0, 'rgba(0, 240, 255, 0.95)');
-                padGrad.addColorStop(0.6, 'rgba(0, 150, 255, 0.65)');
-                padGrad.addColorStop(1, 'rgba(0, 50, 120, 0)');
-            } else if (currentTheme === 'desertdustway') {
-                padGrad.addColorStop(0, 'rgba(255, 180, 0, 0.95)');
-                padGrad.addColorStop(0.6, 'rgba(255, 120, 0, 0.65)');
-                padGrad.addColorStop(1, 'rgba(180, 50, 0, 0)');
-            } else {
-                padGrad.addColorStop(0, 'rgba(0, 255, 180, 0.95)');
-                padGrad.addColorStop(0.6, 'rgba(0, 180, 220, 0.65)');
-                padGrad.addColorStop(1, 'rgba(0, 80, 100, 0)');
-            }
-            g.fillStyle = padGrad;
-            g.beginPath();
-            g.roundRect(-pr, -pr * 0.5, pr * 2, pr, 8);
-            g.fill();
-
-            const arrowCol = currentTheme === 'neonskyline' ? '#00ffff' : currentTheme === 'desertdustway' ? '#ffe066' : '#55ffff';
-            g.strokeStyle = arrowCol;
-            g.shadowColor = arrowCol;
-            g.shadowBlur = 8;
-            g.lineWidth = 3.5;
-            g.lineCap = 'round';
-            g.lineJoin = 'round';
-            for (let c = -1; c <= 1; c++) {
-                const cx = c * (pr * 0.45);
-                g.beginPath();
-                g.moveTo(cx - 8, -pr * 0.32);
-                g.lineTo(cx + 8, 0);
-                g.lineTo(cx - 8, pr * 0.32);
-                g.stroke();
-            }
-            g.restore();
-        }
-    }
-
-    // Apex markers
-    for (let i = 0; i < centerN; i += Math.max(1, Math.floor(centerN / 12))) {
-        const prev = { x: centerXY[((i - 1 + centerN) % centerN) * 2], y: centerXY[((i - 1 + centerN) % centerN) * 2 + 1] };
-        const curr = { x: centerXY[i * 2], y: centerXY[i * 2 + 1] };
-        const next = { x: centerXY[((i + 1) % centerN) * 2], y: centerXY[((i + 1) % centerN) * 2 + 1] };
-        const a1 = Math.atan2(curr.y - prev.y, curr.x - prev.x), a2 = Math.atan2(next.y - curr.y, next.x - curr.x);
-        let curv = Math.abs(a2 - a1); if (curv > Math.PI) curv = 2 * Math.PI - curv;
-        if (curv > 0.15) {
-            const [mx, my] = trackTx(curr.x, curr.y);
-            const ms = 4 * scale * 0.1;
-            g.fillStyle = 'rgba(255,200,50,0.6)';
-            g.beginPath(); g.moveTo(mx + Math.cos(a1) * ms * 3, my + Math.sin(a1) * ms * 3); g.lineTo(mx - Math.cos(a1 + 0.5) * ms, my - Math.sin(a1 + 0.5) * ms); g.lineTo(mx - Math.cos(a1 - 0.5) * ms, my - Math.sin(a1 - 0.5) * ms); g.closePath(); g.fill();
-        }
-    }
-
     // Centerline
     g.setLineDash([14, 14]);
     if (currentTheme === 'neonskyline') {
@@ -792,10 +583,6 @@ function buildTrackBitmap(scale, dpr) {
 }
 
 // ── Cars ───────────────────────────────────────────────────────────────────
-
-// Scuff positions, as fractions of the body. Fixed, and offset per car id, so a car's damage
-// stays where it was instead of crawling around the bodywork from frame to frame.
-const SCUFFS = [[-0.7, -0.6], [0.55, 0.5], [-0.2, 0.7], [0.75, -0.45], [-0.85, 0.25], [0.2, -0.75], [0.9, 0.1], [-0.45, -0.2]];
 
 /**
  * One car, in its own frame (nose toward +x, 32 x 18 units). `g` is already translated,
@@ -837,57 +624,21 @@ function paintCar(g, car) {
     // Windshield
     g.fillStyle = 'rgba(20,30,45,0.85)'; g.beginPath(); g.roundRect(2, -7, 8, 14, 2); g.fill();
 
-    // Damage: the sim adds up to 0.12 for a wall hit and 0.06 for a car contact, by how hard,
-    // and sends the total every snapshot (it also costs top speed). The paint dulls with it
-    // and scuffs appear one by one; past 0.6 the windshield cracks.
-    const dmg = car.damage || 0;
-    if (dmg > 0.02) {
-        g.fillStyle = 'rgba(60,60,64,' + (dmg * 0.3).toFixed(3) + ')';
-        g.beginPath(); g.roundRect(-16, -9, 32, 18, 5); g.fill();
-        const n = Math.min(SCUFFS.length, Math.ceil(dmg * SCUFFS.length));
-        g.strokeStyle = 'rgba(18,18,20,0.75)'; g.lineWidth = 1.1; g.lineCap = 'round';
-        g.beginPath();
-        for (let i = 0; i < n; i++) {
-            const s = SCUFFS[(i + (car.id || 0) * 3) % SCUFFS.length];
-            const x = s[0] * 14, y = s[1] * 7.5;
-            g.moveTo(x - 2.4, y - 1); g.lineTo(x + 2.4, y + 1);
-            g.moveTo(x - 1.2, y + 1.4); g.lineTo(x + 1.8, y - 0.2);
-        }
-        g.stroke();
-        if (dmg > 0.6) {
-            g.strokeStyle = 'rgba(220,235,255,0.7)'; g.lineWidth = 0.7;
-            g.beginPath(); g.moveTo(3, -5); g.lineTo(6, -1); g.lineTo(4.5, 2); g.moveTo(6, -1); g.lineTo(9, 1.5); g.stroke();
-        }
-    }
-
-    // Lamps. Tail lights are always there and flare while the car is slowing; headlight beams
-    // are drawn on the night track only. Cars are flat shapes, not light sources, so
-    // this block is the only glow.
-    const braking = !!car.braking;
-    g.fillStyle = braking ? '#ff2a2a' : '#7a1414';
-    if (braking) { g.shadowColor = '#ff2a2a'; g.shadowBlur = 10; }
+    // Lamps: plain shapes, brighter red while the car is slowing. No glow, no beams, no damage
+    // marks: the cars carry no special effects (owner, 2026-12-02).
+    g.fillStyle = car.braking ? '#ff2a2a' : '#7a1414';
     g.fillRect(-16.5, -7.5, 2, 3.4); g.fillRect(-16.5, 4.1, 2, 3.4);
-    g.shadowBlur = 0;
     g.fillStyle = '#fff6cf';
     g.fillRect(14.6, -7, 1.6, 2.8); g.fillRect(14.6, 4.2, 1.6, 2.8);
-    if (currentTheme === 'neonskyline') {
-        const beam = g.createLinearGradient(16, 0, 96, 0);
-        beam.addColorStop(0, 'rgba(255,244,200,0.34)'); beam.addColorStop(1, 'rgba(255,244,200,0)');
-        g.globalCompositeOperation = 'lighter';
-        g.fillStyle = beam;
-        g.beginPath(); g.moveTo(16, -6); g.lineTo(96, -30); g.lineTo(96, 30); g.lineTo(16, 6); g.closePath(); g.fill();
-        g.globalCompositeOperation = 'source-over';
-    }
 }
 
 function spriteFor(car) {
-    const damage = Math.round((car.damage || 0) * 10) / 10;
-    const key = `${currentTheme}|${car.color}|${car.colorDark}|${car.livery}|${damage}|${!!car.braking}`;
+    const key = `${car.color}|${car.colorDark}|${car.livery}|${!!car.braking}`;
     let sprite = carSprites.get(key);
     if (sprite) return sprite;
     const canvas = createOffscreen(96, 80), ctx = canvas.getContext('2d');
     ctx.scale(2, 2); ctx.translate(24, 20);
-    paintCar(ctx, { ...car, damage, braking: !!car.braking });
+    paintCar(ctx, { ...car, braking: !!car.braking });
     sprite = canvas;
     carSprites.set(key, sprite);
     if (carSprites.size > 256) carSprites.delete(carSprites.keys().next().value);
@@ -915,38 +666,11 @@ function drawCar(g, car, camX, camY, scale, w, h, detailed) {
         drawSimpleCar(g, car, x, y, scale);
         return;
     }
-    const slip = car.slip || 0;
     g.save();
     g.translate(x, y);
     g.rotate(car.h);
     g.scale(scale, scale);
-    // Weight transfer. The nose is the heading; the slide shows in how far the body has
-    // leaned off it, and a car that is sideways squats on its outside wheels.
-    if (slip) {
-        g.translate(0, -slip * 6);
-        g.scale(1 - Math.min(0.06, Math.abs(slip) * 0.1), 1 + Math.min(0.04, Math.abs(slip) * 0.06));
-    }
     g.drawImage(spriteFor(car), -24, -20, 48, 40);
-    // Boost: three additive tongues out of the back, flickering on the frame clock.
-    const boost = Math.max(car.boostT > 0 ? 1 : 0, car.boost || 0);
-    if (boost > 0.2) {
-        const t = performance.now() * 0.02;
-        g.globalCompositeOperation = 'lighter';
-        for (let i = -1; i <= 1; i++) {
-            const len = (9 + boost * 20) * (0.75 + 0.25 * Math.sin(t + i * 2.1));
-            const grd = g.createLinearGradient(-17, 0, -17 - len, 0);
-            grd.addColorStop(0, `rgba(255,220,150,${0.55 * boost})`);
-            grd.addColorStop(0.5, `rgba(255,140,60,${0.35 * boost})`);
-            grd.addColorStop(1, 'rgba(255,90,40,0)');
-            g.fillStyle = grd;
-            g.beginPath();
-            g.moveTo(-17, i * 5 - 2.6);
-            g.lineTo(-17 - len, i * 5);
-            g.lineTo(-17, i * 5 + 2.6);
-            g.closePath(); g.fill();
-        }
-        g.globalCompositeOperation = 'source-over';
-    }
     g.restore();
 }
 
@@ -982,17 +706,14 @@ export function dispose() {
     springReady = false;
     finishAt = 0; finishFrom = null;
     lastDrawAt = 0;
-    Fx.disposeLights();
     bgPatterns.clear();
-    clearFx();
 }
 
-export function setStatic(center, width, walls, boostPads, surfaceZones, theme) {
+/** The track is bare tarmac: index.js still hands over the (empty) pad and zone lists, unused. */
+export function setStatic(center, width, walls, _boostPads, _surfaceZones, theme) {
     centerXY = new Float32Array(center); centerN = centerXY.length / 2;
     wallsXY = new Float32Array(walls); wallsM = wallsXY.length / 4;
     trackWidth = width;
-    boostPadsData = Array.isArray(boostPads) ? boostPads : [];
-    surfaceZonesData = Array.isArray(surfaceZones) ? surfaceZones : [];
     currentTheme = (typeof theme === 'string' && theme) ? theme.toLowerCase() : 'circuit';
     loadProps();
     layoutProps();
@@ -1004,7 +725,6 @@ export function setStatic(center, width, walls, boostPads, surfaceZones, theme) 
     finishAt = 0; finishFrom = null;
     // Patterns point at the bitmaps that were just dropped.
     bgPatterns.clear();
-    clearFx();
 }
 
 // Also clears the per-layer dpr keys. input.js calls this when the backing
@@ -1050,7 +770,7 @@ export function preview(canvasId, color, colorDark, livery) {
     g.clearRect(0, 0, c.width, c.height);
     g.translate(c.width / 2, c.height / 2);
     const k = c.width / 48; g.scale(k, k);
-    paintCar(g, { id: 0, color, colorDark, livery, damage: 0, braking: false });
+    paintCar(g, { id: 0, color, colorDark, livery, braking: false });
     g.setTransform(1, 0, 0, 1, 0, 0);
     currentTheme = saved;
 }
@@ -1159,23 +879,10 @@ export function draw(cars, w, h, ghost) {
     g.drawImage(trackTex, tox - TRACK_MARGIN * k, toy - TRACK_MARGIN * k, trackTexCssW * k, trackTexCssH * k);
     const trackMs = profiled ? performance.now() - trackStart : 0;
 
-    // On the road, under the cars: wear, pads, skid marks, then airborne smoke.
+    // Under the cars: their shadows. Nothing else is drawn on the road and nothing on the
+    // cars (owner, 2026-12-02): no pads, skid marks, wear, smoke, sparks, lights or glow.
     const effectsStart = profiled ? performance.now() : 0;
-    stepFx(cars, now);
-    Fx.stampWear(cars, dt);
-    Fx.drawWear(g, camX, camY, scale, w, h);
-    drawPads(g, cars, camX, camY, scale, w, h, now);
-    drawSkids(g, camX, camY, scale, w, h);
-    Fx.emit(cars, dt, { wet: weatherWet });
-    Fx.step(dt);
-    Fx.drawWorld(g, camX, camY, scale, w, h);
     Fx.drawShadows(g, cars, camX, camY, scale, w, h);
-    Fx.drawReflections(g, cars, camX, camY, scale, w, h, weatherWet);
-    // The light pass sits over the road and under the cars: headlight pools and the wet
-    // sheen belong to the surface, and the bloom it adds is what makes the night track glow.
-    Fx.lightPass(g, cars, camX, camY, scale, w, h, {
-        night: currentTheme === 'neonskyline', wet: weatherWet, now,
-    });
     const effectsMs = profiled ? performance.now() - effectsStart : 0;
 
     const hw = w * 0.5, hh = h * 0.5;
@@ -1193,10 +900,6 @@ export function draw(cars, w, h, ghost) {
         const detailed = c.isPlayer || 32 * scale * layerDpr >= detailedBelow;
         drawCar(g, c, camX, camY, scale, w, h, detailed);
     }
-    // Airborne sparks and glow go over the cars, so a hit is never hidden behind the car that
-    // caused it.
-    Fx.drawGlow(g, camX, camY, scale, w, h);
-    Fx.drawSlipstream(g, cars, camX, camY, scale, w, h);
     const carsMs = profiled ? performance.now() - carStart : 0;
 
     // Speed streaks + ambient motes: both screen space, both switched off by reduced motion.

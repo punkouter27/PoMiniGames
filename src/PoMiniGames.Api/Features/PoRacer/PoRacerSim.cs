@@ -42,14 +42,14 @@ internal sealed class PoRacerSim
     // Tyre grip from the weather: 1 dry, 0.90 rain, 0.80 snow. Every car carries it (SimCar.Wet).
     private readonly double _wet;
 
-    // What moves a car's top speed: a boost pad or drift payout, a tow, and Damage. Each one
-    // changes the ceiling itself, not just how hard the car pushes toward it.
-    private const double BoostTopSpeed = 1.10;     // boost pad or drift payout
+    // What moves a car's top speed: a tow and Damage. There are no power-ups (no boost pads, no
+    // drift payout: owner, 2026-12-02). Each one changes the ceiling itself, not just how hard
+    // the car pushes toward it.
     private const double DraftTopSpeed = 1.04;     // sitting in another car's tow
     private const double DamageSpeedCost = 0.10;   // share of top speed lost at Damage = 1
 
     private static double TopSpeed(SimCar c) =>
-        c.MaxSpeed * (1 - DamageSpeedCost * c.Damage) * (c.BoostTimer > 0 ? BoostTopSpeed : 1) * (c.Drafting ? DraftTopSpeed : 1)
+        c.MaxSpeed * (1 - DamageSpeedCost * c.Damage) * (c.Drafting ? DraftTopSpeed : 1)
         * (1 + c.RubberBand);
 
     /// <summary>The most a bot's pace is moved by the solo rubber band, either way.</summary>
@@ -96,8 +96,8 @@ internal sealed class PoRacerSim
     /// <param name="weather">The day's weather on this track (<see cref="PoRacerWeather"/>). Rain and snow
     /// lower every car's grip; the default is a dry track, which is what the tests race on.</param>
     /// <param name="seed">Seeds the bots' steering wobble. Null (live races): Random.Shared, every
-    /// race different. Tests pass one so a race is the same race every run (a lucky miss of
-    /// every boost pad used to fail CI now and then).</param>
+    /// race different. Tests pass one so a race is the same race every run (a lucky miss
+    /// of every boost pad used to fail CI now and then, back when the track had them).</param>
     public PoRacerSim(IReadOnlyList<PoRacerLobbyPlayer> players, string? trackId = null, int countdownSeconds = 0,
         bool bots = true, double botPace = 1.0, double botCaution = DefaultBotCaution,
         int carCount = PoRacerCatalog.CarCount, int? seed = null, string weather = PoRacerWeather.Clear,
@@ -324,11 +324,7 @@ internal sealed class PoRacerSim
         // These spatial buckets are also used to find the few nearby cars that can
         // contribute a tow; rebuilding after movement supplies collision candidates.
         BuildSpatialGrid(160);
-        // Update surface friction and boost pads for every car
-        foreach (var c in _cars)
-        {
-            UpdateSurfaceAndBoost(c, dt);
-        }
+        foreach (var c in _cars) UpdateDraft(c, dt);
 
         UpdateRubberBand(dt);
 
@@ -380,7 +376,7 @@ internal sealed class PoRacerSim
         }
         // Hard safety bound: collision impulses on a jam of stopped cars could
         // otherwise integrate into absurd runaway speeds (the finish-line pile-up).
-        // (A boosted car in a tow legitimately runs about 15% over MaxSpeed, hence the headroom.)
+        // (A car in a tow with the rubber band legitimately runs a little over MaxSpeed, hence the headroom.)
         foreach (var c in _cars) c.Speed = Math.Clamp(c.Speed, -c.MaxSpeed, c.MaxSpeed * 1.2);
         // Project onto centerline.
         foreach (var c in _cars) Project(c);
@@ -413,51 +409,12 @@ internal sealed class PoRacerSim
         }
     }
 
-    private void UpdateSurfaceAndBoost(SimCar c, double dt)
+    private void UpdateDraft(SimCar c, double dt)
     {
-        // 1. Boost pads check
-        foreach (var pad in _track.BoostPads)
-        {
-            if (pad.Contains(c.Pos))
-            {
-                c.BoostTimer = pad.DurationSeconds;
-                c.BoostGlow = 1.0;
-                break;
-            }
-        }
-
-        // Boost decay
-        if (c.BoostTimer > 0)
-        {
-            c.BoostTimer -= dt;
-            c.AccelerationModifier = 1.35;
-            c.BoostGlow = Math.Max(c.BoostGlow, Math.Min(1.0, c.BoostTimer / 1.8));
-        }
-        else
-        {
-            c.BoostTimer = 0;
-            c.AccelerationModifier = 1.0;
-        }
-
-        // 2. Surface zone check (sand vs tarmac)
-        string detectedSurface = "asphalt";
-        double grip = 1.0;
-        foreach (var zone in _track.SurfaceZones)
-        {
-            if (zone.Contains(c.Pos))
-            {
-                detectedSurface = zone.SurfaceType.ToString().ToLowerInvariant();
-                grip = zone.GripMultiplier;
-                break;
-            }
-        }
-        c.Surface = detectedSurface;
-        c.EffectiveGrip = grip;
-
-        // 3. Slipstream: tucked in behind another car. Every human gets it; among the bots only
+        // Slipstream: tucked in behind another car. Every human gets it; among the bots only
         // the two drafting personalities do, as before, so the solo tiers keep their pace.
         c.Drafting = (c.IsPlayer || c.Personality?.PrefersDrafting == true) && HasDraftingTarget(c);
-        if (c.Drafting) c.AccelerationModifier = Math.Max(c.AccelerationModifier, 1.15);
+        c.AccelerationModifier = c.Drafting ? 1.15 : 1.0;
         // Eased, not snapped: the tow meter and the pressure-wave effect read this.
         c.DraftStrength = Math.Clamp(c.DraftStrength + ((c.Drafting ? 1 : 0) - c.DraftStrength) * Math.Min(1, 6 * dt), 0, 1);
     }
@@ -491,7 +448,7 @@ internal sealed class PoRacerSim
     private static void ApplyControl(SimCar c, double dt, double throttle, double braking, double steerInput, bool handbrake)
     {
         bool accel = throttle > 0, brake = braking > 0;
-        double steerRate = 3.0 * c.Handling * c.EffectiveGrip;
+        double steerRate = 3.0 * c.Handling;
         double maxSteer = 0.55;
         c.Steer += (steerInput - c.Steer / maxSteer) * steerRate * dt;
         c.Steer = Math.Clamp(c.Steer, -maxSteer, maxSteer);
@@ -509,29 +466,15 @@ internal sealed class PoRacerSim
         // The handbrake with the wheel turned, at speed, on tarmac, is a drift: the car rotates
         // half again as fast and scrubs about a third of what a straight-line pull does. A drift
         // that was only that pull plus MORE understeer would make the one control named
-        // after cornering make every corner worse. Holding a drift charges it; letting go pays
-        // the charge out as a short boost, so it is a way round a tight bend, not a free one
-        // down a straight (the scrub costs about what the payout returns).
-        bool onSand = c.Surface == "sand";
-        bool drift = handbrake && !onSand && Math.Abs(c.Steer) > 0.15 && c.Speed > c.MaxSpeed * 0.3;
+        // after cornering make every corner worse. The longer it is held the further the car
+        // slides; letting go pays nothing out (no power-ups: owner, 2026-12-02).
+        bool drift = handbrake && Math.Abs(c.Steer) > 0.15 && c.Speed > c.MaxSpeed * 0.3;
         if (handbrake) c.Speed *= Math.Max(0, 1 - (drift ? 1.1 : 3.0) * dt);
         if (drift) c.DriftCharge = Math.Min(1, c.DriftCharge + dt);
-        else if (c.DriftCharge > 0)
-        {
-            if (handbrake) c.DriftCharge = Math.Max(0, c.DriftCharge - dt);   // straightened up, still on the brake
-            else
-            {
-                if (c.DriftCharge >= 0.3)
-                {
-                    c.BoostTimer = Math.Max(c.BoostTimer, 0.35 + 0.65 * c.DriftCharge);
-                    c.BoostGlow = 1;
-                }
-                c.DriftCharge = 0;
-            }
-        }
+        else c.DriftCharge = 0;
 
-        // Top speed moves with boost, tow and damage. Over it (the boost just ran out) the car
-        // bleeds back down instead of snapping; under it this is the plain clamp it always was.
+        // Top speed moves with tow and damage. Over it (the tow just broke) the car bleeds back
+        // down instead of snapping; under it this is the plain clamp it always was.
         double top = TopSpeed(c);
         if (c.Speed > top) c.Speed = Math.Max(top, Math.Min(c.Speed, before) - 150 * dt);
         c.Speed = Math.Max(c.Speed, -c.MaxSpeed * 0.4);
@@ -551,11 +494,10 @@ internal sealed class PoRacerSim
         //
         // Grip is weather and tyre heat: heat is the scrub from the last few corners, and it
         // cools again once the car runs straight, so a long drift costs real grip.
-        double grip = Math.Max(0.35, c.EffectiveGrip * c.Wet * (1 - 0.14 * c.TireHeat));
+        double grip = Math.Max(0.35, c.Wet * (1 - 0.14 * c.TireHeat));
         double demand = Math.Abs(turnRate) * 18 / Math.Max(60, Math.Abs(c.Speed)) / grip;
         if (drift) demand = Math.Max(demand, 0.34 + 0.2 * c.DriftCharge);
         if (handbrake) demand = Math.Max(demand, 0.48);
-        if (onSand) demand = Math.Max(demand, 0.3);
         // Below about 40 units/s there is not enough speed to break traction at all.
         if (Math.Abs(c.Speed) < 40) demand *= Math.Abs(c.Speed) / 40;
         demand = Math.Min(0.62, demand);
@@ -584,9 +526,6 @@ internal sealed class PoRacerSim
         // Travel is along the direction the car is actually moving: the nose minus the slip.
         double travel = c.Heading - c.Slip;
         c.Pos = new Vec2(c.Pos.X + Math.Cos(travel) * c.Speed * dt, c.Pos.Y + Math.Sin(travel) * c.Speed * dt);
-
-        c.BoostGlow *= Math.Max(0, 1 - 2 * dt);
-        if (accel && Math.Abs(c.Speed) > c.MaxSpeed * 0.85) c.BoostGlow = Math.Min(1, c.BoostGlow + dt * 2);
     }
 
     private void UpdateAi(SimCar c, double dt)
@@ -699,7 +638,7 @@ internal sealed class PoRacerSim
             target = new Vec2(target.X + nrm.X * (c.Lane * laneWidth), target.Y + nrm.Y * (c.Lane * laneWidth));
         }
 
-        // (The tow is worked out for every car in UpdateSurfaceAndBoost.)
+        // (The tow is worked out for every car in UpdateDraft.)
 
         double desired = Math.Atan2(target.Y - c.Pos.Y, target.X - c.Pos.X);
         double diff = ShortAngleDiff(desired, c.Heading);
@@ -769,8 +708,8 @@ internal sealed class PoRacerSim
         double profile = Math.Clamp((1 - _line.Speed[sample] / PoRacerRacingLine.TopSpeed) / 0.6, 0, 1);
         double curviness = Math.Clamp(local + (profile - local) * (0.35 + 0.5 * c.CorneringSkill) + c.LineError, 0, 1);
         double aggression = c.Personality?.Aggression ?? 0.5;
-        // Scaled from the car's top speed of the moment, not its nominal one: on a boost pad a
-        // bot is well over MaxSpeed, and measured against that it would brake for the boost.
+        // Scaled from the car's top speed of the moment, not its nominal one: in a tow a bot is
+        // over MaxSpeed, and measured against that it would brake for the tow.
         double top = TopSpeed(c);
         double cornerSpeed = top * (1.0 - caution * curviness) * (0.90 + 0.12 * c.CorneringSkill + 0.08 * aggression);
         // In the wet a bend is worth less speed still; a straight is worth what it always was.
@@ -1266,9 +1205,6 @@ internal sealed class PoRacerSim
             Finished = c.Lap > TotalLaps,
             Position = c.Position,
             SkidIntensity = Math.Round(c.SkidIntensity, 2),
-            BoostGlow = Math.Round(c.BoostGlow, 2),
-            BoostTimer = Math.Round(c.BoostTimer, 2),
-            Surface = c.Surface,
             Damage = Math.Round(c.Damage, 2),
             Drafting = c.Drafting,
             Drift = Math.Round(c.DriftCharge, 2),
@@ -1394,15 +1330,11 @@ internal sealed class PoRacerSim
         public double ProjT;
         public double ProjSide;
         public double SkidIntensity;
-        public double BoostGlow;
-        public double BoostTimer;
-        public string Surface = "asphalt";
-        public double EffectiveGrip = 1.0;
         public double AccelerationModifier = 1.0;
         public PoRacerAiPersonality? Personality;
         public double Damage;
         public bool Drafting;       // in another car's tow this tick
-        public double DriftCharge;  // 0..1, seconds of drift held; paid out as a boost on release
+        public double DriftCharge;  // 0..1, seconds of drift held; how far into the slide the car goes
         public bool Autopilot;      // a human seat the stand-in bot is driving right now
         public bool BotDriven;      // ...or ever did: this car's laps do not go on the board
         public double StuckTimer;   // seconds without track progress — drives the AI unstick maneuver

@@ -12,7 +12,7 @@
 //     still shifted by closing speed (the Web Audio velocity attributes are deprecated).
 //   • beds    — tyre scrub (band-passed noise, driven by the slip angle) and wind (low-passed
 //     noise, driven by speed). Continuous, not cues: a drift is a sound, not an event.
-//   • events  — crash, skid, sand, turbo and pass cues, read off consecutive server snapshots
+//   • events  — crash, skid and pass cues, read off consecutive server snapshots
 //     at 20 Hz. The voices live in gameCues.js. Each also rumbles a gamepad.
 //   • music   — musicLayers.js on the shared music bus.
 import { rumble } from './input.js';
@@ -342,16 +342,11 @@ export function events(prev, cur, me) {
         cue('crash', { gain: 0.45 + s * 0.55, scale: 0.4 + s * 0.6 });
         rumble(0.4 + s * 0.6);
     }
-    if (b.sand && !a.sand) { cue('sandDrift'); rumble(0.3); }
     if (b.skid >= 0.6 && a.skid < 0.6 && Math.abs(b.v) > 110 && now - last.skid > 700) {
         last.skid = now;
         cue('skid', { gain: 0.8 });
         rumble(0.2);
     }
-    // A boost starting: a pad, or a drift let go with enough charge.
-    if (b.boostT > 0 && !(a.boostT > 0)) { cue('boostPad', { gain: 0.8 }); rumble(0.35); }
-    // The sim raises the glow once the car is flat out near top speed: the turbo coming on song.
-    if (b.boost >= 0.6 && a.boost < 0.6 && !(b.boostT > 0) && now - last.turbo > 5000) { last.turbo = now; cue('turbo'); }
 
     // A pass: a rival alongside (within 70 units) that was closing and is now pulling away,
     // placed across the player's own axis so the whoosh arrives on the side it happened.

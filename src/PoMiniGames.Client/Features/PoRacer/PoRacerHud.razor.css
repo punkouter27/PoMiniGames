@@ -37,18 +37,11 @@
 .race-laps { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 5px 12px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--racer-muted); }
 .race-laps strong { color: var(--racer-ink); }
 .race-laps em { margin-left: 5px; font-style: normal; color: var(--racer-warn); }
-/* Tow / boost / drift. Hidden until js/poracer/index.js shows one; the row takes no space while
-   all three are. The drift chip fills left to right with the charge (--charge, 0-1) and turns
-   to the accent once letting go would pay out. */
+/* Tow. Hidden until js/poracer/index.js shows it; the row takes no space while it is. */
 .race-chips { display: flex; gap: 6px; }
 .race-chips:not(:has(> :not([hidden]))) { display: none; }
 .race-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
     background: var(--racer-glass); border: 1px solid var(--racer-edge); color: var(--racer-accent-line); }
-.race-chip--boost { background: var(--racer-accent); color: var(--racer-on-accent); border-color: transparent; }
-.race-chip--drift { color: var(--racer-muted);
-    background: linear-gradient(90deg, var(--racer-accent-fill) calc(var(--charge, 0) * 100%), var(--racer-glass) 0); }
-.race-chip--drift.is-ready { color: var(--racer-on-accent); border-color: transparent;
-    background: linear-gradient(90deg, var(--racer-accent) calc(var(--charge, 0) * 100%), var(--racer-accent-fill) 0); }
 .race-standings { padding: 6px 10px; margin: 0; list-style: none; width: 200px; font-size: 14px; }
 .race-standings li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .race-standings li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
