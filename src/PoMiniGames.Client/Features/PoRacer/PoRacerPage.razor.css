@@ -120,7 +120,6 @@
 .racer-root ::deep .racer-pause { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: var(--racer-veil); backdrop-filter: blur(6px); }
 .racer-pause-card { width: min(420px, 100%); padding: 20px; display: grid; gap: 14px; border-radius: 16px; background: var(--racer-panel); border: 1px solid var(--racer-line); box-shadow: 0 20px 60px #0008; }
 .racer-pause-card h2 { margin: 0; font-size: 22px; }
-.racer-ghost-toggle { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-size: 15px; cursor: pointer; }
 
 /* Finish: a chequered band sweeps across while the camera pulls back, then the results come in. */
 .race-flag { position: absolute; inset: 0; pointer-events: none;

@@ -199,18 +199,3 @@ export function minimap(canvas, centerXY, centerN, cars, localIdx) {
         }
     }
 }
-
-/** Ghost trail on the minimap: where your best lap went, faint. */
-export function minimapGhost(canvas, points, k, ox, oy) {
-    if (!canvas || !points?.length) return;
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    g.strokeStyle = 'rgba(120,224,252,0.35)';
-    g.lineWidth = 1;
-    g.beginPath();
-    for (let i = 0; i < points.length; i += 2) {
-        const x = points[i] * k + ox, y = points[i + 1] * k + oy;
-        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-    }
-    g.stroke();
-}

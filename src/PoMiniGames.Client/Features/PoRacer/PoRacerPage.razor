@@ -87,13 +87,6 @@
                             <PoButton class="racer-primary" @ref="_resumeButton" Click="TogglePauseAsync">Resume</PoButton>
                             <PoButton class="racer-ghost" Click="RestartRaceAsync">Back to start</PoButton>
                         </div>
-                        @if (CanGhost)
-                        {
-                            <div class="racer-ghost-toggle">
-                                <RadzenCheckBox TValue="bool" Value="@_ghost" Change="@((bool on) => SetGhostAsync(on))" AriaLabel="Ghost: race your best lap on this track" />
-                                <span aria-hidden="true" @onclick="() => SetGhostAsync(!_ghost)">Ghost: race your best lap on this track</span>
-                            </div>
-                        }
                         @if (!IsDemo) { <PoRacerControls /> }
                     </div>
                 </GamePauseDialog>

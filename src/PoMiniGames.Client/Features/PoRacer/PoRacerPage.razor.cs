@@ -34,8 +34,6 @@ public partial class PoRacerPage
     private DotNetObjectReference<PoRacerPage>? _reference;
     private PoButton? _resumeButton;
     private bool _disposed, _engineReady, _isStarting, _trial, _pauseOpen, _focusResume, _showResults;
-    // Race your best lap on this track (js/platform/ghostTrack.js). Solo only; the switch is in the pause menu.
-    private bool _ghost = true;
     // The opening card (GameIntro) gates everything: no lobby seat is taken and no race is
     // joined until it is dismissed. _routed tells the first route apart from a later one.
     private bool _introDone, _routed;
@@ -78,7 +76,6 @@ public partial class PoRacerPage
         _difficulty = PoRacerPreferences.LoadDifficulty();
         _trial = PoRacerPreferences.LoadTrial();
         _bests = PoRacerPreferences.LoadBests();
-        _ghost = PoRacerPreferences.LoadGhost();
         Nav.LocationChanged += OnLocationChanged;
     }
 
@@ -271,7 +268,6 @@ public partial class PoRacerPage
             _raceWeather = world.Weather;
             await JS.InvokeVoidAsync("PoRacer.setStatic", world.CenterXY, world.TrackWidth, world.WallsXY,
                 world.BoostPads, world.SurfaceZones, world.Theme, world.TotalLaps, world.Weather);
-            await JS.InvokeVoidAsync("PoRacer.setGhost", CanGhost ? world.TrackId : null, _ghost);
             await ApplyRosterAsync(world.Roster);
         }
         await ApplySnapshotAsync(snapshot);
@@ -339,15 +335,6 @@ public partial class PoRacerPage
         await JS.InvokeVoidAsync("PoRacer.setInputEnabled", !_pauseOpen && !IsDemo);
         if (CanPause && _session is { } session) await session.SetPausedAsync(_pauseOpen);
         StateHasChanged();
-    }
-
-    /// <summary>The ghost is a solo thing: online, every car on the track has to be one the others see too.</summary>
-    private bool CanGhost => !IsDemo && !_raceOnline;
-
-    private async Task SetGhostAsync(bool on)
-    {
-        PoRacerPreferences.SaveGhost(_ghost = on);
-        if (CanGhost) await JS.InvokeVoidAsync("PoRacer.setGhost", _raceTrackId, _ghost);
     }
 
     [JSInvokable]

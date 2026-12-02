@@ -51,7 +51,7 @@ public sealed class PoRacerUiTests(KestrelServerFixture fixture)
         await page.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/");
         await page.GotoAsync($"{fixture.ServerAddress.TrimEnd('/')}/poracer/1player");
         await page.GetByRole(AriaRole.Button, new() { Name = "OK", Exact = true }).WaitForAsync(new() { Timeout = 60000 });
-        // The lap just driven is kept for the next visit (PoRacerPreferences, the ghost's best lap); the start
+        // The lap just driven is kept for the next visit (PoRacerPreferences); the start
         // card no longer lists it beside a track name since 5bc1f7f7 removed the track dropdown.
         var kept = await page.EvaluateAsync<string?>("t => localStorage.getItem('PoRacer.Best.' + t)", track);
         kept.Should().NotBeNullOrEmpty("the best lap is kept for the next visit");

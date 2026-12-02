@@ -275,7 +275,7 @@ public static class GameCatalog
         [GameKeys.ConnectFive.Value] = "Drop discs on a 9×7 board — five in a row wins.",
         [GameKeys.TicTacToe.Value] = "Four in a row on a 6×6 grid, against CPU or a friend.",
         [GameKeys.PoBrawl.Value] = "Time the tap, pick your spots, put them on the canvas.",
-        [GameKeys.PoRacer.Value] = "Grand prix racing against the ghost of your best lap.",
+        [GameKeys.PoRacer.Value] = "Grand prix racing against a full field of rivals.",
         [GameKeys.PoCabinet.Value] = "Arcade racing under the dome.",
         [GameKeys.PoMarbleRace.Value] = "Roll to the line against the pack.",
         [GameKeys.PoVoxelStrike.Value] = "Break the blocks before they break you.",

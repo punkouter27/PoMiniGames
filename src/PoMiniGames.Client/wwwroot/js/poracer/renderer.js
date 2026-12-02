@@ -671,14 +671,22 @@ function drawCar(g, car, camX, camY, scale, w, h, detailed) {
     g.rotate(car.h);
     g.scale(scale, scale);
     g.drawImage(spriteFor(car), -24, -20, 48, 40);
+    // Your car: a white outline round the body, so it reads at a glance in a full field
+    // (owner, 2026-12-02). A dark edge under it keeps it clear on the pale kerbs too.
+    if (car.isPlayer) {
+        g.lineJoin = 'round';
+        g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 5.5;
+        g.beginPath(); g.roundRect(-19, -12, 38, 24, 8); g.stroke();
+        g.strokeStyle = '#ffffff'; g.lineWidth = 3;
+        g.beginPath(); g.roundRect(-19, -12, 38, 24, 8); g.stroke();
+    }
     g.restore();
 }
 
 function drawPlayerMarker(g, c, camX, camY, scale, w, h) {
     const [x, y] = project(c.x, c.y, camX, camY, scale, w, h);
     g.save();
-    // No decorative ring: the label is the only thing that identifies your car in a
-    // full grid.
+    // The label, with the white outline drawCar puts round the car, marks yours in a full grid.
     g.fillStyle = '#06111f'; g.beginPath(); g.roundRect(x - 25, y - 53, 50, 24, 7); g.fill();
     g.fillStyle = '#ffffff'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
     g.fillText('YOU', x, y - 36);
@@ -780,10 +788,9 @@ const FINISH_MS = 2200;
 /**
  * Draw one frame. `cars` is the roster merged with an interpolated snapshot:
  * { id, x, y, h, v, color, colorDark, livery, isPlayer, position, damage, braking }.
- * `w`/`h` are CSS pixels (input.js getSize()). `ghost` is your best lap's car at this moment
- * ({ x, y, h, color, colorDark, livery }), or null; it is drawn faint and under the field.
+ * `w`/`h` are CSS pixels (input.js getSize()).
  */
-export function draw(cars, w, h, ghost) {
+export function draw(cars, w, h) {
     const g = mainCtx;
     if (!g || !cars || cars.length === 0 || !w || !h) return;
     const totalStart = profiled ? performance.now() : 0;
@@ -889,11 +896,6 @@ export function draw(cars, w, h, ghost) {
     const carMargin = (currentTheme === 'neonskyline' ? 100 : 40) * scale;
     const carStart = profiled ? performance.now() : 0;
     const detailedBelow = 18;
-    if (ghost && !zooming) {
-        g.globalAlpha = 0.38;
-        drawCar(g, ghost, camX, camY, scale, w, h, true);
-        g.globalAlpha = 1;
-    }
     for (const c of cars) {
         const x = (c.x - camX) * scale, y = (c.y - camY) * scale;
         if (x < -hw - carMargin || x > hw + carMargin || y < -hh - carMargin || y > hh + carMargin) continue;
