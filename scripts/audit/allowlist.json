@@ -7,6 +7,7 @@
     "src/PoMiniGames.Client/wwwroot/models/",
     "src/PoMiniGames.Client/wwwroot/lib/",
     "src/PoMiniGames.Client/wwwroot/fonts/",
+    "src/PoMiniGames.Api/App_Data/povoxelstrike/converted/",
     "scripts/pofighter/voices-raw/",
     "artifacts/boardai/"
   ],
@@ -14,6 +15,7 @@
     ".ksplat",
     ".spz",
     ".glb",
+    ".pvx",
     ".onnx",
     ".wasm",
     ".woff2"
@@ -22,6 +24,7 @@
     "src/PoMiniGames.Client/wwwroot/index.html",
     "src/PoMiniGames.Client/wwwroot/po-dev.html",
     "src/PoMiniGames.Client/wwwroot/js/platform/modulesRegistry.js",
-    "src/PoMiniGames.Client/wwwroot/js/platform/bootPrefs.js"
+    "src/PoMiniGames.Client/wwwroot/js/platform/bootPrefs.js",
+    "src/PoMiniGames.Client/wwwroot/js/pocouplequiz/matcher.js"
   ]
 }

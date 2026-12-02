@@ -18,6 +18,31 @@ internal static class RateLimitingExtensions
         {
             opts.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
+            // Global IP-only ceiling on state-changing /api/* writes so rotating arbitrary
+            // X-Player-Id headers cannot mint unlimited fresh {ip}|{identity} buckets.
+            opts.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+            {
+                if (!ctx.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
+                    || HttpMethods.IsGet(ctx.Request.Method)
+                    || HttpMethods.IsHead(ctx.Request.Method)
+                    || HttpMethods.IsOptions(ctx.Request.Method))
+                {
+                    return RateLimitPartition.GetNoLimiter("read");
+                }
+
+                var ip = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: $"global-write|{ip}",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        Window = TimeSpan.FromMinutes(1),
+                        PermitLimit = 240,
+                        AutoReplenishment = true,
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    });
+            });
+
             // Score submissions. A round ends with one post, so ten a minute is a
             // generous ceiling for a human and a hard cap for a script.
             opts.AddPolicy("highscores", ctx => FixedWindow(ctx, permitLimit: 10));

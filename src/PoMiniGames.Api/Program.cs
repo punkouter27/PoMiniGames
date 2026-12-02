@@ -42,9 +42,11 @@ builder.Services
 // Enrich every hub invocation's logs with UserId/ConnectionId — the SignalR
 // equivalent of RequestLogContextMiddleware for HTTP (see HubLogContextFilter).
 builder.Services.AddSingleton<HubLogContextFilter>();
+builder.Services.AddSingleton<HubRateLimitFilter>();
 builder.Services.AddSignalR(options =>
 {
     options.AddFilter<HubLogContextFilter>();
+    options.AddFilter<HubRateLimitFilter>();
     // Only surface server-side exception detail to clients in Development.
     // In Production this would leak internal exception messages/stack traces
     // over the wire to every connected client.
@@ -141,6 +143,16 @@ if (builder.Environment.IsDevelopment())
     });
 }
 
+// ─── Forwarded headers (Azure App Service reverse proxy) ─────────────
+// Ensures RemoteIpAddress and Request.Scheme reflect the real client behind App Service's
+// front-end proxy so rate-limiting partitions and Secure cookie flags are accurate.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+        | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+});
+
 var app = builder.Build();
 
 // Production only: bind the singleton AzureBlobXmlRepository into the
@@ -182,6 +194,7 @@ catch (Exception ex)
 // any later middleware that calls `WriteAsync` or sets `Content-Length` directly will
 // bypass it. Static files are streamed with `SendFile` (which honours the compression
 // layer, see UsePoMiniGamesStaticFiles), so this ordering works for the WASM payload too.
+app.UseForwardedHeaders();
 app.UseResponseCompression();
 // Which build answered: the commit SHA the deploy checks against what it shipped.
 app.UsePoMiniGamesCommitStamp();

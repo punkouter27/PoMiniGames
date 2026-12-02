@@ -4,6 +4,9 @@ $Repo = 'PoMiniGames'; $Branch = 'master'; $ResourceGroup = 'PoMiniGames'; $App 
 $Identity = 'system'          # 'system', or the name of a user-assigned identity in PoShared
 $KeyVaultAccess = $true
 $DeployResourceGroups = @('PoMiniGames')
+$DeployRoles = @(
+    'Storage Blob Data Contributor|/resourceGroups/PoMiniGames/providers/Microsoft.Storage/storageAccounts/st5ln5hfdrvof5u2'
+)
 $MonthlyBudgetUsd = 5            # resource-group budget; alerts email at 50%, 100% and a 100% forecast
 $AppRoles = @(                  # role | scope under the subscription ('' = the subscription itself)
     'Storage Table Data Contributor|/resourceGroups/PoMiniGames/providers/Microsoft.Storage/storageAccounts/st5ln5hfdrvof5u2'

@@ -40,9 +40,19 @@ export function generatePruneManifest(repoRoot) {
     const allowlist = loadAllowlist(repoRoot);
     const clientWww = path.join(repoRoot, 'src/PoMiniGames.Client/wwwroot');
 
-    // Collect all source text for reference scanning
-    const codeFiles = walkFiles(path.join(repoRoot, 'src'), (f) => /\.(cs|razor|js|mjs|css|html|json)$/i.test(f));
-    const corpus = codeFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+    // Collect source, test, and script files (excluding scripts/audit/) for accurate reference scanning
+    const codeExt = /\.(cs|razor|js|mjs|css|html|json|ps1)$/i;
+    const refFiles = [
+        ...walkFiles(path.join(repoRoot, 'src'), (f) => codeExt.test(f)),
+        ...walkFiles(path.join(repoRoot, 'tests'), (f) => codeExt.test(f)),
+        ...walkFiles(path.join(repoRoot, 'scripts'), (f) => codeExt.test(f) && !f.replace(/\\/g, '/').includes('/scripts/audit/')),
+    ].map((f) => ({
+        rel: path.relative(repoRoot, f).replace(/\\/g, '/'),
+        text: fs.readFileSync(f, 'utf8'),
+    }));
+
+    const isReferencedOutsideSelf = (relPath, token) =>
+        refFiles.some((rf) => rf.rel !== relPath && rf.text.includes(token));
 
     // Item 1: Unreferenced JS modules (excluding allowlisted paths & index.js entrypoints)
     const jsFiles = walkFiles(path.join(clientWww, 'js'), (f) => /\.(js|mjs)$/i.test(f));
@@ -51,9 +61,7 @@ export function generatePruneManifest(repoRoot) {
         const rel = path.relative(repoRoot, f).replace(/\\/g, '/');
         const base = path.basename(f);
         if (base === 'index.js' || isAllowlisted(rel, allowlist)) continue;
-        // Count occurrences of basename across corpus (excluding self)
-        const count = corpus.split(base).length - 1;
-        if (count <= 1) {
+        if (!isReferencedOutsideSelf(rel, base)) {
             jsCandidates.push({ item: 1, category: 'js-module', path: rel, bytes: fs.statSync(f).size, allowlisted: false });
         }
     }
@@ -66,8 +74,7 @@ export function generatePruneManifest(repoRoot) {
         for (const f of walkFiles(path.join(clientWww, sub))) {
             const rel = path.relative(repoRoot, f).replace(/\\/g, '/');
             const base = path.basename(f);
-            const referenced = corpus.includes(base);
-            if (!referenced) {
+            if (!isReferencedOutsideSelf(rel, base)) {
                 const entry = { item: 2, category: `asset-${sub}`, path: rel, bytes: fs.statSync(f).size, allowlisted: isAllowlisted(rel, allowlist) };
                 if (entry.allowlisted) protectedAssets.push(entry);
                 else assetCandidates.push(entry);
@@ -75,7 +82,28 @@ export function generatePruneManifest(repoRoot) {
         }
     }
 
-    // Item 3: Package references summary
+    // Item 3: Orphaned generated HTML reports under docs/
+    const docHtmlCandidates = [];
+    for (const f of walkFiles(path.join(repoRoot, 'docs'), (p) => p.endsWith('.html'))) {
+        const rel = path.relative(repoRoot, f).replace(/\\/g, '/');
+        if (!isAllowlisted(rel, allowlist)) {
+            docHtmlCandidates.push({ item: 3, category: 'orphaned-doc', path: rel, bytes: fs.statSync(f).size, allowlisted: false });
+        }
+    }
+
+    // Item 4: Obsolete build artifacts / checkpoints check
+    const artifactDirs = ['artifacts'].filter((d) => fs.existsSync(path.join(repoRoot, d)));
+    const artifactCandidates = [];
+    for (const d of artifactDirs) {
+        for (const f of walkFiles(path.join(repoRoot, d))) {
+            const rel = path.relative(repoRoot, f).replace(/\\/g, '/');
+            if (!isAllowlisted(rel, allowlist)) {
+                artifactCandidates.push({ item: 4, category: 'artifact', path: rel, bytes: fs.statSync(f).size, allowlisted: false });
+            }
+        }
+    }
+
+    // Item 5: Package references summary
     const csprojFiles = walkFiles(path.join(repoRoot, 'src'), (f) => f.endsWith('.csproj'));
     const packages = [];
     for (const f of csprojFiles) {
@@ -84,24 +112,11 @@ export function generatePruneManifest(repoRoot) {
         packages.push({ project: path.basename(f), count: matches.length, packages: matches });
     }
 
-    // Item 4: CSS hex baseline from scripts/ci/css-lint.ps1
+    // Item 6: CSS hex baseline from scripts/ci/css-lint.ps1 & ApiJsonContext.cs DTO count
     const cssLintText = fs.readFileSync(path.join(repoRoot, 'scripts/ci/css-lint.ps1'), 'utf8');
     const hexMatch = cssLintText.match(/\$hexBaseline\s*=\s*(\d+)/);
     const cssHexBaseline = hexMatch ? Number(hexMatch[1]) : null;
 
-    // Item 5: Obsolete build artifacts / checkpoints check
-    const artifactDirs = ['artifacts', 'screenshots'].filter((d) => fs.existsSync(path.join(repoRoot, d)));
-    const artifactCandidates = [];
-    for (const d of artifactDirs) {
-        for (const f of walkFiles(path.join(repoRoot, d))) {
-            const rel = path.relative(repoRoot, f).replace(/\\/g, '/');
-            if (!isAllowlisted(rel, allowlist)) {
-                artifactCandidates.push({ item: 5, category: 'artifact', path: rel, bytes: fs.statSync(f).size, allowlisted: false });
-            }
-        }
-    }
-
-    // Item 6: ApiJsonContext.cs DTO count
     const jsonCtxPath = path.join(repoRoot, 'src/PoMiniGames.Client/Services/Http/ApiJsonContext.cs');
     const dtoCount = fs.existsSync(jsonCtxPath)
         ? (fs.readFileSync(jsonCtxPath, 'utf8').match(/\[JsonSerializable\(/g) || []).length
@@ -111,10 +126,11 @@ export function generatePruneManifest(repoRoot) {
         generatedAt: new Date().toISOString(),
         mode: 'dry-run',
         allowlistProtectedCount: protectedAssets.length,
-        candidates: [...jsCandidates, ...assetCandidates, ...artifactCandidates],
+        candidates: [...jsCandidates, ...assetCandidates, ...docHtmlCandidates, ...artifactCandidates],
         summary: {
             jsCandidates: jsCandidates.length,
             assetCandidates: assetCandidates.length,
+            orphanedDocCandidates: docHtmlCandidates.length,
             protectedUnreferencedAssets: protectedAssets.length,
             artifactCandidates: artifactCandidates.length,
             csprojPackages: packages,
@@ -153,5 +169,10 @@ export function quarantineCandidates(repoRoot, candidates, quarantineRoot = path
 if (process.argv[1]?.endsWith('prune-audit.mjs')) {
     const repoRoot = path.resolve(path.dirname(process.argv[1]), '../..');
     const manifest = generatePruneManifest(repoRoot);
-    console.log(JSON.stringify(manifest.summary, null, 2));
+    if (process.argv.includes('--quarantine')) {
+        const res = quarantineCandidates(repoRoot, manifest.candidates);
+        console.log(JSON.stringify({ mode: 'quarantine', ...res, summary: manifest.summary }, null, 2));
+    } else {
+        console.log(JSON.stringify(manifest.summary, null, 2));
+    }
 }

@@ -70,14 +70,21 @@ internal static class AppPipelineExtensions
         // gamepadconnected module bootstrap) so script-src can drop 'unsafe-inline' without drift.
         var inlineScriptHashes = ComputeInlineScriptCspHashes(app.Environment);
         var scriptSrc = string.IsNullOrEmpty(inlineScriptHashes)
-            ? "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; "
+            ? (app.Environment.IsProduction()
+                ? "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; "
+                : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; ")
             : $"script-src 'self' {inlineScriptHashes} 'wasm-unsafe-eval' https://cdn.jsdelivr.net; ";
+        // In Production, 'self' covers same-origin WebSockets (SignalR); only Development allows
+        // cross-port localhost WebSockets when the client runs on its own dev port.
+        var wsConnectSrc = app.Environment.IsDevelopment() ? " ws://localhost:* wss://localhost:* ws://127.0.0.1:* wss://127.0.0.1:*" : "";
         app.Use(async (ctx, next) =>
         {
             var headers = ctx.Response.Headers;
             headers.XContentTypeOptions = "nosniff";
             headers.XFrameOptions = "DENY";
             headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+            headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+            headers["Cross-Origin-Opener-Policy"] = "same-origin";
             headers.ContentSecurityPolicy =
                 "default-src 'self'; " +
                 scriptSrc +
@@ -100,7 +107,7 @@ internal static class AppPipelineExtensions
                 // attempt (MapLibre, streetmap.js); it is only asked once the player opens it.
                 // api.inaturalist.org and en.wikipedia.org (REST summary) give PoEcosystem's Island
                 // tab its species cards (host/naturalist.js).
-                "connect-src 'self' blob: ws: wss: https://api.inaturalist.org https://en.wikipedia.org https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://api.open-meteo.com https://archive-api.open-meteo.com https://geocoding-api.open-meteo.com https://www.wikidata.org https://tile.openstreetmap.org" + modelsOrigin + "; " +
+                "connect-src 'self' blob:" + wsConnectSrc + " https://api.inaturalist.org https://en.wikipedia.org https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://api.open-meteo.com https://archive-api.open-meteo.com https://geocoding-api.open-meteo.com https://www.wikidata.org https://tile.openstreetmap.org" + modelsOrigin + "; " +
                 "worker-src 'self' blob:; " +
                 "frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
             await next();
@@ -130,6 +137,22 @@ internal static class AppPipelineExtensions
         app.Use(async (ctx, next) =>
         {
             var path = ctx.Request.Path.Value ?? "/";
+            // Versioned/self-hosted static library & font assets can be cached immutably instead of
+            // paying a 304 revalidation round-trip on every page load.
+            var isImmutableVendor = path.StartsWith("/lib/", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/fonts/", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/_content/Radzen.Blazor/", StringComparison.OrdinalIgnoreCase);
+            if (isImmutableVendor)
+            {
+                ctx.Response.OnStarting(() =>
+                {
+                    ctx.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                    return Task.CompletedTask;
+                });
+                await next();
+                return;
+            }
+
             // /api/* is not the boot chain: the extensionless heuristic below used to catch
             // API routes whose last segment has no dot (e.g. the content-addressed
             // /api/povoxelstrike/assets/{hash}) and this OnStarting overwrote the immutable
@@ -252,8 +275,14 @@ internal static class AppPipelineExtensions
         {
             if (ctx.Request.Path.StartsWithSegments("/models", out var rest) && rest.HasValue)
             {
+                if (!IsSafeModelSubpath(rest.Value))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    return Task.CompletedTask;
+                }
+
                 ctx.Response.Headers.CacheControl = "public, max-age=86400";
-                ctx.Response.Redirect(root + rest.Value + ctx.Request.QueryString.Value, permanent: false);
+                ctx.Response.Redirect(root + rest.Value, permanent: false);
                 return Task.CompletedTask;
             }
             if (ctx.Request.Path.StartsWithSegments("/data/pofighter", out var fighterRest) && fighterRest.HasValue)
@@ -263,8 +292,14 @@ internal static class AppPipelineExtensions
                     || p.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)
                     || p.EndsWith(".webm", StringComparison.OrdinalIgnoreCase))
                 {
+                    if (!IsSafeModelSubpath(p))
+                    {
+                        ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                        return Task.CompletedTask;
+                    }
+
                     ctx.Response.Headers.CacheControl = "public, max-age=86400";
-                    ctx.Response.Redirect(root + "/pofighter" + p + ctx.Request.QueryString.Value, permanent: false);
+                    ctx.Response.Redirect(root + "/pofighter" + p, permanent: false);
                     return Task.CompletedTask;
                 }
             }
@@ -273,6 +308,13 @@ internal static class AppPipelineExtensions
 
         return app;
     }
+
+    private static bool IsSafeModelSubpath(string subPath) =>
+        subPath.StartsWith('/')
+        && !subPath.Contains("..", StringComparison.Ordinal)
+        && !subPath.Contains('\\', StringComparison.Ordinal)
+        && !subPath.Contains("//", StringComparison.Ordinal)
+        && !subPath.Contains(':', StringComparison.Ordinal);
 
     private static Uri? ModelsBaseUrl(WebApplication app) =>
         Uri.TryCreate(app.Configuration["PoMiniGames:Models:BaseUrl"], UriKind.Absolute, out var uri)
@@ -299,13 +341,19 @@ internal static class AppPipelineExtensions
         return hashes.Count > 0 ? string.Join(' ', hashes) : null;
     }
 
+    private static readonly HashSet<string> CompressibleStaticExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".js", ".mjs", ".css", ".html", ".json", ".svg", ".wasm", ".txt", ".xml", ".webmanifest"
+    };
+
     public static WebApplication UsePoMiniGamesStaticFiles(this WebApplication app)
     {
         var contentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
         contentTypeProvider.Mappings[".glb"] = "model/gltf-binary";
         contentTypeProvider.Mappings[".gltf"] = "model/gltf+json";
-        // PoCabinet draws its scanned court as a Gaussian splat (wwwroot/models/court.ksplat).
+        // PoCabinet / PoCapitol Gaussian splats (wwwroot/models/*.ksplat, *.spz).
         contentTypeProvider.Mappings[".ksplat"] = "application/octet-stream";
+        contentTypeProvider.Mappings[".spz"] = "application/octet-stream";
         // Small ONNX nets run in the browser (wwwroot/models/boardai, models/pobrawl); without a
         // mapping the static file middleware answers 404 for an unknown extension.
         contentTypeProvider.Mappings[".onnx"] = "application/octet-stream";
@@ -315,10 +363,15 @@ internal static class AppPipelineExtensions
             ContentTypeProvider = contentTypeProvider,
             OnPrepareResponse = ctx =>
             {
-                // Allow the compression middleware to wrap the body: Vary says the
-                // representation depends on Accept-Encoding, dropping Content-Length stops the
-                // framework taking the SendFile shortcut, and the body feature is replaced so
-                // the bytes go through the response stream the compressor owns.
+                // Only wrap compressible text/WASM assets through ResponseCompression; already-compressed
+                // binary media/models (.webp, .png, .mp4, .webm, .woff2, .glb, .ksplat, .spz, .br, .gz)
+                // keep Content-Length intact and stream via zero-copy SendFile.
+                var ext = Path.GetExtension(ctx.File.Name);
+                if (!CompressibleStaticExtensions.Contains(ext))
+                {
+                    return;
+                }
+
                 ctx.Context.Response.Headers["Vary"] = "Accept-Encoding";
                 ctx.Context.Response.Headers.Remove("Content-Length");
                 ctx.Context.Features.Set<IHttpResponseBodyFeature>(

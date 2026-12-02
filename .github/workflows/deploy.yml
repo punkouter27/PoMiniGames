@@ -61,13 +61,21 @@ jobs:
       - name: Check formatting
         run: dotnet format *.slnx --verify-no-changes --no-restore
 
+      - uses: actions/cache@v6
+        with:
+          path: scripts/ci/js-lint/node_modules
+          key: js-lint-${{ runner.os }}-${{ hashFiles('scripts/ci/js-lint/package-lock.json') }}
+
       # The other two AGENTS.md gates: stylesheet structure (a cut comment swallows live rules
       # silently) and undefined identifiers in the client JS engines. Both take seconds.
       - name: Lint CSS and JS
         run: |
           pwsh scripts/ci/css-lint.ps1
-          npm ci --prefix scripts/ci/js-lint --no-audit --no-fund
+          [ -d scripts/ci/js-lint/node_modules ] || npm ci --prefix scripts/ci/js-lint --no-audit --no-fund
           npm run lint --prefix scripts/ci/js-lint
+
+      - name: JS unit and audit tests
+        run: node --test scripts/ci/js-tests/*.test.mjs
 
       # Only what CI runs: the two test projects (which build the API, Client and Shared they
       # reference). The E2E projects are local-only, so compiling them here bought nothing.
@@ -82,7 +90,11 @@ jobs:
           dotnet test tests/*.Integration/*.csproj -c Release --no-build
 
       - name: Publish
-        run: dotnet publish src/*.Api/*.csproj -c Release --no-build -o publish
+        run: |
+          dotnet publish src/*.Api/*.csproj -c Release --no-build -o publish
+          fw_mb=$(du -sm publish/wwwroot/_framework | cut -f1)
+          echo "Published _framework: ${fw_mb} MB (budget 35 MB)"
+          [ "$fw_mb" -le 35 ] || { echo "::error::_framework is ${fw_mb} MB (limit 35 MB)"; exit 1; }
 
       - uses: azure/login@v3
         with:
