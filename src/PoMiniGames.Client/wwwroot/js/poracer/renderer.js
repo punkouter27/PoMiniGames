@@ -675,10 +675,10 @@ function drawCar(g, car, camX, camY, scale, w, h, detailed) {
     // (owner, 2026-12-02). A dark edge under it keeps it clear on the pale kerbs too.
     if (car.isPlayer) {
         g.lineJoin = 'round';
-        g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 5.5;
-        g.beginPath(); g.roundRect(-19, -12, 38, 24, 8); g.stroke();
-        g.strokeStyle = '#ffffff'; g.lineWidth = 3;
-        g.beginPath(); g.roundRect(-19, -12, 38, 24, 8); g.stroke();
+        g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 8;
+        g.beginPath(); g.roundRect(-21, -14, 42, 28, 10); g.stroke();
+        g.strokeStyle = '#ffffff'; g.lineWidth = 4.5;
+        g.beginPath(); g.roundRect(-21, -14, 42, 28, 10); g.stroke();
     }
     g.restore();
 }
