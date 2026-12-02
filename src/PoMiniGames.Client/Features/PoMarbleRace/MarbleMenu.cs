@@ -37,8 +37,6 @@ public sealed class MarblePrefs
     public bool Muted { get; set; }
     public bool Announcer { get; set; }
     public bool PerfHud { get; set; }
-    /// <summary>"full" or "lite".</summary>
-    public string Effects { get; set; } = "full";
     public bool TutorialSeen { get; set; }
 }
 

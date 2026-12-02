@@ -9,12 +9,9 @@
 //      feature added in the polish pass. Callers read booleans off the returned object;
 //      they never sniff the GPU themselves, so one edit here retunes the whole game.
 //
-// The tier can be forced with ?gfx=low|medium|high|ultra on the page URL, which is how
-// you A/B a pass without editing code. Hardware only sets the initial auto ceiling;
-// sustained visible frame times then lower rendering and decorative chip budgets.
-// Structural debris, scoring, masses and the physics timestep remain unchanged.
+// Every game runs at high quality, always: the tier is 'high', never guessed from the device,
+// never chosen by the player and never lowered by frame time (adaptiveTier is off).
 
-import { loadSettings } from './settings.js';
 import { createRenderer as createSharedRenderer, webgpuAvailable } from '../platform/3d/renderer.js';
 
 const TIERS = ['low', 'medium', 'high', 'ultra'];
@@ -40,20 +37,7 @@ function urlFlag(name) {
 }
 
 function detectChoice() {
-  const forced = (urlFlag('gfx') || '').toLowerCase();
-  if (TIERS.includes(forced)) return { tier: forced, auto: false };
-  // The player's own choice (pause dialog → Graphics) beats the guess below.
-  const chosen = loadSettings().gfx;
-  if (TIERS.includes(chosen)) return { tier: chosen, auto: false };
-
-  const device = typeof navigator === 'undefined' ? {} : navigator;
-  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(device.userAgent || '');
-  if (mobile || window.PoQuality?.tier?.() === 'low') return { tier: 'low', auto: true };
-
-  const cores = device.hardwareConcurrency || 4;
-  const memory = device.deviceMemory || 4; // GB, Chromium-only; undefined elsewhere
-  // CPU threads and RAM do not identify a discrete GPU. Ultra must be opt-in.
-  return { tier: cores <= 4 || memory <= 4 ? 'medium' : 'high', auto: true };
+  return { tier: 'high', auto: false };
 }
 
 export function detectTier() {

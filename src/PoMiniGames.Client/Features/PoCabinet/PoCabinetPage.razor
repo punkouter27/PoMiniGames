@@ -318,18 +318,17 @@
 
     /// <summary>
     /// The race view could not start, or threw while it ran: a card where the race would be,
-    /// with a plain retry and one on lite graphics (the mesh court, the low tier), not a dead page.
+    /// with a plain retry, not a dead page.
     /// </summary>
     private RenderFragment CrashCard(string? message) => @<div class="pocabinet-crash">
         <div class="pocabinet-crash__card">
             <ErrorState Title="The race view stopped" OnRetry="RetryRaceAsync" RetryLabel="Retry">
-                <p>Cabinet's 3D view hit a problem on this device. Try again, or try with lite graphics: the low quality tier and a lighter scan.</p>
+                <p>Cabinet's 3D view hit a problem on this device. Try again.</p>
                 @if (!string.IsNullOrWhiteSpace(message))
                 {
                     <p class="pocabinet-crash__detail pocabinet-muted">@message</p>
                 }
                 <div class="pocabinet-crash__actions">
-                    <PoButton class="app-btn app-btn--secondary" Click="RetryLiteAsync">Retry with lite graphics</PoButton>
                     <PoButton class="app-btn app-btn--ghost" Click="LeaveCrashAsync">@(IsMultiplayerMode ? "Back to lobby" : "Back")</PoButton>
                 </div>
             </ErrorState>

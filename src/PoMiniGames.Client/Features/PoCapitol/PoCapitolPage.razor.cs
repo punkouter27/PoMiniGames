@@ -61,7 +61,7 @@ public partial class PoCapitolPage : IAsyncDisposable
     private PoCapitolEngine Engine => _engine ??= new PoCapitolEngine(JS);
     private ErrorBoundary? _errorBoundary;
     private string _status = "loading", _difficulty = "standard", _error = "", _message = "", _announcement = "";
-    private string _resultWarning = "", _role = "raider", _outcome = "", _graphics = "auto", _graphicsLabel = "Auto";
+    private string _resultWarning = "", _role = "raider", _outcome = "", _graphicsLabel = "High";
     private string _weatherMode = "historical", _weatherCondition = "Jan 6 Archive · 42.4°F";
     private bool _radarExpanded = true, _radarNeedsInit = true;
     private TelemetryDto? _selectedTelemetry;
@@ -365,7 +365,6 @@ public partial class PoCapitolPage : IAsyncDisposable
                 await Engine.InitAsync("pocapitol-scene", _reference, map);
             }
             _loadedMap = map;
-            _graphics = await Engine.GetGraphicsAsync();
             _weatherMode = await Engine.GetWeatherAsync();
             _prefs = await Engine.GetPrefsAsync();
             _ready = true;
@@ -432,13 +431,6 @@ public partial class PoCapitolPage : IAsyncDisposable
     private async Task PauseAsync(bool paused)
     {
         try { await Engine.PauseAsync(paused); }
-        catch (JSException ex) { await OnEngineError(ex.Message); }
-    }
-
-    private async Task SetGraphicsAsync(string mode)
-    {
-        _graphics = mode;
-        try { _graphicsLabel = await Engine.SetGraphicsAsync(mode); }
         catch (JSException ex) { await OnEngineError(ex.Message); }
     }
 

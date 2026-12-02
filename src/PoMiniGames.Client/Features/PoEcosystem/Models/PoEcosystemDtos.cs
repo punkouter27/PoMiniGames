@@ -146,7 +146,6 @@ public sealed record EcoSpeciesCard(int Species, string CommonName, string Scien
 
 /// <summary>The engine-owned viewing preferences the Settings panel edits.</summary>
 public sealed record EcoSettings(
-    string Quality,
     string Palette,
     bool ReducedMotion,
     Dictionary<string, string[]> Bindings,

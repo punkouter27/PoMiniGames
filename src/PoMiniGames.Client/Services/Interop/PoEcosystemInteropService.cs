@@ -243,7 +243,6 @@ public sealed class PoEcosystemInteropService : IAsyncDisposable
         catch (JSDisconnectedException) { return null; }
     }
 
-    public ValueTask SetQualityAsync(string tier) => SafeInvokeAsync("PoEcosystem.setQuality", tier);
     public ValueTask SetBindingAsync(string action, string code) => SafeInvokeAsync("PoEcosystem.setBinding", action, code);
     public ValueTask ResetBindingsAsync() => SafeInvokeAsync("PoEcosystem.resetBindings");
 

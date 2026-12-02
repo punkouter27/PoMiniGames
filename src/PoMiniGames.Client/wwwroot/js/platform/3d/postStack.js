@@ -43,7 +43,7 @@
 // RULES FROM THE PoBrawl PORT: the scene pass is single-sample (TRAA replaces MSAA; GTAO and SSGI
 // need a sampleable depth); shadow maps are never resized here; a pass output sampled by a later
 // stage goes through convertToTexture; THREE and TSL are passed in, never imported.
-import { RenderBudget, percentile as percentileOf } from '../renderBudget.js';
+import { RenderBudget } from '../renderBudget.js';
 import { motionReduced } from '../prefs.js';
 
 const NONE = Object.freeze({ traa: false, exposure: false, flare: false, streak: false, ssgi: false, ssr: false, dynres: false });
@@ -59,10 +59,6 @@ export function currentTier() {
         const t = document.documentElement.dataset.gfx || window.PoQuality?.tier?.();
         return t === 'high' || t === 'medium' || t === 'low' ? t : 'medium';
     } catch { return 'medium'; }
-}
-
-function postEarnAll() {
-    try { return new URLSearchParams(globalThis.location?.search ?? '').get('postEarn') === 'all'; } catch { return false; }
 }
 
 function postOff() {
@@ -162,11 +158,10 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
     // skipped, so the GPU is not touched) nor shows (its weight uniform is 0); the graph itself is
     // unchanged, so flipping a gate never recompiles anything. SSGI follows the budget ladder's
     // ao flag; SSR is asked for by the game (a wet or glossy scene) and needs a high rung.
-    // 'earned' is the third gate: SSGI (~6 ms) and SSR (~1 ms by timestamp, far more in frame rate) start OFF
-    // and are switched on only after the measured frame time has shown clear headroom for a sustained
-    // period, and shed at once when it has not (see earnPasses below). `?postEarn=all` forces both on.
-    const earnedOpt = opts.earned !== false && !postEarnAll();
-    const gate = { ssgi: true, ssr: opts.reflections?.enabled !== false, budgetAo: true, budgetHigh: true, earnGi: !earnedOpt, earnSr: !earnedOpt };
+    // SSGI and SSR used to have to be 'earned' by measured frame-time headroom and were shed on a
+    // slow read. Every game runs at high quality, always, so they are simply on when the tier and
+    // the game ask for them, whatever the frame rate.
+    const gate = { ssgi: true, ssr: opts.reflections?.enabled !== false, budgetAo: true, budgetHigh: true };
     const uGi = uniform(1), uSr = uniform(1);
     const gateNode = (node) => {
       const run = node.updateBefore;
@@ -422,8 +417,8 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
     }
     out.budget = budget;
     const applyGates = () => {
-        const gi = feat.ssgi && gate.ssgi && gate.budgetAo && gate.earnGi;
-        const sr = feat.ssr && gate.ssr && gate.budgetHigh && gate.earnSr;
+        const gi = feat.ssgi && gate.ssgi && gate.budgetAo;
+        const sr = feat.ssr && gate.ssr && gate.budgetHigh;
         if (out.ssgi) { out.ssgi.__on = gi; uGi.value = gi ? 1 : 0; }
         if (out.ssr) { out.ssr.__on = sr; uSr.value = sr ? 1 : 0; }
         out.gates = { ssgi: gi, ssr: sr };
@@ -432,47 +427,6 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
     /** Ask for (or release) the reflections pass: a scene that has nothing glossy to show should not pay for it. */
     out.setReflections = (on) => { gate.ssr = !!on; applyGates(); };
     out.setGlobalIllumination = (on) => { gate.ssgi = !!on; applyGates(); };
-
-    // ── earned passes ──────────────────────────────────────────────────────
-    // Frame-time governor for the two dear passes. Wall-clock frame times (what the player feels, and
-    // the only number that includes everything the GPU timestamp misses) go into a 90-frame ring; a
-    // p95 is read every 30 frames. Enabling needs EARN_READS consecutive reads under the headroom
-    // line (SSGI: p95 <= 22 ms, i.e. its ~6 ms still lands above 30 FPS; SSR: p95 <= 19 ms, only
-    // after SSGI is on and has been judged on its own). Shedding is immediate: one read of p95
-    // over 34 ms drops the newest pass, and a pass that was shed is barred for a cooldown that
-    // doubles each time (20 s, 40 s ... 5 min), so a borderline machine settles instead of flapping.
-    // Reduced motion / frames above 250 ms (a shader build, a tab switch) are not evidence.
-    const EARN = { ring: new Float64Array(90), n: 0, cur: 0, since: 0, good: 0, scratch: new Float64Array(90), cool: { gi: 0, sr: 0 }, backoff: { gi: 20000, sr: 20000 } };
-    const earnFrame = (ms, now) => {
-        if (!(ms > 0) || ms > 250) return;
-        EARN.ring[EARN.cur] = ms; EARN.cur = (EARN.cur + 1) % 90; if (EARN.n < 90) EARN.n++;
-        // A fresh ring after a gate flip would be judged on the old cost, so shedding looks at the last 30.
-        if (++EARN.since < 30 || EARN.n < 30) return;
-        EARN.since = 0;
-        const recent = Math.min(EARN.n, 90);
-        const p95 = percentileOf(EARN.ring, recent, 0.95, EARN.scratch);
-        out.earnedP95 = p95;
-        const wantGi = feat.ssgi && gate.ssgi && gate.budgetAo, wantSr = feat.ssr && gate.ssr && gate.budgetHigh;
-        const clear = () => { EARN.n = 0; EARN.cur = 0; EARN.since = 0; EARN.good = 0; };
-        if (p95 > 34) {
-            // Shed the newest pass first (SSR, then SSGI).
-            const which = gate.earnSr ? 'sr' : gate.earnGi ? 'gi' : null;
-            if (which) {
-                if (which === 'sr') gate.earnSr = false; else gate.earnGi = false;
-                EARN.cool[which] = now + EARN.backoff[which];
-                EARN.backoff[which] = Math.min(300000, EARN.backoff[which] * 2);
-                applyGates(); clear();
-            }
-            EARN.good = 0;
-            return;
-        }
-        if (!gate.earnGi && wantGi && p95 <= 22 && now >= EARN.cool.gi) {
-            if (++EARN.good >= 6) { gate.earnGi = true; applyGates(); clear(); }
-        } else if ((gate.earnGi || !wantGi) && !gate.earnSr && wantSr && p95 <= 19 && now >= EARN.cool.sr) {
-            // SSGI has been judged on its own at least once: n was cleared when it came on.
-            if (++EARN.good >= 6) { gate.earnSr = true; applyGates(); clear(); }
-        } else EARN.good = 0;
-    };
 
     // ── per frame ──────────────────────────────────────────────────────────
     let last = 0;
@@ -484,7 +438,6 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
         const ms = last ? now - last : 0;
         last = now;
         if (budget && ms > 0) budget.frame(ms);
-        if (earnedOpt && (feat.ssgi || feat.ssr) && !document.hidden) earnFrame(ms, now);
         if (camVel) camVel();
 
         uFlare.value = reduceFlashing() ? 0.35 : 1;

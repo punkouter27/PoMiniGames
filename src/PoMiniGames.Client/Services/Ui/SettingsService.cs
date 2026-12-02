@@ -5,11 +5,11 @@ using PoMiniGames.Client.Services.Play;
 namespace PoMiniGames.Client.Services.Ui;
 
 /// <summary>
-/// The app-wide preferences still in use: master mute (the kiosk bar and game pages), graphics
-/// tier (PoCabinet's panel) and reduced motion (read only). Persisted as plain localStorage values
-/// (<c>pominigames:muted</c>, <c>pominigames:reduced-motion</c>, <c>pominigames:fx-tier</c>) so JS
-/// modules (audioBus.js, the index.html pre-paint motion script, qualityTiers.js) read them
-/// directly without an interop round-trip.
+/// The app-wide preferences still in use: master mute (the kiosk bar and game pages) and reduced
+/// motion (read only). Persisted as plain localStorage values (<c>pominigames:muted</c>,
+/// <c>pominigames:reduced-motion</c>) so JS modules (audioBus.js, the index.html pre-paint motion
+/// script) read them directly without an interop round-trip. There is no graphics setting: every
+/// game runs at high quality, always (qualityTiers.js).
 /// </summary>
 /// <remarks>
 /// The settings sheet that set volume, haptics, colour-safe palettes, rich audio, the voice
@@ -21,11 +21,6 @@ public sealed class SettingsService : IAsyncDisposable
 {
     private const string MutedKey = "pominigames:muted";
     private const string ReducedMotionKey = "pominigames:reduced-motion";
-    // Owned by wwwroot/js/platform/qualityTiers.js; read here only to show the current choice.
-    private const string GraphicsKey = "pominigames:fx-tier";
-
-    /// <summary>The graphics choices. "auto" lets the device decide.</summary>
-    private static readonly string[] GraphicsTiers = ["auto", "low", "medium", "high"];
 
     private readonly Lazy<Task<IJSObjectReference>> _prefs;
     private bool _disposed;
@@ -49,9 +44,6 @@ public sealed class SettingsService : IAsyncDisposable
     /// </summary>
     public bool ReducedMotion { get; private set; }
 
-    /// <summary>Graphics quality for every game: one of <see cref="GraphicsTiers"/>.</summary>
-    public string Graphics { get; private set; } = "high";
-
     /// <summary>Read persisted values. Call once JS interop is available.</summary>
     public void Load()
     {
@@ -59,8 +51,6 @@ public sealed class SettingsService : IAsyncDisposable
         {
             Muted = LocalStorageService.GetItem<string>(MutedKey) == "1";
             ReducedMotion = LocalStorageService.GetItem<string>(ReducedMotionKey) == "1";
-            var tier = LocalStorageService.GetItem<string>(GraphicsKey);
-            Graphics = GraphicsTiers.Contains(tier) ? tier! : "high";
         }
         catch { /* pre-render — defaults stand */ }
     }
@@ -70,25 +60,6 @@ public sealed class SettingsService : IAsyncDisposable
         Muted = muted;
         Changed?.Invoke();
         await InvokeAsync("applyMuted", muted);
-    }
-
-    public async Task SetGraphicsAsync(string tier)
-    {
-        if (!GraphicsTiers.Contains(tier)) return;
-        Graphics = tier;
-        Changed?.Invoke();
-        await InvokeAsync("applyGraphicsTier", tier);
-    }
-
-    private DotNetObjectReference<SettingsService>? _selfRef;
-
-    /// <summary>Called by framePacing.js (through appPrefs.js) after a stutter rollback.</summary>
-    [JSInvokable]
-    public void OnGraphicsRolledBack(string from, string to)
-    {
-        if (!GraphicsTiers.Contains(to)) return;
-        Graphics = to;
-        Changed?.Invoke();
     }
 
     /// <summary>
@@ -117,8 +88,6 @@ public sealed class SettingsService : IAsyncDisposable
     public async Task ApplyAsync()
     {
         if (ReducedMotion) await InvokeAsync("applyReducedMotion", true);
-        _selfRef ??= DotNetObjectReference.Create(this);
-        await InvokeAsync("registerGraphicsRollback", _selfRef);
         // Volume and mute are not re-pushed here: audioBus.js reads both keys
         // itself when it builds the graph, which it may already have done. Re-
         // sending them would only risk constructing an AudioContext before the
@@ -148,7 +117,6 @@ public sealed class SettingsService : IAsyncDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _selfRef?.Dispose();
         if (_prefs.IsValueCreated)
         {
             try

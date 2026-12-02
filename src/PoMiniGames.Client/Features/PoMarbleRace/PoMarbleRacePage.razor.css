@@ -678,29 +678,6 @@
     outline-offset: 2px;
 }
 
-.mr-seg {
-    flex: none;
-    display: inline-flex;
-    border: 1px solid rgba(168, 85, 247, 0.5);
-    border-radius: 9999px;
-    overflow: hidden;
-}
-
-::deep .mr-seg-btn {
-    font: inherit;
-    font-size: 0.8rem;
-    padding: 3px 12px;
-    border: 0;
-    background: transparent;
-    color: var(--color-text-primary);
-    cursor: pointer;
-}
-
-::deep .mr-seg-btn.is-on {
-    background: #7c3aed;
-    color: var(--po-white);
-}
-
 .mr-settings-track { margin-top: 8px; }
 
 /* ── Result sheet (#37): the way on first, then the standings with your row picked out ── */
@@ -747,8 +724,7 @@
 }
 
 /* ── Micro-interactions (#26): options and pads press in ── */
-.mr-opt:active:not(:disabled),
-::deep .mr-seg-btn:active { transform: scale(0.97); }
+.mr-opt:active:not(:disabled) { transform: scale(0.97); }
 
 .mr-opt { transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease, transform 90ms ease; }
 
@@ -812,7 +788,6 @@
     .mr-switch::after,
     .mr-progress i { transition: none; }
     .mr-opt:active:not(:disabled),
-    ::deep .mr-seg-btn:active,
     .mr-chip-btn:active,
     ::deep .mr-nudge-pad:active { transform: none; }
 }
@@ -835,10 +810,9 @@
     padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 
-/* Coarse pointers: chips and segmented choices at least 44px tall. */
+/* Coarse pointers: chips at least 44px tall. */
 @media (pointer: coarse) {
-    .mr-chip-btn,
-    ::deep .mr-seg-btn {
+    .mr-chip-btn {
         min-height: 44px;
         min-width: 44px;
     }
@@ -1070,12 +1044,6 @@
 
 ::deep .mr-nudge-pad:active {
     box-shadow: 0 0 0 6px rgba(251, 146, 60, 0.18), inset 0 0 18px rgba(251, 146, 60, 0.35);
-}
-
-::deep .mr-seg-btn {
-    position: relative;
-    overflow: hidden;
-    transition: background 160ms ease, color 160ms ease, transform 120ms cubic-bezier(.34, 1.56, .64, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

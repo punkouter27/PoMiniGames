@@ -6,7 +6,7 @@ import { createAudio } from './audio.js';
 import { createLoudhailer } from './loudhailer.js';
 import { createScore } from './score.js';
 import { createUiFx } from './ui.js';
-import { createGovernor, preferredMode, detectTier } from './quality.js';
+import { createGovernor } from './quality.js';
 import { fetchWeather } from './weather.js';
 import { createRadar } from './radar.js';
 import { createInspector } from './inspector.js';
@@ -20,7 +20,6 @@ import { startDissolve } from './dissolve.js';
 import { createLeader } from './leader.js';
 import { connectedPads, stick, pressed, ButtonEdges } from '../platform/gamepadBus.js';
 
-const GRAPHICS_KEY = 'pominigames:pocapitol-graphics';
 const WEATHER_KEY = 'pominigames:pocapitol-weather';
 const MAP_KEY = 'pominigames:pocapitol-map';
 /** The maps the start card offers: the Capitol grounds scenario (this file) and the House (house/game.js). */
@@ -33,11 +32,9 @@ let house = null;
 /** Hosts without performance (and the Node harness) still need a clock. */
 const nowMs = () => globalThis.performance?.now?.() ?? Date.now();
 
-function storedGraphics() {
-    try {
-        return preferredMode(window.localStorage?.getItem(GRAPHICS_KEY));
-    } catch { return 'auto'; }
-}
+// Every game runs at high quality, always: there is no graphics setting. A mode stored by an
+// older build is dropped.
+try { window.localStorage?.removeItem('pominigames:pocapitol-graphics'); } catch { /* private mode */ }
 
 /** The map picked on the start card last time ('capitol' unless a known other one was stored). */
 function storedMap() {
@@ -58,8 +55,7 @@ async function initHouse(host, reference, figure) {
     const { createHouseGame } = await import('./house/game.js');
     const box = { play: null, prefs: loadPrefs() };
     box.play = await createHouseGame({
-        host, reference, figure, getPrefs: () => box.prefs, mode: storedGraphics(),
-        tier: window.PoQuality?.tier?.() ?? detectTier({ maxTexture: 8192, memory: navigator.deviceMemory ?? 4, cores: navigator.hardwareConcurrency ?? 4 }),
+        host, reference, figure, getPrefs: () => box.prefs, mode: 'high', tier: 'high',
         track, toMainMenu,
     });
     if (!host.isConnected) { box.play.dispose(); return; }
@@ -86,17 +82,8 @@ async function init(hostId, reference, map = 'capitol') {
     const [figure, osm, signs] = await Promise.all([loadFigure(), loadCampusData(), loadSigns()]);
     if (!host.isConnected) return;
     const view = await createScene(host, { figure, osm, signs });
-    // The app's own quality tier is a device guess made elsewhere. When it says nothing, fall back
-    // to what this browser actually reports rather than assuming the best GPU.
-    const caps = view.renderer?.capabilities;
-    let tier = window.PoQuality?.tier?.() ?? detectTier({
-        webgl2: caps?.isWebGL2 ?? true,
-        maxTexture: caps?.maxTextureSize ?? 4096,
-        memory: navigator.deviceMemory ?? 4,
-        cores: navigator.hardwareConcurrency ?? 4,
-    });
-    // WebGL2 fallback struggles with the full level-3 volumetric/AO/DoF post stack on boot.
-    if (!view.renderer?.backend?.isWebGPUBackend && tier === 'high') tier = 'medium';
+    // Always the top rung ('high' mode pins the governor there): no device guess, no setting.
+    const tier = 'high';
     const prefs = loadPrefs();
     applyViewPrefs(view, prefs);
     const g = {
@@ -104,7 +91,7 @@ async function init(hostId, reference, map = 'capitol') {
         yaw: 0, pitch: 0, keys: new Set(), firing: false,
         notifyAt: 0, notifying: false, message: '', drag: null, edges: new ButtonEdges(), restartAt: 0,
         events: new AbortController(), audio: null, ui: null, mix: null, mixAt: 0,
-        governor: createGovernor({ tier, mode: storedGraphics() }), tier, tierAt: 0,
+        governor: createGovernor({ tier, mode: 'high' }), tier,
         weather: null, radar: null, inspector: null,
         prefs, recorder: createRecorder({ labels: milestones.map(m => m.label) }), director: createDirector(),
         frames: [], longFrames: 0, captionAt: 0, initMs: Math.round(nowMs() - bootAt),
@@ -347,19 +334,11 @@ async function init(hostId, reference, map = 'capitol') {
             if (edges.includes(2)) lob('concussion');
             if (edges.includes(3)) lob('smoke');
             if (g.started && g.state.demo && g.restartAt && now >= g.restartAt) start(g.state.difficulty, true);
-            // The app's tier can change mid-session (Settings, battery); the governor works under it.
-            if (now >= g.tierAt) {
-                g.tierAt = now + 1000;
-                const current = window.PoQuality?.tier?.() ?? g.tier;
-                if (current !== g.tier) { g.tier = current; view.applyQuality?.(g.governor.setTier(current)); }
-            }
             // The opening establishing shot holds the world still, so the five seconds it lasts
             // are not five minutes off the clock and the crowd has not moved before play begins.
             const intro = g.view.introActive?.() === true;
             let x = 0, z = 0;
             if (g.started && g.state.status === 'active' && !intro) {
-                const changed = g.governor.sample(elapsed);
-                if (changed) view.applyQuality?.(changed);
                 const left = pad && human() ? stick(pad) : { x: 0, y: 0 };
                 const right = pad && human() ? stick(pad, 0.2, 1) : { x: 0, y: 0 };
                 g.yaw -= ((g.keys.has('ArrowRight') ? 1 : 0) - (g.keys.has('ArrowLeft') ? 1 : 0) + right.x) * dt * 2;
@@ -689,18 +668,6 @@ function pause(value) {
     if (now !== was) game.ui?.wipe?.('pass');
     if (value && document.pointerLockElement === game.view.canvas) releasePointer(game);
     notify(game);
-}
-
-/** 'auto' follows frame time; 'low' and 'high' pin the picture. Remembered across visits. */
-function setGraphics(mode) {
-    if (house) {
-        try { window.localStorage?.setItem(GRAPHICS_KEY, mode); } catch { /* private mode: this visit only */ }
-        return house.play.setGraphics(mode);
-    }
-    if (!game) throw new Error('PoCapitol is not loaded.');
-    game.view.applyQuality?.(game.governor.setMode(mode));
-    try { window.localStorage?.setItem(GRAPHICS_KEY, mode); } catch { /* private mode: this visit only */ }
-    return game.governor.label();
 }
 
 async function setWeather(mode) {
@@ -1176,7 +1143,7 @@ function dispose() {
 try { if (window.localStorage?.getItem('pominigames:pocapitol-debug')) window.__pocapitol = () => game ?? house?.play ?? null; } catch { /* storage blocked */ }
 
 window.PoCapitol = {
-    init, start, pause, dispose, setGraphics, getGraphics: storedGraphics, getMap: storedMap, setMap,
+    init, start, pause, dispose, getMap: storedMap, setMap,
     /** The House map's end-card figures (time, rooms, raiders, accuracy); null on the Capitol map. */
     getHouseSummary: () => house?.play.summary() ?? null,
     setWeather, getWeather: storedWeather, initRadar, toggleUnitLatch, clearUnitInspect,

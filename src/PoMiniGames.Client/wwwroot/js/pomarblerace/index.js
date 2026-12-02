@@ -96,13 +96,6 @@ window.PoMarbleRace = {
   setMuted(muted) { setPref('muted', !!muted); if (game) game.setMuted(muted); },
   // Performance overlay (perf.js): FPS, frame/physics/render ms, draws, live field, tier drops. F3 too.
   setPerfHud(on) { setPref('perfHud', !!on); if (game) game.setPerfHud(on); },
-  // Settings → Effects: 'full' | 'lite'. Lite drops everything fx-race.js adds (bursts, speed
-  // streak + lens dirt, SSR), the finish swoop and the glass dispersion. Live, and remembered.
-  setEffects(level) {
-    const l = level === 'lite' ? 'lite' : 'full';
-    setPref('effects', l);
-    if (game) { game.scene.setEffects?.(l); game.marbleSet?.setEffects?.(l); }
-  },
   // Settings drawer: show the ghost of your best run (same switch as the G key).
   setGhost(on) {
     if (game) { if (!!game._ghostOn !== !!on) game.toggleGhost(); } else updateSave((s) => { s.ghostOn = !!on; });

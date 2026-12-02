@@ -246,20 +246,6 @@
         @SettingSwitch("Sound", "All race audio (M)", !p.Muted, v => SetPrefAsync("sound", v))
         @SettingSwitch("Announcer", "Calls Act transitions, lead changes and photo finishes", p.Announcer, v => SetPrefAsync("announcer", v))
         <p class="mr-setting-hint">Tab or Stats opens frame rate, Rapier WASM physics time and draw calls.</p>
-        <div class="mr-setting">
-            <span class="mr-setting-text">
-                <span class="mr-setting-name">Effects</span>
-                <span class="mr-setting-hint">Lite drops the heaviest screen effects for older devices</span>
-            </span>
-            <span class="mr-seg" role="radiogroup" aria-label="Effects">
-                @foreach (var level in new[] { "full", "lite" })
-                {
-                    var l = level;
-                    <PoButton role="radio" aria-checked="@(p.Effects == l ? "true" : "false")"
-                            class="@($"mr-seg-btn {(p.Effects == l ? "is-on" : "")}")" Click="() => SetEffectsAsync(l)">@(l == "full" ? "Full" : "Lite")</PoButton>
-                }
-            </span>
-        </div>
     </div>;
 
     private RenderFragment SettingSwitch(string name, string hint, bool on, Func<bool, Task> set) => @<div class="mr-setting">
@@ -294,13 +280,6 @@
                 await TryJsAsync("PoMarbleRace.setPerfHud", on);
                 break;
         }
-    }
-
-    private async Task SetEffectsAsync(string level)
-    {
-        (_menu ??= new MarbleMenu()).Prefs.Effects = level;
-        await TryJsAsync("PoMarbleRace.setPref", "effects", level);
-        await TryJsAsync("PoMarbleRace.setEffects", level);
     }
 
     private async Task TryJsAsync(string fn, params object?[] args)

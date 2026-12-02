@@ -415,16 +415,14 @@ function createEngine(container, dotnetRef, opts) {
   function extend(target, members) { Object.defineProperties(target, Object.getOwnPropertyDescriptors(members)); return target; }
 
   /**
-   * The renderer is built here (and rebuilt by setQuality / a lost GL context)
+   * The renderer is built here (and rebuilt after a lost GL context)
    * from the prefs the Settings panel writes. A rebuild replays the cached terrain, tiles and
    * stats, so the island reappears exactly as it was without asking the worker for anything.
    */
   function buildRenderer() {
     const prefs = state.prefs;
-    const quality = prefs.get('quality');
     return createRenderer(container, {
           minimapCanvas: opts.minimapId ? document.getElementById(opts.minimapId) : null,
-          quality: { lowEnd: !!opts.lowEnd, tier: quality === 'auto' ? null : quality },
           palette: paletteInUse(),
           reducedMotion: motionReduced(),
           bindings: prefs.get('bindings'),
@@ -492,7 +490,6 @@ function createEngine(container, dotnetRef, opts) {
   }
 
   const settingsSnapshot = () => ({
-    quality: state.prefs?.get('quality') ?? 'auto',
     palette: paletteInUse(),
     reducedMotion: motionReduced(),
     bindings: mergeBindings(state.prefs?.get('bindings')),
@@ -505,11 +502,6 @@ function createEngine(container, dotnetRef, opts) {
     flyTo: (x, z) => state.renderer?.flyTo(x, z),
     holdDirector(on) { state.directorHeld = !!on; state.renderer?.holdDirector(!!on); },
     settings: () => settingsSnapshot(),
-    setQuality(tier) {
-      const t = ['auto', 'high', 'medium', 'low'].includes(tier) ? tier : 'auto';
-      state.prefs?.set('quality', t);
-      rebuildRenderer();
-    },
     /** Photo reel capture & state (UI lives in ReelDrawer.razor). */
     reelState: () => state.reel?.snapshot?.() ?? { photos: [], exposing: false, canShare: false },
     reelTakePhoto: (miniature) => state.reel?.takePhoto?.(!!miniature) ?? Promise.resolve({ photos: [], exposing: false, canShare: false }),
@@ -856,7 +848,6 @@ const PoEcosystem = {
   flyTo: (x, z) => engine?.flyTo(x, z),
   holdDirector: (on) => engine?.holdDirector(on),
   settings: () => engine?.settings() ?? null,
-  setQuality: (tier) => engine?.setQuality(tier),
   setBinding: (action, code) => engine?.setBinding(action, code) ?? null,
   resetBindings: () => engine?.resetBindings() ?? null,
   captureKey: () => engine?.captureKey() ?? Promise.resolve(null),

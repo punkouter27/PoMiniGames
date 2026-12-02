@@ -121,7 +121,7 @@ const MAX_RESTORES = 3;
 let lossesThisSession = 0;
 
 export function createRenderer(container, {
-  cap = CREATURE_CAP, propCap = PROP_CAP, minimapCanvas = null, quality = {}, audio = null,
+  cap = CREATURE_CAP, propCap = PROP_CAP, minimapCanvas = null, audio = null,
   onPick = () => {}, onAction = () => {}, onFps = () => {},
   // The auto-director takes the camera after this many seconds without input (0 = never);
   // demo mode passes a few seconds, 1-player a couple of minutes.
@@ -140,16 +140,10 @@ export function createRenderer(container, {
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;';
   container.appendChild(canvas);
 
-  // PoQuality is the app's quality authority (?fx= override, reduced-motion cap, battery
-  // demotion, fps watchdog); the core count is only the fallback when it has not loaded.
-  // An explicit tier from the Settings panel wins outright (it is the player's choice, made
-  // on this machine); otherwise the old resolution applies.
-  const forcedTier = quality.tier === 'high' || quality.tier === 'medium' || quality.tier === 'low' ? quality.tier : null;
-  const lowEnd = forcedTier ? forcedTier === 'low' : (quality.lowEnd ?? (window.PoQuality ? window.PoQuality.tier() === 'low' : (navigator.hardwareConcurrency ?? 8) <= 4));
-  // One tier string, resolved once, handed to every subsystem. `lowEnd` from the caller is
-  // an override that can only demote — a Blazor-side low-end hint must not be undone by a
-  // machine that happens to report a fast GPU.
-  const tier = forcedTier ?? (lowEnd ? 'low' : (window.PoQuality?.tier?.() ?? 'high'));
+  // Every game runs at high quality, always: no setting, no device guess, no narrow-screen
+  // demotion. One tier string, handed to every subsystem.
+  const tier = 'high';
+  const lowEnd = false;
   // backend.js owns the WebGPU/WebGL2 choice and the device-loss contract. A lost device or
   // context stops every draw dead and every GPU resource this module made goes with it, so
   // the answer is the engine's 'contextRestored': it rebuilds the renderer (on WebGL2 for

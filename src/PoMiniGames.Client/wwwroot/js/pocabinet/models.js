@@ -150,63 +150,15 @@ export function buildScanFloor(sh, group) {
     group.add(catcher);
 }
 
-/** The "Court scan" values (PoCabinetUiSettings.RoomDetail); anything else reads as 'auto'. */
-function roomDetailOf(v) {
-    const d = String(v ?? '').toLowerCase();
-    return d === 'mesh' || d === 'splat' ? d : 'auto';
-}
-
 /**
- * The player's "Court scan" setting (PoCabinetUiSettings.RoomDetail): 'auto' (the default),
- * 'splat' (full) or 'mesh' (lite). applySettings sets it on the handle; before the first
- * applySettings (the track is built inside mount) it is read from the stored settings so a lite
- * player never downloads the splat.
- */
-export function storedRoomDetail() {
-    try {
-        const s = JSON.parse(localStorage.getItem('pominigames:pocabinet-settings-v1') || '{}');
-        return roomDetailOf(s.roomDetail ?? s.RoomDetail);
-    } catch {
-        return 'auto';
-    }
-}
-
-/**
- * A device or a connection the 9.6 MB scan is too much for: a phone (a touch screen under
- * tablet size), a browser asked to save data, a slow link, or little memory. 'auto' stops at
- * the light scan (2.4 MB, a quarter of the splats to sort) on these.
- */
-function lightDevice() {
-    try {
-        const conn = navigator.connection;
-        if (conn?.saveData || /(^|-)(2g|3g)$/.test(conn?.effectiveType || '')) return true;
-        if ((navigator.deviceMemory || 8) <= 4) return true;
-        return window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 700;
-    } catch {
-        return false;
-    }
-}
-
-/** What a "Court scan" value draws on this device: 'mesh', 'light' (the 100k scan) or 'full'. */
-function roomPlan(detail) {
-    if (detail === 'mesh') return 'mesh';
-    if (detail === 'splat') return 'full';
-    return lightDevice() ? 'light' : 'full';
-}
-
-/**
- * Draw the scan into `group`: the splat, or the mesh on the low tier, on "Lite" and when the
- * splat cannot load. The splat (sorted every frame) costs frame rate; a tier change mid-race
- * does not swap it, the setting does.
+ * Draw the scan into `group`: always the full splat (every game runs at high quality, with no
+ * detail setting), and the mesh only when the splat cannot load.
  */
 export async function loadScan(sh, group) {
     const place = scanPlace(sh);
     if (!place) return;
     const scan = scanOf(sh);
-    const plan = roomPlan(sh.roomDetail || (sh.roomDetail = storedRoomDetail()));
-    const lite = sh.quality === 'low' || plan === 'mesh';
-    // A scan with no mesh (the house) is always a splat: the light file is its lite version.
-    if ((!lite || !scan.url) && await loadScanSplat(sh, group, plan === 'full' && !lite)) return;
+    if (await loadScanSplat(sh, group, true)) return;
     if (sh.disposed || sh.trackGroup !== group || !scan.url) return;
     await loadScanMesh(sh, group, place);
 }
@@ -343,7 +295,7 @@ async function makeViewer(sh, group, url, place, onProgress) {
 /**
  * The court as a Gaussian splat, in two steps: the light splat (COURT.splatLow, 100k, ~2.4 MB)
  * goes in first so the court appears within a second or two, then the full one (COURT.splat,
- * 400k) loads behind it and replaces it, unless `full` is false (roomPlan: 'auto' on a phone or
+ * 400k) loads behind it and replaces it, unless `full` is false (on a phone or
  * a slow link), where the light one is the court. A bar over the canvas shows the downloads.
  * True once a splat is in the scene; false (and nothing added) if the library, the file or the
  * GPU says no, or the track changed.
@@ -380,27 +332,6 @@ export async function loadScanSplat(sh, group, full = true) {
         console.warn(`pocabinet/scene: the ${scan.label} splat was skipped`, e);
         return false;
     }
-}
-
-/**
- * "Court scan: Auto / Full / Lite" changed: swap what draws the court (the full scan, the light
- * one or the mesh) without rebuilding the track. A change that draws the same thing here (Auto
- * to Full on a desktop) reloads nothing.
- */
-export function setRoomDetail(sh, detail) {
-    const next = roomDetailOf(detail);
-    if (sh.roomDetail === next) return;
-    const same = sh.roomDetail && roomPlan(sh.roomDetail) === roomPlan(next);
-    sh.roomDetail = next;
-    const group = sh.trackGroup;
-    if (same || !sh.track?.scan || !group) return;
-    disposeRoomSplat(sh);
-    const mesh = group.getObjectByName('pocabinet-scan');
-    if (mesh) {
-        group.remove(mesh);
-        disposeObject(mesh);
-    }
-    loadScan(sh, group);
 }
 
 /**

@@ -46,10 +46,6 @@ public sealed class PoCapitolEngine(IJSRuntime js)
 
     public ValueTask InitRadarAsync(string canvasId) => Void("initRadar", canvasId);
 
-    public ValueTask<string> GetGraphicsAsync() => Get<string>("getGraphics");
-
-    public ValueTask<string> SetGraphicsAsync(string mode) => Get<string>("setGraphics", mode);
-
     public ValueTask<string> GetWeatherAsync() => Get<string>("getWeather");
 
     public ValueTask<string> SetWeatherAsync(string mode) => Get<string>("setWeather", mode);

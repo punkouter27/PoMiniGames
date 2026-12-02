@@ -432,26 +432,6 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
         await InvokeAsync(StateHasChanged);
     }
 
-    /// <summary>The crash card's lite retry: switch to the mesh room and low effects, then remount in place.</summary>
-    protected async Task RetryLiteAsync()
-    {
-        Settings.RoomDetail = "mesh";
-        try { await JS.InvokeVoidAsync("localStorage.setItem", PoCabinetUiSettings.StorageKey, Settings.ToJson()); }
-        catch { /* storage unavailable: the low tier still applies */ }
-        await JS.InvokeVoidAsync("PoQuality.setSessionTier", "low");
-        if (_engineLoadFailed)
-        {
-            Nav.NavigateTo(Nav.Uri, forceLoad: true);
-            return;
-        }
-        await TeardownRaceAsync();
-        _raceError = null;
-        _status = null;
-        _raceBoundary?.Recover();
-        _phase = IsMultiplayerMode ? Phase.Lobby : Phase.Loading;
-        await InvokeAsync(StateHasChanged);
-    }
-
     /// <summary>The crash card's way out: the start card (online, the lobby).</summary>
     protected async Task LeaveCrashAsync()
     {

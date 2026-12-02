@@ -20,7 +20,6 @@ import { createRaceFx } from './fx-race.js';
 import * as TSL from 'three-eco/tsl';
 import { createCaustics } from './caustics.js';
 import { buildBackdrop } from './backdrop.js';
-import { readPref } from './store.js';
 import { createLens } from './lens.js';
 import { motionReduced } from '../platform/prefs.js';
 
@@ -251,7 +250,8 @@ export function createScene(container, renderer, stage) {
 
   // ── WebGPU / TSL RenderPipeline (unified WGSL + GLSL post-processing graph) ──
   const heavy = PostFx.allowHeavy();
-  let effects = readPref('effects') === 'lite' ? 'lite' : 'full';
+  // Always 'full': every game runs at high quality, and the Effects: Lite switch is gone.
+  let effects = 'full';
   const raceFx = createRaceFx({ scene, level: effects });
 
   const uTint = uniform(new THREE.Vector3(1, 1, 1));

@@ -36,12 +36,9 @@
 // Camera: third person only. 'chase' (close), 'far' (high and
 // long) and 'tv' (trackside cameras handing off along the lap).
 //
-// Quality follows the app's tier (qualityTiers.js, window.PoQuality: the player's choice in
-// Settings, else what the device can take): a mount starts there and a change of it applies at
-// once. Under it, platform/renderBudget.js reads the 95th-percentile frame time and walks a
-// ladder one rung at a time — pixel ratio, smoke share, throttled shadows, then the tier's
-// bloom depth, shadow map and grass — down fast when frames run long and back up slowly
-// when there is headroom, never above the app's tier.
+// Quality is the app's tier (qualityTiers.js), which is always high, and the render budget
+// (platform/renderBudget.js) stays on its top rung: every race draws the full look, whatever
+// the frame rate. The tier and rung hooks below are kept, but nothing moves them.
 //
 // Presentation on top (never the sim): a pre-impact light swell when the focus car is about
 // to hit another (platform/anticipation.js), the light rig for lightning and wreck beacons
@@ -144,7 +141,6 @@ class SceneHandle {
         this.chaseLook = null;    // its chase camera ({ back, up, look }, models.js SCANS), when it sets one
         this.roomSplat = null;    // the court scan's Gaussian splat (DropInViewer), when it loaded
         this.roomProgress = null; // its loading bar over the canvas
-        this.roomDetail = null;   // 'auto' | 'splat' (full) | 'mesh' (lite); read from the stored settings when unset
         this.sky = null;
         this.envSky = null;
         this.envTarget = null;
@@ -780,11 +776,6 @@ class SceneHandle {
 
     syncRoomSplat() {
         return models.syncRoomSplat(this);
-    }
-
-    /** 'auto', 'splat' (full) or 'mesh' (lite) for the court scan: swaps it live. */
-    setRoomDetail(detail) {
-        return models.setRoomDetail(this, detail);
     }
 
     disposeTrackMeshes() {

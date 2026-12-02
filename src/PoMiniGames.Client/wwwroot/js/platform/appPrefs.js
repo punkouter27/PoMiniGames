@@ -8,7 +8,6 @@
 // prefers-color-scheme in po-tokens.css (Po standard, 2026-11-18).
 
 import * as AudioBus from './audioBus.js';
-import * as Pacing from './framePacing.js';
 
 let _motionQuery = null;
 let _motionListener = null;
@@ -69,41 +68,6 @@ export function applyMuted(muted) {
     try {
         AudioBus.setMuted(muted);
     } catch { /* Web Audio unavailable — nothing to set */ }
-}
-
-/**
- * Graphics quality for every game. 'auto' hands the choice back to the device
- * read in qualityTiers.js, which owns the tier and its storage key.
- * @param {'auto'|'low'|'medium'|'high'} tier
- */
-export function applyGraphicsTier(tier) {
-    const value = tier === 'auto' ? null : tier;
-    if (window.PoQuality) {
-        const before = window.PoQuality.tier();
-        window.PoQuality.setOverride(value);
-        // A heavier tier picked by hand gets a stutter watch.
-        Pacing.watchForStutter(window.PoQuality.tier(), before, notifyRollback);
-        return;
-    }
-    // qualityTiers.js not loaded yet: leave the choice where it will find it.
-    try {
-        if (value) localStorage.setItem('pominigames:fx-tier', value);
-        else localStorage.removeItem('pominigames:fx-tier');
-    } catch { /* private mode: nothing to persist */ }
-}
-
-// ── Stutter rollback ────────────────────────────────────────────────────────
-// Picking a heavier tier by hand starts a stutter watch (framePacing.js) that puts the
-// last smooth tier back and tells SettingsService.
-let _rollbackRef = null;    // DotNetObjectReference to SettingsService
-
-function notifyRollback(from, to) {
-    try { _rollbackRef?.invokeMethodAsync('OnGraphicsRolledBack', from, to); } catch { /* circuit gone */ }
-}
-
-/** SettingsService registers itself so a rollback updates its Graphics value. */
-export function registerGraphicsRollback(dotnetRef) {
-    _rollbackRef = dotnetRef || null;
 }
 
 /**

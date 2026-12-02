@@ -408,11 +408,6 @@ export async function createHouseGame({ host, reference, figure, getPrefs, mode 
         get demo() { return g.demo; },
         start(difficulty, demo = false) { begin(difficulty, demo); },
         pause,
-        setGraphics(next) {
-            g.mode = next;
-            view.applyLevel(levelFor(next, g.tier, webgpu));
-            return LEVEL_LABEL[view.level()] ?? 'Auto';
-        },
         applyPrefs,
         summary: () => summary(g.state),
         /** Headless checks only (window.__pocapitol()): point the officer's eyes. */

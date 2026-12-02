@@ -127,8 +127,6 @@ const api = {
     applySettings(sceneHandle, settings) {
         if (sceneHandle && !sceneHandle.disposed) {
             sceneHandle.applyView(settings);
-            // "Scan detail": auto, the full splat or the lite mesh (PoCabinetUiSettings.RoomDetail).
-            if (settings?.roomDetail) sceneHandle.setRoomDetail(settings.roomDetail);
         }
         setComputeMode(settings?.gpuCompute || 'auto');
         setUiShaderMode(settings?.gpuCompute || 'auto');

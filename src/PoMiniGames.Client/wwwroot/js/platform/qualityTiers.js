@@ -1,157 +1,54 @@
 // qualityTiers.js — the app's single quality authority.
 //
-// Every GFX module asks "how heavy may I be?" — postFx reads the `data-gfx`
-// attribute this module writes on <html>, gpuFx/weather/glass read the exports
-// below. This module is the only owner of the tier.
+// Every game and scene runs at HIGH quality, always. There is no setting for it,
+// no device guess, no battery cap and no frame-rate watchdog: tier changes made the
+// games rebuild mid-play, which was the main cause of stutter, and the owner wants
+// the full look everywhere, at whatever frame rate the machine manages.
 //
-// Selection order: URL `?fx=high|medium|low` > localStorage `pominigames:fx-tier` >
-// computed from the device. `prefers-reduced-motion` caps the tier at medium
-// AND enables the flashing guard; a battery-saving state drops one tier for
-// the session. A frame-time watchdog demotes high → medium when the median frame over the
-// first 12 s is slower than 25 fps (one-way, per session — flapping looks worse than lag).
+// The module still exists because every GFX module asks it "how heavy may I be?":
+// postFx reads the `data-gfx` attribute written on <html>, gpuFx/weather/glass read
+// window.PoQuality. The answer is always 'high'.
 //
-// Exposed as window.PoQuality and as ES module exports.
+// The one thing it still owns that is not a tier is the flashing guard:
+// `prefers-reduced-motion` (or the stored choice) damps flashes and vibration. It
+// does not lower the tier.
+//
+// Exposed as window.PoQuality.
 (function () {
     'use strict';
 
-    const STORE_TIER = 'pominigames:fx-tier';
+    const TIER = 'high';
     const STORE_FLASH = 'pominigames:fx-reduce-flashing';
-    const WATCHDOG_MS = 12000;
-    const WATCHDOG_FPS = 25;
 
-    let _tier = null;            // 'high' | 'medium' | 'low'
     let _reduceFlashing = false;
-    let _source = 'computed';    // computed | storage | query
-    let _watchdog = null;
     const _listeners = [];
 
-    function clampTier(t) {
-        return t === 'high' || t === 'medium' || t === 'low' ? t : null;
-    }
-
-    function fromQuery() {
-        try {
-            const m = new URLSearchParams(location.search).get('fx');
-            return clampTier(m && m.toLowerCase());
-        } catch { return null; }
-    }
-
-    function fromStorage() {
-        try { return clampTier(localStorage.getItem(STORE_TIER)); }
-        catch { return null; }
-    }
-
-    function isSoftwareRenderer() {
-        try {
-            const c = document.createElement('canvas');
-            const gl = c.getContext('webgl2') || c.getContext('webgl');
-            if (!gl) return false;
-            const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-            const name = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
-            return /swiftshader|llvmpipe|softpipe|lavapipe|basic render driver|mesa offscreen/i.test(name);
-        } catch { return false; }
-    }
-
-    function computeTier() {
-        // Default to high graphics on hardware WebGL; keep software renderers (e.g. SwiftShader) on low.
-        if (isSoftwareRenderer()) return 'low';
-        return 'high';
-    }
-
-    function apply(tier) {
-        _tier = tier;
-        // postFx.tier() reads exactly this attribute — the single handoff point.
-        document.documentElement.setAttribute('data-gfx', tier);
+    function apply() {
+        document.documentElement.setAttribute('data-gfx', TIER);
         document.documentElement.toggleAttribute('data-reduce-flashing', _reduceFlashing);
-        for (const cb of _listeners) { try { cb(_tier); } catch { /* listener bug must not break the rest */ } }
-        // The adaptive frame-rate loop works under this tier, never over it.
-        try { window.PoVisualRuntime?.syncWithQuality?.(); } catch { /* not loaded yet: it syncs itself on load */ }
+        for (const cb of _listeners) { try { cb(TIER); } catch { /* listener bug must not break the rest */ } }
+        try { window.PoVisualRuntime?.syncWithQuality?.(); } catch { /* not loaded yet: it publishes itself on load */ }
     }
 
-    function resolve() {
-        let tier = fromQuery();
-        if (tier) { _source = 'query'; }
-        else {
-            tier = fromStorage();
-            if (tier) _source = 'storage';
-            else { tier = computeTier(); _source = 'computed'; }
-        }
+    // A tier stored by an older build would mean nothing now; drop it.
+    try { localStorage.removeItem('pominigames:fx-tier'); } catch { /* private mode */ }
 
-        const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-        _reduceFlashing = motionQuery?.matches === true
-            || (function () { try { return localStorage.getItem(STORE_FLASH) === '1'; } catch { return false; } })();
-
-        // Battery saving drops one tier for the session (never below low).
-        if (navigator.getBattery) {
-            navigator.getBattery().then(function (b) {
-                if ((b.saving === true || b.level < 0.2) && !b.charging) {
-                    if (tier === 'high') tier = 'medium';
-                    else if (tier === 'medium') tier = 'low';
-                    apply(tier);
-                }
-            }).catch(function () { /* battery API is best-effort */ });
-        }
-
-        // Reduced motion never gets the heavy pipeline: the flash/vibration
-        // effects it exists to damp all live there.
-        if (_reduceFlashing && tier === 'high') tier = 'medium';
-
-        apply(tier);
-        startWatchdog();
-    }
-
-    // One-way demotion on sustained low fps. Deliberately NOT one-way upward:
-    // recovering mid-session causes visible quality pops; the next page load
-    // recomputes cleanly.
-    // Judged on the MEDIAN frame time, not frames per second: the window opens at page load,
-    // so it spans the boot, the start card and a game's first shader builds, and a few
-    // multi-second stalls there read as a slow machine on any GPU. The demotion then landed
-    // just as play began and made the game rebuild for the new tier, mid-round.
-    function startWatchdog() {
-        if (_watchdog || _tier !== 'high' || _source === 'query') return;
-        const dts = [];
-        const startedAt = performance.now();
-        let last = 0;
-        function loop(now) {
-            if (last) dts.push(now - last);
-            last = now;
-            if (now - startedAt >= WATCHDOG_MS) {
-                dts.sort(function (x, y) { return x - y; });
-                const fps = dts.length ? 1000 / Math.max(1, dts[dts.length >> 1]) : 60;
-                // Re-check the tier: it may have changed during the window (a choice in
-                // Settings, the battery cap), and "demote to medium" must never raise a low.
-                if (fps < WATCHDOG_FPS && _tier === 'high' && _source === 'computed') { _tier = 'medium'; apply(_tier); }
-                return; // watchdog done either way
-            }
-            _watchdog = requestAnimationFrame(loop);
-        }
-        _watchdog = requestAnimationFrame(loop);
-    }
+    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    _reduceFlashing = motionQuery?.matches === true
+        || (function () { try { return localStorage.getItem(STORE_FLASH) === '1'; } catch { return false; } })();
 
     window.PoQuality = {
-        tier: function () { return _tier; },
-        allowHeavy: function () { return _tier === 'high'; },
+        tier: function () { return TIER; },
+        allowHeavy: function () { return true; },
         reduceFlashing: function () { return _reduceFlashing; },
-        source: function () { return _source; },
-        setSessionTier: function (t) {
-            const tier = clampTier(t);
-            if (!tier) return false;
-            _source = 'session';
-            apply(tier);
-            return true;
-        },
-        setOverride: function (t) {
-            try {
-                if (t) localStorage.setItem(STORE_TIER, clampTier(t) || '');
-                else localStorage.removeItem(STORE_TIER);
-            } catch { /* private mode: session-only */ }
-            if (clampTier(t)) { _source = 'storage'; apply(clampTier(t)); }
-            else resolve();
-        },
+        source: function () { return 'fixed'; },
+        // Kept so older callers do not throw: the tier cannot be changed.
+        setSessionTier: function () { return false; },
+        setOverride: function () { },
         setReduceFlashing: function (on) {
             _reduceFlashing = !!on;
             try { localStorage.setItem(STORE_FLASH, on ? '1' : '0'); } catch { }
-            apply(_tier);
+            apply();
         },
         onChange: function (cb) { _listeners.push(cb); }
     };
@@ -159,9 +56,5 @@
     // ES-module consumers (three.js games import via importmap-relative paths).
     window.PoQuality.__esModule = true;
 
-    // Resolve only once PoQuality is published: apply() hands the tier to visualRuntime's
-    // syncWithQuality, which reads window.PoQuality. Resolving first left that read empty, so
-    // the adaptive loop never learnt the tier's source and kept moving a tier the player (or
-    // ?fx=) had fixed by hand.
-    resolve();
+    apply();
 })();

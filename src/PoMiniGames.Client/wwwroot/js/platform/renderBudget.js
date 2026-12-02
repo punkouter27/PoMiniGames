@@ -1,27 +1,11 @@
-// renderBudget.js — adaptive cinematic render budget.
+// renderBudget.js — the 3D render budget, pinned at the top rung.
 //
-// qualityTiers.js (window.PoQuality) decides the CEILING: the device guess, the battery cap,
-// the player's own choice in Settings. visualRuntime.js walks the DOM chrome under it. What
-// neither does is spend a 3D engine's frame well: one engine-level tier switch is a big,
-// visible jump (grass vanishes, bloom loses a mip) when the frame is only 2 ms over budget.
-//
-// This is the fine-grained layer under the ceiling. It keeps a ring of the last 90 frame
-// times, reads the 95th percentile every 30 frames (p95, not the mean: the hitch is what the
-// player feels), and moves ONE rung on a ladder of cheaper-to-dearer settings:
-//
-//     resolution scale · max DPR · particle share · shadow distance · static shadows · AO · post
-//
-// Asymmetric hysteresis: two slow reads drop a rung (the player is already suffering), five
-// reads in a row that hold the refresh rate raise one (so a borderline machine does not flap;
-// a raise that drops straight back doubles the wait for the next try). The ladder top is
-// capped by the PoQuality tier, re-read on every evaluation, so a choice in Settings or a
-// preview applies on the next read without any wiring.
-//
-// The bottom rung is the low-profile fallback the deck asks for: 1× device pixels and
-// static (throttled) shadows.
-//
-// The core — percentile(), stepBudget() — is pure, for node tests. RenderBudget wraps it with
-// the live tier; applyToRenderer() is the only function that touches three.js.
+// Every game and scene runs at high quality, always (qualityTiers.js). This used to be an
+// adaptive ladder that read the 95th-percentile frame time and stepped particles, shadows,
+// AO and post down on a slow machine; its rung changes were visible jumps and, in engines
+// that rebuild on them, stalls. The RenderBudget an engine holds now stays on the top rung
+// and never fires onChange. The pure core (percentile, stepBudget) stays for engines that
+// read p95 from it.
 
 /**
  * Cheapest first. Resolution is NOT a rung: every rung keeps `maxDpr: 2, resScale: 1`, because the
@@ -32,8 +16,6 @@
  * its shadow reach; `staticShadows` means the shadow map updates every few frames, not
  * every frame; `tier` is the engine-level name the rung belongs to.
  */
-import { liveTier } from './prefs.js';
-
 export const LADDER = Object.freeze([
     Object.freeze({ tier: 'low',    maxDpr: 2,   resScale: 1,    particles: 0.25, shadowDistance: 0.5, staticShadows: true,  ao: false, post: false }),
     Object.freeze({ tier: 'low',    maxDpr: 2,   resScale: 1,    particles: 0.35, shadowDistance: 0.6, staticShadows: true,  ao: false, post: true }),
@@ -171,35 +153,29 @@ export function stepBudget(s, frameMs, tier) {
 export class RenderBudget {
     /** @param {{targetMs?:number, onChange?:(rung:object)=>void, tier?:()=>string}} [opts] */
     constructor(opts = {}) {
-        this._tier = typeof opts.tier === 'function' ? opts.tier : liveTier;
-        this.state = createBudgetState({ targetMs: opts.targetMs, tier: this._tier() });
+        this.state = createBudgetState({ targetMs: opts.targetMs, tier: 'high' });
         this.onChange = typeof opts.onChange === 'function' ? opts.onChange : null;
     }
 
     get rung() { return { ...LADDER[this.state.rung], index: this.state.rung }; }
     get p95() { return this.state.lastP95; }
 
-    /** Particle share relative to what the rung's own tier already assumes (≤ 1). */
-    get particleScale() {
-        const r = LADDER[this.state.rung];
-        return Math.min(1, r.particles / TIER_NOMINAL_PARTICLES[r.tier]);
-    }
+    /** Always 1: the top rung is the engine's full particle budget. */
+    get particleScale() { return 1; }
 
+    /** Records the frame time for p95; the rung never moves. */
     frame(frameMs) {
-        const idx = stepBudget(this.state, frameMs, this._tier());
-        if (idx >= 0 && this.onChange) {
-            try { this.onChange(this.rung); } catch { /* an engine bug must not stop the budget */ }
-        }
-        return idx >= 0;
+        const s = this.state;
+        if (!(frameMs > 0) || frameMs > 2000) return false;
+        s.ring[s.cursor] = frameMs;
+        s.cursor = (s.cursor + 1) % s.ring.length;
+        if (s.filled < s.ring.length) s.filled++;
+        if (++s.sinceEval >= 30) { s.sinceEval = 0; s.lastP95 = percentile(s.ring, s.filled, 0.95, s.scratch); }
+        return false;
     }
 
-    /** The app tier changed by hand: jump to that tier's top rung and judge afresh. */
-    snapTo(tier) {
-        if (TIER_TOP[tier] === undefined) return;
-        this.state.tier = tier;
-        this.state.rung = TIER_TOP[tier];
-        this.reset();
-    }
+    /** Kept for callers: the tier is always high, so there is nowhere to snap to. */
+    snapTo() { }
 
     /** Start judging afresh (after a load, a pause, a camera cut). */
     reset() {

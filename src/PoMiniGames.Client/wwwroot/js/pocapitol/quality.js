@@ -1,10 +1,8 @@
-// Adaptive graphics for PoCapitol.
+// Graphics rungs for PoCapitol.
 //
-// The app's quality tier (qualityTiers.js, window.PoQuality) is a guess made from the device
-// before anything is drawn. This governor works under that ceiling from what the scene
-// actually costs: it watches frame time and walks a ladder of settings down when frames run
-// long, and back up when there is clear headroom. A rung that proved too heavy twice is not
-// tried again, because quality that flaps looks worse than quality that is slightly low.
+// Every game runs at high quality, always: index.js creates the governor in 'high' mode, which
+// pins the top rung ('Full'), and never feeds it frame times. The adaptive 'auto' walk below is
+// no longer used by the game; it stays as tested logic only.
 //
 // Pure logic with no DOM or three.js, so it can be tested with made-up frame times.
 

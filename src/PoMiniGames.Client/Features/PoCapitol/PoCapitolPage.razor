@@ -271,8 +271,6 @@
                         <GamePauseDialog LabelledBy="pc-paused" OnResume="() => PauseAsync(false)">
                             <span class="pc-eyebrow">TAKE A BREATH</span><h2 id="pc-paused">Scenario paused.</h2>
                             <p>@(House ? "The clock and everyone in the house are stopped." : "The clock, the crowd and the lines are stopped.")</p>
-                            <label class="pc-small" for="pc-graphics-paused">Graphics · now @_graphicsLabel</label>
-                            @GraphicsPicker("pc-graphics-paused")
                             <div class="pc-actions">
                                 <PoButton class="app-btn app-btn--primary" Click="() => PauseAsync(false)">Resume</PoButton>
                                 @* Held, not clicked: ui.js fills a ring and only then lets the click through. *@
@@ -307,15 +305,6 @@
 </GameShell>
 
 @code {
-    /// <summary>The one graphics picker, used on the start card, the pause dialog and the options sheet.</summary>
-    private RenderFragment<string> GraphicsPicker => id => @<RadzenSelectBar TValue="string" Value="@_graphics" Change="@(async (string value) => await SetGraphicsAsync(value))" id="@id">
-        <Items>
-            <RadzenSelectBarItem Text="Auto" Value="@("auto")" />
-            <RadzenSelectBarItem Text="Low" Value="@("low")" />
-            <RadzenSelectBarItem Text="High" Value="@("high")" />
-        </Items>
-    </RadzenSelectBar>;
-
     /// <summary>
     /// The always-on heads-up strip while play is live: the clock, milestone pips and what to do
     /// now at the top; the player's own vitals bottom-left. Everything else is the Tab panel's.
@@ -576,7 +565,7 @@
         <div class="pc-crowd">
             <span>@_activeRaiders / @_crowdTotal RAIDERS STANDING</span>
             <span>@Math.Min(_milestone, HouseRooms.Length) / @HouseRooms.Length ROOMS CLEAR</span>
-            <span class="pc-time">@Clock · @_graphicsLabel</span>
+            <span class="pc-time">@Clock</span>
         </div>
         <PoButton class="app-btn app-btn--sm" Click="CopyDiagnosticsAsync">Copy diagnostics</PoButton>
     </div>;
@@ -636,10 +625,6 @@
         <RadzenTabs RenderMode="TabRenderMode.Client">
             <Tabs>
                 <RadzenTabsItem Text="Display">
-                    <label class="pc-small" for="pc-opt-graphics">Scan detail · now @_graphicsLabel</label>
-                    @GraphicsPicker("pc-opt-graphics")
-                    <p class="pc-small">Low draws the light scan (6 MB). Auto and High load the full scan (48 MB) behind it. The picture keeps its resolution; a slower device shows fewer frames.</p>
-
                     <label class="pc-small" for="pc-opt-tracers">Tracers</label>
                     <RadzenSelectBar TValue="string" Value="@_prefs.tracers" Change="@(async (string val) => await SavePrefsAsync(tracers: val))" id="pc-opt-tracers">
                         <Items>
@@ -686,9 +671,6 @@
         <RadzenTabs RenderMode="TabRenderMode.Client">
             <Tabs>
                 <RadzenTabsItem Text="Display">
-                    <label class="pc-small" for="pc-opt-graphics">Graphics quality · now @_graphicsLabel</label>
-                    @GraphicsPicker("pc-opt-graphics")
-
                     <label class="pc-small" for="pc-opt-weather">Weather (Open-Meteo)</label>
                     <RadzenSelectBar TValue="string" Value="@_weatherMode" Change="@(async (string val) => await SetWeatherAsync(val))" id="pc-opt-weather">
                         <Items>
@@ -894,10 +876,6 @@
                     </Items>
                 </RadzenSelectBar>
             </div>
-            <div>
-                <label class="pc-small" for="pc-graphics">Scan detail</label>
-                @GraphicsPicker("pc-graphics")
-            </div>
         </div>
     </div>;
 
@@ -919,7 +897,7 @@
 
     /// <summary>
     /// The scenario's setup: who you are, as four cards (a radio group: arrow keys move between
-    /// them), then difficulty and graphics. Cards are inputs, not actions, so the card keeps its
+    /// them), then difficulty. Cards are inputs, not actions, so the card keeps its
     /// one OK.
     /// </summary>
     private RenderFragment IntroOptions => @<div class="pc-intro-opts">
@@ -948,10 +926,6 @@
                         <RadzenSelectBarItem Text="Standard" Value="@("standard")" />
                     </Items>
                 </RadzenSelectBar>
-            </div>
-            <div>
-                <label class="pc-small" for="pc-graphics">Graphics</label>
-                @GraphicsPicker("pc-graphics")
             </div>
         </div>
     </div>;

@@ -7,7 +7,7 @@
      Life    thoughts, the watch-list and its alerts, evolution
      Tribes  the clans side by side, their territories, the ladder, diplomacy, the journal
      Worlds  which island this is: seed and new world, cloud slots and the gallery
-     ⚙       the tour, graphics, accessibility, controls
+     ⚙       the tour, live sky, accessibility, controls
    There is no header row (the HUD chip already shows year, day, alive); Close sits on the
    tab row, and speed lives in the HUD. The active tab is component state — the dashboard is
    reopened often and remembers where it was. *@
@@ -97,7 +97,7 @@
                 <section class="poeco-panel poeco-panel--chart">
                     <ViewSettingsPanel Settings="@ViewSettings" Capturing="@Capturing"
                                        LiveCity="@LiveCity" LiveWeatherLabel="@LiveWeatherLabel"
-                                       OnQuality="@OnQuality" OnLiveCity="@OnLiveCity"
+                                       OnLiveCity="@OnLiveCity"
                                        OnRebind="@OnRebind" OnResetBindings="@OnResetBindings" />
                 </section>
             </div>
@@ -173,7 +173,6 @@
     [Parameter] public string DailySeed { get; set; } = "";
     [Parameter] public EventCallback OnTodaysIsland { get; set; }
     [Parameter] public EventCallback OnReplayTour { get; set; }
-    [Parameter] public EventCallback<string> OnQuality { get; set; }
     [Parameter] public EventCallback<string> OnLiveCity { get; set; }
     [Parameter] public EventCallback<string> OnRebind { get; set; }
     [Parameter] public EventCallback OnResetBindings { get; set; }

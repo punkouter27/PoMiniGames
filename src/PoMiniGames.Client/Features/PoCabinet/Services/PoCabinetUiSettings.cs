@@ -34,13 +34,6 @@ public sealed class PoCabinetUiSettings
     /// <summary>"off", "light" or "strong": blend the steering toward the centre line.</summary>
     public string SteeringAssist { get; set; } = "light";
     public bool AutoBrake { get; set; }
-    /// <summary>
-    /// The circuit's scanned court: "splat" draws the full Gaussian-splat scan (a
-    /// 9.6 MB download, heavier on phones), "mesh" the lite mesh it collides with, and "auto" (the
-    /// default) the full scan on a desktop but only its light 2.4 MB version on a phone, a slow
-    /// link or a data-saving browser (models.js <c>roomPlan</c>). JS key <c>roomDetail</c>.
-    /// </summary>
-    public string RoomDetail { get; set; } = "auto";
     /// <summary>The solo track the start card's map dropdown last picked (<see cref="PoCabinetCatalog.Tracks"/>
     /// ids); online races and the demo are always the Grand Prix. JS key <c>track</c> (the engine ignores it).</summary>
     public string Track { get; set; } = PoCabinetCatalog.DefaultTrackId;
@@ -63,7 +56,6 @@ public sealed class PoCabinetUiSettings
         s.TouchControls = OneOf(s.TouchControls, d.TouchControls, "auto", "on", "off");
         s.SteerMode = OneOf(s.SteerMode, d.SteerMode, "pad", "tilt");
         s.SteeringAssist = OneOf(s.SteeringAssist, d.SteeringAssist, "off", "light", "strong");
-        s.RoomDetail = OneOf(s.RoomDetail, d.RoomDetail, "auto", "splat", "mesh");
         s.Track = PoCabinetCatalog.KnownTrackId(s.Track) ?? d.Track;
         s.GpuCompute = OneOf(s.GpuCompute, d.GpuCompute, "auto", "webgpu", "webgl");
         s.HudScale = Clamp(s.HudScale, 0.8, 1.3, d.HudScale);

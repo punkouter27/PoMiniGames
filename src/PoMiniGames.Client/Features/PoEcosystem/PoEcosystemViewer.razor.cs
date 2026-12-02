@@ -923,7 +923,6 @@ public partial class PoEcosystemViewer : ComponentBase, IAsyncDisposable
     }
 
     // ── viewing settings ─────────────────────────────────────────────────
-    private async Task SetQualityAsync(string tier) { await Interop.SetQualityAsync(tier); _viewSettings = await Interop.SettingsAsync(); }
     private async Task SetLiveCityAsync(string cityId)
     {
         _liveCity = string.IsNullOrWhiteSpace(cityId) ? "off" : cityId;

@@ -1,4 +1,4 @@
-// renderBudget.js (feature) — adaptive resolution / shadow ladder for any 3D stage.
+// renderBudget.js (feature) — the render-budget rung for any 3D stage (always the top rung).
 //
 // Wraps platform/renderBudget.js (the p95 frame-time ladder under the PoQuality ceiling) so a
 // 3D game opts in with `use: ['renderBudget']` instead of wiring RenderBudget, applyToRenderer
