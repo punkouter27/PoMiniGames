@@ -449,6 +449,24 @@ const _sz = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 
+// One material for every torn-off part of every car, its paint carried as vertex colours on the
+// piece's own copy of the geometry. A fresh material per part cost a node-graph build on the
+// WebGPU renderer every time (about 1.2 s of every 8 s of a race, in frames of 200 ms and more),
+// and a material per car would still be one build per car in a 64-car field. Copying a few
+// hundred vertices is cheap; the copy is the piece's own, freed when the piece goes.
+let DEBRIS_PAINT = null;
+function debrisPaint() {
+    return DEBRIS_PAINT ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
+}
+function paintedCopy(geometry, color) {
+    const out = geometry.clone();
+    const n = out.attributes.position.count;
+    const c = new Float32Array(n * 3);
+    for (let i = 0; i < n * 3; i += 3) { c[i] = color.r; c[i + 1] = color.g; c[i + 2] = color.b; }
+    out.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    return out;
+}
+
 /**
  * Throw part `id` of car `handle` off it, from the pose it was hanging at (`hang`, the part's
  * matrix in the chassis), moving with the car plus a kick off it.
@@ -460,11 +478,8 @@ function spawnDebris(handle, id, hang) {
     if (!geo.paint && !geo.trim) return;
     const piece = new THREE.Group();
     piece.name = 'pocabinet-debris-part';
-    let mat = null;
-    if (geo.paint) {
-        mat = new THREE.MeshStandardMaterial({ color: handle.paint.color.clone(), roughness: 0.6, metalness: 0.2 });
-        piece.add(new THREE.Mesh(geo.paint, mat));
-    }
+    const painted = geo.paint ? paintedCopy(geo.paint, handle.paint.color) : null;
+    if (painted) piece.add(new THREE.Mesh(painted, debrisPaint()));
     if (geo.trim) piece.add(new THREE.Mesh(geo.trim, shared().trim));
     for (const m of piece.children) m.receiveShadow = true;
     // Where the part is now in the world: the chassis, then the hinge it was hanging off.
@@ -488,7 +503,7 @@ function spawnDebris(handle, id, hang) {
     const spin = new THREE.Vector3((rnd() - 0.5) * 12, (rnd() - 0.5) * 9, (rnd() - 0.5) * 12);
     throwPiece(parent, piece, {
         box: [_sz.x / 2, Math.max(0.03, _sz.y / 2), _sz.z / 2], v: vel, w: spin, e: 0.3,
-        owner: handle, floor: handle.group.position.y, dispose: () => mat?.dispose(),
+        owner: handle, floor: handle.group.position.y, dispose: () => painted?.dispose(),
     });
 }
 
