@@ -7,8 +7,8 @@
 // Selection order: URL `?fx=high|medium|low` > localStorage `pominigames:fx-tier` >
 // computed from the device. `prefers-reduced-motion` caps the tier at medium
 // AND enables the flashing guard; a battery-saving state drops one tier for
-// the session. A frame-time watchdog demotes high → medium after 12 s of
-// sustained ~<25 fps (one-way, per session — flapping looks worse than lag).
+// the session. A frame-time watchdog demotes high → medium when the median frame over the
+// first 12 s is slower than 25 fps (one-way, per session — flapping looks worse than lag).
 //
 // Exposed as window.PoQuality and as ES module exports.
 (function () {
@@ -103,14 +103,21 @@
     // One-way demotion on sustained low fps. Deliberately NOT one-way upward:
     // recovering mid-session causes visible quality pops; the next page load
     // recomputes cleanly.
+    // Judged on the MEDIAN frame time, not frames per second: the window opens at page load,
+    // so it spans the boot, the start card and a game's first shader builds, and a few
+    // multi-second stalls there read as a slow machine on any GPU. The demotion then landed
+    // just as play began and made the game rebuild for the new tier, mid-round.
     function startWatchdog() {
         if (_watchdog || _tier !== 'high' || _source === 'query') return;
-        let frames = 0;
+        const dts = [];
         const startedAt = performance.now();
+        let last = 0;
         function loop(now) {
-            frames++;
+            if (last) dts.push(now - last);
+            last = now;
             if (now - startedAt >= WATCHDOG_MS) {
-                const fps = frames / ((now - startedAt) / 1000);
+                dts.sort(function (x, y) { return x - y; });
+                const fps = dts.length ? 1000 / Math.max(1, dts[dts.length >> 1]) : 60;
                 // Re-check the tier: it may have changed during the window (a choice in
                 // Settings, the battery cap), and "demote to medium" must never raise a low.
                 if (fps < WATCHDOG_FPS && _tier === 'high' && _source === 'computed') { _tier = 'medium'; apply(_tier); }
@@ -120,8 +127,6 @@
         }
         _watchdog = requestAnimationFrame(loop);
     }
-
-    resolve();
 
     window.PoQuality = {
         tier: function () { return _tier; },
@@ -153,4 +158,10 @@
 
     // ES-module consumers (three.js games import via importmap-relative paths).
     window.PoQuality.__esModule = true;
+
+    // Resolve only once PoQuality is published: apply() hands the tier to visualRuntime's
+    // syncWithQuality, which reads window.PoQuality. Resolving first left that read empty, so
+    // the adaptive loop never learnt the tier's source and kept moving a tier the player (or
+    // ?fx=) had fixed by hand.
+    resolve();
 })();

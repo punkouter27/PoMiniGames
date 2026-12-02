@@ -43,6 +43,14 @@ const RAISE_ABOVE_FPS = 56;
 const DROP_AFTER_MS = 600;
 const RAISE_AFTER_MS = 6000;
 
+// The rate the tier is judged on is the window's MEDIAN frame time, not its average.
+// A stall (a shader compile, a level load, a GC) is one long frame: it halves a 500 ms
+// window's average and used to drop the tier, and the drop made the games rebuild for
+// the new tier, which stalled again. Connect Five, Tic-Tac-Toe, Voxel Strike and Sand
+// Playground all ran a flat 60 at a fixed tier and stuttered only because of that loop.
+// A GPU that is really too slow makes every frame long, and the median still sees it.
+const PACE_SAMPLES = 128;
+
 // Grace period before the tier may drop. Blazor WASM boot — runtime download,
 // IL load, first render — starves the frame loop for a second or two on any
 // machine. Without this, the very first measurement window sees <50 fps and
@@ -68,6 +76,10 @@ let _tier = 'high';
 let _frames = 0;
 let _windowStart = 0;
 let _fps = 60;
+let _paceFps = 60;   // 1000 / median frame time of the last window: what the tier is judged on
+let _lastFrameAt = 0;
+const _dts = new Float32Array(PACE_SAMPLES);
+let _nDts = 0;
 let _belowSince = 0;
 let _aboveSince = 0;
 let _gpuMs = -1;      // last GPU frame time an engine reported (reportGpuMs), or -1
@@ -200,11 +212,15 @@ function step(now) {
     // ── frame cadence ──────────────────────────────────────────────────
     if (_adaptive) {
         _frames++;
+        if (_lastFrameAt && _nDts < PACE_SAMPLES) _dts[_nDts++] = now - _lastFrameAt;
+        _lastFrameAt = now;
         if (!_windowStart) _windowStart = now;
         const elapsed = now - _windowStart;
         if (elapsed >= 500) {
             _fps = (_frames * 1000) / elapsed;
+            _paceFps = _nDts ? 1000 / Math.max(1, medianDt()) : _fps;
             _frames = 0;
+            _nDts = 0;
             _windowStart = now;
 
             // Ignore everything until the app has settled — see WARMUP_MS.
@@ -212,7 +228,7 @@ function step(now) {
             if (now < _warmedAt) {
                 _belowSince = 0;
                 _aboveSince = 0;
-            } else if (_fps < DROP_BELOW_FPS) {
+            } else if (_paceFps < DROP_BELOW_FPS) {
                 _aboveSince = 0;
                 if (!_belowSince) _belowSince = now;
                 else if (now - _belowSince > DROP_AFTER_MS) {
@@ -224,7 +240,7 @@ function step(now) {
                     else if (_tier === 'medium') applyTier('low');
                     _belowSince = now;
                 }
-            } else if (_fps > RAISE_ABOVE_FPS) {
+            } else if (_paceFps > RAISE_ABOVE_FPS) {
                 _belowSince = 0;
                 if (!_aboveSince) _aboveSince = now;
                 else if (now - _aboveSince > RAISE_AFTER_MS) {
@@ -245,6 +261,12 @@ function step(now) {
     _rafId = requestAnimationFrame(step);
 }
 
+/** Median of this window's frame times (sorts a copy; at most PACE_SAMPLES, twice a second). */
+function medianDt() {
+    const a = _dts.slice(0, _nDts).sort();
+    return a[a.length >> 1];
+}
+
 function ensureRunning() {
     if (_running || typeof requestAnimationFrame !== 'function') return;
     if (!_audioReactive && !_adaptive) return;
@@ -252,6 +274,8 @@ function ensureRunning() {
     _running = true;
     _windowStart = 0;
     _frames = 0;
+    _nDts = 0;
+    _lastFrameAt = 0;
     _rafId = requestAnimationFrame(step);
 }
 
