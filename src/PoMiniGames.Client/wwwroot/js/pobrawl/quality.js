@@ -18,7 +18,9 @@ import * as VisualRuntime from '../platform/visualRuntime.js';
  *
  * `maxDpr` is a CEILING applied on top of PoCanvasDpr.resolve(), never instead of
  * it — resolve() already enforces the shared ~1.44 Mpx backing-store budget that
- * protects large desktop windows, and this only tightens it further.
+ * protects large desktop windows, and this only tightens it further. It is 2 on every
+ * tier: resolution is never traded for frame rate here (a tier drop mid-fight used to
+ * shrink the canvas and reallocate every render target, a stall of its own).
  */
 const PRESETS = {
   high: {
@@ -37,7 +39,7 @@ const PRESETS = {
     physicalMaterials: true,
   },
   medium: {
-    maxDpr: 1.5,
+    maxDpr: 2,
     msaaSamples: 2,
     gtao: false,
     gtaoSamples: 8,
@@ -50,7 +52,7 @@ const PRESETS = {
     physicalMaterials: true,
   },
   low: {
-    maxDpr: 1,
+    maxDpr: 2,
     msaaSamples: 0,
     gtao: false,
     gtaoSamples: 8,

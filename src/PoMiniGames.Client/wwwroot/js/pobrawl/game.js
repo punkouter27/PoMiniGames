@@ -432,7 +432,7 @@ export class BrawlGame {
 
     // Track the measured tier for the rest of the match (visualRuntime's
     // monitor self-starts on import, so this is a live signal).
-    // Mid-match only the pixel ratio follows the tier (_applyQuality moves the stage's DPR cap); the rest recompiles shaders,
+    // Mid-match nothing is rebuilt (the DPR cap is the same on every tier); everything else recompiles shaders,
     // so it waits for the next warm-up (resetMatch).
     this._offTierChange = Quality.onTierChange(() => {
       if (this.disposed) return;
