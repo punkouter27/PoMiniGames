@@ -204,15 +204,34 @@ export const ORDERS = ['brace', 'reinforce', 'relieve', 'gas', 'fallback'];
 const ORDER_COOLDOWN = { reinforce: 18, relieve: 25, gas: 10 };
 const COMMAND_GAS = 3;
 
-const inside = (x, z, r, margin = 0) =>
-    Math.abs(x - r.x) <= r.w / 2 - margin && Math.abs(z - r.z) <= r.d / 2 - margin;
+// The scenery as flat number arrays, built once. walkable() is the hottest function in the game:
+// clearLine samples it every 0.25 m and every figure routes through clearLine each tick, so the
+// `.some()` closures and Math.hypot it used to run were most of a 60-90 ms frame. Same shapes,
+// same margins; circles compare squared distances.
+let sceneryBounds = null;
+function scenery() {
+    if (sceneryBounds) return sceneryBounds;
+    const boxes = (list, margin) => Float64Array.from(list.flatMap(r => [r.x, r.z, r.w / 2 - margin, r.d / 2 - margin]));
+    const circles = (list, radius) => Float64Array.from(list.flatMap(c => [c.x, c.z, radius * radius]));
+    sceneryBounds = {
+        // Both endpoints of each link overlap, leaving a continuous center aisle.
+        areas: boxes(areas, 0.4), obstacles: boxes(obstacles, -0.4),
+        columns: circles(columns, 1.15), statues: circles(statues, 1),
+    };
+    return sceneryBounds;
+}
+const inBox = (b, x, z) => {
+    for (let i = 0; i < b.length; i += 4) if (Math.abs(x - b[i]) <= b[i + 2] && Math.abs(z - b[i + 1]) <= b[i + 3]) return true;
+    return false;
+};
+const inCircle = (c, x, z) => {
+    for (let i = 0; i < c.length; i += 3) { const dx = x - c[i], dz = z - c[i + 1]; if (dx * dx + dz * dz < c[i + 2]) return true; }
+    return false;
+};
 
 export function walkable(x, z) {
-    // Both endpoints of each link overlap, leaving a continuous center aisle.
-    return areas.some(a => inside(x, z, a, 0.4)) &&
-        !obstacles.some(o => inside(x, z, o, -0.4)) &&
-        !columns.some(c => Math.hypot(x - c.x, z - c.z) < 1.15) &&
-        !statues.some(s => Math.hypot(x - s.x, z - s.z) < 1);
+    const s = scenery();
+    return inBox(s.areas, x, z) && !inBox(s.obstacles, x, z) && !inCircle(s.columns, x, z) && !inCircle(s.statues, x, z);
 }
 
 export function clearLine(x, z, tx, tz) {
