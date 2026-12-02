@@ -1059,7 +1059,7 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
         }
         bodies.finish();
         for (const p of parts) {
-            let count = 0;
+            let count = 0, tinted = false;
             if (p.extra && !extras) { p.mesh.count = 0; continue; }
             for (const b of people) {
                 const a = b.a;
@@ -1148,12 +1148,20 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
                 }
                 p.mesh.setMatrixAt(count, worn);
                 const tint = mask ? null : tints[p.name];
-                if (tint) { tint(a); p.mesh.setColorAt(count, color); }
+                if (tint) { tint(a); p.mesh.setColorAt(count, color); tinted = true; }
                 count++;
             }
             p.mesh.count = count;
-            p.mesh.instanceMatrix.needsUpdate = true;
-            if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true;
+            // Upload only the slots drawn this frame, not the whole capacity: about a hundred parts,
+            // each sized for every person, were re-sent in full every frame (about 50 MB/s, the
+            // largest single cost of a Capitol frame), most of them for the few people wearing that
+            // item. Colours go only when this part was tinted. An empty part sends nothing.
+            if (count > 0) {
+                const im = p.mesh.instanceMatrix;
+                im.clearUpdateRanges(); im.addUpdateRange(0, count * 16); im.needsUpdate = true;
+                const ic = p.mesh.instanceColor;
+                if (ic && tinted) { ic.clearUpdateRanges(); ic.addUpdateRange(0, count * 3); ic.needsUpdate = true; }
+            }
         }
         return actors.length;
     }
