@@ -318,6 +318,9 @@ function createBodies(scene, t, capacity, { detail, flat = false, bake = false, 
     let used = new Set();
     return {
         mesh,
+        /** Every slot's bone world matrices, `bones` per slot, as the skinned body itself reads them. */
+        boneTexture: skeleton.boneTexture,
+        bones: B,
         boneOf(name) { return t.names.indexOf(name); },
         /** A stable slot per person, so their colours are written once, not every frame. */
         claim(key) {
@@ -583,6 +586,82 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
     const mask = palette === 'mask';
     const rig = figure ?? fromRig(buildFigure());
     const bodies = createBodies(scene, rig, capacity, { detail, flat: mask, bake: palette !== null, isWebGPU });
+    /** Loose things and how they hang: how far their middle is below where they are fixed, and how freely they swing. */
+    const SWING = {
+        cape: { drop: 0.43, gain: 0.5, stream: 0.34 }, backpack: { drop: 0.2, gain: 0.1, stream: 0 }, hood: { drop: -0.08, gain: 0.14, stream: 0 },
+        scarf: { drop: 0.08, gain: 0.3, stream: 0.1 }, pom: { drop: -0.06, gain: 0.35, stream: 0 },
+    };
+    // Worn things follow their bone on the GPU. Each instance carries only the slot of the person
+    // wearing it; the vertex stage reads that person's bone from the bodies' bone texture and their
+    // fit and follow-through from `people`, two texels a person, and places the part itself. The
+    // far-crowd bake keeps the CPU path below: it draws a handful of frames and is thrown away.
+    const gpuWorn = isWebGPU && palette === null;
+    const peopleData = gpuWorn ? new Float32Array(capacity * 8) : null;
+    const peopleTexture = gpuWorn ? new THREE.DataTexture(peopleData, 2, capacity, THREE.RGBAFormat, THREE.FloatType) : null;
+    if (peopleTexture) {
+        peopleTexture.minFilter = peopleTexture.magFilter = THREE.NearestFilter;
+        peopleTexture.generateMipmaps = false;
+        peopleTexture.needsUpdate = true;
+        textures.add(peopleTexture);
+    }
+    const uNow = TSL.uniform(0);
+    /**
+     * A node copy of `source` that places a worn part on its wearer. Its constants are vec4s: a third
+     * vec3 in a row in a uniform block is what once made the skinned bodies draw nowhere (look.js).
+     */
+    function wornMaterial(source, name, offset, more) {
+        let m;
+        if (source.isNodeMaterial) m = source.clone();
+        else {
+            const NodeClass = source.isMeshStandardMaterial ? THREE.MeshStandardNodeMaterial : THREE.MeshBasicNodeMaterial;
+            m = new NodeClass();
+            // As three converts a plain material for WebGPU itself, keeping this copy's own identity.
+            for (const key in source) if (key !== 'uuid' && key !== 'id') m[key] = source[key];
+        }
+        const hang = SWING[name];
+        const fit = more.fit === 'front' ? 1 : more.fit === 'back' ? 2 : 0;
+        const uA = TSL.uniform(new THREE.Vector4(offset[0], offset[1], offset[2], more.rot || 0));
+        // y: which fit, z: overall scale (rime grows), w: the bone.
+        const uB = TSL.uniform(new THREE.Vector4(more.yaw || 0, fit, 1, bodies.boneOf(more.bone ?? 'chest')));
+        const uC = TSL.uniform(new THREE.Vector4(hang?.drop ?? 0, hang?.gain ?? 0, hang?.stream ?? 0, hang?.stream ? 1 : 0));
+        const { int, ivec2, vec3, vec4, mat3, mat4, sin, cos, clamp, select, textureLoad } = TSL;
+        const slot = int(TSL.attribute('aSlot', 'float'));
+        const width = bodies.boneTexture.image.width;
+        const at = slot.mul(bodies.bones).add(int(uB.w)).mul(4);
+        const row = at.div(width), col = at.sub(row.mul(width));
+        const bone = mat4(
+            textureLoad(bodies.boneTexture, ivec2(col, row)), textureLoad(bodies.boneTexture, ivec2(col.add(1), row)),
+            textureLoad(bodies.boneTexture, ivec2(col.add(2), row)), textureLoad(bodies.boneTexture, ivec2(col.add(3), row)));
+        // x lagF, y lagR, z run, w alive; then front fit, back fit, id.
+        const motion = textureLoad(peopleTexture, ivec2(0, slot)), build = textureLoad(peopleTexture, ivec2(1, slot));
+        // Swung about where it is fixed, not about its own middle (the CPU path below, in shader form).
+        const flutter = sin(uNow.mul(9).add(build.z.mul(1.7))).mul(0.06).mul(motion.z).mul(uC.w);
+        const sx = clamp(motion.x.mul(uC.y).sub(motion.z.mul(uC.z)).add(flutter), -0.7, 0.7).mul(motion.w);
+        const sz = clamp(motion.y.mul(uC.y).mul(0.7), -0.5, 0.5).mul(motion.w);
+        const fitBy = select(uB.y.lessThan(0.5), 1, select(uB.y.lessThan(1.5), build.x, build.y));
+        // (0, -drop, 0) turned by the swing, Euler XYZ.
+        const shift = vec3(uC.x.mul(sin(sz)), uC.x.negate().mul(cos(sz)).mul(cos(sx)), uC.x.negate().mul(cos(sz)).mul(sin(sx)));
+        const at0 = vec3(uA.x, uA.y.add(uC.x), uA.z.mul(fitBy)).add(shift);
+        const ax = uA.w.add(sx), ay = uB.x;
+        // R = Rx(ax) Ry(ay) Rz(sz), applied right to left.
+        const turn = v => {
+            const cz = cos(sz), sZ = sin(sz), cy = cos(ay), sy = sin(ay), cx = cos(ax), sX = sin(ax);
+            const a = vec3(v.x.mul(cz).sub(v.y.mul(sZ)), v.x.mul(sZ).add(v.y.mul(cz)), v.z);
+            const b = vec3(a.x.mul(cy).add(a.z.mul(sy)), a.y, a.z.mul(cy).sub(a.x.mul(sy)));
+            return vec3(b.x, b.y.mul(cx).sub(b.z.mul(sX)), b.y.mul(sX).add(b.z.mul(cx)));
+        };
+        // The geometry already carries the part's own scale (see part()).
+        m.positionNode = bone.mul(vec4(at0.add(turn(TSL.positionGeometry.mul(uB.z))), 1)).xyz;
+        const normal = mat3(bone).inverse().transpose().mul(turn(TSL.normalGeometry)).normalize();
+        // Only the normal is set here: the shadow pass draws with its own material, which takes
+        // `positionNode` from this one but never calls this.
+        const setupPosition = m.setupPosition;
+        m.setupPosition = function (builder) {
+            TSL.normalLocal.assign(normal);
+            return setupPosition.call(this, builder);
+        };
+        return { material: m, uB };
+    }
     const maskBlack = new THREE.MeshBasicMaterial({ color: '#000000', fog: false }), maskWhite = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
     resources.add(maskBlack); resources.add(maskWhite);
     /**
@@ -594,8 +673,19 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
      */
     function part(name, geometry, material, offset, scale = [1, 1, 1], filter = () => true, extra = false, more = {}) {
         resources.add(geometry); resources.add(material);
-        const mesh = new THREE.InstancedMesh(geometry, mask ? (name === 'hood' ? maskWhite : maskBlack) : material, capacity);
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        const gpu = gpuWorn && name !== 'contact' && !more.anchor && bodies.boneOf(more.bone ?? 'chest') >= 0;
+        let shape = geometry, look = mask ? (name === 'hood' ? maskWhite : maskBlack) : material, slots = null, uB = null;
+        if (gpu) {
+            // Its own copy of the shape, scaled once, carrying the per-instance wearer slot.
+            shape = geometry.clone().scale(scale[0], scale[1], scale[2]);
+            slots = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(THREE.DynamicDrawUsage);
+            shape.setAttribute('aSlot', slots);
+            ({ material: look, uB } = wornMaterial(material, name, offset, more));
+            resources.add(shape); resources.add(look);
+        }
+        const mesh = new THREE.InstancedMesh(shape, look, capacity);
+        // A GPU-placed part's instance matrices stay identity and are never sent again.
+        if (!gpu) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         // The colour buffer exists from the start: a node material decides whether it reads one when its
         // program is built, and a buffer first made by the first tinted person would never be read.
         mesh.setColorAt(0, new THREE.Color(1, 1, 1)); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -604,7 +694,7 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
         mesh.castShadow = ['helmet', 'bike-helmet', 'hood', 'hard-hat', 'backpack', 'shield', 'flag-pole', 'beanie', 'cap'].includes(name);
         mesh.receiveShadow = name !== 'contact';
         scene.add(mesh);
-        const item = { name, mesh, offset, scale, filter, extra, bone: -1, ...more };
+        const item = { name, mesh, offset, scale, filter, extra, bone: -1, gpu, slots, uB, ...more };
         item.bone = bodies.boneOf(more.bone ?? 'chest');
         parts.push(item); return item;
     }
@@ -791,7 +881,7 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
     // photograph of the day. The screen glows enough to bloom.
     const right = { bone: 'hand_R', anchor: PALM_R }, left = { bone: 'hand_L', anchor: PALM_L };
     part('phone', cube, new THREE.MeshStandardMaterial({ color: '#10161d', emissive: '#9cc8f0', emissiveIntensity: 1.6 }),
-        [-0.03, 0.09, -0.04], [0.1, 0.19, 0.02], filming, true, right);
+        [-0.03, 0.09, -0.04], [0.1, 0.19, 0.02], filming, true, { ...right, pool: 'filming' });
     // A water bottle, tipped over the eyes by someone who has just come out of the gas.
     part('bottle', new THREE.CylinderGeometry(0.033, 0.033, 0.21, 7),
         new THREE.MeshStandardMaterial({ color: '#cfe3ee', roughness: 0.25, transparent: true, opacity: 0.75 }),
@@ -817,8 +907,8 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
         const texture = flagTexture(kind); textures.add(texture);
         part('cape', cube, new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 }), [0, 1.14, 0.245], [0.62, 0.86, 0.025], pick, true, { fit: 'back' });
     }
-    part('shield', cube, clear, [0.1, -0.1, -0.08], [0.9, 1.45, 0.09], (a, b) => b.shield, false, left);
-    part('shield-edge', cube, dark, [0.1, -0.81, -0.08], [0.92, 0.07, 0.11], (a, b) => b.shield, true, left);
+    part('shield', cube, clear, [0.1, -0.1, -0.08], [0.9, 1.45, 0.09], (a, b) => b.shield, false, { ...left, pool: 'shield' });
+    part('shield-edge', cube, dark, [0.1, -0.81, -0.08], [0.92, 0.07, 0.11], (a, b) => b.shield, true, { ...left, pool: 'shield' });
     const shieldCanvas = document.createElement('canvas');
     shieldCanvas.width = 256; shieldCanvas.height = 64;
     const ctx = shieldCanvas.getContext('2d');
@@ -826,14 +916,14 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
     ctx.fillStyle = '#fff'; ctx.font = 'bold 46px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('POLICE', 128, 49);
     const shieldTexture = new THREE.CanvasTexture(shieldCanvas); textures.add(shieldTexture);
     part('police-label', new THREE.PlaneGeometry(0.75, 0.2), new THREE.MeshBasicMaterial({ map: shieldTexture, side: THREE.DoubleSide }),
-        [0.1, 0.05, -0.135], [1, 1, 1], (a, b) => a.police && b.shield, true, { ...left, yaw: Math.PI });
+        [0.1, 0.05, -0.135], [1, 1, 1], (a, b) => a.police && b.shield, true, { ...left, yaw: Math.PI, pool: 'shield' });
     part('baton', new THREE.CylinderGeometry(0.035, 0.035, 0.8, 6), dark, [0, 0, -0.04], [1, 1, 1], a => a.police && !a.armed,
         false, { ...right, rot: -0.5 });
     // Armed demo only: a plain dark block held forward. No real model is depicted.
     part('gun', cube, dark, [-0.02, 0.05, -0.2], [0.07, 0.13, 0.5], gun, false, right);
     if (bannerKinds.length) {
         part('flag-pole', new THREE.CylinderGeometry(0.025, 0.025, 3.2, 5),
-            new THREE.MeshStandardMaterial({ color: '#b7a587' }), [0, 0.95, 0], [1, 1, 1], bearer, false, right);
+            new THREE.MeshStandardMaterial({ color: '#b7a587' }), [0, 0.95, 0], [1, 1, 1], bearer, false, { ...right, pool: 'bearer' });
     }
     for (let i = 0; i < bannerKinds.length; i++) {
         const { kind, text } = bannerKinds[i];
@@ -844,7 +934,7 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
         const boardMap = TSL.texture(texture), boardUv = TSL.uv();
         board.colorNode = TSL.select(TSL.frontFacing, TSL.materialColor, TSL.vec4(boardMap.sample(TSL.vec2(boardUv.x.oneMinus(), boardUv.y)).rgb, 1));
         const flag = part('flag', new THREE.PlaneGeometry(1.7, 1.1, 16, 6), board,
-            [0.86, 1.98, 0], [1, 1, 1], a => bearer(a) && bannerIndex(a) === i, false, right);
+            [0.86, 1.98, 0], [1, 1, 1], a => bearer(a) && bannerIndex(a) === i, false, { ...right, pool: 'bearer' });
         flag.mesh.layers.set(1);
     }
     // Snow settling on shoulders and hats: not falling snow, the thin rime that builds up on a
@@ -867,11 +957,6 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
     // When each person was last in gas or spray, for the minute of coughing and rinsing after it.
     const lastGas = new Map();
     let lastNow = 0;
-    /** Loose things and how they hang: how far their middle is below where they are fixed, and how freely they swing. */
-    const SWING = {
-        cape: { drop: 0.43, gain: 0.5, stream: 0.34 }, backpack: { drop: 0.2, gain: 0.1, stream: 0 }, hood: { drop: -0.08, gain: 0.14, stream: 0 },
-        scarf: { drop: 0.08, gain: 0.3, stream: 0.1 }, pom: { drop: -0.06, gain: 0.35, stream: 0 },
-    };
     /** Height of the walking surface under one foot: `side` is -1 left, +1 right, `ahead` metres in front. */
     function footGround(a, h, wide, side, ahead) {
         const x = a.x + Math.cos(h) * 0.11 * wide * side - Math.sin(h) * ahead;
@@ -1055,13 +1140,49 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
             transform.scale.set(wide, tall, wide);
             const figureMatrix = slotFigure[b.slot].compose(transform.position, transform.quaternion, transform.scale);
             bodies.pose(b.slot, figureMatrix, pose);
+            if (peopleData) {
+                const o = b.slot * 8;
+                peopleData[o] = b.lagF; peopleData[o + 1] = b.lagR; peopleData[o + 2] = b.run; peopleData[o + 3] = alive ? 1 : 0;
+                peopleData[o + 4] = b.fit?.front ?? 1; peopleData[o + 5] = b.fit?.back ?? 1; peopleData[o + 6] = a.id;
+            }
             people.push(b);
         }
         bodies.finish();
+        if (peopleTexture) { peopleTexture.needsUpdate = true; uNow.value = now; }
+        // The few people a held thing can belong to, so a part like each of the many flags walks
+        // its handful of bearers instead of the whole crowd. Each part still applies its own filter.
+        const pools = { bearer: [], filming: [], shield: [] };
+        for (const b of people) {
+            if (b.bearer) pools.bearer.push(b);
+            if (b.filming) pools.filming.push(b);
+            if (b.shield) pools.shield.push(b);
+        }
+        // Rime builds on a person who has been out in it, then holds.
+        const rimeBuild = Math.min(1, Math.max(0, (state.elapsed - 20) / 400));
         for (const p of parts) {
             let count = 0, tinted = false;
             if (p.extra && !extras) { p.mesh.count = 0; continue; }
-            for (const b of people) {
+            if (p.gpu) {
+                if (p.name === 'rime' || p.name === 'rime-shoulders') {
+                    if (rimeBuild <= 0.01) { p.mesh.count = 0; continue; }
+                    p.uB.value.z = 0.55 + 0.45 * rimeBuild;
+                }
+                const tint = tints[p.name], slots = p.slots.array;
+                for (const b of people) {
+                    if (!p.filter(b.a, b)) continue;
+                    slots[count] = b.slot;
+                    if (tint) { tint(b.a); p.mesh.setColorAt(count, color); tinted = true; }
+                    count++;
+                }
+                p.mesh.count = count;
+                if (count > 0) {
+                    p.slots.clearUpdateRanges(); p.slots.addUpdateRange(0, count); p.slots.needsUpdate = true;
+                    const ic = p.mesh.instanceColor;
+                    if (ic && tinted) { ic.clearUpdateRanges(); ic.addUpdateRange(0, count * 3); ic.needsUpdate = true; }
+                }
+                continue;
+            }
+            for (const b of p.pool ? pools[p.pool] : people) {
                 const a = b.a;
                 if (!p.filter(a, b)) continue;
                 const h = b.yaw ?? (a.heading || 0);
