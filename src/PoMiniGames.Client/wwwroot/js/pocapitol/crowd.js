@@ -279,15 +279,18 @@ function createBodies(scene, t, capacity, { detail, flat = false, bake = false, 
     }
     const geometry = new THREE.BufferGeometry();
     // Positions and normals are written once per person, when their build is known.
-    const positions = new THREE.BufferAttribute(position, 3).setUsage(THREE.DynamicDrawUsage);
-    const normals = new THREE.BufferAttribute(normal, 3).setUsage(THREE.DynamicDrawUsage);
+    // No buffer in this game is marked DynamicDrawUsage: on WebGPU (three r186) that sends the whole
+    // buffer again on every render call, each shadow map included, whether it changed or not, and
+    // ignores update ranges. These four alone were over 30 MB a frame. needsUpdate sends what changed.
+    const positions = new THREE.BufferAttribute(position, 3);
+    const normals = new THREE.BufferAttribute(normal, 3);
     geometry.setAttribute('position', positions);
     geometry.setAttribute('normal', normals);
     geometry.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
     geometry.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
-    const color = new THREE.BufferAttribute(colors, 3).setUsage(THREE.DynamicDrawUsage);
+    const color = new THREE.BufferAttribute(colors, 3);
     geometry.setAttribute('color', color);
-    const cloths = new THREE.BufferAttribute(cloth, 1).setUsage(THREE.DynamicDrawUsage);
+    const cloths = new THREE.BufferAttribute(cloth, 1);
     geometry.setAttribute('aCloth', cloths);
     geometry.setIndex(new THREE.BufferAttribute(index, 1));
     geometry.setDrawRange(0, 0);
@@ -678,17 +681,15 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
         if (gpu) {
             // Its own copy of the shape, scaled once, carrying the per-instance wearer slot.
             shape = geometry.clone().scale(scale[0], scale[1], scale[2]);
-            slots = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(THREE.DynamicDrawUsage);
+            slots = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
             shape.setAttribute('aSlot', slots);
             ({ material: look, uB } = wornMaterial(material, name, offset, more));
             resources.add(shape); resources.add(look);
         }
         const mesh = new THREE.InstancedMesh(shape, look, capacity);
-        // A GPU-placed part's instance matrices stay identity and are never sent again.
-        if (!gpu) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         // The colour buffer exists from the start: a node material decides whether it reads one when its
         // program is built, and a buffer first made by the first tinted person would never be read.
-        mesh.setColorAt(0, new THREE.Color(1, 1, 1)); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+        mesh.setColorAt(0, new THREE.Color(1, 1, 1));
         mesh.frustumCulled = false;
         mesh.count = 0;
         mesh.castShadow = ['helmet', 'bike-helmet', 'hood', 'hard-hat', 'backpack', 'shield', 'flag-pole', 'beanie', 'cap'].includes(name);

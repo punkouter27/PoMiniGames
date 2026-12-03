@@ -183,7 +183,6 @@ export async function createHouseScene(host, { figure, nav, onScan = null } = {}
     // Rounds in flight: short bright streaks. Solid, so they hold their own against the splat.
     const tracerMaterial = new THREE.MeshBasicMaterial({ color: '#fff0b4' });
     const tracers = new THREE.InstancedMesh(new THREE.BoxGeometry(0.014, 0.014, 1), tracerMaterial, 48);
-    tracers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     tracers.frustumCulled = false; tracers.count = 0;
     scene.add(tracers);
     let tracerMode = 'luminous';

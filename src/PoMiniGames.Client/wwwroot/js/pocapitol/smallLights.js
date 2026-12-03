@@ -30,7 +30,6 @@ export function createSmallLights(renderer, camera, depthTexture, sceneTex, invV
     const geometry = new THREE.PlaneGeometry(1, 1);
     const at = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     const color = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-    at.setUsage(THREE.DynamicDrawUsage); color.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('aAt', at); geometry.setAttribute('aColor', color);
     const depth = texture(depthTexture);
     const uInvViewProjJ = uniform(invViewProj);

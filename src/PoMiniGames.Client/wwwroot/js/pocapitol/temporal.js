@@ -48,7 +48,6 @@ export function createTemporal(renderer, camera, depthTexture, ndcZ, capacity = 
     geometry.translate(0, 0.93, 0);
     const now = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     const before = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-    now.setUsage(THREE.DynamicDrawUsage); before.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('aNow', now); geometry.setAttribute('aBefore', before);
     const uNear = uniform(0.1), uFar = uniform(420);
     const material = new THREE.NodeMaterial();

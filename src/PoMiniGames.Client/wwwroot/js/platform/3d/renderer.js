@@ -113,6 +113,7 @@ export async function createRenderer(THREE, o = {}) {
     });
     if (o.pixelRatio) renderer.setPixelRatio(o.pixelRatio);
     if (o.shareInstancePrograms && useGpu) shareInstancePrograms(THREE, renderer);
+    mergeUniformWrites(renderer);
     return renderer;
 }
 
@@ -148,11 +149,43 @@ export function createRendererPending(THREE, o = {}) {
     if (o.shareInstancePrograms) shareInstancePrograms(THREE, renderer);
 
     const ready = Promise.resolve(renderer.init?.()).then(() => {
+        mergeUniformWrites(renderer);
         const isWebGPU = !!renderer.backend?.isWebGPUBackend;
         renderer.userData = { ...(renderer.userData ?? {}), api: isWebGPU ? 'webgpu' : 'webgl' };
         return renderer;
     });
     return { renderer, ready };
+}
+
+/**
+ * One GPU write per uniform block, not one per changed uniform.
+ *
+ * three r186 (WebGPU) writes each changed uniform of a block with its own queue.writeBuffer unless it
+ * happens to sit next to another changed one. A per-object block (model matrix, normal matrix and the
+ * material's object-level uniforms) is rewritten for every object in every pass, so PoCapitol made
+ * about 4,800 calls of ~22 bytes a frame, ~8 ms of the main thread, and the cost is the call, not the
+ * bytes. Here a block with several changed ranges is written once, first changed byte to last. The
+ * bytes in between are the block's current CPU values, so the GPU ends up with exactly the same data.
+ * The patch is on the shared binding-utils class; WebGL backends have none and are left alone.
+ */
+export function mergeUniformWrites(renderer) {
+    const utils = renderer.backend?.isWebGPUBackend ? renderer.backend.bindingUtils : null;
+    const proto = utils && Object.getPrototypeOf(utils);
+    if (!proto || typeof proto.updateBinding !== 'function' || proto.__poMergedWrites) return;
+    proto.__poMergedWrites = true;
+    const update = proto.updateBinding;
+    const merged = { start: 0, count: 0 };
+    proto.updateBinding = function (binding) {
+        const ranges = binding.updateRanges;
+        if (!ranges || ranges.length < 2) return update.call(this, binding);
+        let lo = Infinity, hi = 0;
+        for (const r of ranges) { if (r.start < lo) lo = r.start; if (r.start + r.count > hi) hi = r.start + r.count; }
+        const kept = ranges.slice();
+        merged.start = lo; merged.count = hi - lo;
+        ranges.length = 0; ranges.push(merged);
+        try { return update.call(this, binding); }
+        finally { ranges.length = 0; for (const r of kept) ranges.push(r); }
+    };
 }
 
 /**

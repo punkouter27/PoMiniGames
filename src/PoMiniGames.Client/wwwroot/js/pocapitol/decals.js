@@ -60,7 +60,6 @@ function ring(scene, kind, capacity, hold = 40) {
     const geometry = new THREE.PlaneGeometry(1, 1);
     geometry.rotateX(-Math.PI / 2);
     const alpha = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
-    alpha.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('aAlpha', alpha);
     const material = new THREE.MeshBasicNodeMaterial({
         map: texture, transparent: true, depthWrite: false, fog: true,
@@ -68,9 +67,7 @@ function ring(scene, kind, capacity, hold = 40) {
     });
     material.opacityNode = TSL.attribute('aAlpha', 'float');
     const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.setColorAt(0, new THREE.Color());
-    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
     mesh.layers.set(1);

@@ -68,7 +68,7 @@ function layer(scene, capacity, { additive, grow, soft, order }) {
         aLife: new THREE.InstancedBufferAttribute(life, 4), aColor: new THREE.InstancedBufferAttribute(color, 4),
         aGravity: new THREE.InstancedBufferAttribute(gravity, 1),
     };
-    for (const [name, attribute] of Object.entries(attributes)) { attribute.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute(name, attribute); }
+    for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
     const uniforms = {
         uTime: { value: 0 }, uScale: { value: 600 }, uGrow: { value: grow }, uGround: { value: 0.02 }, uSoft: { value: soft },
     };

@@ -41,12 +41,10 @@ export function createParticles(scene, capacity = 430) {
     const texture = softTexture('smoke');
     const geometry = new THREE.PlaneGeometry(1, 1);
     const alpha = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
-    alpha.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('aAlpha', alpha);
     // Where each sprite stands and how big it is: the vertex stage builds the billboard from this
     // rather than from the instance matrix, which only the engine's own instancing reads.
     const stand = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
-    stand.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('aStand', stand);
     const material = new THREE.MeshBasicNodeMaterial({ map: texture, transparent: true, depthWrite: false, fog: true });
     const lighting = {
@@ -92,9 +90,7 @@ export function createParticles(scene, capacity = 430) {
         })();
     }
     const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.setColorAt(0, new THREE.Color());
-    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.renderOrder = 5;
     mesh.layers.set(1);

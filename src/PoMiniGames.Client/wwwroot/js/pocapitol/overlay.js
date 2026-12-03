@@ -118,7 +118,6 @@ export function createOverlay(scene) {
     discGeometry.rotateX(-Math.PI / 2);
     const discMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, fog: false });
     const discs = new THREE.InstancedMesh(discGeometry, discMaterial, CROWD_SIZE);
-    discs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     discs.setColorAt(0, new THREE.Color());
     discs.layers.set(1); discs.visible = false; discs.renderOrder = 2; discs.frustumCulled = false; discs.count = 0;
     scene.add(discs);
