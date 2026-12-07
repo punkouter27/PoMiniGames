@@ -9,7 +9,7 @@
 - Live: `https://app-5ln5hfdrvof5u-f1win2.azurewebsites.net` (F1 Windows, 331 MB/day — never test against live).
 
 ## Commands & Testing
-- Local: `docker compose up -d azurite`, then `dotnet run --project src/PoMiniGames.Api --launch-profile http` (`http://localhost:5080`). Never build `Client` alone while API runs.
+- Local: sign in with `az login` (real Azure Table Storage in `appsettings.Development.json`; never Azurite), then `dotnet run --project src/PoMiniGames.Api --launch-profile http` (`http://localhost:5080`). Never build `Client` alone while API runs.
 - Verify (warnings as errors): `pwsh scripts/verify.ps1` (`-Full` adds E2E API + trimmed E2E UI). Run commands yourself; use `pwsh scripts/screenshots.ps1 -Feature <name>` for UI changes.
 
 ## Architecture & Rules

@@ -559,7 +559,7 @@ public partial class StorageService
             MarkUnavailable(ex);
             if (requirePersistence) throw new IOException("Score storage is unavailable.", ex);
             // Returning the sanitized entry keeps the response shape stable so the client
-            // doesn't have to special-case "Azurite down" — the write did not land, and the
+            // doesn't have to special-case unreachable storage — the write did not land, and the
             // client's PendingScoreStore is what holds the score until it does.
             return sanitized;
         }

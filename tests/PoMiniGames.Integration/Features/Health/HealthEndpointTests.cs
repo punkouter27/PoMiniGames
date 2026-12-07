@@ -26,7 +26,7 @@ public sealed class HealthEndpointTests : IClassFixture<TestWebApplicationFactor
     /// and which keys they asserted, and the Integration tier is at its 50-method ceiling
     /// (100/50/25/25 rule), so the slots were needed elsewhere.
     /// </summary>
-    [DockerTheory]
+    [Theory]
     // Bare liveness — zero dependency, carries X-Commit.
     [InlineData("/health/live", null, null, false)]
     // Root health carries both the overall status and the per-check breakdown.
@@ -34,10 +34,11 @@ public sealed class HealthEndpointTests : IClassFixture<TestWebApplicationFactor
     public async Task DiagnosticRoutes_ReturnOk_WithExpectedJsonShape(
         string route, string? statusKey, string? checksKey, bool expectJsonArray)
     {
-        var response = await _client.GetAsync(route);
+        var ct = TestContext.Current.CancellationToken;
+        var response = await _client.GetAsync(route, ct);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(ct);
         body.Should().NotBeNullOrWhiteSpace();
 
         if (expectJsonArray)
@@ -63,20 +64,20 @@ public sealed class HealthEndpointTests : IClassFixture<TestWebApplicationFactor
 
     /// <summary>
     /// GET /api/diag backs the public /diag page (Po web standard DiagReportDto): it answers
-    /// anonymously with the report the page renders, and carries no secret or address — the
-    /// test host's own Azurite connection string (account key and all) must not appear.
+    /// anonymously with the report the page renders, and carries no secret or address.
     /// </summary>
-    [DockerFact]
+    [Fact]
     public async Task DiagEndpoint_ReturnsOk()
     {
         using var anonymous = _factory.CreateClient();
         anonymous.DefaultRequestHeaders.Remove("X-Player-Id");
         anonymous.DefaultRequestHeaders.Remove("X-Player-Initials");
         // Bare /diag is the Blazor page route; the JSON lives at /api/diag.
-        var response = await anonymous.GetAsync("/api/diag");
+        var ct = TestContext.Current.CancellationToken;
+        var response = await anonymous.GetAsync("/api/diag", ct);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(ct);
         var json = JsonNode.Parse(body)!;
 
         json["status"]!.GetValue<string>().Should().BeOneOf("Healthy", "Degraded", "Unhealthy");
@@ -90,9 +91,9 @@ public sealed class HealthEndpointTests : IClassFixture<TestWebApplicationFactor
         checks.Should().Contain(c => c!["name"]!.GetValue<string>() == "multiplayer"
             && c!["detail"]!.GetValue<string>().Contains("/hubs/connectfive/", StringComparison.Ordinal),
             "the row names the hub it probed (the first by route; every hub lives under /hubs/)");
-        // The test host switches Key Vault, App Insights and Wikipedia off on purpose: each is a
-        // neutral "Off" row with no problem text, never Degraded (Po standard).
-        foreach (var off in new[] { "key-vault", "app-insights", "wikipedia" })
+        // The test host switches Key Vault, App Insights, Wikipedia, OpenTriviaDB and Open-Elevation
+        // off on purpose: each is a neutral "Off" row with no problem text, never Degraded (Po standard).
+        foreach (var off in new[] { "key-vault", "app-insights", "wikipedia", "open-trivia", "open-elevation" })
         {
             var row = checks.Single(c => c!["name"]!.GetValue<string>() == off)!;
             row["status"]!.GetValue<string>().Should().Be("Off", because: $"{off} is switched off in the test host");
@@ -113,7 +114,7 @@ public sealed class HealthEndpointTests : IClassFixture<TestWebApplicationFactor
     /// FeatureFlags:EnableDiagnostics no longer gates /api/diag (it only gates the Development
     /// log tail): the /diag page must work in production too.
     /// </summary>
-    [DockerFact]
+    [Fact]
     public async Task DiagEndpoint_StaysOn_WhenDiagnosticsFlagIsOff()
     {
         using var diagDisabledFactory = _factory.WithWebHostBuilder(builder =>
@@ -128,7 +129,7 @@ public sealed class HealthEndpointTests : IClassFixture<TestWebApplicationFactor
         });
 
         using var client = diagDisabledFactory.CreateClient();
-        var response = await client.GetAsync("/api/diag");
+        var response = await client.GetAsync("/api/diag", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }

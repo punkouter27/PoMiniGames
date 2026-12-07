@@ -19,14 +19,15 @@ public sealed class PoBrawlDossierEndpointTests : IClassFixture<TestWebApplicati
 
     public PoBrawlDossierEndpointTests(TestWebApplicationFactory factory) => _factory = factory;
 
-    [DockerFact]
+    [Fact]
     public async Task Dossier_IsAnonymous_AndServesStaticFactsForEveryFighter_WhenFetchIsOff()
     {
+        var ct = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
 
-        var response = await client.GetAsync("/api/pobrawl/dossier");
+        var response = await client.GetAsync("/api/pobrawl/dossier", ct);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var dossiers = await response.Content.ReadFromJsonAsync<List<PoBrawlDossierDto>>();
+        var dossiers = await response.Content.ReadFromJsonAsync<List<PoBrawlDossierDto>>(ct);
 
         dossiers.Should().NotBeNull().And.HaveCount(PoBrawlRoster.Count + 1);
         dossiers!.Select(d => d.FighterId).Should().Equal(

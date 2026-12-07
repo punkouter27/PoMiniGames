@@ -5,11 +5,10 @@
 
 .DESCRIPTION
   Default (quick): free the host lock on port 5080, format check, Release build (warnings are errors),
-  Unit, Integration, CSS lint, JS lint. Integration skips itself (DockerFact) when Docker is not running.
+  Unit, Integration, CSS lint, JS lint.
 
-  -Full adds: Bicep compile, WASM trim audit (35 MB _framework budget), E2E API (starts the compose Azurite;
-  skipped with a reason without Docker) and E2E UI on the trimmed Release publish (scripts/run-e2eui.ps1; it
-  skips itself without Docker or Playwright Chromium). About 40 minutes.
+  -Full adds: Bicep compile, WASM trim audit (35 MB _framework budget), E2E API and E2E UI on the trimmed
+  Release publish (scripts/run-e2eui.ps1; it skips itself without Playwright Chromium). About 40 minutes.
 
   -Smoke runs only the HTTP smoke probes against an app already running on -BaseUrl (default
   http://localhost:5080), e.g. after `dotnet run --project src/PoMiniGames.Api --launch-profile http`.
@@ -51,12 +50,6 @@ function Invoke-Step([string]$Name, [scriptblock]$Command) {
     $color = if ($status -eq 'OK') { 'Green' } elseif ($status.StartsWith('SKIP')) { 'Yellow' } else { 'Red' }
     Write-Host "  [$status] $Name" -ForegroundColor $color
     $results.Add([pscustomobject]@{ Step = $Name; Result = $status; Seconds = [math]::Round($sw.Elapsed.TotalSeconds) })
-}
-
-function Test-Docker {
-    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { return $false }
-    docker info *> $null
-    return $LASTEXITCODE -eq 0
 }
 
 function Write-Summary {
@@ -109,7 +102,6 @@ Get-Process -Name 'PoMiniGames.Api', 'PoMiniGames' -ErrorAction SilentlyContinue
 Invoke-Step 'Format' { dotnet format $slnx --verify-no-changes --verbosity minimal }
 Invoke-Step 'Build (Release, warnings are errors)' { dotnet build $slnx -c Release --nologo -v minimal }
 Invoke-Step 'Unit tests' { dotnet test tests/PoMiniGames.Unit -c Release --no-build --nologo }
-# Without Docker every Integration test skips with one reason (DockerFact).
 Invoke-Step 'Integration tests' { dotnet test tests/PoMiniGames.Integration -c Release --no-build --nologo }
 Invoke-Step 'CSS lint' { & (Join-Path $PSScriptRoot 'ci/css-lint.ps1') }
 # A stale identifier in an engine throws on every frame and no test sees it; ESLint with correctness rules only.
@@ -148,13 +140,11 @@ if ($Full) {
     }
 
     Invoke-Step 'E2E API tests' {
-        if (-not (Test-Docker)) { $script:skip = 'Docker is not running; E2E API needs the compose Azurite'; return }
-        docker compose -f (Join-Path $root 'docker-compose.yml') up -d azurite | Out-Null
         dotnet test tests/PoMiniGames.E2EAPI -c Release --no-build --nologo
     }
 
     # run-e2eui.ps1 publishes the trimmed Release build and runs the tier against it; the tier skips
-    # itself with one reason when Docker or Playwright Chromium is missing.
+    # itself with one reason when Playwright Chromium is missing.
     Invoke-Step 'E2E UI tests (trimmed Release publish)' {
         $runner = Join-Path $PSScriptRoot 'run-e2eui.ps1'
         if ($E2EUIFilter) { & $runner -Filter $E2EUIFilter } else { & $runner }

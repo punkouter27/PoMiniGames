@@ -15,7 +15,7 @@
   and prints a table. Exits 0 with a WARN if over budget; exits 1 only on a
   publish failure.
 
-  It is deliberately idempotent — no network, no Azurite, no Playwright —
+  It is deliberately idempotent — no network, no external storage, no Playwright —
   so a developer can run it locally between commits while iterating on UI
   changes. The CI gate stays where it is (deploy.yml); this is the
   local-friendly mirror.

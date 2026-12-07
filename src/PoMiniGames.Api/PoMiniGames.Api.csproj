@@ -78,6 +78,7 @@
        driven headlessly in a bot-only race for regression testing. -->
   <ItemGroup>
     <InternalsVisibleTo Include="PoMiniGames.Unit" />
+    <InternalsVisibleTo Include="PoMiniGames.Integration" />
   </ItemGroup>
 
   <ItemGroup>

@@ -17,7 +17,7 @@ the 2026-08-18 cleanup (they referenced files that no longer exist and had no ca
 
 | Script | Purpose | Called from |
 |---|---|---|
-| `verify.ps1` | The one local check. Default: frees port 5080, format, Release build, Unit, Integration (skips without Docker), CSS lint, JS lint. `-Full` adds Bicep, the WASM trim audit (35 MB), E2E API (starts the compose Azurite; skips without Docker) and E2E UI on the trimmed publish (`run-e2eui.ps1`). `-Smoke` only probes a running app (`-BaseUrl`, default http://localhost:5080) | humans (not called by `deploy.yml`) |
+| `verify.ps1` | The one local check. Default: frees port 5080, format, Release build, Unit, Integration, CSS lint, JS lint. `-Full` adds Bicep, the WASM trim audit (35 MB), E2E API and E2E UI on the trimmed publish (`run-e2eui.ps1`). `-Smoke` only probes a running app (`-BaseUrl`, default http://localhost:5080) | humans (not called by `deploy.yml`) |
 | `run-e2eui.ps1` | E2E UI tier against the trimmed Release publish (`-Filter`) | `verify.ps1 -Full`, humans |
 | `screenshots.ps1` | Before/after UI captures into `SCREENSHOTS/` (Node tools in `screenshots/`) | humans |
 | `package.json` | The Node tools' one package: `npm ci --prefix scripts` once, then e.g. `npm run pomarblerace:race --prefix scripts -- all 1`. `three` matches the version the game loads from the CDN | humans |

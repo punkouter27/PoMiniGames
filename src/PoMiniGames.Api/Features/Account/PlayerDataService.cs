@@ -211,7 +211,7 @@ public sealed class PlayerDataService(
     /// <remarks>
     /// Buffered rather than streamed. An iterator cannot wrap its own enumeration in a try/catch
     /// that also yields, so the streaming version could only guard the first MoveNext — which is
-    /// how an unreachable Azurite surfaced as a 500 instead of a 503. Partitions here are small
+    /// how an unreachable Table Storage backend surfaced as a 500 instead of a 503. Partitions here are small
     /// (one row per player on the ratchet boards), so buffering costs nothing that matters.
     /// </remarks>
     private async Task<List<TableEntity>> CollectAsync(

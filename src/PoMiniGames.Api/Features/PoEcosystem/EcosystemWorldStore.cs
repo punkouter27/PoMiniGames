@@ -27,7 +27,7 @@ namespace PoMiniGames.Features.PoEcosystem;
 /// <c>poecosystem-worlds/{ownerHash}/{slot}.json.gz</c>.
 /// </para>
 /// <para>
-/// Every method degrades rather than throws: an unreachable account (Azurite down) returns
+/// Every method degrades rather than throws: an unreachable storage account returns
 /// empty/null and the dashboard says so. The island itself keeps running whatever the
 /// storage does — the local IndexedDB save is still the primary copy.
 /// </para>

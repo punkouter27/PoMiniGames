@@ -533,7 +533,8 @@ export function createStudioController(videoEl, previewCanvas, statusEl, dotnetR
             return buckets[moveId].length;
         },
         async importVideo(inputEl) {
-            const file = inputEl?.files?.[0];
+            const target = inputEl?.files ? inputEl : inputEl?.querySelector?.('input[type="file"]');
+            const file = target?.files?.[0];
             if (!file) return false;
             setStatus('Scanning video with MediaPipe Pose + Segmentation…');
             try {

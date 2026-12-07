@@ -57,7 +57,7 @@ export function runArchitectureAudit(repoRoot) {
         return {
             path: rel,
             exists,
-            hasStorageOverride: /TableServiceClient|Azurite|Storage|InMemory/i.test(text),
+            hasStorageOverride: /TableServiceClient|Storage|InMemory/i.test(text),
             missingOverrides,
         };
     });

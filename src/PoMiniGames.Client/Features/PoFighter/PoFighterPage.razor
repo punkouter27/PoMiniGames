@@ -242,11 +242,11 @@
                     <strong>Use the webcam</strong>
                     <small>Perform each move in front of the camera.</small>
                 </PoButton>
-                <label class="pf-source @(_studioBusy ? "is-disabled" : "")">
+                <label @ref="_studioFile" class="pf-source @(_studioBusy ? "is-disabled" : "")">
                     <span class="material-symbols-outlined" aria-hidden="true">movie</span>
                     <strong>Upload a clip</strong>
                     <small>A short video of one person doing the moves.</small>
-                    <input @ref="_studioFile" type="file" accept="video/*" @onchange="ImportVideoAsync" disabled="@_studioBusy" class="pf-visually-hidden" />
+                    <RadzenUpload Auto="false" Accept="video/*" Disabled="@_studioBusy" Change="@(_ => ImportVideoAsync())" class="pf-visually-hidden" />
                 </label>
             </div>
         }

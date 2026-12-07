@@ -1,67 +1,15 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using Azure.Data.Tables;
-using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Testcontainers.Azurite;
 
 namespace PoMiniGames.E2EUI;
-
-/// <summary>
-/// One hermetic Azurite container shared by every E2E-UI fixture for the lifetime of the
-/// test process. Browser E2E is heavy; starting a separate container per fixture multiplied
-/// Docker startup cost and starved WASM-boot timing. A single dedicated container (still NOT
-/// the shared dev <c>pominigames</c> container, so cross-run state stays clean) keeps the tier
-/// hermetic AND fast. Testcontainers' resource reaper removes it on process exit.
-/// </summary>
-internal static class E2EUiAzurite
-{
-    private static readonly SemaphoreSlim Gate = new(1, 1);
-    private static AzuriteContainer? _container;
-    private static string? _fallbackConnectionString;
-
-    public static async Task<string> GetConnectionStringAsync()
-    {
-        if (_container is not null)
-            return _container.GetConnectionString();
-        if (_fallbackConnectionString is not null)
-            return _fallbackConnectionString;
-
-        await Gate.WaitAsync();
-        try
-        {
-            if (_container is null && _fallbackConnectionString is null)
-            {
-                try
-                {
-                    var c = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.33.0").Build();
-                    await c.StartAsync();
-                    _container = c;
-                }
-                catch (DotNet.Testcontainers.Builders.DockerUnavailableException)
-                {
-                    _fallbackConnectionString = Environment.GetEnvironmentVariable("AZURITE_CONNECTION_STRING")
-                        ?? "UseDevelopmentStorage=true";
-                }
-            }
-        }
-        finally
-        {
-            Gate.Release();
-        }
-
-        return _container?.GetConnectionString() ?? _fallbackConnectionString!;
-    }
-}
 
 /// <summary>
 /// Boots the real host on a live Kestrel port so Playwright can drive it over
@@ -72,12 +20,9 @@ internal static class E2EUiAzurite
 /// its bound address via <see cref="ServerAddress"/>.
 /// </summary>
 /// <remarks>
-/// <para>Pattern: Test Fixture (xUnit) + Server Façade. Storage is fully hermetic:
-/// the fixture starts its <b>own</b> Azurite container via Testcontainers (like the
-/// integration tier) rather than binding the shared host container on a fixed port.
-/// This eliminates stale cross-run state and removes the manual "docker compose up"
-/// precondition. Requires Docker and Playwright browsers installed
-/// (<c>pwsh bin/Debug/net10.0/playwright.ps1 install</c>). See README.md.</para>
+/// <para>Pattern: Test Fixture (xUnit) + Server Façade. Storage runs in the <c>Test</c>
+/// environment with hermetic in-memory storage clients (no Docker or local emulators).
+/// Requires Playwright browsers installed (<c>pwsh bin/Debug/net10.0/playwright.ps1 install</c>).</para>
 /// </remarks>
 public class KestrelServerFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -87,14 +32,12 @@ public class KestrelServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
     /// </summary>
     public const string AppDirVariable = "POMINIGAMES_E2EUI_APP_DIR";
 
-    private string _azuriteConnectionString = string.Empty;
     private IHost? _kestrelHost;
     private Process? _published;
     private string? _publishedAddress;
 
     public async ValueTask InitializeAsync()
     {
-        _azuriteConnectionString = await E2EUiAzurite.GetConnectionStringAsync();
         var appDir = Environment.GetEnvironmentVariable(AppDirVariable);
         if (!string.IsNullOrWhiteSpace(appDir) && UiEnvironment.SkipReason is null)
             _publishedAddress = await StartPublishedAsync(appDir);
@@ -180,19 +123,24 @@ public class KestrelServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
         throw new TimeoutException($"The published app did not answer /health/live on {address} within 90 s.");
     }
 
-    /// <summary>Keep test hosts hermetic: no live Wikipedia or external quiz packs, a dry Racer track, no Key Vault, storage on Azurite.</summary>
-    private Dictionary<string, string?> HermeticOverrides() => new()
+    /// <summary>Keep test hosts hermetic: no live Wikipedia or external quiz packs, a dry Racer track, no Key Vault, in-memory Test storage.</summary>
+    private static Dictionary<string, string?> HermeticOverrides()
     {
-        ["PoMiniGames:PoBrawl:Dossier:FetchWikipedia"] = "false",
-        ["PoMiniGames:PoFunQuiz:OpenTrivia:Enabled"] = "false",
-        ["PoMiniGames:Geo:FetchTerrain"] = "false",
-        ["PoMiniGames:PoRacer:Weather"] = "clear",
-        ["KeyVault:Uri"] = "",
-        // Mirror Azurite to BOTH TableService and BlobService sections.
-        ["PoMiniGames:Storage:TableService:ConnectionString"] = _azuriteConnectionString,
-        ["PoMiniGames:Storage:BlobService:ConnectionString"] = _azuriteConnectionString,
-        ["PoMiniGames:Storage:TableService:TableName"] = "pominigames-e2eui",
-    };
+        var cloudConn = Environment.GetEnvironmentVariable("POMINIGAMES_TEST_STORAGE_CONNECTION_STRING") ?? "";
+        return new()
+        {
+            ["PoMiniGames:PoBrawl:Dossier:FetchWikipedia"] = "false",
+            ["PoMiniGames:PoFunQuiz:OpenTrivia:Enabled"] = "false",
+            ["PoMiniGames:Geo:FetchTerrain"] = "false",
+            ["PoMiniGames:PoRacer:Weather"] = "clear",
+            ["KeyVault:Uri"] = "",
+            ["PoMiniGames:Storage:TableService:ConnectionString"] = cloudConn,
+            ["PoMiniGames:Storage:TableService:Endpoint"] = "",
+            ["PoMiniGames:Storage:TableService:AccountName"] = "",
+            ["PoMiniGames:Storage:BlobService:ConnectionString"] = cloudConn,
+            ["PoMiniGames:Storage:TableService:TableName"] = "pominigames-e2eui",
+        };
+    }
 
     private void EnsureServer()
     {
@@ -208,12 +156,6 @@ public class KestrelServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseEnvironment("Test");
 
         builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(HermeticOverrides()));
-
-        builder.ConfigureTestServices(services =>
-        {
-            services.AddSingleton(_ => new TableServiceClient(_azuriteConnectionString));
-            services.AddSingleton(_ => new BlobServiceClient(_azuriteConnectionString));
-        });
     }
 
     protected override IHost CreateHost(IHostBuilder builder)

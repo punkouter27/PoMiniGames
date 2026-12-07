@@ -76,7 +76,7 @@ public sealed class MatchHistoryRepository(TableServiceClient tableServiceClient
             await _table.AddEntityAsync(entity, ct);
             return true;
         }
-        // Graceful degradation: an unreachable Table Storage backend (Azurite down,
+        // Graceful degradation: an unreachable Table Storage backend (network outage,
         // missing connection string) must NOT 500 the match-history POST. The match
         // itself already finished; the home-page poll will reflect the gap on the
         // next read. Same policy as StorageService.MarkUnavailable on the high-score
@@ -167,7 +167,7 @@ public sealed class MatchHistoryRepository(TableServiceClient tableServiceClient
             }
             return results;
         }
-        // Graceful degradation: an unreachable Table Storage backend (Azurite down,
+        // Graceful degradation: an unreachable Table Storage backend (network outage,
         // missing connection string) must NOT 500 the home-page match-history poll.
         // Returning an empty list lets the client render "no matches yet" rather
         // than crash the page. Broadened to Exception so the 2s network timeout's

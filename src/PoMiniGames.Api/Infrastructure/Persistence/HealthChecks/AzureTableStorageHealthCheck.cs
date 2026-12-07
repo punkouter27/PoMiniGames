@@ -1,23 +1,23 @@
-using Azure;
 using Azure.Data.Tables;
-using Azure.Identity;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace PoMiniGames.Infrastructure.HealthChecks;
 
 /// <summary>
-/// Optional health check for Azure Table Storage or Azurite-backed table endpoints.
-/// Uses a short timeout so the health endpoint responds quickly when storage is unreachable.
+/// Health check for Azure Table Storage. Rejects local emulator endpoints and uses a short
+/// timeout so the health endpoint responds quickly when storage is unreachable.
 /// </summary>
 public sealed class AzureTableStorageHealthCheck : IHealthCheck
 {
     private readonly IConfiguration _configuration;
-    private static readonly TimeSpan s_timeout = TimeSpan.FromMilliseconds(500);
+    private readonly TableServiceClient _tableServiceClient;
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(2);
 
-    public AzureTableStorageHealthCheck(IConfiguration configuration)
+    public AzureTableStorageHealthCheck(IConfiguration configuration, TableServiceClient tableServiceClient)
     {
         _configuration = configuration;
+        _tableServiceClient = tableServiceClient;
     }
 
     public async Task<HealthCheckResult> CheckHealthAsync(
@@ -26,11 +26,10 @@ public sealed class AzureTableStorageHealthCheck : IHealthCheck
     {
         var connectionString = _configuration["PoMiniGames:Storage:TableService:ConnectionString"];
         var endpoint = _configuration["PoMiniGames:Storage:TableService:Endpoint"];
-        var accountName = _configuration["PoMiniGames:Storage:TableService:AccountName"];
 
-        if (string.IsNullOrWhiteSpace(connectionString) && string.IsNullOrWhiteSpace(endpoint) && string.IsNullOrWhiteSpace(accountName))
+        if (StorageExtensions.IsLocalEmulator(connectionString) || StorageExtensions.IsLocalEmulator(endpoint))
         {
-            return HealthCheckResult.Healthy("Table storage is not configured for this environment.");
+            return HealthCheckResult.Unhealthy("Local storage emulators are not supported; configure real Azure Table Storage.");
         }
 
         try
@@ -38,27 +37,13 @@ public sealed class AzureTableStorageHealthCheck : IHealthCheck
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutCts.CancelAfter(s_timeout);
 
-            TableServiceClient serviceClient;
-
-            if (!string.IsNullOrWhiteSpace(connectionString))
-            {
-                serviceClient = new TableServiceClient(connectionString);
-            }
-            else
-            {
-                var serviceUri = !string.IsNullOrWhiteSpace(endpoint)
-                    ? new Uri(endpoint)
-                    : new Uri($"https://{accountName}.table.core.windows.net");
-                serviceClient = new TableServiceClient(serviceUri, new DefaultAzureCredential());
-            }
-
-            await serviceClient.GetPropertiesAsync(timeoutCts.Token);
+            await _tableServiceClient.GetPropertiesAsync(timeoutCts.Token);
 
             return HealthCheckResult.Healthy("Table storage is reachable.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return HealthCheckResult.Degraded("Table storage timed out (not reachable within 500ms).");
+            return HealthCheckResult.Degraded("Table storage timed out.");
         }
         catch (Exception ex)
         {

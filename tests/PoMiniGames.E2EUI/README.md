@@ -24,8 +24,7 @@ the rendered Blazor WASM UI.
 
 ## Prerequisites
 
-1. **Azurite** on `127.0.0.1:10002` — `scripts/dev/setup.ps1` brings it up.
-2. **Playwright browsers** (one-time per machine), installed from the build
+1. **Playwright browsers** (one-time per machine), installed from the build
    output after a first `dotnet build`:
 
    ```pwsh
@@ -43,8 +42,8 @@ dotnet test tests/PoMiniGames.E2EUI/PoMiniGames.E2EUI.csproj
 
 `scripts/run-e2eui.ps1` publishes `src/PoMiniGames.Api` with `-c Release` to a temp folder, sets
 `POMINIGAMES_E2EUI_APP_DIR`, and `KestrelServerFixture` then starts `dotnet PoMiniGames.Api.dll` from it (Test
-environment, the same hermetic overrides, its own Testcontainers Azurite) instead of the in-process host.
+environment, the same hermetic overrides and in-memory Test storage) instead of the in-process host.
 
 > **Not run in CI** (needs browser binaries). `.github/workflows/deploy.yml` runs the Unit and
 > Integration tiers; this tier is run locally via `pwsh scripts/verify.ps1 -Full` (or
-> `scripts/run-e2eui.ps1` alone) or in an environment that supplies Azurite + browsers.
+> `scripts/run-e2eui.ps1` alone) or in an environment that supplies browsers.

@@ -9,7 +9,7 @@ namespace PoMiniGames.Integration.Features.PoRacer;
 
 public sealed class PoRacerLifecycleTests
 {
-    [DockerFact]
+    [Fact]
     public async Task ConcurrentJoins_KeepSoloRacesIsolated_AndReuseTheSameRace()
     {
         var services = new ServiceCollection();
@@ -42,7 +42,7 @@ public sealed class PoRacerLifecycleTests
         registry.CodeFor("race-a").Should().BeNull();
     }
 
-    [DockerFact]
+    [Fact]
     public async Task Reconnect_UsesStableIdentity_AndRevokesTheOldConnection()
     {
         await using var race = new PoRacerRaceService("solo-a",
@@ -61,21 +61,22 @@ public sealed class PoRacerLifecycleTests
             [new("lobby-a", "Same name", false, true, "user-a"), new("lobby-b", "Same name", true, true, "user-b")],
             NullLogger<PoRacerRaceService>.Instance);
         shared.BindPlayer("race-a", "user-a").Should().Be(0);
+        var ct = TestContext.Current.CancellationToken;
         shared.Start();
         race.Start();
-        await Task.Delay(3100); // The server holds every car during the starting countdown.
-        await Task.Delay(120);
+        await Task.Delay(3100, ct); // The server holds every car during the starting countdown.
+        await Task.Delay(120, ct);
         race.Snapshot().Cars[0].Speed.Should().Be(0);
         shared.Snapshot().Cars[0].Speed.Should().Be(0, "a connected driver who is not pressing anything is left alone");
         shared.Snapshot().Cars[1].Speed.Should().BeGreaterThan(0, "a seat with no driver is taken by the stand-in bot");
         race.SetInput("reconnected-a", new() { Up = true });
-        await Task.Delay(180);
+        await Task.Delay(180, ct);
         race.Snapshot().Cars[0].Speed.Should().BeGreaterThan(0);
         race.Snapshot().Cars[1].Speed.Should().Be(0);
         race.Result.Should().BeNull();
     }
 
-    [DockerTheory]
+    [Theory]
     [InlineData("circuit")]
     public void BestLapPayload_PreservesLegacyJson_AndCatalogMatchesGeometry(string trackId)
     {

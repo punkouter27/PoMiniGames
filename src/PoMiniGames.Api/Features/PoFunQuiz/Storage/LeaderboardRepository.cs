@@ -59,7 +59,7 @@ public sealed class LeaderboardRepository(TableServiceClient tableServiceClient)
         {
             // Duplicate/retried submission with identical content — already recorded.
         }
-        // Graceful degradation: an unreachable Table Storage backend (Azurite down, missing
+        // Graceful degradation: an unreachable Table Storage backend (network outage, missing
         // connection string, dev machine without Docker) must NOT 500 the score-submit
         // endpoint. Drop the write silently — the score still appears locally on the
         // player's end-of-match UI; it just doesn't make it to the persistent board. The
@@ -92,7 +92,7 @@ public sealed class LeaderboardRepository(TableServiceClient tableServiceClient)
                 rows.Add(entity);
             }
         }
-        // Graceful degradation: an unreachable Table Storage backend (Azurite down, missing
+        // Graceful degradation: an unreachable Table Storage backend (network outage, missing
         // connection string) must NOT 500 the leaderboard endpoint. Return an empty list —
         // the client pads every board to `limit` with "XXX" placeholders anyway, so the
         // empty-list path renders identically to "no scores yet". Matches StorageService's

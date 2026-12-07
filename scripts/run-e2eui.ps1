@@ -7,10 +7,10 @@
   1. dotnet publish src/PoMiniGames.Api -c Release into a temp folder outside the repo (ILLink trims the WASM client).
   2. Builds tests/PoMiniGames.E2EUI (Release) and makes sure Playwright Chromium is installed.
   3. Runs the tier with POMINIGAMES_E2EUI_APP_DIR pointing at the publish folder: KestrelServerFixture then starts
-     `dotnet PoMiniGames.Api.dll` from it (Test environment, its own Testcontainers Azurite) instead of the
+     `dotnet PoMiniGames.Api.dll` from it (Test environment, hermetic in-memory Test storage) instead of the
      in-process host.
   4. Stops any PoMiniGames.Api process it started and deletes the publish folder.
-  Needs Docker (Testcontainers Azurite) and network for the first Playwright install.
+  Needs network for the first Playwright install.
 
 .EXAMPLE
   pwsh scripts/run-e2eui.ps1

@@ -121,7 +121,7 @@ public static class AccountEndpoints
     /// The residual gap is therefore accepted and narrow: an export taken while the fallback is
     /// engaged reports the table's contents, not memory's. In production the fallback only
     /// engages during a real outage, where the table read below fails too and this 503 is
-    /// returned correctly. Locally it means "start Azurite before trusting an export".
+    /// returned correctly. Locally it means ensuring Azure Table Storage is reachable before trusting an export.
     /// </para>
     /// </remarks>
     private static IResult StoreUnavailable() => Results.Problem(

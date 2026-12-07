@@ -16,9 +16,8 @@ using PoMiniGames.Infrastructure.Serialization;
 namespace PoMiniGames.Infrastructure.Services;
 
 /// <summary>
-/// Azure Table Storage-backed storage service. In development this points at the
-/// Azurite emulator (connection string "UseDevelopmentStorage=true"); in production it
-/// uses a real Azure Storage account via a connection string or managed identity.
+/// Azure Table Storage-backed storage service. Connects to a real Azure Storage account
+/// via connection string or managed identity / Azure CLI credentials in both Development and Production.
 /// </summary>
 public partial class StorageService : IStorageService
 {
@@ -65,7 +64,7 @@ public partial class StorageService : IStorageService
     private readonly object _ensureLock = new();
 
     // Storage availability tracking for graceful degradation. When storage is unreachable
-    // (Azurite down, missing endpoint, etc.) every public method short-circuits with an
+    // (outage, missing credentials, etc.) every public method short-circuits with an
     // empty result or a no-op write so the rest of the app keeps working — leaderboards
     // render empty, score submissions are silently dropped, the games themselves are
     // untouched. The flag flips to false on the first failed call and stays false until a
@@ -113,27 +112,11 @@ public partial class StorageService : IStorageService
     private static TableServiceClient CreateTableServiceClient(IConfiguration configuration)
     {
         var section = configuration.GetSection("PoMiniGames:Storage:TableService");
-        var connectionString = section["ConnectionString"];
-        var endpoint = section["Endpoint"];
-        var accountName = section["AccountName"];
-
-        var options = new TableClientOptions
-        {
-            Retry = { MaxRetries = 0, NetworkTimeout = TimeSpan.FromSeconds(2) },
-        };
-
-        if (!string.IsNullOrWhiteSpace(connectionString))
-            return new TableServiceClient(connectionString, options);
-
-        if (!string.IsNullOrWhiteSpace(endpoint) || !string.IsNullOrWhiteSpace(accountName))
-        {
-            var serviceUri = !string.IsNullOrWhiteSpace(endpoint)
-                ? new Uri(endpoint!)
-                : new Uri($"https://{accountName}.table.core.windows.net");
-            return new TableServiceClient(serviceUri, new DefaultAzureCredential(), options);
-        }
-
-        return new TableServiceClient("UseDevelopmentStorage=true", options);
+        return StorageExtensions.ResolveTableServiceClient(
+            section["ConnectionString"],
+            section["Endpoint"],
+            section["AccountName"],
+            environment: null);
     }
 
     /// <summary>
@@ -163,7 +146,7 @@ public partial class StorageService : IStorageService
 
     // Returns the client, creating the table once per name (cached). The name is cached only
     // AFTER CreateIfNotExists succeeds: it used to be added first, so one slow or failed create
-    // (a cold or loaded Azurite at startup) left the table "ensured" but never created, and
+    // (a transient outage at startup) left the table "ensured" but never created, and
     // every later call on it failed with TableNotFound and tripped the availability breaker —
     // ladder posts answered 503 and high scores were silently dropped until the process restarted.
     private TableClient Table(string name)
@@ -196,7 +179,7 @@ public partial class StorageService : IStorageService
     {
         if (_isStorageAvailable) return true;
 
-        // Throttle re-probes while we're in the "unavailable" state so a downed Azurite
+        // Throttle re-probes while we're in the "unavailable" state so an unreachable storage account
         // doesn't get one probe per request.
         if (DateTime.UtcNow - _lastProbeAttemptUtc < _probeBackoff) return false;
 

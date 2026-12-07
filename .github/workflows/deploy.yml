@@ -9,7 +9,7 @@ name: Build & Deploy
 # Hook:           scripts/pre-deploy.ps1 -BaseUrl   prepares the live site before deploy (gets $env:APP,
 #                 $env:RG and $env:BASE_URL) and moves wwwroot/models to Blob Storage.
 # Layout it relies on: one *.slnx at the root, global.json, src/*.Api/*.csproj, tests/*.Unit/*.csproj,
-# tests/*.Integration/*.csproj (Testcontainers needs Docker, which ubuntu-latest has).
+# tests/*.Integration/*.csproj.
 
 on:
   push:

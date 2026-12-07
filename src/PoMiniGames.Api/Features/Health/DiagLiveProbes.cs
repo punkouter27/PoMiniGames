@@ -5,7 +5,9 @@ using Azure.Core;
 using Azure.Identity;
 using Azure.Security.KeyVault.Secrets;
 using Microsoft.Extensions.Options;
+using PoMiniGames.Features.Geo;
 using PoMiniGames.Features.PoBrawl;
+using PoMiniGames.Features.PoFunQuiz;
 using PoMiniGames.Infrastructure;
 using PoMiniGames.Shared.Diagnostics;
 
@@ -26,7 +28,9 @@ public sealed class DiagLiveProbes(
     IHttpClientFactory httpFactory,
     IConfiguration configuration,
     IHostEnvironment environment,
-    IOptionsMonitor<PoBrawlDossierOptions> dossier)
+    IOptionsMonitor<PoBrawlDossierOptions> dossier,
+    IOptionsMonitor<OpenTriviaOptions> openTrivia,
+    IOptionsMonitor<GeoTerrainOptions> geoTerrain)
 {
     /// <summary>The neutral status of a service switched off on purpose.</summary>
     public const string Off = "Off";
@@ -114,6 +118,18 @@ public sealed class DiagLiveProbes(
         ThirdPartyAsync("wikipedia", "Wikipedia", "Enriches Brawl's fighter dossiers with a summary and portrait (static facts otherwise).",
             dossier.CurrentValue.FetchWikipedia, PoBrawlDossierService.HttpClientName, new Uri("page/summary/Abraham_Lincoln", UriKind.Relative),
             json => json.TryGetProperty("title", out _), ct);
+
+    /// <summary>OpenTriviaDB, which FunQuiz pulls fresh trivia batches from (bundled questions otherwise).</summary>
+    public Task<DiagCheckDto> OpenTriviaAsync(CancellationToken ct) =>
+        ThirdPartyAsync("open-trivia", "OpenTriviaDB", "Enriches Fun Quiz with live trivia batches (bundled question bank otherwise).",
+            openTrivia.CurrentValue.Enabled, OpenTriviaService.HttpClientName, new Uri("api_count_global.php", UriKind.Relative),
+            json => json.TryGetProperty("overall", out _), ct);
+
+    /// <summary>Open-Elevation, which GeoTerrain queries for real-world heightmaps (synthetic terrain otherwise).</summary>
+    public Task<DiagCheckDto> OpenElevationAsync(CancellationToken ct) =>
+        ThirdPartyAsync("open-elevation", "Open-Elevation", "Supplies real-world terrain heightmaps for Ecosystem and Marble Race (synthetic terrain otherwise).",
+            geoTerrain.CurrentValue.FetchTerrain, GeoTerrainEndpoints.HttpClientName, new Uri("api/v1/lookup?locations=0,0", UriKind.Relative),
+            json => json.TryGetProperty("results", out _), ct);
 
     private Task<DiagCheckDto> ThirdPartyAsync(string name, string label, string purpose, bool enabled, string client, Uri url,
         Func<JsonElement, bool> looksRight, CancellationToken ct) =>

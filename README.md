@@ -73,8 +73,7 @@ The long version is [docs/overview.md](docs/overview.md).
 ## Quick start
 
 ```powershell
-# prerequisites: .NET SDK 10.0.400 or a later feature band (global.json), Docker
-docker compose up -d azurite                                  # local table storage
+# prerequisites: .NET SDK 10.0.400 or a later feature band (global.json), Azure CLI (`az login`)
 dotnet run --project src/PoMiniGames.Api/PoMiniGames.Api.csproj
 # → http://localhost:5080  (API + client, one origin)
 
@@ -91,9 +90,9 @@ src/
 └── PoMiniGames.Shared/         DTOs, domain rules (GameKey, ScoreRules, Elo), hub paths, shared game logic
 tests/
 ├── PoMiniGames.Unit/           482 tests (hermetic; CI)
-├── PoMiniGames.Integration/    14 tests (Testcontainers Azurite; CI; skip without Docker)
+├── PoMiniGames.Integration/    13 tests (hermetic in-process host; CI)
 ├── PoMiniGames.E2EAPI/         HTTP contract tests, in-process host (local only)
-└── PoMiniGames.E2EUI/          Playwright tests (local only; skip without Docker or Chromium)
+└── PoMiniGames.E2EUI/          Playwright tests (local only; skip without Chromium)
 infra/                          main.bicep + main.bicepparam + modules/ (az deployment, run locally)
 scripts/                        Working scripts only (scripts/README.md)
 docs/                           Everything else that is prose
