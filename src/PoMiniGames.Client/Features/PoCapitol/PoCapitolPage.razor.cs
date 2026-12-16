@@ -19,6 +19,9 @@ public partial class PoCapitolPage : IAsyncDisposable
 {
     [Parameter] public string? Mode { get; set; }
 
+    /// <summary><c>?map=courtyard</c> (or <c>capitol</c>) opens that map for this visit; without it the start card remembers the last pick.</summary>
+    [SupplyParameterFromQuery(Name = "map")] public string? MapName { get; set; }
+
     private static RenderFragment TitleContent => GameCatalog.TitleFor(GameKeys.PoCapitol);
 
     private static readonly string[] Objectives =
@@ -26,6 +29,14 @@ public partial class PoCapitolPage : IAsyncDisposable
 
     private static readonly string[] LineNames =
         ["Bike-rack barricade", "Crypt doors", "Rotunda doors", "Statuary Hall doorway", "House corridor"];
+
+    /// <summary>The Courtyard map: five waves of police come in from the far lawn (courtyard/map.js WAVE_COUNT).</summary>
+    private const int CourtyardWaves = 5;
+
+    /// <summary>The start card's Map dropdown: Capitol stays first and the default.</summary>
+    private static readonly IReadOnlyList<IntroMap> MapChoices = [new("capitol", "Capitol grounds"), new("courtyard", "Courtyard (3D scan)")];
+
+    private static string? KnownMap(string? value) => value?.Trim().ToLowerInvariant() is ("capitol" or "courtyard") and var map ? map : null;
 
     // Approximate times from the public record (the Senate committees' June 2021 staff report
     // and the Congressional Record). Shown beside the fictional clock, never driven by it.
@@ -60,6 +71,10 @@ public partial class PoCapitolPage : IAsyncDisposable
     private double _elapsed;
     private bool _ready, _disposed, _recorded, _demo;
     private string? _mode;
+    // The map the start card shows, the one the engine really built (they differ if the Courtyard
+    // scan would not load), the note that says so, and a `?map=` waiting for the next load.
+    private string _map = "capitol", _loadedMap = "capitol", _mapNote = "", _queryMap = "";
+    private string? _pendingQueryMap;
     // The crowd's size comes from the engine with every update; this is only the value shown
     // before the first one arrives.
     private int _crowdTotal = 512;
@@ -120,6 +135,19 @@ public partial class PoCapitolPage : IAsyncDisposable
         ("pause", "Pause", _prefs.pause),
     ];
 
+    /// <summary>True while the scanned Courtyard is what is loaded.</summary>
+    private bool Courtyard => _loadedMap == "courtyard" && !_demo;
+
+    private int ObjectiveCount => Courtyard ? CourtyardWaves : Objectives.Length;
+
+    /// <summary>What milestone <paramref name="index"/> (0-based) is called when it lands.</summary>
+    private string MilestoneLabel(int index) => Courtyard
+        ? (index >= CourtyardWaves - 1 ? "Courtyard held" : $"Wave {index + 1} repelled")
+        : (index >= Objectives.Length - 1 ? "Chamber doors reached" : Objectives[index]);
+
+    private IEnumerable<(string Value, string Label, string Icon)> RoleChoices =>
+        Courtyard || _map == "courtyard" ? Roles.Where(r => r.Value is "raider" or "observer") : Roles;
+
     private bool Playing => !_demo && _role is not ("observer" or "commander");
 
     private bool Commanding => !_demo && _role == "commander";
@@ -127,28 +155,36 @@ public partial class PoCapitolPage : IAsyncDisposable
     /// <summary>The solo player in the crowd carries the machine gun and the grenades.</summary>
     private bool Armed => !_demo && _role == "raider";
 
-    private string Objective => _milestone < Objectives.Length ? Objectives[_milestone] : "Chamber doors reached";
+    private string Objective => Courtyard
+        ? (_milestone < CourtyardWaves ? $"Repel wave {_milestone + 1}" : "Courtyard held")
+        : _milestone < Objectives.Length ? Objectives[_milestone] : "Chamber doors reached";
 
-    /// <summary>The time of day on the scenario's clock.</summary>
-    private string Clock => DateTime.Today.AddMinutes(12 * 60 + 50 + Math.Floor(_elapsed)).ToString("h:mm tt", CultureInfo.InvariantCulture);
+    /// <summary>The time of day on the scenario's clock; the Courtyard has no day, so it counts minutes and seconds.</summary>
+    private string Clock => Courtyard
+        ? TimeSpan.FromSeconds(Math.Floor(_elapsed)).ToString(@"m\:ss", CultureInfo.InvariantCulture)
+        : DateTime.Today.AddMinutes(12 * 60 + 50 + Math.Floor(_elapsed)).ToString("h:mm tt", CultureInfo.InvariantCulture);
 
     private (int Minute, string Time, string Text) OnTheDay =>
         Timeline.Last(entry => entry.Minute <= Math.Max(Timeline[0].Minute, 12 * 60 + 50 + (int)_elapsed));
 
-    private string HudEyebrow => _role == "raider" || _demo ? $"OBJECTIVE {Math.Min(_milestone + 1, Objectives.Length)} / {Objectives.Length}"
+    private string HudEyebrow => Courtyard ? (_role == "raider" ? $"WAVE {Math.Min(_milestone + 1, CourtyardWaves)} / {CourtyardWaves}" : "OBSERVING · THE CROWD AT THE ENTRANCE")
+        : _role == "raider" || _demo ? $"OBJECTIVE {Math.Min(_milestone + 1, Objectives.Length)} / {Objectives.Length}"
         : _role == "police" ? "HOLD UNTIL THE 6:00 PM CURFEW"
         : _role == "commander" ? "INCIDENT COMMAND · HOLD UNTIL 6:00 PM" : "OBSERVING · CROWD PROGRESS";
 
-    private string HudTitle => _role == "police" && !_demo
+    private string HudTitle => Courtyard ? (_milestone >= CourtyardWaves ? "Courtyard held" : $"{Objective} · {_activePolice} police on the field")
+        : _role == "police" && !_demo
         ? (_lineIndex >= 0 ? $"Hold the {LineNames[_lineIndex].ToLowerInvariant()}" : "Fall back to the chamber doors")
         : Commanding ? (_command is { } c && c.selected >= 0 && c.selected < LineNames.Length ? $"Commanding the {LineNames[c.selected].ToLowerInvariant()}" : "Command all five lines")
         : Objective;
 
-    private string RoleBrief => _role switch
+    private string RoleBrief => (Courtyard, _role) switch
     {
-        "police" => "Stand in the line and push back. You win by keeping the crowd from the chamber doors until the curfew. Not saved to your stats.",
-        "observer" => "Walk anywhere and watch. Nobody targets you, you cannot push, and nothing is saved.",
-        "commander" => "Run all five lines from above. Brace a line, move officers up from behind, rotate a tired front rank, call gas, or order an orderly fall-back. You win if the crowd never reaches the chamber doors before the curfew. Not saved to your stats.",
+        (true, "observer") => "Walk anywhere and watch the crowd hold the entrance. Nobody targets you, you cannot push, and nothing is saved.",
+        (true, _) => "You start at the building entrance with a crowd behind you. The police arrive in waves from the far lawn: stop all five before they reach you. You carry a machine gun, five concussion grenades and two smoke grenades. Not saved to your stats.",
+        (_, "police") => "Stand in the line and push back. You win by keeping the crowd from the chamber doors until the curfew. Not saved to your stats.",
+        (_, "observer") => "Walk anywhere and watch. Nobody targets you, you cannot push, and nothing is saved.",
+        (_, "commander") => "Run all five lines from above. Brace a line, move officers up from behind, rotate a tired front rank, call gas, or order an orderly fall-back. You win if the crowd never reaches the chamber doors before the curfew. Not saved to your stats.",
         _ => "Lean on a line with the crowd to tip it. You carry a machine gun, five concussion grenades and two smoke grenades. Reach the House chamber doors before the curfew.",
     };
 
@@ -173,6 +209,7 @@ public partial class PoCapitolPage : IAsyncDisposable
 
     private string ResultHeading => _outcome switch
     {
+        "repelled" => "The courtyard held.",
         "doors" => "The doors stayed shut.",
         "curfew" => "Six o'clock. Curfew.",
         "overcome" => _role == "police" ? "Pulled back from the line." : "Helped away.",
@@ -182,6 +219,9 @@ public partial class PoCapitolPage : IAsyncDisposable
 
     private string ResultBody => _outcome switch
     {
+        "repelled" => "All five waves of police were stopped before they reached the entrance. The attempt is over.",
+        "overcome" when Courtyard => "Batons, spray and gas wore you down and you were helped away from the courtyard. The attempt ends here.",
+        "dispersed" when Courtyard => "Nobody in the crowd is still on their feet. The police hold the courtyard.",
         "doors" => "The crowd reached the House chamber doors and found them barricaded. The chamber behind them had been evacuated. "
             + (_role is "police" or "commander" ? "The lines did not hold long enough." : "Nobody in this scenario gets in, as nobody did. Reaching the doors ends the game; it is not a historical victory."),
         "curfew" => _role is "police" or "commander" ? "The lines held until the curfew and the building was cleared."
@@ -195,8 +235,8 @@ public partial class PoCapitolPage : IAsyncDisposable
 
     private List<StatItem> ResultStats =>
     [
-        new() { Label = "TIME OF DAY", Value = Clock },
-        new() { Label = "MILESTONES", Value = $"{_milestone} / {Objectives.Length}" },
+        new() { Label = Courtyard ? "TIME" : "TIME OF DAY", Value = Clock },
+        new() { Label = Courtyard ? "WAVES STOPPED" : "MILESTONES", Value = $"{_milestone} / {ObjectiveCount}" },
         new() { Label = "STILL STANDING", Value = $"{_activeRaiders} / {_crowdTotal}" },
     ];
 
@@ -208,7 +248,8 @@ public partial class PoCapitolPage : IAsyncDisposable
     };
 
     private string ResultNote =>
-        _role != "raider" ? "Police-line, command and observer attempts are not saved."
+        Courtyard ? "Courtyard attempts are not saved to your stats."
+        : _role != "raider" ? "Police-line, command and observer attempts are not saved."
         : _resultWarning.Length > 0 ? _resultWarning
         : "Results stay in your local game stats. No public ranking and no score for harming anyone.";
 
@@ -216,12 +257,13 @@ public partial class PoCapitolPage : IAsyncDisposable
     [
         new() { Label = "Status", Value = _status },
         new() { Label = "Role", Value = _role },
-        new() { Label = "Objective", Value = $"{Math.Min(_milestone + 1, Objectives.Length)}/{Objectives.Length} · {HudTitle}" },
+        new() { Label = "Map", Value = Courtyard ? "Courtyard" : "Capitol grounds" },
+        new() { Label = "Objective", Value = $"{Math.Min(_milestone + 1, ObjectiveCount)}/{ObjectiveCount} · {HudTitle}" },
         new() { Label = "Clock", Value = $"{Clock} ({_elapsed:0.0}s)" },
         new() { Label = "Weather", Value = _weatherCondition },
         new() { Label = "Crowd", Value = $"{_activeRaiders} / {_crowdTotal} in crowd ({Math.Max(0, _crowdTotal - _activeRaiders)} down)" },
-        new() { Label = "Police", Value = $"{_activePolice} / {_totalPolice} Capitol Police" },
-        new() { Label = "Line", Value = _lineIndex >= 0 ? $"{LineNames[_lineIndex]} {_lineIntegrity}%" : "None" },
+        new() { Label = "Police", Value = $"{_activePolice} / {_totalPolice} {(Courtyard ? "police" : "Capitol Police")}" },
+        new() { Label = Courtyard ? "Wave" : "Line", Value = _lineIndex < 0 ? "None" : Courtyard ? $"Wave {_lineIndex + 1} {_lineIntegrity}%" : $"{LineNames[_lineIndex]} {_lineIntegrity}%" },
         new() { Label = "Sheltering", Value = _sheltering.ToString(CultureInfo.InvariantCulture) },
         new() { Label = "Tier", Value = _graphicsLabel },
         new() { Label = "Debrief", Value = DebriefMeta },
@@ -252,8 +294,11 @@ public partial class PoCapitolPage : IAsyncDisposable
     protected override async Task OnParametersSetAsync()
     {
         var mode = Mode ?? "";
-        if (_mode == mode) return;
+        var queryMap = KnownMap(MapName) ?? "";
+        if (_mode == mode && _queryMap == queryMap) return;
         _mode = mode;
+        _queryMap = queryMap;
+        _pendingQueryMap = queryMap.Length > 0 ? queryMap : null;
         _demo = GameModes.Parse(Mode) == GameMode.Demo;
         if (_demo) Kiosk.SetCurrent("pocapitol-demo");
         if (_ready)
@@ -290,7 +335,13 @@ public partial class PoCapitolPage : IAsyncDisposable
             if (!await Engine.LoadAsync())
                 throw new InvalidOperationException("The 3D assets could not be downloaded. Check your connection and retry.");
             _reference ??= DotNetObjectReference.Create(this);
-            await Engine.InitAsync("pocapitol-scene", _reference);
+            // The demo is Capitol only. Otherwise a `?map=` opens that map once, and the start card's last pick is the default.
+            _map = _demo ? "capitol" : _pendingQueryMap ?? KnownMap(await Engine.GetMapAsync()) ?? "capitol";
+            _pendingQueryMap = null;
+            _loadedMap = KnownMap(await Engine.InitAsync("pocapitol-scene", _reference, _map)) ?? "capitol";
+            _mapNote = _loadedMap != _map ? "The Courtyard scan could not be loaded, so this is the Capitol map." : "";
+            _map = _loadedMap;
+            if (Courtyard && _role is not ("raider" or "observer")) _role = "raider";
             _weatherMode = await Engine.GetWeatherAsync();
             _prefs = await Engine.GetPrefsAsync();
             _ready = true;
@@ -333,8 +384,29 @@ public partial class PoCapitolPage : IAsyncDisposable
             _orderMax.Clear();
             _status = "active";
             _health = 100; _milestone = 0; _elapsed = 0; _message = ""; _resultWarning = ""; _outcome = "";
-            _activeRaiders = _crowdTotal; _activePolice = 44; _totalPolice = 44; _subject = 0; _lineIndex = 0; _lineIntegrity = 100; _sheltering = 64;
+            _activeRaiders = _crowdTotal; _activePolice = Courtyard ? 0 : 44; _totalPolice = Courtyard ? 0 : 44; _subject = 0; _lineIndex = 0; _lineIntegrity = 100; _sheltering = Courtyard ? 0 : 64;
             _announcement = "Scenario started. " + HudTitle;
+        }
+        catch (JSException ex) { await OnEngineError(ex.Message); }
+    }
+
+    /// <summary>
+    /// The start card's Map dropdown: remembered in the browser, and the scene is built again for the
+    /// new map (the other map's scan is not kept in memory). Capitol's four roles are not all
+    /// Courtyard roles, so a pick that does not fit moves to the raider.
+    /// </summary>
+    private async Task OnMapPickedAsync(string id)
+    {
+        var map = KnownMap(id) ?? "capitol";
+        if (map == _map && map == _loadedMap) return;
+        _map = map;
+        _mapNote = "";
+        if (_map == "courtyard" && _role is not ("raider" or "observer")) _role = "raider";
+        try
+        {
+            await Engine.SetMapAsync(_map);
+            await Engine.DisposeEngineAsync();
+            await LoadAsync();
         }
         catch (JSException ex) { await OnEngineError(ex.Message); }
     }
@@ -389,8 +461,9 @@ public partial class PoCapitolPage : IAsyncDisposable
     {
         var step = e.Key switch { "ArrowRight" or "ArrowDown" => 1, "ArrowLeft" or "ArrowUp" => -1, _ => 0 };
         if (step == 0) return;
-        var next = (index + step + Roles.Length) % Roles.Length;
-        _role = Roles[next].Value;
+        var choices = RoleChoices.ToArray();
+        var next = (index + step + choices.Length) % choices.Length;
+        _role = choices[next].Value;
         StateHasChanged();
         await Task.Yield();
         try { if (_roleRefs[next] is { } role) await role.Element.FocusAsync(); }
@@ -441,16 +514,16 @@ public partial class PoCapitolPage : IAsyncDisposable
         _outcome = outcome; _totalPolice = totalPolice; _lineIndex = lineIndex; _lineIntegrity = lineIntegrity;
         _graphicsLabel = graphics; _sheltering = sheltering; _grenades = grenades; _smoke = smoke;
         // The historical record's next entry slides in once, when the clock passes it.
-        if (status == "active" && OnTheDay.Time != _dayShown)
+        if (!Courtyard && status == "active" && OnTheDay.Time != _dayShown)
         {
             if (_dayShown.Length > 0 || elapsed > 1) _dayAt = DateTime.UtcNow;
             _dayShown = OnTheDay.Time;
         }
         // Each attempt that ends refreshes the report, including the demo's repeated runs.
-        if (ended && previousStatus is not ("completed" or "failed")) _ = LoadReportAsync();
+        if (ended && previousStatus is not ("completed" or "failed") && !Courtyard) _ = LoadReportAsync();
         if (changed) _announcement = status != "active" ? $"Scenario {status}. {ResultHeading}"
-            : lineBroke ? $"A police line has given way. {HudTitle}" : HudTitle;
-        if (_role == "raider" && !_demo && !_recorded && ended)
+            : lineBroke ? $"{(Courtyard ? "A police wave has been stopped." : "A police line has given way.")} {HudTitle}" : HudTitle;
+        if (_role == "raider" && !_demo && !Courtyard && !_recorded && ended)
         {
             _recorded = true;
             try

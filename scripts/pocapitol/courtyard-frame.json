@@ -1,0 +1,21 @@
+{
+  "comment": "Courtyard scan -> game frame (right-handed, Y up, metres). The scan's own frame is y down; its (x, z, -y) is x east, y north, z up. Origin = the player's spawn under the entrance canopy, on the floor. +Z runs along the high-rise facade toward the lawn end (yaw_deg is that direction in the scan's north/east plan, from east towards north); +X runs from the facade out across the courtyard. scale = metres per scan unit (door 2.4 units, window rows every 2.7: about 1.0, +-10%).",
+  "scale": 1.0,
+  "yaw_deg": 57.0,
+  "origin_scan": [
+    42.81,
+    1.88,
+    18.8
+  ],
+  "region": {
+    "comment": "The map is limited to where the capture walked: cameras.json (the training cameras, in the scan frame) taken through this frame, dilated by margin_m, gaps up to close_m closed, holes filled, plus a disc of spawn_disc_m around the spawn. The nav grid is the tight rectangle round it, everything outside blocked. The splat keeps the region + ring_m (plus the far background: what is beyond background_dist_m of the region or above background_y_m, and the shell outside the first crop); the mesh keeps the region + mesh_ring_m. courtyard-build.py takes --cameras --margin --close --ring --mesh-ring to override.",
+    "cameras": "cameras.json",
+    "margin_m": 3.5,
+    "close_m": 3.0,
+    "ring_m": 14.0,
+    "mesh_ring_m": 6.0,
+    "background_dist_m": 30.0,
+    "background_y_m": 25.0,
+    "spawn_disc_m": 3.5
+  }
+}

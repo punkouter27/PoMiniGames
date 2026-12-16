@@ -1,4 +1,4 @@
-import { createAttempt, advance, shove, fire, throwPlayerGrenade, setPaused, selectLeader, frontLine, milestones, clockLabel, CURFEW_ELAPSED, areas, obstacles, columns, command, orderWait, lineDefs, ORDERS } from './world.js';
+import { createAttempt, advance, shove, fire, throwPlayerGrenade, setPaused, selectLeader, frontLine, milestones, clockLabel, CURFEW_ELAPSED, areas, obstacles, columns, command, orderWait, lineDefs, ORDERS, useMap } from './world.js';
 import { createAnalysis } from './analysis.js';
 import { createScene } from './scene.js';
 import { loadFigure } from './crowd.js';
@@ -29,8 +29,18 @@ const nowMs = () => globalThis.performance?.now?.() ?? Date.now();
 // Every game runs at high quality, always: there is no graphics setting. A mode stored by an
 // older build is dropped.
 try { window.localStorage?.removeItem('pominigames:pocapitol-graphics'); } catch { /* private mode */ }
-// The House map is gone; its stored pick is dropped.
-try { window.localStorage?.removeItem('pominigames:pocapitol-map'); } catch { /* private mode */ }
+
+// The maps the start card offers; Capitol is the default and what an unknown value means.
+const MAP_KEY = 'pominigames:pocapitol-map';
+const MAPS = ['capitol', 'courtyard'];
+function getMap() {
+    try { const value = window.localStorage?.getItem(MAP_KEY); return MAPS.includes(value) ? value : 'capitol'; } catch { return 'capitol'; }
+}
+function setMap(map) {
+    const next = MAPS.includes(map) ? map : 'capitol';
+    try { window.localStorage?.setItem(MAP_KEY, next); } catch { /* private mode */ }
+    return next;
+}
 
 function storedWeather() {
     try {
@@ -39,7 +49,11 @@ function storedWeather() {
     } catch { return 'historical'; }
 }
 
-async function init(hostId, reference) {
+/**
+ * Builds the scene for `map` and returns the map it really built: a Courtyard whose scan or nav
+ * grid will not load falls back to Capitol rather than leaving the player with nothing.
+ */
+async function init(hostId, reference, map = 'capitol') {
     dispose();
     const bootAt = nowMs();
     const host = document.getElementById(hostId);
@@ -48,15 +62,36 @@ async function init(hostId, reference) {
     // The rigged figure: a small glb the service worker caches, built in code if it cannot load.
     // The footprint layer is decoration and resolves to null if it is missing, so it can only
     // delay the scene by its own timeout.
-    const [figure, osm, signs] = await Promise.all([loadFigure(), loadCampusData(), loadSigns()]);
-    if (!host.isConnected) return;
-    const view = await createScene(host, { figure, osm, signs });
+    let view = null, courtyard = null, figure, osm = null, signs = [];
+    if (map === 'courtyard') {
+        try {
+            const [loaded, courtyardMap, sceneModule, simModule] = await Promise.all([loadFigure(), import('./courtyard/map.js').then(m => m.loadCourtyardMap()),
+                import('./courtyard/scene.js'), import('./courtyard/sim.js')]);
+            figure = loaded;
+            if (!host.isConnected) return map;
+            useMap(courtyardMap);
+            try {
+                view = await sceneModule.createCourtyardScene(host, { figure, bounds: courtyardMap.nav.bounds, onScan: (percent, label) => showScan(host, percent, label) });
+                courtyard = { map: courtyardMap, createAttempt: simModule.createCourtyardAttempt, advance: simModule.advanceCourtyard };
+            } catch (error) { useMap(null); throw error; }
+        } catch (error) {
+            console.warn('[PoCapitol] Courtyard unavailable, loading Capitol instead:', error);
+            showScan(host, null);
+            map = 'capitol';
+        }
+    }
+    if (!courtyard) {
+        map = 'capitol';
+        [figure, osm, signs] = await Promise.all([figure ?? loadFigure(), loadCampusData(), loadSigns()]);
+        if (!host.isConnected) return map;
+        view = await createScene(host, { figure, osm, signs });
+    }
     // Always the top rung ('high' mode pins the governor there): no device guess, no setting.
     const tier = 'high';
     const prefs = loadPrefs();
     applyViewPrefs(view, prefs);
     const g = {
-        host, view, reference, state: createAttempt(), started: false, disposed: false,
+        host, view, reference, map, courtyard, state: courtyard ? courtyard.createAttempt(courtyard.map, 'standard', 'raider') : createAttempt(), started: false, disposed: false,
         yaw: 0, pitch: 0, keys: new Set(), firing: false,
         notifyAt: 0, notifying: false, message: '', drag: null, edges: new ButtonEdges(), restartAt: 0,
         events: new AbortController(), audio: null, ui: null, mix: null, mixAt: 0,
@@ -318,7 +353,7 @@ async function init(hostId, reference) {
                 const forward = (held('forward') ? 1 : 0) - (held('back') ? 1 : 0) - left.y;
                 x = strafe * Math.cos(g.yaw) - forward * Math.sin(g.yaw);
                 z = -strafe * Math.sin(g.yaw) - forward * Math.cos(g.yaw);
-                advance(g.state, { x, z, sprint: held('sprint') || pressed(pad, 10) }, dt);
+                (g.courtyard?.advance ?? advance)(g.state, { x, z, sprint: held('sprint') || pressed(pad, 10) }, dt);
                 // Read this step's events before a shove appends its own.
                 for (const event of g.state.events) {
                     g.audio?.event(event);
@@ -331,7 +366,7 @@ async function init(hostId, reference) {
                         if (near > 0.15) g.ui?.rumble?.(near, event.type === 'grenade' ? 320 : 200);
                     }
                     // A shield shatters with the same type; only a line break carries `line`.
-                    if (event.type === 'break' && event.line !== undefined) g.caption('A police line has given way.');
+                    if (event.type === 'break' && event.line !== undefined) g.caption(g.courtyard ? 'A police wave has been stopped.' : 'A police line has given way.');
                     if (event.type === 'openfire') g.caption('The police opened fire. The crowd breaks and runs.');
                 }
                 if (g.state.milestone !== g.lastMilestone) {
@@ -408,7 +443,7 @@ async function init(hostId, reference) {
                 const focus = s.role === 'none' ? (directed ?? ear) : s.role === 'commander' ? ear : s.player;
                 g.audio.update({ ...g.mix, focus, x: ear.x, z: ear.z, yaw, walking: moving, gassed: s.gassed, wind: g.weather?.windSpeed, snow: g.snow, active: g.started && s.status === 'active', health: s.health, ...hudCues(g, s, ear) }, dt);
                 const active = g.started && s.status === 'active';
-                g.hailer?.update({ x: ear.x, z: ear.z, yaw, horn: g.mix?.horn, pressure: g.mix?.pressure, elapsed: s.elapsed, active, curfew: CURFEW_ELAPSED - 8 });
+                g.hailer?.update({ x: ear.x, z: ear.z, yaw, horn: g.mix?.horn, pressure: g.mix?.pressure, elapsed: s.elapsed, active, curfew: g.courtyard ? Infinity : CURFEW_ELAPSED - 8 });
                 g.score?.update({ ...g.mix, elapsed: s.elapsed, milestone: s.milestone, active, openfire: Boolean(g.openfire) }, dt);
             }
             if (g.weather?.mode === 'live' && now >= (g.weatherRefreshAt || 0)) {
@@ -430,6 +465,7 @@ async function init(hostId, reference) {
     }
     stage.on('frame', loop);
     stage.start();
+    return map;
 }
 
 function initRadar(canvasId = 'pocapitol-radar') {
@@ -568,6 +604,28 @@ function notify(g) {
     if (s.command) g.reference.invokeMethodAsync('OnCommand', commandView(s, g.lastReply)).catch(() => { /* page gone */ });
 }
 
+/** A small chip over the scene while a scan downloads (percent 0..1 or 0..100); null removes it. */
+function showScan(host, percent, label = 'Loading') {
+    const parent = host.parentElement;
+    let chip = parent?.querySelector('.pc-scan-loading');
+    if (percent === null || percent === undefined) { chip?.remove(); return; }
+    if (!chip) {
+        chip = document.createElement('div');
+        chip.className = 'pc-scan-loading';
+        chip.setAttribute('role', 'status');
+        chip.setAttribute('aria-live', 'polite');
+        Object.assign(chip.style, {
+            position: 'absolute', left: '50%', bottom: '24px', transform: 'translateX(-50%)', zIndex: '5',
+            padding: '6px 14px', borderRadius: 'var(--po-radius-pill, 999px)', background: 'var(--po-surface)',
+            color: 'var(--po-text)', boxShadow: 'var(--po-shadow)', font: '600 13px/1.3 Inter, system-ui, sans-serif',
+            pointerEvents: 'none', whiteSpace: 'nowrap',
+        });
+        parent?.append(chip);
+    }
+    const value = Number(percent) || 0, pct = Math.min(100, Math.round(value <= 1 ? value * 100 : value));
+    chip.textContent = `${label}… ${pct}%`;
+}
+
 /** The "Warming up" pill over the scene while play waits for its pipelines (see loop). */
 function showWarming(g) {
     if (!g.warm.pill) {
@@ -591,8 +649,15 @@ function showWarming(g) {
 
 function start(difficulty, demo = false, role = 'raider') {
     if (!game) throw new Error('PoCapitol is not loaded.');
-    game.state = createAttempt(difficulty, demo, role);
-    game.yaw = role === 'police' && !demo ? Math.PI : 0;
+    if (game.courtyard) {
+        // The Courtyard has no spectator demo and no police roles: a raider, or an observer of the crowd.
+        demo = false; role = role === 'observer' ? 'observer' : 'raider';
+        game.state = game.courtyard.createAttempt(game.courtyard.map, difficulty, role);
+        game.yaw = game.state.startYaw;
+    } else {
+        game.state = createAttempt(difficulty, demo, role);
+        game.yaw = role === 'police' && !demo ? Math.PI : 0;
+    }
     game.pitch = 0; game.keys.clear(); game.firing = false;
     game.started = true; game.message = ''; game.notifyAt = 0; game.restartAt = 0;
     game.inspector?.clear();
@@ -601,7 +666,7 @@ function start(difficulty, demo = false, role = 'raider') {
     game.analysis.reset(); game.analysisAt = 0; game.analysisElapsed = 0; game.lastReply = '';
     hideStreetMap();
     game.lastMilestone = 0; game.ended = false; game.dissolve?.dispose?.(); game.dissolve = null; game.state.subject = -1;
-    track('start', { mode: demo ? 'demo' : 'solo', role, difficulty, tier: game.governor.label() });
+    track('start', { map: game.map, mode: demo ? 'demo' : 'solo', role, difficulty, tier: game.governor.label() });
     // The opening establishing shot: five seconds over the Capitol before the player is behind
     // the crowd. Skipped when reduced motion is asked for.
     game.view.startIntro?.();
@@ -692,6 +757,7 @@ function getDiagnostics() {
         triangles: renderer?.info?.render?.triangles ?? 0,
         actors: Number.parseInt(game?.host?.dataset?.actorCount ?? '0', 10),
         footprints: game?.osmBuildings ?? 0,
+        map: game?.map ?? 'capitol',
         weather: game?.weather?.condition ?? '',
         sun: game?.view?.sun?.() ?? null,
         snow: game?.snow ?? 0,
@@ -1088,6 +1154,8 @@ function dispose() {
     g.radar?.destroy?.();
     g.inspector?.clear?.();
     g.view.dispose();   // the view's stage stops the loop
+    showScan(g.host, null);
+    useMap(null);
     game = null;
 }
 
@@ -1096,7 +1164,7 @@ function dispose() {
 try { if (window.localStorage?.getItem('pominigames:pocapitol-debug')) window.__pocapitol = () => game; } catch { /* storage blocked */ }
 
 window.PoCapitol = {
-    init, start, pause, dispose,
+    init, start, pause, dispose, getMap, setMap,
     setWeather, getWeather: storedWeather, initRadar, toggleUnitLatch, clearUnitInspect,
     getPrefs, setPrefs, rebindKey,
     getReportView, getDebrief, probeDebrief, download, downloadBytes, exportPng, copyText,

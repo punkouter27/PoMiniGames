@@ -26,8 +26,16 @@ public sealed class PoCapitolEngine(IJSRuntime js)
     /// <summary>Loads the engine module through the platform loader; false if it could not be fetched.</summary>
     public ValueTask<bool> LoadAsync() => js.InvokeAsync<bool>("loadEngine", "pocapitol");
 
-    /// <summary>Builds the Capitol grounds scenario in the host element.</summary>
-    public ValueTask InitAsync(string hostId, DotNetObjectReference<PoCapitolPage> page) => Void("init", hostId, page);
+    /// <summary>
+    /// Builds the scenario for <paramref name="map"/> in the host element and returns the map it really built: a
+    /// Courtyard whose scan will not load comes back as <c>capitol</c>.
+    /// </summary>
+    public ValueTask<string> InitAsync(string hostId, DotNetObjectReference<PoCapitolPage> page, string map) => Get<string>("init", hostId, page, map);
+
+    /// <summary>The map the start card last picked (<c>capitol</c> until one is), kept in the browser.</summary>
+    public ValueTask<string> GetMapAsync() => Get<string>("getMap");
+
+    public ValueTask<string> SetMapAsync(string map) => Get<string>("setMap", map);
 
     public ValueTask StartAsync(string difficulty, bool demo, string role) => Void("start", difficulty, demo, role);
 

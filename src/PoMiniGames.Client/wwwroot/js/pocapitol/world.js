@@ -34,6 +34,7 @@ export const areas = [
  * crowd behaves at a stairway, and the reason a packed line in front of it chokes.
  */
 export function groundHeight(x, z) {
+    if (activeMap) return activeMap.groundHeight(x, z);
     if (z < 15) return 0.1;
     const central = Math.abs(x) <= 9;
     if (central && z >= 15 && z < 17) return 0.38;
@@ -51,6 +52,7 @@ export function groundHeight(x, z) {
  * than 9 cm per metre because the step is sampled at foot length, not at a metre.
  */
 export function groundSlope(x, z) {
+    if (activeMap) return activeMap.groundSlope(x, z);
     const here = groundHeight(x, z), probe = 0.18;
     let worst = 0;
     for (const [dx, dz] of [[probe, 0], [-probe, 0], [0, probe], [0, -probe]]) {
@@ -152,6 +154,23 @@ export const CIVILIANS = 64;
 export const CLOCK_START = 12 * 60 + 50;
 export const CURFEW_ELAPSED = 18 * 60 - CLOCK_START;
 export const aidStation = { x: -30, z: 62 };
+
+// A second map (courtyard/map.js) borrows this engine. The geometry arrays above are exported
+// live, so a map is swapped in by rewriting them in place; the three terrain functions defer to
+// it while it is active. Capitol's own code paths never see `activeMap`, so it runs unchanged.
+let activeMap = null, capitolGeometry = null;
+export function useMap(def) {
+    capitolGeometry ??= { areas: [...areas], obstacles: [...obstacles], columns: [...columns], statues: [...statues],
+        milestones: [...milestones], interiorRooms: [...interiorRooms], lineDefs: [...lineDefs], aidStation: { ...aidStation } };
+    const source = def ?? capitolGeometry;
+    const swap = (target, list) => { target.length = 0; target.push(...list); };
+    swap(areas, source.areas); swap(obstacles, source.obstacles); swap(columns, source.columns);
+    swap(statues, source.statues); swap(milestones, source.milestones); swap(interiorRooms, source.interiorRooms);
+    swap(lineDefs, source.lineDefs);
+    Object.assign(aidStation, source.aidStation);
+    sceneryBounds = null;
+    activeMap = def ?? null;
+}
 const reinforcementTimes = [55, 95, 135, 175, 215];
 const EVACUATION_STARTS = 85;
 const LINE_STANDOFF = 0.6;
@@ -161,7 +180,7 @@ const RACK_GIVE = 6;             // raider-seconds of leaning before a rack goes
 const RACK_PRESS = 0.2;          // how much closer than the rack line the crowd gets once it is down
 const rackCentres = Array.from({ length: RACK_ROWS }, (_, i) => lineDefs[0].x0 + (i + 0.5) * RACK_WIDTH);
 
-const difficulties = {
+export const difficulties = {
     story: { hold: 1.2, baton: 4, spray: 3, gas: 0.8, interval: 3.2, playerBaton: 6, playerSpray: 4, playerGas: 3, wear: 0.34, tire: 55, shot: 4 },
     standard: { hold: 2.2, baton: 12, spray: 8, gas: 1.8, interval: 1.1, playerBaton: 14, playerSpray: 9, playerGas: 6, wear: 0.2, tire: 95, shot: 16, raiderShot: 1.6 },
 };
@@ -171,7 +190,7 @@ const roles = ['raider', 'police', 'observer', 'commander'];
  * Whether the human has a body on the field. The incident commander does not: they run all five
  * lines from above, so nobody can shove, gas or knock them down, and nothing steers round them.
  */
-const embodied = state => state.role !== 'none' && state.role !== 'commander';
+export const embodied = state => state.role !== 'none' && state.role !== 'commander';
 
 /** The sides a role plays for: a police officer and the commander both defend the doors. */
 export const defends = role => role === 'police' || role === 'commander';
@@ -196,7 +215,7 @@ export function thresholdOf(id, temperament = temperamentOf(id)) {
  * whose nerve is up, or anyone but a bystander riding a surge. (A bystander carried along by a
  * surge after a line breaks is moving, not pushing.)
  */
-const pushingNow = c => c.health > 0 && !c.retreating && c.stun <= 0 &&
+export const pushingNow = c => c.health > 0 && !c.retreating && c.stun <= 0 &&
     (c.temperament === 'pusher' || (c.temperament === 'follower' && c.morale > 0.7) || (c.surge > 0 && c.temperament !== 'bystander'));
 
 /** The commander's orders, and how long each keeps the radio busy before it can be given again. */
@@ -230,6 +249,7 @@ const inCircle = (c, x, z) => {
 };
 
 export function walkable(x, z) {
+    if (activeMap) return activeMap.walkable(x, z);
     const s = scenery();
     return inBox(s.areas, x, z) && !inBox(s.obstacles, x, z) && !inCircle(s.columns, x, z) && !inCircle(s.statues, x, z);
 }
@@ -352,9 +372,9 @@ function temperamentOf(id) {
     const k = id % 10;
     return k < 3 ? 'pusher' : k < 7 ? 'follower' : 'bystander';
 }
-const baseMorale = { pusher: 0.85, follower: 0.6, bystander: 0.45, medic: 0.7 };
+export const baseMorale = { pusher: 0.85, follower: 0.6, bystander: 0.45, medic: 0.7 };
 
-function officer(id, line, x, z) {
+export function officer(id, line, x, z) {
     // Officers carry about 12 kg of gear on top of the body, including ballistic Kevlar and riot helmet.
     return { id, x, z, health: 10, line, cooldown: 1 + id % 5 * 0.3, stagger: 0, attacking: 0, tool: '',
         faction: 'capitol-police', heading: Math.PI, moving: false, row: 0, spray: 2 + id % 4,
@@ -365,6 +385,8 @@ function officer(id, line, x, z) {
 }
 
 const steeringByAttempt = new WeakMap();
+/** The crowd's steering for an attempt, for a map that plans its own crowd (courtyard/sim.js). */
+export const steeringOf = state => steeringByAttempt.get(state);
 // The two fields that are not plain data: the loose racks' solver and the pressure-wave grid.
 // Kept beside the attempt, like the steering, so the attempt itself stays serialisable.
 const fieldByAttempt = new WeakMap();
@@ -538,7 +560,7 @@ const swept = {};
  * can end inside a column or on the far side of a wall. Raiders cannot cross a line that holds.
  * Returns the sweep result (position and which axes were stopped), valid until the next call.
  */
-function relocate(state, actor, nx, nz, crowd) {
+export function relocate(state, actor, nx, nz, crowd) {
     if (crowd && (actor === state.player ? state.health : actor.health) > 0) nz = heldAt(state, nx, actor.z, nz) ?? nz;
     sweep(actor.x, actor.z, nx, nz, walkable, swept);
     actor.x = swept.x; actor.z = swept.z;
@@ -546,11 +568,11 @@ function relocate(state, actor, nx, nz, crowd) {
 }
 
 /** Impact events carry joules and a material so sound and sparks can scale with the blow. */
-const blow = (state, type, x, z, energy, material, extra = {}) => state.events.push({ type, x, z, energy, material, ...extra });
+export const blow = (state, type, x, z, energy, material, extra = {}) => state.events.push({ type, x, z, energy, material, ...extra });
 const MAX_IMPACTS = 4;
 
 /** A blow: momentum passes from the attacker to the target, who slides away under ground friction. */
-const deliver = strike;
+export const deliver = strike;
 
 /**
  * The human's one action. A raider leans into the line and staggers the officer in front;
@@ -697,6 +719,7 @@ function limitInFront(state, index, x, z) {
 
 /** The z a raider is held at if this move would cross a line that still holds, else null. */
 function heldAt(state, x, fromZ, toZ) {
+    if (state.map) return null;
     for (const [i, def] of lineDefs.entries()) {
         if (state.lines[i].state !== 'holding') continue;
         if (x < def.x0 - 0.5 || x > def.x1 + 0.5) continue;
@@ -733,9 +756,9 @@ function wandering(c, state) {
     return gate < 0 || state.lines[gate].support >= 8;
 }
 
-const inGas = (state, actor) => state.effects.some(e =>
+export const inGas = (state, actor) => state.effects.some(e =>
     e.type === 'gas' && Math.hypot(actor.x - e.x, actor.z - e.z) < e.r);
-const inSmoke = (state, actor) => state.effects.some(e =>
+export const inSmoke = (state, actor) => state.effects.some(e =>
     e.type === 'smoke' && Math.hypot(actor.x - e.x, actor.z - e.z) < (e.r ?? SMOKE_RADIUS));
 
 function end(state, outcome) {
@@ -1346,7 +1369,7 @@ function explodeConcussion(state, g) {
 }
 
 /** Carriers lob one at the other side, then wait out a fuse's worth of nerve before the next. */
-function stepGrenades(state, dt) {
+export function stepGrenades(state, dt) {
     for (const c of state.companions) {
         if (!(c.grenades > 0) || c.health <= 0 || c.retreating || c.stun > 0) continue;
         c.grenadeCooldown = Math.max(0, (c.grenadeCooldown ?? 0) - dt);
@@ -1551,6 +1574,60 @@ export function advance(state, input, seconds) {
         }
     }
 
+    stepShots(state, difficulty, dt);
+
+    // Pushers lean on whoever is holding the line; this is what wears a line down.
+    const humanOfficer = state.role === 'police' && state.health > 0;
+    for (const c of state.companions) {
+        if (c.health <= 0 || c.cooldown > 0 || c.retreating || c.stun > 0) continue;
+        if (c.temperament !== 'pusher' && !(c.temperament === 'follower' && c.morale > 0.7)) continue;
+        let target = null, nearest = state.armed ? 16 : 1.9;
+        for (const e of state.enemies) {
+            if (e.health <= 0) continue;
+            const d = Math.hypot(e.x - c.x, e.z - c.z);
+            if (d < nearest && d > 0.01) { nearest = d; target = e; }
+        }
+        if (state.armed) {
+            if (!state.openedFire || (c.panic ?? 0) > 0) { c.cooldown = 0.4; continue; }
+            if (!target || !clearLine(c.x, c.z, target.x, target.z)) { c.cooldown = 0.3; continue; }
+            state.shots.push({ x: c.x, z: c.z, dx: (target.x - c.x) / nearest, dz: (target.z - c.z) / nearest, life: 0.9, faction: 'raider', owner: c });
+            state.events.push({ type: 'gunshot', x: c.x, z: c.z });
+            c.attacking = 0.2;
+            c.cooldown = 2.4 + c.id % 5 * 0.3;
+            continue;
+        }
+        if (humanOfficer && Math.hypot(state.player.x - c.x, state.player.z - c.z) < nearest) target = state.player;
+        if (!target) { c.cooldown = 0.2; continue; }
+        if (target === state.player) {
+            state.health = Math.max(0, state.health - difficulty.playerSpray);
+            state.damageFlash = 0.22;
+        } else target.health = Math.max(0, target.health - difficulty.wear);
+        c.attacking = 0.18;
+        c.cooldown = 1.8 + c.id % 5 * 0.2;
+        state.events.push({ type: 'shove', x: c.x, z: c.z });
+    }
+
+    // Incapacitation is resolved before arrival so a final hit cannot also produce a win.
+    if (state.role !== 'none' && state.role !== 'observer' && state.health === 0) { end(state, 'overcome'); return; }
+    if (state.role === 'raider') {
+        const goal = milestones[state.milestone];
+        if (goal && Math.hypot(state.player.x - goal.x, state.player.z - goal.z) <= goal.radius) {
+            state.milestone++;
+            state.events.push({ type: 'milestone', x: state.player.x, z: state.player.z });
+            if (state.milestone === milestones.length) { end(state, 'doors'); return; }
+        }
+    } else {
+        const leader = selectLeader(state);
+        if (!leader) { end(state, 'dispersed'); return; }
+        if (leader.milestone > state.milestone) state.events.push({ type: 'milestone', x: leader.x, z: leader.z });
+        state.milestone = leader.milestone;
+        if (state.milestone === milestones.length) { end(state, 'doors'); return; }
+    }
+    if (state.elapsed >= CURFEW_ELAPSED) end(state, 'curfew');
+}
+
+/** Rounds in flight (the armed demo and the raider's machine gun), one step. */
+export function stepShots(state, difficulty, dt) {
     // Armed demo: rounds in flight, swept as segments so a 1.5 m step cannot skip a body or a
     // wall. A hit takes stamina. Fire is friendly on both sides: a round takes whoever it meets
     // first, officer or protestor, whoever fired it (owner, 2026-11-21).
@@ -1637,55 +1714,6 @@ export function advance(state, input, seconds) {
         }
     }
     state.shots = state.shots.filter(shot => shot.life > 0);
-
-    // Pushers lean on whoever is holding the line; this is what wears a line down.
-    const humanOfficer = state.role === 'police' && state.health > 0;
-    for (const c of state.companions) {
-        if (c.health <= 0 || c.cooldown > 0 || c.retreating || c.stun > 0) continue;
-        if (c.temperament !== 'pusher' && !(c.temperament === 'follower' && c.morale > 0.7)) continue;
-        let target = null, nearest = state.armed ? 16 : 1.9;
-        for (const e of state.enemies) {
-            if (e.health <= 0) continue;
-            const d = Math.hypot(e.x - c.x, e.z - c.z);
-            if (d < nearest && d > 0.01) { nearest = d; target = e; }
-        }
-        if (state.armed) {
-            if (!state.openedFire || (c.panic ?? 0) > 0) { c.cooldown = 0.4; continue; }
-            if (!target || !clearLine(c.x, c.z, target.x, target.z)) { c.cooldown = 0.3; continue; }
-            state.shots.push({ x: c.x, z: c.z, dx: (target.x - c.x) / nearest, dz: (target.z - c.z) / nearest, life: 0.9, faction: 'raider', owner: c });
-            state.events.push({ type: 'gunshot', x: c.x, z: c.z });
-            c.attacking = 0.2;
-            c.cooldown = 2.4 + c.id % 5 * 0.3;
-            continue;
-        }
-        if (humanOfficer && Math.hypot(state.player.x - c.x, state.player.z - c.z) < nearest) target = state.player;
-        if (!target) { c.cooldown = 0.2; continue; }
-        if (target === state.player) {
-            state.health = Math.max(0, state.health - difficulty.playerSpray);
-            state.damageFlash = 0.22;
-        } else target.health = Math.max(0, target.health - difficulty.wear);
-        c.attacking = 0.18;
-        c.cooldown = 1.8 + c.id % 5 * 0.2;
-        state.events.push({ type: 'shove', x: c.x, z: c.z });
-    }
-
-    // Incapacitation is resolved before arrival so a final hit cannot also produce a win.
-    if (state.role !== 'none' && state.role !== 'observer' && state.health === 0) { end(state, 'overcome'); return; }
-    if (state.role === 'raider') {
-        const goal = milestones[state.milestone];
-        if (goal && Math.hypot(state.player.x - goal.x, state.player.z - goal.z) <= goal.radius) {
-            state.milestone++;
-            state.events.push({ type: 'milestone', x: state.player.x, z: state.player.z });
-            if (state.milestone === milestones.length) { end(state, 'doors'); return; }
-        }
-    } else {
-        const leader = selectLeader(state);
-        if (!leader) { end(state, 'dispersed'); return; }
-        if (leader.milestone > state.milestone) state.events.push({ type: 'milestone', x: leader.x, z: leader.z });
-        state.milestone = leader.milestone;
-        if (state.milestone === milestones.length) { end(state, 'doors'); return; }
-    }
-    if (state.elapsed >= CURFEW_ELAPSED) end(state, 'curfew');
 }
 
 function stepRaiders(state, difficulty, dt) {
@@ -1738,7 +1766,7 @@ const contactGrid = createGrid(), contactList = [];
  * Bleeds every injured body forward, and keeps the field-wide totals the debrief reports.
  * Values are estimates from a coarse model, not clinical measurements.
  */
-function stepHarm(state, dt) {
+export function stepHarm(state, dt) {
     let casualties = 0, immediate = 0, lossTotal = 0;
     for (const actor of [...state.enemies, ...state.companions]) {
         if (!actor.harm || actor.harm.hits === 0) continue;
@@ -1756,7 +1784,8 @@ function stepHarm(state, dt) {
  * Everyone on the field is a body with a mass. Anyone knocked into motion slides until friction
  * stops them (or a wall does, with a thud proportional to the energy). Anyone overlapping gives
  * way in proportion to the other's mass and trades momentum when they were closing quickly.
- */function stepContacts(state, dt) {
+ */
+export function stepContacts(state, dt) {
     if (dt <= 0) return;
     const list = contactList;
     list.length = 0;

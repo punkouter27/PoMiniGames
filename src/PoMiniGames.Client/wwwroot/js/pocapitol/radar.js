@@ -47,25 +47,47 @@ export function createRadar(canvas, { onSelectUnit } = {}) {
     const WORLD_Z_MIN = -78, WORLD_Z_MAX = 108;
     const WORLD_W = WORLD_X_MAX - WORLD_X_MIN;
     const WORLD_D = WORLD_Z_MAX - WORLD_Z_MIN;
+    // The current map's frame. Capitol fills the tablet, -Z (inside) at the top. A scanned map (it
+    // carries its walkable grid as `state.nav`) keeps its own proportions, centred, with +Z (the
+    // far end, where the police come from) at the top and the player at the bottom.
+    let xMin = WORLD_X_MIN, zMin = WORLD_Z_MIN, zMax = WORLD_Z_MAX, flip = false, sx = 1, sy = 1, offX = 0, offY = 0;
+    function layout(state) {
+        const nav = state?.nav;
+        if (nav) {
+            const w = nav.cols * nav.cell, d = nav.rows * nav.cell, scale = Math.min(width / w, height / d);
+            xMin = nav.ox; zMin = nav.oz; zMax = nav.oz + d; flip = true; sx = sy = scale;
+            offX = (width - w * scale) / 2; offY = (height - d * scale) / 2;
+        } else {
+            xMin = WORLD_X_MIN; zMin = WORLD_Z_MIN; zMax = WORLD_Z_MAX; flip = false; sx = width / WORLD_W; sy = height / WORLD_D; offX = offY = 0;
+        }
+    }
+    layout(null);
 
     function toCanvas(wx, wz) {
-        const u = (wx - WORLD_X_MIN) / WORLD_W;
-        // In world coords, -Z is inside (top), +Z is lawn (bottom)
-        const v = (wz - WORLD_Z_MIN) / WORLD_D;
-        return {
-            x: u * width,
-            y: v * height,
-        };
+        return { x: offX + (wx - xMin) * sx, y: offY + (flip ? zMax - wz : wz - zMin) * sy };
     }
 
     function toWorld(cx, cy) {
-        const u = cx / width;
-        const v = cy / height;
-        return {
-            x: WORLD_X_MIN + u * WORLD_W,
-            z: WORLD_Z_MIN + v * WORLD_D,
-        };
+        return { x: xMin + (cx - offX) / sx, z: flip ? zMax - (cy - offY) / sy : zMin + (cy - offY) / sy };
     }
+
+    // A scanned map's walkable grid as a small image, built once per grid: open ground blue, blocked ground brown.
+    const masks = new WeakMap();
+    function maskOf(nav) {
+        let mask = masks.get(nav);
+        if (mask) return mask;
+        mask = document.createElement('canvas');
+        mask.width = nav.cols; mask.height = nav.rows;
+        const mctx = mask.getContext('2d'), image = mctx.createImageData(nav.cols, nav.rows);
+        for (let r = 0; r < nav.rows; r++) for (let c = 0; c < nav.cols; c++) {
+            const at = ((nav.rows - 1 - r) * nav.cols + c) * 4, open = nav.open[r * nav.cols + c] === 1;
+            image.data[at] = open ? 22 : 75; image.data[at + 1] = open ? 48 : 55; image.data[at + 2] = open ? 80 : 40; image.data[at + 3] = open ? 190 : 215;
+        }
+        mctx.putImageData(image, 0, 0);
+        masks.set(nav, mask);
+        return mask;
+    }
+    let lastState = null;
 
     // Offscreen buffer for heatmap density accumulation
     const heatCanvas = document.createElement('canvas');
@@ -78,6 +100,7 @@ export function createRadar(canvas, { onSelectUnit } = {}) {
     // Pointer click interaction to select units
     const onPointerDown = e => {
         if (!onSelectUnit || !currentUnits.length) return;
+        layout(lastState);
         const rect = canvas.getBoundingClientRect();
         const cx = (e.clientX - rect.left) * cachedDpr;
         const cy = (e.clientY - rect.top) * cachedDpr;
@@ -100,6 +123,8 @@ export function createRadar(canvas, { onSelectUnit } = {}) {
 
     function render(state, selectedUnit = null, dt = 0.016) {
         if (!state) return;
+        lastState = state;
+        layout(state);
         const C = colors();
         pulseTime += dt;
         ctx.save();
@@ -123,7 +148,15 @@ export function createRadar(canvas, { onSelectUnit } = {}) {
         ctx.strokeStyle = 'rgba(110, 190, 255, 0.7)';
         ctx.lineWidth = 1.4 * cachedDpr;
 
-        for (const area of areas) {
+        if (state.nav) {
+            const w = state.nav.cols * state.nav.cell * sx, d = state.nav.rows * state.nav.cell * sy;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(maskOf(state.nav), offX, offY, w, d);
+            ctx.imageSmoothingEnabled = true;
+            ctx.strokeStyle = 'rgba(110, 190, 255, 0.7)';
+            ctx.strokeRect(offX, offY, w, d);
+        }
+        for (const area of state.nav ? [] : areas) {
             const p0 = toCanvas(area.x - area.w / 2, area.z - area.d / 2);
             const p1 = toCanvas(area.x + area.w / 2, area.z + area.d / 2);
             const rw = p1.x - p0.x, rh = p1.y - p0.y;
@@ -139,8 +172,8 @@ export function createRadar(canvas, { onSelectUnit } = {}) {
             // Special Rotunda circle highlight
             if (area.name === 'Rotunda') {
                 const center = toCanvas(area.x, area.z);
-                const rx = (area.w / 2 / WORLD_W) * width;
-                const ry = (area.d / 2 / WORLD_D) * height;
+                const rx = area.w / 2 * sx;
+                const ry = area.d / 2 * sy;
                 ctx.beginPath();
                 ctx.ellipse(center.x, center.y, rx, ry, 0, 0, Math.PI * 2);
                 ctx.strokeStyle = 'rgba(140, 210, 255, 0.85)';
@@ -151,7 +184,7 @@ export function createRadar(canvas, { onSelectUnit } = {}) {
         // Obstacles (Inauguration bleachers)
         ctx.fillStyle = 'rgba(75, 55, 40, 0.85)';
         ctx.strokeStyle = 'rgba(210, 160, 100, 0.7)';
-        for (const obs of obstacles) {
+        for (const obs of state.nav ? [] : obstacles) {
             const p0 = toCanvas(obs.x - obs.w / 2, obs.z - obs.d / 2);
             const p1 = toCanvas(obs.x + obs.w / 2, obs.z + obs.d / 2);
             ctx.fillRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
@@ -162,13 +195,12 @@ export function createRadar(canvas, { onSelectUnit } = {}) {
         heatCtx.clearRect(0, 0, heatCanvas.width, heatCanvas.height);
         heatCtx.globalCompositeOperation = 'lighter';
 
-        const heatScaleX = heatCanvas.width / WORLD_W;
-        const heatScaleY = heatCanvas.height / WORLD_D;
 
         for (const c of state.companions) {
             if (c.health <= 0) continue;
-            const hx = (c.x - WORLD_X_MIN) * heatScaleX;
-            const hy = (c.z - WORLD_Z_MIN) * heatScaleY;
+            const at = toCanvas(c.x, c.z);
+            const hx = at.x / width * heatCanvas.width;
+            const hy = at.y / height * heatCanvas.height;
             const pressure = (c.crowding || 1) / 5;
             const rad = Math.max(6, Math.min(20, (c.crowding + 2) * 2.5));
 
@@ -202,6 +234,7 @@ export function createRadar(canvas, { onSelectUnit } = {}) {
         for (let i = 0; i < lineDefs.length; i++) {
             const def = lineDefs[i];
             const line = state.lines[i];
+            if (state.nav && !line?.spawned) continue;
             const p0 = toCanvas(def.x0, def.z);
             const p1 = toCanvas(def.x1, def.z);
             const integrity = line ? line.integrity : 100;
@@ -225,7 +258,7 @@ export function createRadar(canvas, { onSelectUnit } = {}) {
             if (!broken) {
                 ctx.fillStyle = '#d0e5ff';
                 ctx.font = `bold ${Math.round(8.5 * cachedDpr)}px monospace`;
-                ctx.fillText(`L${i + 1} ${Math.round(integrity)}%`, p1.x + 4 * cachedDpr, p1.y + 3 * cachedDpr);
+                ctx.fillText(`${state.nav ? 'W' : 'L'}${i + 1} ${Math.round(integrity)}%`, p1.x + 4 * cachedDpr, p1.y + 3 * cachedDpr);
             }
         }
 
