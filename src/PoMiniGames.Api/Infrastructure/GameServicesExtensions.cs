@@ -130,6 +130,7 @@ internal static class GameServicesExtensions
         // retries a blip, and short timeouts keep a slow Wikipedia from holding the request
         // (the service falls back to static text on any failure).
         services.AddMemoryCache();
+        services.AddSingleton<PoMiniGames.Features.Leaderboard.LeaderboardCache>();
         services.AddOptions<PoMiniGames.Features.PoBrawl.PoBrawlDossierOptions>()
             .BindConfiguration(PoMiniGames.Features.PoBrawl.PoBrawlDossierOptions.SectionName);
         services.AddHttpClient(PoMiniGames.Features.PoBrawl.PoBrawlDossierService.HttpClientName, client =>

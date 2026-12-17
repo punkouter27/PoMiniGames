@@ -6,13 +6,13 @@
    creatures, so — like the species and landmark tokens above — they describe the island,
    not the page, and do not change with the colour scheme. */
 :root {
-    --poeco-lens-trait: linear-gradient(90deg, #2563eb, #fbbf24);
-    --poeco-lens-hunger: linear-gradient(90deg, #22c55e, #ef4444);
+    --poeco-lens-trait: linear-gradient(90deg, #2563eb, var(--po-amber));
+    --poeco-lens-hunger: linear-gradient(90deg, #22c55e, var(--po-red));
     --poeco-lens-health: linear-gradient(90deg, #dc2626, #34d399);
     --poeco-lens-thermal: linear-gradient(90deg, #22105e, #c0206e, #ff8a1f, #fff3b0);
     --poeco-kin-self: #fde047;
     --poeco-kin-elder: #7dd3fc;
-    --poeco-kin-young: #86efac;
+    --poeco-kin-young: var(--po-green-soft);
     --poeco-kin-sibling: #fda4af;
     --poeco-map-sea: #0c4a6e;
 }

@@ -136,8 +136,8 @@ html[data-input="pad"] .gps-game-card.gps-game-card:has(:focus) {
 
 #blazor-error-ui {
     background: #450a0a;
-    color: #fca5a5;
-    border-top: 1px solid #7f1d1d;
+    color: var(--po-red-pale);
+    border-top: 1px solid var(--po-red-dark);
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
     box-sizing: border-box;
     display: none;

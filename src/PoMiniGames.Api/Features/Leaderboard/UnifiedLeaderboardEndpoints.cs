@@ -47,10 +47,13 @@ public static class UnifiedLeaderboardEndpoints
         // win-rate, ladder, rating and quiz boards are cumulative and have no week to show,
         // so a weekly read leaves them out rather than passing all-time rows off as weekly.
         boards.MapGet("",
-            async (IStorageService storage, LeaderboardRepository funQuiz, int limit = 5, string? period = null) =>
+            async (IStorageService storage, LeaderboardRepository funQuiz, LeaderboardCache cache, int limit = 5, string? period = null) =>
             {
                 limit = Math.Clamp(limit, 1, 100);
-                var all = await BuildAllAsync(storage, funQuiz, limit, IsWeekly(period));
+                var weekly = IsWeekly(period);
+                var all = await cache.GetOrCreateAsync(
+                    $"all:{weekly}:{limit}",
+                    () => BuildAllAsync(storage, funQuiz, limit, weekly));
                 return Results.Ok(all);
             })
             .WithName("GetUnifiedLeaderboards")
@@ -58,17 +61,22 @@ public static class UnifiedLeaderboardEndpoints
             .Produces<IEnumerable<GameLeaderboardDto>>(StatusCodes.Status200OK);
 
         boards.MapGet("/{game}",
-            async (string game, IStorageService storage, LeaderboardRepository funQuiz, ConnectFiveOnlineEloStore online, int limit = 10, string? period = null) =>
+            async (string game, IStorageService storage, LeaderboardRepository funQuiz, ConnectFiveOnlineEloStore online, LeaderboardCache cache, int limit = 10, string? period = null) =>
             {
                 limit = Math.Clamp(limit, 1, 100);
+                var weekly = IsWeekly(period);
                 // Online Connect Five Elo (server-scored head-to-head), separate from the 1P adaptive "connectfive" board.
                 if (string.Equals(game, ConnectFiveOnlineBoardKey, StringComparison.OrdinalIgnoreCase))
                 {
-                    return IsWeekly(period)
+                    return weekly
                         ? Results.NotFound(new { message = $"No weekly leaderboard for game '{game}'" })
-                        : Results.Ok(await BuildConnectFiveOnlineAsync(online, limit));
+                        : Results.Ok(await cache.GetOrCreateAsync(
+                            $"one:{ConnectFiveOnlineBoardKey}:{limit}",
+                            () => BuildConnectFiveOnlineAsync(online, limit)));
                 }
-                var board = await BuildOneAsync(storage, funQuiz, game, limit, IsWeekly(period));
+                var board = await cache.GetOrCreateAsync(
+                    $"one:{game.ToLowerInvariant()}:{weekly}:{limit}",
+                    () => BuildOneAsync(storage, funQuiz, game, limit, weekly));
                 return board is null ? Results.NotFound(new { message = $"No leaderboard for game '{game}'" })
                                      : Results.Ok(board);
             })

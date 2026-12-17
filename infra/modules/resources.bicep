@@ -85,6 +85,10 @@ resource webApp 'Microsoft.Web/sites@2022-09-01' = {
           value: 'Production'
         }
         {
+          name: 'ASPNETCORE_FORWARDEDHEADERS_ENABLED'
+          value: 'true'
+        }
+        {
           name: 'PoMiniGames__ApplicationInsights__ConnectionString'
           value: sharedAppInsights.properties.ConnectionString
         }

@@ -53,11 +53,21 @@ public sealed class PoBrawlDemoEloGate(TimeProvider? time = null)
         }
 
         // Yesterday's tallies are dead weight; drop them now and then rather than on a timer.
+        // Also enforce a hard ceiling on same-day entries so rotating arbitrary player IDs
+        // cannot grow process memory unbounded on the F1 plan.
         if (_tallies.Count > 1_000)
         {
             foreach (var (key, stale) in _tallies)
             {
                 if (stale.Day != today) _tallies.TryRemove(key, out _);
+            }
+
+            if (_tallies.Count > 4_096)
+            {
+                foreach (var oldest in _tallies.OrderBy(static kv => kv.Value.Last).Take(_tallies.Count - 3_072))
+                {
+                    _tallies.TryRemove(oldest.Key, out _);
+                }
             }
         }
         return null;

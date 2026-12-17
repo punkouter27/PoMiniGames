@@ -7,6 +7,8 @@
 @inject ToastService Toasts
 @inject IWebAssemblyHostEnvironment Env
 @inject PlayerNameService PlayerNames
+@inject ApiService Api
+@using PoMiniGames.Shared.Dtos
 @implements IAsyncDisposable
 
 @* ─────────────────────────────────────────────────────────────────────────
@@ -137,18 +139,31 @@
 
     private static readonly GameMode[] ModeGroupOrder = [GameMode.OnePlayer, GameMode.Multiplayer, GameMode.Demo];
 
-    private RenderFragment ModeChip(CatalogGame game, CatalogMode m) =>
-        IsPlayable(m)
-            ? @<a class="home-mode-chip home-mode-chip--@(m.Mode.ToString().ToLowerInvariant())"
+    private RenderFragment ModeChip(CatalogGame game, CatalogMode m)
+    {
+        var live = m.Mode == GameMode.Multiplayer
+            && _lobbyPresence.TryGetValue(game.Key.Value, out var p)
+            && p.Players > 0 ? p : null;
+        return IsPlayable(m)
+            ? @<a class="@(live is not null ? "home-mode-chip home-mode-chip--multiplayer home-mode-chip--live" : $"home-mode-chip home-mode-chip--{m.Mode.ToString().ToLowerInvariant()}")"
                   href="@(m.ChipUrl ?? m.Url)" data-hub-nav data-spring data-sonify
-                  title="@($"{game.Title} — {ModeDescription(m)}")"
-                  aria-label="@($"{ModeLabel(m)}: {game.Title}, {ModeDescription(m)}")">@ModeLabel(m)</a>
+                  title="@(live is not null ? $"{game.Title} — {live.Players}/{live.MaxPlayers} in lobby{(live.InProgress ? " (in progress)" : " waiting")}" : $"{game.Title} — {ModeDescription(m)}")"
+                  aria-label="@(live is not null ? $"{ModeLabel(m)}: {game.Title}, {live.Players} of {live.MaxPlayers} players in lobby" : $"{ModeLabel(m)}: {game.Title}, {ModeDescription(m)}")">
+                    <span>@ModeLabel(m)</span>
+                    @if (live is not null)
+                    {
+                        <span class="home-mode-live-badge" aria-hidden="true">@live.Players/@live.MaxPlayers</span>
+                    }
+               </a>
             : @<span class="home-mode-chip home-mode-chip--offline"
                      aria-disabled="true"
                      aria-label="@($"{ModeLabel(m)}: {game.Title}, {ModeDescription(m)} — unavailable offline")"
                      title="Needs a connection — unavailable offline">@ModeLabel(m)</span>;
+    }
 
     private GameStatsService.LastPlayed? _lastPlayed;
+    private Dictionary<string, LobbyPresenceDto> _lobbyPresence = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource? _presenceCts;
 
     protected override void OnInitialized()
     {
@@ -169,6 +184,26 @@
         // the catalog and the lobbies pay for the per-frame write.
         if (!firstRender) return;
         try { await JS.InvokeVoidAsync("PoVisualRuntime.enableAudioReactive", true); } catch { /* module not loaded */ }
+        if (OnlineStatus.IsOnline)
+        {
+            _ = RefreshLobbyPresenceAsync();
+        }
+    }
+
+    private async Task RefreshLobbyPresenceAsync()
+    {
+        _presenceCts?.Cancel();
+        _presenceCts?.Dispose();
+        _presenceCts = new CancellationTokenSource();
+        var ct = _presenceCts.Token;
+        try
+        {
+            var list = await Api.GetLobbyStatusAsync(ct);
+            if (ct.IsCancellationRequested || list.Length == 0) return;
+            _lobbyPresence = list.ToDictionary(x => x.GameKey, StringComparer.OrdinalIgnoreCase);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch { /* offline or navigation cancelled */ }
     }
 
     private void OnKioskStateChanged() => InvokeAsync(StateHasChanged);
@@ -210,6 +245,8 @@
 
     public async ValueTask DisposeAsync()
     {
+        _presenceCts?.Cancel();
+        _presenceCts?.Dispose();
         Kiosk.Changed -= OnKioskStateChanged;
         PlayerNames.StateChanged -= OnPlayerNamesChanged;
         OnlineStatus.StateChanged -= OnOnlineStateChanged;

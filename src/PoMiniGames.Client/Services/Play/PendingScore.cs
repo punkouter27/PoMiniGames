@@ -27,5 +27,7 @@ public sealed class PendingScore
     public string PayloadJson { get; set; } = "";
     public string EnqueuedAt { get; set; } = "";
     public int Attempts { get; set; }
+    /// <summary>Server-signed play session token captured when the score was parked offline, if any.</summary>
+    public string? PlaySessionToken { get; set; }
 }
 

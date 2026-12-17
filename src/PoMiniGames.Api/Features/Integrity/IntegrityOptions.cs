@@ -36,8 +36,14 @@ public sealed class IntegrityOptions
 {
     public const string SectionName = "PoMiniGames:Integrity";
 
-    /// <summary>Governs the play-session tier only. Default <see cref="IntegrityMode.Observe"/>.</summary>
-    public IntegrityMode Mode { get; set; } = IntegrityMode.Observe;
+    /// <summary>Governs the play-session tier only. Default <see cref="IntegrityMode.Enforce"/>.</summary>
+    public IntegrityMode Mode { get; set; } = IntegrityMode.Enforce;
+
+    /// <summary>
+    /// Additional grace window (hours) beyond <see cref="SessionTtlMinutes"/> for server-signed
+    /// sessions replayed by the PWA offline queue (<c>X-Offline-Replay: 1</c>).
+    /// </summary>
+    public int OfflineGraceHours { get; set; } = 24;
 
     /// <summary>
     /// How long a minted session stays redeemable. A session is minted when the player opens a
@@ -74,4 +80,7 @@ public sealed class IntegrityOptions
 
     /// <summary>Resolved elapsed ceiling, floored at ten seconds.</summary>
     public TimeSpan MaxCredited => TimeSpan.FromSeconds(Math.Max(10, MaxCreditedSeconds));
+
+    /// <summary>Resolved offline-replay grace period beyond <see cref="SessionTtl"/>.</summary>
+    public TimeSpan OfflineGrace => TimeSpan.FromHours(Math.Max(0, OfflineGraceHours));
 }

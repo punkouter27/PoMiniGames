@@ -1135,9 +1135,9 @@ body:has(.pm-root) .gps-stats-toggle {
   outline-offset: 1px;
 }
 
-.gps-debug-ok { color: light-dark(#15803d, #4ade80); }
-.gps-debug-warn { color: light-dark(#b45309, #fbbf24); }
-.gps-debug-bad { color: light-dark(#b91c1c, #f87171); }
+.gps-debug-ok { color: light-dark(#15803d, var(--po-green-bright)); }
+.gps-debug-warn { color: light-dark(#b45309, var(--po-amber)); }
+.gps-debug-bad { color: light-dark(var(--po-red-deep), var(--po-red-soft)); }
 
 /* â”€â”€ Game Shell Styles â”€â”€ */
 
@@ -1452,7 +1452,7 @@ body:has(.pm-root) .gps-stats-toggle {
   box-shadow: 0 0 0 3px var(--accent-ring);
   border-color: var(--accent);
 }
-.gps-error { color: #fca5a5; font-weight: 600; }
+.gps-error { color: var(--po-red-pale); font-weight: 600; }
 
 /* â”€â”€ Result ceremony (js/platform/resultCeremony.js) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    While the ceremony runs the dialog carries data-ceremony, and data-beats grows
@@ -1539,7 +1539,7 @@ dialog.gps-modal.gps-modal--loss[data-frost]::backdrop {
 }
 
 @keyframes gps-ceremony-record {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fx-accent, #fbbf24) 70%, transparent); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fx-accent, var(--po-amber)) 70%, transparent); }
   100% { box-shadow: 0 0 0 14px transparent; }
 }
 

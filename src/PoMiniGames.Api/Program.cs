@@ -146,11 +146,15 @@ if (builder.Environment.IsDevelopment())
 // ─── Forwarded headers (Azure App Service reverse proxy) ─────────────
 // Ensures RemoteIpAddress and Request.Scheme reflect the real client behind App Service's
 // front-end proxy so rate-limiting partitions and Secure cookie flags are accurate.
+// Clear default loopback-only lists because App Service's proxy arrives from an internal
+// non-loopback address; ForwardLimit = 1 restricts trust to that single front-end hop.
 builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
         | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
     options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
 });
 
 var app = builder.Build();
@@ -174,8 +178,8 @@ if (app.Environment.IsProduction())
 // that runs before the first HTTP request). Single source of truth — see
 // src/PoMiniGames.Api/Infrastructure/StartupSecretValidator.cs.
 
-// Initialize storage eagerly so the database is ready before the first request.
-app.Services.GetRequiredService<StorageService>().Initialize();
+// Initialize storage eagerly in parallel so cold-starts don't pay 13 sequential round-trips.
+await app.Services.GetRequiredService<StorageService>().InitializeAsync();
 
 // Ensure the additional tables and blob containers for the consolidated games
 // (PoCoupleQuiz, PoFunQuiz) exist. Runs idempotently; failures are logged
@@ -268,6 +272,22 @@ app.UseRateLimiter();
 // of token-less writes is shed by the limiter rather than each one paying for a
 // Data Protection unprotect.
 app.UsePoMiniGamesAntiforgery();
+
+// Expire cached unified leaderboards immediately whenever any state-changing /api/* write succeeds.
+app.Use(async (ctx, next) =>
+{
+    await next(ctx);
+    if (ctx.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
+        && !HttpMethods.IsGet(ctx.Request.Method)
+        && !HttpMethods.IsHead(ctx.Request.Method)
+        && !HttpMethods.IsOptions(ctx.Request.Method)
+        && ctx.Response.StatusCode is >= 200 and < 300
+        && !ctx.Request.Path.StartsWithSegments("/api/play", StringComparison.OrdinalIgnoreCase)
+        && !ctx.Request.Path.StartsWithSegments("/api/client-errors", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.RequestServices.GetService<PoMiniGames.Features.Leaderboard.LeaderboardCache>()?.Invalidate();
+    }
+});
 
 // ─── Minimal API endpoints + SignalR hubs (one ordered registration) ──
 // The whole route table lives in EndpointRouteExtensions.MapPoMiniGamesEndpoints.

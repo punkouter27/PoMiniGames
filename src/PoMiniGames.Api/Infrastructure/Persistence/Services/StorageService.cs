@@ -123,18 +123,29 @@ public partial class StorageService : IStorageService
     /// Best-effort eager creation of all tables at startup. If storage is briefly unreachable
     /// the app still starts; tables are also ensured lazily on first use (see <see cref="Table"/>).
     /// </summary>
-    public void Initialize()
+    public void Initialize() => InitializeAsync().GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Parallel async creation of every table in <see cref="KnownTableNames"/> so cold starts
+    /// do not block on sequential Azure Table Storage round-trips.
+    /// </summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         Exception? firstFailure = null;
-        foreach (var table in new[] { PlayerStatsTable, MarbleRaceTable, MarbleRaceRecordsTable, PoBrawlTable, PoBrawlLadderTable, PoBrawlEloTable, PoFighterEloTable, PoBrawlPlayerEloTable, PoRacerTable, PoVoxelStrikeTable })
+        var tasks = KnownTableNames.Select(async table =>
         {
-            try { Table(table); }
+            try
+            {
+                await EnsureTableAsync(table, cancellationToken);
+            }
             catch (Exception ex)
             {
-                firstFailure ??= ex;
+                Interlocked.CompareExchange(ref firstFailure, ex, null);
                 /* ensured lazily on first use */
             }
-        }
+        });
+
+        await Task.WhenAll(tasks);
 
         // If any table failed to ensure, flip the availability flag up front so the first
         // real request short-circuits instead of waiting for the throttled re-probe.
@@ -142,6 +153,21 @@ public partial class StorageService : IStorageService
         {
             MarkUnavailable(firstFailure);
         }
+    }
+
+    private async Task<TableClient> EnsureTableAsync(string name, CancellationToken cancellationToken)
+    {
+        var client = _serviceClient.GetTableClient(name);
+        lock (_ensureLock)
+        {
+            if (_ensuredTables.Contains(name)) return client;
+        }
+        await client.CreateIfNotExistsAsync(cancellationToken);
+        lock (_ensureLock)
+        {
+            _ensuredTables.Add(name);
+        }
+        return client;
     }
 
     // Returns the client, creating the table once per name (cached). The name is cached only

@@ -15,11 +15,11 @@
     overflow: hidden;
     color: #f3ead8;
     background: #182534;
-    --rz-primary: #b98c45;
+    --rz-primary: var(--po-brass);
     --rz-primary-light: #d6b36f;
     --rz-border-radius: 6px;
     --pc-glass: #0b1724c4;
-    --pc-gold: #e4c482;
+    --pc-gold: var(--po-brass-light);
     --pc-good: #5fd39a;
     --pc-warn: #f5b33d;
     --pc-bad: #ff5a4e;
@@ -82,7 +82,7 @@
 @keyframes pc-rec { to { opacity: 0.15; } }
 .pc-options { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 ::deep .pc-debug-close { display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; background: none; border: none; border-radius: 50%; color: #a4b3bf; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
-::deep .pc-debug-close:hover { color: var(--po-white); background: #ffffff14; }
+::deep .pc-debug-close:hover { color: var(--po-white); background: var(--po-glass-tint); }
 @keyframes pc-fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* ── Rings: one gauge for every 0–100 reading (stamina, a line, a unit's health) ── */
@@ -105,7 +105,7 @@
     line-height: 1;
 }
 .pc-ring .pc-hud-num { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--po-white); }
-.pc-ring small { margin-top: 3px; font-size: 7.5px; letter-spacing: 0.14em; color: #c9d4de; font-weight: 700; }
+.pc-ring small { margin-top: 3px; font-size: 7.5px; letter-spacing: 0.14em; color: var(--po-steel-light); font-weight: 700; }
 .pc-ring--good { --c: var(--pc-good); }
 .pc-ring--warn { --c: var(--pc-warn); }
 .pc-ring--bad { --c: var(--pc-bad); animation: pc-throb 1.1s ease-in-out infinite; }
@@ -147,12 +147,12 @@
 .pc-ammo-chips { display: grid; gap: 6px; }
 .pc-ammo-chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 7px;
-    background: var(--pc-glass); border: 1px solid #ffffff1f; border-radius: 999px;
+    background: var(--pc-glass); border: 1px solid var(--po-glass-border); border-radius: 999px;
     color: var(--po-white); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
 .pc-ammo-chip .material-symbols-outlined { font-size: 17px; color: var(--pc-gold); }
-.pc-ammo-chip kbd { font-size: 9px; padding: 1px 4px; border-radius: 3px; background: #ffffff1a; color: #c9d4de; font-family: inherit; }
+.pc-ammo-chip kbd { font-size: 9px; padding: 1px 4px; border-radius: 3px; background: var(--po-glass-hover); color: var(--po-steel-light); font-family: inherit; }
 .pc-ammo-chip--empty { opacity: 0.45; }
 
 /* The Courtyard's wave line: what is coming, when, and which way to look. */
@@ -232,8 +232,8 @@
 
 .pc-leader { position: absolute; inset: 0; z-index: 6; width: 100%; height: 100%; pointer-events: none; display: none; overflow: visible; }
 .pc-root[data-anchored] .pc-leader { display: block; }
-.pc-leader line { stroke: #e4c482; stroke-width: 1.5; stroke-dasharray: 4 3; filter: drop-shadow(0 0 3px var(--po-black)); animation: pc-march 900ms linear infinite; }
-.pc-leader circle { fill: none; stroke: #ffe3a6; stroke-width: 2; filter: drop-shadow(0 0 4px #e4c482); animation: pc-ping 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.pc-leader line { stroke: var(--po-brass-light); stroke-width: 1.5; stroke-dasharray: 4 3; filter: drop-shadow(0 0 3px var(--po-black)); animation: pc-march 900ms linear infinite; }
+.pc-leader circle { fill: none; stroke: #ffe3a6; stroke-width: 2; filter: drop-shadow(0 0 4px var(--po-brass-light)); animation: pc-ping 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes pc-march { to { stroke-dashoffset: -14; } }
 @keyframes pc-ping { 0% { scale: 0.6; opacity: 1; } 100% { scale: 1.8; opacity: 0; } }
 .pc-inspector-card {
@@ -291,27 +291,27 @@
 ::deep .pc-command-line {
     display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px;
     width: 100%; min-height: 52px; padding: 6px 10px 6px 6px; text-align: left;
-    color: #e6edf2; background: #ffffff0a; border: 1px solid #ffffff14; border-radius: 10px; cursor: pointer;
+    color: #e6edf2; background: #ffffff0a; border: 1px solid var(--po-glass-tint); border-radius: 10px; cursor: pointer;
     transition: background-color 160ms ease, border-color 160ms ease, box-shadow 200ms ease;
 }
-::deep .pc-command-line:hover:not(:disabled) { background: #ffffff14; border-color: #e4c48266; }
+::deep .pc-command-line:hover:not(:disabled) { background: var(--po-glass-tint); border-color: #e4c48266; }
 ::deep .pc-command-line--on { background: #e4c4821f; border-color: var(--pc-gold); box-shadow: 0 0 0 1px #e4c48255, 0 6px 22px #e4c48233; }
 .pc-command-line--braced .pc-ring { box-shadow: 0 0 0 2px #6fb4ff88, 0 0 18px #6fb4ff55; }
 ::deep .pc-command-line--fallen { opacity: 0.5; cursor: default; animation: pc-shake 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 1; }
 .pc-command-text { display: grid; gap: 3px; min-width: 0; }
 .pc-command-name { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pc-command-name kbd { font: 700 9px/1 inherit; padding: 2px 5px; border-radius: 3px; background: #ffffff1f; color: #c9d4de; }
+.pc-command-name kbd { font: 700 9px/1 inherit; padding: 2px 5px; border-radius: 3px; background: var(--po-glass-border); color: var(--po-steel-light); }
 .pc-command-meta { display: flex; gap: 10px; font-size: 10.5px; color: #aebdc9; }
 .pc-command-meta > span { display: inline-flex; align-items: center; gap: 3px; }
 .pc-command-meta .material-symbols-outlined { font-size: 14px; }
 .pc-command-braced { color: #9cc9ff; }
 /* Front-rank fatigue. (A ring's pale ghost, --g, drains after a loss: see .pc-ring.) */
-.pc-command-tired { position: relative; height: 4px; border-radius: 2px; background: #ffffff14; overflow: hidden; }
+.pc-command-tired { position: relative; height: 4px; border-radius: 2px; background: var(--po-glass-tint); overflow: hidden; }
 .pc-command-tired i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: linear-gradient(90deg, #f5b33d, #ff5a4e); transition: width 260ms ease; }
 .pc-command-orders { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 ::deep .pc-order {
     position: relative; display: grid; justify-items: center; gap: 2px; min-height: 58px; padding: 6px 2px;
-    color: #f3ead8; background: #ffffff0d; border: 1px solid #ffffff1f; border-radius: 10px; cursor: pointer; overflow: hidden;
+    color: #f3ead8; background: #ffffff0d; border: 1px solid var(--po-glass-border); border-radius: 10px; cursor: pointer; overflow: hidden;
     transition: background-color 160ms ease, border-color 160ms ease, --cd 900ms linear;
 }
 ::deep .pc-order:hover:not(:disabled) { background: #e4c48222; border-color: #e4c48288; }
@@ -319,21 +319,21 @@
 .pc-order .material-symbols-outlined { font-size: 20px; color: var(--pc-gold); }
 .pc-order:disabled .material-symbols-outlined { color: #6d7a86; }
 .pc-order-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; }
-.pc-order kbd { font: 700 8.5px/1 inherit; padding: 2px 4px; border-radius: 3px; background: #ffffff1a; color: #c9d4de; font-variant-numeric: tabular-nums; }
+.pc-order kbd { font: 700 8.5px/1 inherit; padding: 2px 4px; border-radius: 3px; background: var(--po-glass-hover); color: var(--po-steel-light); font-variant-numeric: tabular-nums; }
 /* The cooldown is a shadow sweeping clockwise off the button as it becomes ready. */
 .pc-order--cooling::before {
     content: ""; position: absolute; inset: -40%; pointer-events: none;
     background: conic-gradient(#00000099 calc(var(--cd) * 1%), transparent 0);
     transition: --cd 900ms linear;
 }
-.pc-command-reply { margin: 0; min-height: 1.4em; font-size: 11px; color: #c9d4de; font-style: italic; }
+.pc-command-reply { margin: 0; min-height: 1.4em; font-size: 11px; color: var(--po-steel-light); font-style: italic; }
 
 /* ── Analysis overlay legend ── */
 
 .pc-legend {
     position: absolute; z-index: 4; right: max(14px, env(safe-area-inset-right)); bottom: 56px;
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; max-width: min(520px, calc(100% - 28px));
-    padding: 8px 12px; background: var(--pc-glass); border: 1px solid #ffffff1f; border-radius: 10px;
+    padding: 8px 12px; background: var(--pc-glass); border: 1px solid var(--po-glass-border); border-radius: 10px;
     font-size: 10.5px; color: #dbe3ea; pointer-events: none;
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
@@ -346,7 +346,7 @@
 
 /* Secondary buttons on the dark in-game glass: light text and a hairline, not the theme's dark text. */
 .pc-panel ::deep .app-btn:not(.app-btn--primary), .pc-inspector-actions ::deep .app-btn:not(.app-btn--primary) { color: #f3ead8; background: #ffffff10; border: 1px solid #ffffff38; }
-.pc-panel ::deep .app-btn:not(.app-btn--primary):hover, .pc-inspector-actions ::deep .app-btn:not(.app-btn--primary):hover { background: #ffffff1f; border-color: #e4c48299; }
+.pc-panel ::deep .app-btn:not(.app-btn--primary):hover, .pc-inspector-actions ::deep .app-btn:not(.app-btn--primary):hover { background: var(--po-glass-border); border-color: #e4c48299; }
 
 /* ── Hold to confirm (ui.js): a bar of light fills along the button while it is held ── */
 
@@ -355,7 +355,7 @@
 ::deep .pc-hold { overflow: hidden; }
 ::deep .pc-hold::after {
     content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--pc-hold); pointer-events: none;
-    background: linear-gradient(90deg, #b98c45, #ffe3a6); box-shadow: 0 0 10px #e4c482;
+    background: linear-gradient(90deg, var(--po-brass), #ffe3a6); box-shadow: 0 0 10px var(--po-brass-light);
     opacity: 0; transition: opacity 120ms ease;
 }
 ::deep .pc-hold[data-holding]::after { opacity: 1; }
@@ -474,7 +474,7 @@
 .pc-opts ::deep .rz-selectbar { display: flex; flex-wrap: wrap; max-width: 100%; }
 .pc-opts ::deep .rz-tabview-panel { padding: 12px 2px 4px; }
 /* The options sliders are RadzenSliders; the gold track and cream handle come from Radzen's own variables. */
-::deep .pc-range { display: block; width: auto; margin: 12px 9px 16px; --rz-slider-range-background-color: #b98c45; --rz-slider-handle-background-color: #f3e2bd; --rz-slider-handle-hover-background-color: #f3e2bd; --rz-slider-handle-border: 2px solid #b98c45; --rz-slider-handle-focus-outline: 2px solid #b98c45; }
+::deep .pc-range { display: block; width: auto; margin: 12px 9px 16px; --rz-slider-range-background-color: var(--po-brass); --rz-slider-handle-background-color: #f3e2bd; --rz-slider-handle-hover-background-color: #f3e2bd; --rz-slider-handle-border: 2px solid var(--po-brass); --rz-slider-handle-focus-outline: 2px solid var(--po-brass); }
 ::deep .pc-opt-button { margin-top: 12px; }
 ::deep .pc-model-input { min-width: 150px; }
 /* These lines change length or appear late; holding their height keeps the card still. */
@@ -492,10 +492,10 @@
     border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-bottom-width: 3px; border-radius: 7px;
     cursor: pointer; transition: transform 90ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
-::deep .pc-keycap:hover { border-color: #b98c45; }
+::deep .pc-keycap:hover { border-color: var(--po-brass); }
 ::deep .pc-keycap:active { transform: translateY(2px); border-bottom-width: 1px; }
-::deep .pc-keycap--listening { border-color: #b98c45; box-shadow: 0 0 0 3px #b98c4544; animation: pc-listen 1s ease-in-out infinite; font-family: inherit; font-weight: 600; }
-::deep .pc-keycap--swapped { animation: pc-swap 700ms cubic-bezier(0.2, 0.9, 0.3, 1.3) 1; border-color: #b98c45; }
+::deep .pc-keycap--listening { border-color: var(--po-brass); box-shadow: 0 0 0 3px #b98c4544; animation: pc-listen 1s ease-in-out infinite; font-family: inherit; font-weight: 600; }
+::deep .pc-keycap--swapped { animation: pc-swap 700ms cubic-bezier(0.2, 0.9, 0.3, 1.3) 1; border-color: var(--po-brass); }
 @keyframes pc-listen { 50% { box-shadow: 0 0 0 6px #b98c4522; } }
 @keyframes pc-swap { 0% { transform: translateY(-10px) scale(1.1); background-color: #b98c4544; } 100% { transform: none; } }
 ::deep .pc-key-select { min-width: 110px; min-height: 32px; padding: 4px 8px; color: inherit; background: transparent; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 4px; font: inherit; font-size: 13px; }
@@ -511,17 +511,17 @@
     border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 10px;
     cursor: pointer; font: inherit; transition: border-color 150ms ease, background-color 150ms ease, box-shadow 200ms ease;
 }
-.pc-role .material-symbols-outlined { font-size: 22px; color: #b98c45; transition: scale 200ms cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+.pc-role .material-symbols-outlined { font-size: 22px; color: var(--po-brass); transition: scale 200ms cubic-bezier(0.2, 0.9, 0.3, 1.4); }
 .pc-role-name { font-size: 12px; font-weight: 600; line-height: 1.15; text-align: center; }
 ::deep .pc-role:hover { border-color: #b98c4588; }
-::deep .pc-role--on { border-color: #b98c45; background: color-mix(in srgb, #b98c45 14%, transparent); box-shadow: 0 0 0 1px #b98c45, 0 6px 18px #b98c4533; }
+::deep .pc-role--on { border-color: var(--po-brass); background: color-mix(in srgb, var(--po-brass) 14%, transparent); box-shadow: 0 0 0 1px var(--po-brass), 0 6px 18px #b98c4533; }
 .pc-role--on .material-symbols-outlined { scale: 1.15; }
-::deep .pc-role:focus-visible { outline: 2px solid #b98c45; outline-offset: 2px; }
+::deep .pc-role:focus-visible { outline: 2px solid var(--po-brass); outline-offset: 2px; }
 .pc-role-brief { min-height: 3em; }
 
 /* ── The debrief: what happened in three sentences, and what wrote them ── */
 
-.pc-debrief { display: grid; align-content: start; gap: 4px; min-height: 6em; padding: 10px 12px; border-left: 3px solid #b98c45; border-radius: 6px; background: color-mix(in srgb, currentColor 7%, transparent); }
+.pc-debrief { display: grid; align-content: start; gap: 4px; min-height: 6em; padding: 10px 12px; border-left: 3px solid var(--po-brass); border-radius: 6px; background: color-mix(in srgb, currentColor 7%, transparent); }
 .pc-debrief-head { font-size: 9px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
 .pc-debrief p { margin: 0; font-size: 13px; line-height: 1.5; }
 .pc-debrief[aria-busy="true"] p { opacity: 0.7; }

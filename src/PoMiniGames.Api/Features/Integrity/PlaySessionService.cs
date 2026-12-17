@@ -125,7 +125,7 @@ public sealed class PlaySessionService
             issuedAt + options.SessionTtl);
     }
 
-    public PlaySessionRedemption Redeem(string? token, GameKey game, string identityKey)
+    public PlaySessionRedemption Redeem(string? token, GameKey game, string identityKey, bool isOfflineReplay = false)
     {
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -169,8 +169,9 @@ public sealed class PlaySessionService
         var options = _options.CurrentValue;
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(issuedUnix);
         var age = _clock.GetUtcNow() - issuedAt;
+        var maxAllowedAge = isOfflineReplay ? options.SessionTtl + options.OfflineGrace : options.SessionTtl;
 
-        if (age > options.SessionTtl)
+        if (age > maxAllowedAge)
         {
             return new PlaySessionRedemption(PlaySessionStatus.Expired, TimeSpan.Zero);
         }

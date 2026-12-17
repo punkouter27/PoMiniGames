@@ -41,7 +41,7 @@
 .pb-net-bar--3 { height: 75%; }
 .pb-net-bar--4 { height: 100%; }
 
-.pb-net-meter--good .pb-net-bar--on { background: #4ade80; }
+.pb-net-meter--good .pb-net-bar--on { background: var(--po-green-bright); }
 .pb-net-meter--fair .pb-net-bar--on { background: var(--accent-warning); }
 .pb-net-meter--poor .pb-net-bar--on { background: var(--accent-danger); }
 

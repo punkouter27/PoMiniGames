@@ -23,20 +23,9 @@
    hand-rolling a lookalike. Styling lives in wwwroot/css/game-shell.css.
    ───────────────────────────────────────────────────────────────────────── *@
 
-@* Option #9: native <dialog>. Replaces a custom <div role="dialog" aria-modal="true">
-   wrapper. The native element gives us the top-layer rendering (no z-index fights
-   with fx flashes, particles, or the toast stack), a built-in focus trap so Tab
-   cycles inside the dialog instead of leaking to the canvas behind, and the
-   `:backdrop` pseudo-element for the dim layer (the
-   `.gps-modal-overlay` rule below now styles it instead of a real div).
-
-   `dialog.showModal()` is called from JS after first render, then `close()` is
-   called immediately before navigation so the page transition runs cleanly.
-   `<form method="dialog">` is intentionally NOT used here — the button is a
-   normal Blazor button that calls our Back() callback, because we need to
-   navigate rather than use the dialog's native "close + submit" semantics. *@
-@* data-glass: glassFx.js paints a blurred capture of the game's last frame under the card
-   (game-shell.css keeps it faint; a DOM game with no canvas simply gets the plain card). *@
+@* Rendered inside Radzen DialogService via PoModalStack (no native <dialog>), with
+   PoDialogInterop focus containment and the blurred capture of the game's last frame
+   underneath via data-glass (glassFx.js). *@
 @code {
     private PoButton? _backButton;
     private PoButton? _playAgainButton;
@@ -304,10 +293,8 @@
     /// queued behind it would land seconds after the modal appeared — or never,
     /// offline. The result is on screen the moment this fires.
     ///
-    /// Option #9: also opens the native <dialog> here. showModal() has to run
-    /// after the dialog element exists in the DOM (not in OnInitialized, which
-    /// fires before the render). Re-running it on every render would re-trigger
-    /// the open animation each StateHasChanged, so we gate on firstRender.
+    /// Opens through Radzen DialogService (<see cref="PoModalStack"/>) in OnInitialized,
+    /// while post-render JS ceremony and focus trapping run in OnAfterRenderAsync.
     /// </remarks>
     protected override void OnInitialized()
     {
@@ -431,12 +418,8 @@
     private bool _outcomeCued;
     private bool _rankLanded;
 
-    // Option #9: ElementReference to the native <dialog> so OnAfterRenderAsync
-    // can call showModal() and Back() can call close() before navigating. The
-    // ref is captured after the first render and never re-fetched. C# value
-    // types can't be null, so the comparison uses `_dialog.Id != default`
-    // (ElementReference has an Id field for the underlying DOM node) rather
-    // than `is not null`.
+    // ElementReference to the modal root div inside PoModalStack for JS ceremony, count-up,
+    // and focus-trap interop.
     private ElementReference _dialog;
     private bool _dialogOpened;
     private bool _leaving;

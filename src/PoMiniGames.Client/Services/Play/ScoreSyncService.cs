@@ -20,12 +20,14 @@ public sealed class ScoreSyncService
 {
     private readonly ApiService _api;
     private readonly PendingScoreStore _store;
+    private readonly PlaySessionStore _sessions;
     private bool _flushing;
 
-    public ScoreSyncService(ApiService api, PendingScoreStore store)
+    public ScoreSyncService(ApiService api, PendingScoreStore store, PlaySessionStore sessions)
     {
         _api = api;
         _store = store;
+        _sessions = sessions;
     }
 
     /// <summary>Raised whenever the pending count changes, so the installed app's badge can follow it (MainLayout).</summary>
@@ -84,6 +86,7 @@ public sealed class ScoreSyncService
             Kind = kind,
             PayloadJson = payloadJson,
             EnqueuedAt = DateTime.UtcNow.ToString("O"),
+            PlaySessionToken = _sessions.Token,
         });
         _store.Save(items);
         Changed?.Invoke();
@@ -116,11 +119,16 @@ public sealed class ScoreSyncService
                 Disposition disposition;
                 try
                 {
+                    _sessions.BeginOfflineReplay(item.PlaySessionToken);
                     disposition = await SubmitAsync(item);
                 }
                 catch
                 {
                     disposition = Disposition.Retry;
+                }
+                finally
+                {
+                    _sessions.EndOfflineReplay();
                 }
 
                 switch (disposition)

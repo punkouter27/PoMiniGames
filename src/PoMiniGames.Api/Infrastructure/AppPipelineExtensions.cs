@@ -83,7 +83,7 @@ internal static class AppPipelineExtensions
             headers.XContentTypeOptions = "nosniff";
             headers.XFrameOptions = "DENY";
             headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-            headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+            headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=(), payment=(), usb=()";
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
             headers.ContentSecurityPolicy =
                 "default-src 'self'; " +
@@ -139,9 +139,15 @@ internal static class AppPipelineExtensions
             var path = ctx.Request.Path.Value ?? "/";
             // Versioned/self-hosted static library & font assets can be cached immutably instead of
             // paying a 304 revalidation round-trip on every page load.
+            // Content-hashed Blazor WASM framework assemblies can be cached immutably; only the
+            // unhashed entrypoints (blazor.webassembly.js and blazor.boot.json) need revalidation.
+            var isHashedFrameworkAsset = path.StartsWith("/_framework/", StringComparison.OrdinalIgnoreCase)
+                && !path.Equals("/_framework/blazor.webassembly.js", StringComparison.OrdinalIgnoreCase)
+                && !path.Equals("/_framework/blazor.boot.json", StringComparison.OrdinalIgnoreCase);
             var isImmutableVendor = path.StartsWith("/lib/", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith("/fonts/", StringComparison.OrdinalIgnoreCase)
-                || path.StartsWith("/_content/Radzen.Blazor/", StringComparison.OrdinalIgnoreCase);
+                || path.StartsWith("/_content/Radzen.Blazor/", StringComparison.OrdinalIgnoreCase)
+                || isHashedFrameworkAsset;
             if (isImmutableVendor)
             {
                 ctx.Response.OnStarting(() =>
@@ -281,8 +287,20 @@ internal static class AppPipelineExtensions
                     return Task.CompletedTask;
                 }
 
-                ctx.Response.Headers.CacheControl = "public, max-age=86400";
+                ctx.Response.Headers.CacheControl = "public, max-age=604800";
                 ctx.Response.Redirect(root + rest.Value, permanent: false);
+                return Task.CompletedTask;
+            }
+            if (ctx.Request.Path.StartsWithSegments("/audio", out var audioRest) && audioRest.HasValue)
+            {
+                if (!IsSafeModelSubpath(audioRest.Value))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    return Task.CompletedTask;
+                }
+
+                ctx.Response.Headers.CacheControl = "public, max-age=604800";
+                ctx.Response.Redirect(root + "/audio" + audioRest.Value, permanent: false);
                 return Task.CompletedTask;
             }
             if (ctx.Request.Path.StartsWithSegments("/data/pofighter", out var fighterRest) && fighterRest.HasValue)
@@ -298,7 +316,7 @@ internal static class AppPipelineExtensions
                         return Task.CompletedTask;
                     }
 
-                    ctx.Response.Headers.CacheControl = "public, max-age=86400";
+                    ctx.Response.Headers.CacheControl = "public, max-age=604800";
                     ctx.Response.Redirect(root + "/pofighter" + p, permanent: false);
                     return Task.CompletedTask;
                 }
@@ -357,12 +375,53 @@ internal static class AppPipelineExtensions
         // Small ONNX nets run in the browser (wwwroot/models/boardai, models/pobrawl); without a
         // mapping the static file middleware answers 404 for an unknown extension.
         contentTypeProvider.Mappings[".onnx"] = "application/octet-stream";
+        // Allow pre-compressed .br sidecars to be served directly via zero-copy SendFile below.
+        contentTypeProvider.Mappings[".br"] = "application/octet-stream";
+
+        // Serve pre-compressed Brotli sidecars (.br produced by Release publish) via zero-copy
+        // SendFile when the client accepts `br`, avoiding dynamic per-request CPU compression on F1.
+        app.Use(async (ctx, next) =>
+        {
+            if (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method))
+            {
+                var reqPath = ctx.Request.Path.Value;
+                if (!string.IsNullOrEmpty(reqPath)
+                    && !reqPath.EndsWith(".br", StringComparison.OrdinalIgnoreCase)
+                    && CompressibleStaticExtensions.Contains(Path.GetExtension(reqPath))
+                    && ctx.Request.Headers.AcceptEncoding.ToString().Contains("br", StringComparison.OrdinalIgnoreCase))
+                {
+                    var brPath = reqPath + ".br";
+                    var fileInfo = app.Environment.WebRootFileProvider.GetFileInfo(brPath);
+                    if (fileInfo.Exists && !fileInfo.IsDirectory && contentTypeProvider.TryGetContentType(reqPath, out var mime))
+                    {
+                        ctx.Items["PoPrecompressedMime"] = mime;
+                        ctx.Request.Path = brPath;
+                        ctx.Response.Headers.ContentEncoding = "br";
+                        ctx.Response.Headers.Vary = "Accept-Encoding";
+                    }
+                }
+            }
+
+            await next(ctx);
+        });
 
         app.UseStaticFiles(new StaticFileOptions
         {
             ContentTypeProvider = contentTypeProvider,
+            ServeUnknownFileTypes = false,
             OnPrepareResponse = ctx =>
             {
+                // Pre-compressed .br rewritten above keeps Content-Length for zero-copy SendFile
+                // and restores the original asset MIME type.
+                if (ctx.File.Name.EndsWith(".br", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (ctx.Context.Items.TryGetValue("PoPrecompressedMime", out var orig) && orig is string origMime)
+                    {
+                        ctx.Context.Response.ContentType = origMime;
+                    }
+                    return;
+                }
+
                 // Only wrap compressible text/WASM assets through ResponseCompression; already-compressed
                 // binary media/models (.webp, .png, .mp4, .webm, .woff2, .glb, .ksplat, .spz, .br, .gz)
                 // keep Content-Length intact and stream via zero-copy SendFile.

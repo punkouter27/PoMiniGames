@@ -44,6 +44,12 @@ public sealed class ScoreIntegrityGuard
     /// </summary>
     public const string SessionHeader = "X-Play-Session";
 
+    /// <summary>
+    /// Set by <c>ScoreSyncService</c> when flushing a score parked offline so a server-signed
+    /// play session qualifies for <see cref="IntegrityOptions.OfflineGrace"/>.
+    /// </summary>
+    public const string OfflineReplayHeader = "X-Offline-Replay";
+
     private readonly PlaySessionService _sessions;
     private readonly IOptionsMonitor<IntegrityOptions> _options;
     private readonly ILogger<ScoreIntegrityGuard> _log;
@@ -83,7 +89,8 @@ public sealed class ScoreIntegrityGuard
 
         // ── Tier two: the play session, and the rate check it makes possible. ──
         var token = http.Request.Headers[SessionHeader].ToString();
-        var redemption = _sessions.Redeem(token, game, identityKey);
+        var isOfflineReplay = string.Equals(http.Request.Headers[OfflineReplayHeader].ToString(), "1", StringComparison.Ordinal);
+        var redemption = _sessions.Redeem(token, game, identityKey, isOfflineReplay);
         var enforcing = options.Mode == IntegrityMode.Enforce;
 
         if (!redemption.IsValid)
@@ -115,7 +122,8 @@ public sealed class ScoreIntegrityGuard
     {
         if (_options.CurrentValue.Mode != IntegrityMode.Enforce) return IntegrityVerdict.Allow;
         var identityKey = ResolveIdentityKey(RequestIdentity.Resolve(http.User));
-        var redemption = _sessions.Redeem(http.Request.Headers[SessionHeader].ToString(), game, identityKey);
+        var isOfflineReplay = string.Equals(http.Request.Headers[OfflineReplayHeader].ToString(), "1", StringComparison.Ordinal);
+        var redemption = _sessions.Redeem(http.Request.Headers[SessionHeader].ToString(), game, identityKey, isOfflineReplay);
         if (redemption.IsValid) return IntegrityVerdict.Allow;
         IntegrityLog.SessionRejected(_log, game.Value, redemption.Status.ToString(), true);
         return SessionRequired;

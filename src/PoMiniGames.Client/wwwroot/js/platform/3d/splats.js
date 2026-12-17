@@ -624,7 +624,7 @@ export async function loadSplat(THREE, TSL, url, opts = {}) {
             rgba[i * 4 + 2] = decoded.colors[i * 3 + 2];
             rgba[i * 4 + 3] = Math.round(decoded.opacities[i] * 255);
         }
-        data = { count: decoded.count, pos: decoded.positions, scale: decoded.scales, quat: decoded.rotations, rgba, sh: null };
+        data = { count: decoded.count, pos: decoded.positions, scale: decoded.scales, quat: decoded.rotations, rgba, sh: decoded.sh ?? null };
     } else {
         data = parseSplatBuffer(buffer, fmt);
     }

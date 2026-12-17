@@ -21,7 +21,7 @@
     border: 1px solid rgba(255, 209, 102, 0.38);
     border-radius: 12px;
     background: rgba(8, 12, 28, 0.82);
-    color: #f4f6ff;
+    color: var(--po-lavender-ice);
     box-shadow: 0 8px 26px rgba(0, 0, 0, 0.3);
     backdrop-filter: blur(8px);
     z-index: 5;
@@ -36,7 +36,7 @@
 }
 
 .pffa-kicker {
-    color: #ffd166;
+    color: var(--po-gold);
     font-size: 0.62rem;
     font-weight: 800;
     letter-spacing: 0.12em;
@@ -48,7 +48,7 @@
 
 .pffa-winner {
     margin: 0;
-    color: #ffd166;
+    color: var(--po-gold);
     font-weight: 800;
 }
 
@@ -87,7 +87,7 @@
 }
 
 .pffa-fighter--winner {
-    color: #ffd166;
+    color: var(--po-gold);
     font-weight: 800;
 }
 
@@ -108,12 +108,12 @@
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #f87171, #ffd166 55%, #34d17c);
+    background: linear-gradient(90deg, var(--po-red-soft), var(--po-gold) 55%, #34d17c);
     transition: width 0.18s ease-out;
 }
 
 .pffa-place {
-    color: #c7cbe8;
+    color: var(--po-lavender-muted);
     font-size: 0.68rem;
     text-align: right;
 }
@@ -122,7 +122,7 @@
     margin: 0;
     padding-top: 5px;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
-    color: #c7cbe8;
+    color: var(--po-lavender-muted);
     font-size: 0.66rem;
 }
 
@@ -140,7 +140,7 @@
     border: 1px solid #64748b;
     border-radius: 8px;
     background: #182337;
-    color: #f4f6ff;
+    color: var(--po-lavender-ice);
     font: inherit;
     cursor: pointer;
     text-decoration: none;
@@ -206,29 +206,29 @@
     gap: 3px;
     width: min(360px, 38vw);
     padding: 12px;
-    border-left: 4px solid #ffd166;
+    border-left: 4px solid var(--po-gold);
     border-radius: 8px;
     background: rgba(8, 12, 28, 0.86);
-    color: #f4f6ff;
+    color: var(--po-lavender-ice);
     z-index: 5;
     pointer-events: none;
     backdrop-filter: blur(10px) saturate(1.2);
 }
 
 .pffa-broadcast strong {
-    color: #ffd166;
+    color: var(--po-gold);
     font-size: 0.8rem;
     letter-spacing: 0.08em;
 }
 
 .pffa-broadcast span { font-size: 0.82rem; }
-.pffa-broadcast small { color: #c7cbe8; font-size: 0.7rem; }
+.pffa-broadcast small { color: var(--po-lavender-muted); font-size: 0.7rem; }
 .pffa-broadcast a { color: #93c5fd; pointer-events: auto; }
 .pffa-fact { margin: 5px 0 0; font-size: 0.76rem; }
 
 /* The studio lives inside the shared Tab diagnostics panel, so it has no overlay chrome. */
 .pffa-studio {
-    color: #f4f6ff;
+    color: var(--po-lavender-ice);
     font-size: 0.84rem;
 }
 
@@ -245,18 +245,18 @@
 }
 
 .pffa-studio h2 { margin: 0; font-size: 1.2rem; }
-.pffa-studio h3 { margin: 20px 0 8px; color: #ffd166; }
+.pffa-studio h3 { margin: 20px 0 8px; color: var(--po-gold); }
 .pffa-studio label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .pffa-studio select { max-width: 100%; }
-.pffa-studio small { display: block; margin-top: 7px; color: #c7cbe8; }
+.pffa-studio small { display: block; margin-top: 7px; color: var(--po-lavender-muted); }
 .pffa-studio progress { display: block; width: 100%; margin: 10px 0; }
 .pffa-table-scroll { overflow-x: auto; }
 .pffa-studio table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
-.pffa-studio caption { padding: 8px 0; text-align: left; color: #c7cbe8; }
+.pffa-studio caption { padding: 8px 0; text-align: left; color: var(--po-lavender-muted); }
 .pffa-studio th, .pffa-studio td { padding: 7px; border-bottom: 1px solid #35445a; text-align: left; white-space: nowrap; }
 .pffa-studio meter { width: 60px; height: 10px; }
 .pffa-tools ::deep button:focus-visible, .pffa-studio ::deep button:focus-visible, .pffa-studio select:focus-visible, .pffa-studio a:focus-visible {
-    outline: 2px solid #ffd166;
+    outline: 2px solid var(--po-gold);
     outline-offset: 3px;
 }
 

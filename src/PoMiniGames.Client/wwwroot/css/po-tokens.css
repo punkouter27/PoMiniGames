@@ -50,7 +50,32 @@
   --po-black: #000000;
   --po-slate-muted: #94a3b8;
   --po-slate-light: #e2e8f0;
+  --po-slate-300: #cbd5e1;
+  --po-slate-700: #334155;
+  --po-slate-800: #1e293b;
   --po-cyan: #22d3ee;
+  --po-gold: #ffd166;
+  --po-amber: #fbbf24;
+  --po-brass: #b98c45;
+  --po-brass-light: #e4c482;
+  --po-indigo: #6366f1;
+  --po-red: #ef4444;
+  --po-red-soft: #f87171;
+  --po-red-pale: #fca5a5;
+  --po-red-deep: #b91c1c;
+  --po-red-dark: #7f1d1d;
+  --po-crimson: #c0392b;
+  --po-green: #2ecc71;
+  --po-green-bright: #4ade80;
+  --po-green-soft: #86efac;
+  --po-silver: #c0c0c0;
+  --po-ice: #f4f7fd;
+  --po-lavender-ice: #f4f6ff;
+  --po-lavender-muted: #c7cbe8;
+  --po-steel-light: #c9d4de;
+  --po-glass-border: #ffffff1f;
+  --po-glass-hover: #ffffff1a;
+  --po-glass-tint: #ffffff14;
 
   /* type */
   --po-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

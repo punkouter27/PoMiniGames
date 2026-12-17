@@ -11,7 +11,7 @@ sign-in: a player is a random browser id plus three initials.
   cross-site setup in production.
 - **Each game is a Razor page plus a JavaScript engine** (`wwwroot/js/<game>/`), loaded on
   demand and wired together with JS interop callbacks.
-- **Online play runs over 13 SignalR hubs.** Match, lobby and race state is held in server
+- **Online play runs over 18 SignalR hubs.** Match, lobby and race state is held in server
   memory and is lost on restart.
 - **Lobby recovery is visible.** Shared lobbies automatically rejoin after SignalR reconnects
   when the game supports it, report a failed rejoin, and offer a manual retry after reconnect
@@ -111,7 +111,7 @@ sign-in: a player is a random browser id plus three initials.
 - **Online, the grab and the taunt are rules of the rollback sim (2026-11-20)**, written in both
   copies (`rollbackSim.js`, `PoBrawlRollbackSim.cs`) as two more presses: `Grab = 7` and
   `Taunt = 8` on `PoBrawlMatchAction`, so an input's press field is 4 bits wide, not 3.
-  - **Grab (T, or the 🤼 touch button; a gamepad has no button for it online):** takes hold of a
+  - **Grab (T, punch+kick chord within 70 ms for gamepads, or the 🤼 touch button):** takes hold of a
     corner within 1.3 m that is standing (not on the canvas, not swinging this frame, not still in
     a swing's cooldown, or one that is taunting). It ignores the guard, does a flat 9 damage with
     no roll, throws the corner 1.5 m and never knocks out. Grabbing air costs a 36-frame cooldown,

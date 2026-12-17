@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using PoMiniGames.Infrastructure;
 
 namespace PoMiniGames.Features.PoFunQuiz;
 
@@ -25,16 +25,16 @@ public sealed class OpenTriviaService(
 {
     public const string HttpClientName = "PoFunQuiz.OpenTrivia";
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(30);
-    private readonly ConcurrentDictionary<QuestionCategory, (DateTimeOffset At, IReadOnlyList<QuizQuestion> Items)> _cache = new();
+    private readonly BoundedTtlCache<QuestionCategory, IReadOnlyList<QuizQuestion>> _cache =
+        new(maxEntries: 64, ttl: CacheTtl, clock: timeProvider);
 
     public async Task<IReadOnlyList<QuizQuestion>> GetCachedQuestionsAsync(QuestionCategory category, CancellationToken ct)
     {
         if (!options.CurrentValue.Enabled)
             return [];
 
-        var now = timeProvider.GetUtcNow();
-        if (_cache.TryGetValue(category, out var hit) && now - hit.At < CacheTtl)
-            return hit.Items;
+        if (_cache.TryGet(category, out var hit))
+            return hit;
 
         try
         {
@@ -87,7 +87,7 @@ public sealed class OpenTriviaService(
             }
 
             if (list.Count > 0)
-                _cache[category] = (now, list);
+                _cache.Set(category, list);
             return list;
         }
         catch (Exception) when (!ct.IsCancellationRequested)

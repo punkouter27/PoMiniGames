@@ -26,6 +26,7 @@ public sealed class PlaySessionHandler : DelegatingHandler
 {
     /// <summary>Must match <c>ScoreIntegrityGuard.SessionHeader</c> on the server.</summary>
     private const string SessionHeader = "X-Play-Session";
+    private const string OfflineReplayHeader = "X-Offline-Replay";
 
     /// <summary>The mint route itself. Stamping it would be circular and is meaningless.</summary>
     private const string MintPath = "/api/play/";
@@ -37,13 +38,23 @@ public sealed class PlaySessionHandler : DelegatingHandler
     protected override Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (ShouldStamp(request) && _store.Token is { Length: > 0 } token)
+        if (ShouldStamp(request))
         {
-            // Remove-then-add so a retried clone that already carries a header from the first
-            // attempt does not end up with two values, which arrive server-side as a
-            // comma-joined string and unprotect as garbage.
-            request.Headers.Remove(SessionHeader);
-            request.Headers.TryAddWithoutValidation(SessionHeader, token);
+            var token = _store.IsReplayingOffline ? _store.ReplayToken ?? _store.Token : _store.Token;
+            if (token is { Length: > 0 })
+            {
+                // Remove-then-add so a retried clone that already carries a header from the first
+                // attempt does not end up with two values, which arrive server-side as a
+                // comma-joined string and unprotect as garbage.
+                request.Headers.Remove(SessionHeader);
+                request.Headers.TryAddWithoutValidation(SessionHeader, token);
+            }
+
+            if (_store.IsReplayingOffline)
+            {
+                request.Headers.Remove(OfflineReplayHeader);
+                request.Headers.TryAddWithoutValidation(OfflineReplayHeader, "1");
+            }
         }
 
         return base.SendAsync(request, cancellationToken);

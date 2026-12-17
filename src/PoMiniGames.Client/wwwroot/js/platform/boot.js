@@ -9,6 +9,27 @@
 
 // Platform globals every engine reads at setup. Order matters:
 import './canvasDpr.js';      // window.PoCanvasDpr, read by the renderers' own setup
+
+// Inject secondary shell/game stylesheets asynchronously right before glass.css so initial
+// paint blocks only on the core tokens + shell CSS while preserving glass.css last-order cascade.
+(() => {
+    const deferredSheets = [
+        'css/po-motion.css',
+        'css/po-polish.css',
+        'css/fonts.css',
+        'css/game-shell.css',
+        'css/fx.css',
+    ];
+    const anchor = document.querySelector('link[href="css/glass.css"]');
+    for (const href of deferredSheets) {
+        if (document.querySelector(`link[href="${href}"]`)) continue;
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        if (anchor && anchor.parentNode) anchor.before(link);
+        else document.head.appendChild(link);
+    }
+})();
 import './gpuBackend.js';     // wraps getContext before any game creates one (top-nav FPS pill)
 import './navFps.js';         // fills the top-centre FPS + WebGPU/WebGL pill (MainLayout #gl-fps)
 import './errorReporter.js';  // POST /client-errors; ABOVE consoleFilter so the filter wraps its console.error

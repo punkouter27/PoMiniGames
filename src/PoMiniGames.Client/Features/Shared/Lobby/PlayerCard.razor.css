@@ -4,7 +4,7 @@
        on a phone (layout shift 0.146; 0.1 is the limit for "good"). The card lost its
        stats strip to the profile's headline band, so both heights dropped with it. */
     min-height: 16rem;
-    background: var(--surface-1, #1e293b);
+    background: var(--surface-1, var(--po-slate-800));
     border-radius: var(--radius-lg, 16px);
     border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
     padding: 1.5rem;
@@ -35,7 +35,7 @@
     color-scheme: dark;
     color: var(--po-slate-light);
     background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85));
-    border: 1px solid var(--tier-color, #c0c0c0);
+    border: 1px solid var(--tier-color, var(--po-silver));
     border-radius: var(--radius-lg, 16px);
     /* Compact: this is an identity bar on a stats page, not a poster. It used to be
        ~400px tall on a laptop, most of it empty between the name and the footer. */
@@ -57,7 +57,7 @@
     left: 0;
     right: 0;
     height: 3px;
-    background: linear-gradient(90deg, transparent, var(--tier-color, #c0c0c0), transparent);
+    background: linear-gradient(90deg, transparent, var(--tier-color, var(--po-silver)), transparent);
 }
 
 .card-header {
@@ -97,7 +97,7 @@
     /* The card is dark in both schemes, so the disc must not take the page's --surface-2 (near
        white in light mode, where the white initials vanished on it). */
     background: rgba(255, 255, 255, 0.1);
-    border: 2px solid var(--tier-color, #c0c0c0);
+    border: 2px solid var(--tier-color, var(--po-silver));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -170,7 +170,7 @@
     font-family: var(--font-mono, monospace);
     font-size: 0.85rem;
     font-weight: 800;
-    color: var(--tier-color, #c0c0c0);
+    color: var(--tier-color, var(--po-silver));
 }
 
 .progress-bar-sub {

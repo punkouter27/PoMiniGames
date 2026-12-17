@@ -124,6 +124,9 @@ class NetInput {
     this.held = HELD_IDLE;
     // Wall-clock time of the last guard press, for the double tap (the taunt).
     this.blockDownAt = -1e9;
+    // Chord window for punch+kick -> grab (gives gamepads online Grab parity with 1P/2P).
+    this._chordTimer = null;
+    this._chordPress = PRESS_NONE;
     this._onDown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target?.tagName || '').toLowerCase();
@@ -146,10 +149,35 @@ class NetInput {
             this.blockDownAt = now;
           }
         }
-      } else if (code === 'KeyF' || code === 'KeyG' || code === 'KeyH') {
+      } else if (code === 'KeyT') {
         e.preventDefault?.();
         if (e.repeat) return;
-        this.onInput(this.held, code === 'KeyF' ? PRESS_PUNCH : code === 'KeyG' ? PRESS_KICK : PRESS_SPECIAL);
+        this._clearChord();
+        this.onInput(this.held, PRESS_GRAB);
+      } else if (code === 'KeyF' || code === 'KeyG') {
+        e.preventDefault?.();
+        if (e.repeat) return;
+        const press = code === 'KeyF' ? PRESS_PUNCH : PRESS_KICK;
+        if (this._chordTimer !== null && this._chordPress !== press) {
+          this._clearChord();
+          this.onInput(this.held, PRESS_GRAB);
+        } else {
+          this._clearChord();
+          this._chordPress = press;
+          const heldAt = this.held;
+          const ms = Math.round((GRAB.chord || 0.07) * 1000);
+          this._chordTimer = setTimeout(() => {
+            const p = this._chordPress;
+            this._chordTimer = null;
+            this._chordPress = PRESS_NONE;
+            if (p !== PRESS_NONE) this.onInput(heldAt, p);
+          }, ms);
+        }
+      } else if (code === 'KeyH') {
+        e.preventDefault?.();
+        if (e.repeat) return;
+        this._clearChord();
+        this.onInput(this.held, PRESS_SPECIAL);
       }
     };
     this._onUp = (e) => {
@@ -178,7 +206,16 @@ class NetInput {
     this.onInput(held, PRESS_NONE);
   }
 
+  _clearChord() {
+    if (this._chordTimer !== null) {
+      clearTimeout(this._chordTimer);
+      this._chordTimer = null;
+    }
+    this._chordPress = PRESS_NONE;
+  }
+
   dispose() {
+    this._clearChord();
     window.removeEventListener('keydown', this._onDown);
     window.removeEventListener('keyup', this._onUp);
     window.removeEventListener('blur', this._onBlur);

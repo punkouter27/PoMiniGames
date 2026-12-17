@@ -93,6 +93,9 @@ namespace PoMiniGames.Client.Services.Http;
 [JsonSerializable(typeof(List<PoMiniGames.Shared.Games.PoBrawlDossierDto>))]
 // Player Card & Online MMR
 [JsonSerializable(typeof(PoMiniGames.Domain.Models.PlayerCardDto))]
+// Live lobby occupancy (GET /api/lobbies/status)
+[JsonSerializable(typeof(LobbyPresenceDto))]
+[JsonSerializable(typeof(LobbyPresenceDto[]))]
 internal sealed partial class ApiJsonContext : JsonSerializerContext
 {
 }

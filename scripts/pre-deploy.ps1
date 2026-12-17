@@ -81,10 +81,11 @@ catch {
     Write-Warning "Could not clear the local package cache; the upload may run out of local disk. $($_.Exception.Message)"
 }
 
-# ── 3. 3D models & large PoFighter media to Blob Storage ──────────────────────
+# ── 3. 3D models, audio & large PoFighter media to Blob Storage ───────────────
 $models = Join-Path (Get-Location) 'publish/wwwroot/models'
+$audioDir = Join-Path (Get-Location) 'publish/wwwroot/audio'
 $fighterMedia = Join-Path (Get-Location) 'publish/wwwroot/data/pofighter'
-if (-not (Test-Path $models) -and -not (Test-Path $fighterMedia)) { Write-Host 'No wwwroot/models or pofighter media in the package; nothing to move.'; exit 0 }
+if (-not (Test-Path $models) -and -not (Test-Path $audioDir) -and -not (Test-Path $fighterMedia)) { Write-Host 'No wwwroot/models, audio, or pofighter media in the package; nothing to move.'; exit 0 }
 
 $settings = az webapp config appsettings list -g $env:RG -n $env:APP -o json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Could not read the app settings.' }
@@ -98,6 +99,7 @@ if ([string]::IsNullOrWhiteSpace($modelsBase) -or [string]::IsNullOrWhiteSpace($
 $contentTypes = @{
     '.glb' = 'model/gltf-binary'; '.gltf' = 'model/gltf+json'; '.ksplat' = 'application/octet-stream'; '.spz' = 'application/octet-stream'
     '.webp' = 'image/webp'; '.mp4' = 'video/mp4'; '.webm' = 'video/webm'
+    '.mp3' = 'audio/mpeg'; '.wav' = 'audio/wav'; '.ogg' = 'audio/ogg'; '.json' = 'application/json'
 }
 # Prefer keyless Entra ID RBAC (--auth-mode login) via GitHub OIDC; fall back to key only until
 # scripts/ci/ensure-azure-access.ps1 has been re-run to grant Storage Blob Data Contributor.
@@ -130,7 +132,7 @@ function Upload-BlobTree([string]$RootDir, [string]$BlobPrefix, [string[]]$OnlyE
         if ($remote[$name] -ne $md5) {
             $type = $contentTypes[$f.Extension.ToLowerInvariant()] ?? 'application/octet-stream'
             az storage blob upload --account-name $account --auth-mode $authMode -c models -n $name -f $f.FullName `
-                --overwrite --content-type $type --content-md5 $md5 --content-cache-control 'public, max-age=86400' -o none
+                --overwrite --content-type $type --content-md5 $md5 --content-cache-control 'public, max-age=604800' -o none
             if ($LASTEXITCODE -ne 0) { throw "Uploading asset $name failed; the deploy stops so the site never points at a missing file." }
             $script:uploaded++
         }
@@ -144,5 +146,7 @@ function Upload-BlobTree([string]$RootDir, [string]$BlobPrefix, [string[]]$OnlyE
 
 Upload-BlobTree $models '' @()
 if (Test-Path $models) { Remove-Item $models -Recurse -Force }
+Upload-BlobTree $audioDir 'audio' @()
+if (Test-Path $audioDir) { Remove-Item $audioDir -Recurse -Force }
 Upload-BlobTree $fighterMedia 'pofighter' @('.webp', '.mp4', '.webm')
 Write-Host "Blob assets: $uploaded uploaded, $($total - $uploaded) unchanged; stripped from package (served from $modelsBase)."

@@ -35,6 +35,9 @@ const offlineAssetsExclude = [
     // The Basis texture transcoder (0.7 MB): only PoCabinet's court mesh needs it, on the low
     // tier and the "Lite" setting. Cached on first use instead (runtimeCachePattern).
     /^lib\/basis\//,
+    // Per-game JS engines (500+ files, ~7 MB): cache on first play instead of downloading all
+    // 14 games on every fresh visit or deploy (protects F1 daily egress budget).
+    /^js\/(?!platform\/)/,
 ];
 
 // ── Never-cache list ──────────────────────────────────────────────────────────
@@ -58,17 +61,23 @@ const networkOnlyPaths = [
 const cdnOrigin = 'https://cdn.jsdelivr.net';
 // Kept across builds, unlike the precache: nothing in it depends on our version.
 const cdnCacheName = 'pominigames-cdn-v1';
+// Public Azure Blob Storage container hosting offloaded models, audio, and PoFighter media.
+const blobAssetsCacheName = 'pominigames-assets-v1';
 
-// Same-origin assets too heavy to precache for every visitor (track models and the
-// court scan's Gaussian splat are megabytes, sprite sheets hundreds of KB, PoCabinet's radio
-// lines 78 small clips, the Basis texture transcoder under lib/basis only the court's mesh
-// needs). Cached the first time a game asks for them, so a game played once online keeps
-// working offline.
-const runtimeCachePattern = /\.(glb|ksplat|webp|mp3)$|^\/lib\/basis\//;
+// Same-origin assets too heavy to precache for every visitor (per-game JS modules, track models,
+// Gaussian splats, sprite sheets, audio clips, ONNX nets, Basis transcoder). Cached on first use
+// so any game played once online keeps working offline without burning F1 egress on unused games.
+const runtimeCachePattern = /\.(glb|ksplat|spz|webp|mp3|wav|ogg|onnx|mjs|js|mp4|webm)$|^\/lib\/basis\/|^\/js\/|^\/audio\//;
+
+function isBlobAssetOrigin(url) {
+    return url.protocol === 'https:' && url.hostname.endsWith('.blob.core.windows.net');
+}
 
 function isNetworkOnly(url, request) {
-    // Cross-origin requests are never ours to cache, bar the pinned engine CDN.
-    if (url.origin !== self.location.origin) return url.origin !== cdnOrigin;
+    // Cross-origin requests are never ours to cache, bar the pinned engine CDN and our Blob assets.
+    if (url.origin !== self.location.origin) {
+        return url.origin !== cdnOrigin && !isBlobAssetOrigin(url);
+    }
     // /health is both the server's liveness endpoint and a page of the app. Opening
     // the page is a navigation, and that must reach the cached shell like any other.
     if (request.mode === 'navigate' && /^\/health\/?$/.test(url.pathname)) return false;
@@ -135,6 +144,7 @@ async function onFetch(event) {
     }
     if (isNetworkOnly(url, request)) return fetch(request);
     if (url.origin === cdnOrigin) return cacheOnFirstUse(cdnCacheName, request);
+    if (isBlobAssetOrigin(url)) return cacheOnFirstUse(blobAssetsCacheName, request);
 
     // SPA navigations resolve to the cached shell so deep links work offline. The
     // auth routes above are excluded before reaching here, so this never short-

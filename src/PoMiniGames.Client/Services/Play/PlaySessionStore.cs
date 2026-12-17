@@ -35,8 +35,26 @@ public sealed class PlaySessionStore
     /// <summary>When the server said this token stops being redeemable.</summary>
     public DateTimeOffset ExpiresAtUtc { get; private set; }
 
+    /// <summary>Temporary override used while <see cref="ScoreSyncService"/> replays a parked offline score.</summary>
+    public string? ReplayToken { get; private set; }
+
+    /// <summary>True while an offline replay request is in flight.</summary>
+    public bool IsReplayingOffline { get; private set; }
+
     /// <summary>True when a token is held and has not passed its stated expiry.</summary>
     public bool IsLive => !string.IsNullOrEmpty(Token) && DateTimeOffset.UtcNow < ExpiresAtUtc;
+
+    public void BeginOfflineReplay(string? token)
+    {
+        ReplayToken = token;
+        IsReplayingOffline = true;
+    }
+
+    public void EndOfflineReplay()
+    {
+        ReplayToken = null;
+        IsReplayingOffline = false;
+    }
 
     public void Set(string gameKey, string token, DateTimeOffset expiresAtUtc)
     {

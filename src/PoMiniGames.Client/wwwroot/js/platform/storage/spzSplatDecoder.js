@@ -25,10 +25,12 @@ function decode24Signed(b0, b1, b2, fractionalBits) {
 export function encodeSpz(splats, options = {}) {
     const count = Math.floor(splats.positions.length / 3);
     const fractionalBits = options.fractionalBits ?? 12;
-    const shDegree = options.shDegree ?? 0;
+    const hasSh1 = Boolean(splats.sh && splats.sh.length >= count * 9);
+    const shDegree = options.shDegree ?? (hasSh1 ? 1 : 0);
+    const shBytesPerSplat = shDegree >= 1 && hasSh1 ? 9 : 0;
 
-    // Layout: 16B header + positions (9B/splat) + alphas (1B) + colors (3B) + scales (3B) + rotations (3B)
-    const totalBytes = HEADER_BYTES + count * (9 + 1 + 3 + 3 + 3);
+    // Layout: 16B header + positions (9B/splat) + alphas (1B) + colors (3B) + scales (3B) + rotations (3B) [+ sh1 (9B)]
+    const totalBytes = HEADER_BYTES + count * (9 + 1 + 3 + 3 + 3 + shBytesPerSplat);
     const buf = new ArrayBuffer(totalBytes);
     const view = new DataView(buf);
     const bytes = new Uint8Array(buf);
@@ -69,11 +71,22 @@ export function encodeSpz(splats, options = {}) {
             bytes[off++] = Math.max(0, Math.min(255, Math.round((Math.log(s) + 10) * 16)));
         }
     }
-    // Rotations: smallest-three quaternion xyz quantized to int8 [-127..127]
+    // Rotations: smallest-three quaternion xyz quantized to uint8 [0..255].
+    // Canonicalize qw >= 0 so decodeSpz's +sqrt reconstruction preserves exact orientation.
     for (let i = 0; i < count; i++) {
+        const qw = splats.rotations ? splats.rotations[i * 4 + 3] : 1;
+        const sign = qw < 0 ? -1 : 1;
         for (let a = 0; a < 3; a++) {
-            const r = splats.rotations ? splats.rotations[i * 4 + a] : 0;
+            const r = splats.rotations ? splats.rotations[i * 4 + a] * sign : 0;
             bytes[off++] = Math.max(0, Math.min(255, Math.round((r * 0.5 + 0.5) * 255)));
+        }
+    }
+    // Optional degree-1 SH band (9 floats/splat quantized into uint8 over [-1.8, 1.8]).
+    if (shBytesPerSplat === 9) {
+        const shRange = 1.8;
+        for (let i = 0; i < count * 9; i++) {
+            const norm = Math.max(-1, Math.min(1, splats.sh[i] / shRange));
+            bytes[off++] = Math.max(0, Math.min(255, Math.round((norm * 0.5 + 0.5) * 255)));
         }
     }
 
@@ -131,7 +144,16 @@ export function decodeSpz(buffer) {
         rotations[i * 4 + 3] = qw;
     }
 
-    return { version, count, shDegree, fractionalBits, positions, opacities, colors, scales, rotations };
+    let sh = null;
+    if (shDegree >= 1 && bytes.byteLength >= off + count * 9) {
+        sh = new Float32Array(count * 9);
+        const shRange = 1.8;
+        for (let i = 0; i < count * 9; i++) {
+            sh[i] = ((bytes[off++] / 255) * 2 - 1) * shRange;
+        }
+    }
+
+    return { version, count, shDegree, fractionalBits, positions, opacities, colors, scales, rotations, sh };
 }
 
 /**

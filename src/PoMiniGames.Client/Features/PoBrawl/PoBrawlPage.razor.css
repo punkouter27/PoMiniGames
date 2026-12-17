@@ -8,27 +8,27 @@
     --pb-display: 'Bungee', 'Russo One', 'Impact', sans-serif;
     --pb-arena: #0d0f1a;
     --pb-white: var(--po-white);
-    --pb-ink: #f4f6ff;
+    --pb-ink: var(--po-lavender-ice);
     --pb-ink-soft: #dfe6ff;
-    --pb-ink-muted: #c7cbe8;
+    --pb-ink-muted: var(--po-lavender-muted);
     --pb-ink-dim: #9aa6c8;
     --pb-ink-faint: #8f96b8;
-    --pb-gold: #ffd166;
+    --pb-gold: var(--po-gold);
     --pb-gold-bright: #ffd257;
     --pb-p1: #22c55e;
     --pb-p1-deep: #16a34a;
-    --pb-p1-light: #86efac;
-    --pb-p2: #ef4444;
-    --pb-p2-light: #f87171;
+    --pb-p1-light: var(--po-green-soft);
+    --pb-p2: var(--po-red);
+    --pb-p2-light: var(--po-red-soft);
     --pb-go: #34d17c;
     --pb-go-ink: #7ee2a8;
     --pb-seg-ink: #e8eeff;
     --pb-touch-ink: #e8ecff;
-    --pb-pill-ink: #cbd5e1;
+    --pb-pill-ink: var(--po-slate-300);
     --pb-pill-warn-ink: #fff7ed;
     --pb-card-ink: var(--po-slate-light);
     --pb-card-muted: var(--po-slate-muted);
-    --pb-btn: #6366f1;
+    --pb-btn: var(--po-indigo);
     --pb-btn-ring: #c7d2fe;
     --pb-dmg: #ffe9b0;
     --pb-dmg-head: #ff8a7a;
@@ -1227,11 +1227,11 @@
 /* The modal is outside .pb-wrap, so no --pb-* tokens here: the corner colours, darkened in
    the light scheme to hold 4.5:1 on the card. */
 .pb-rc-p1 {
-    color: light-dark(#15803d, #86efac);
+    color: light-dark(#15803d, var(--po-green-soft));
 }
 
 .pb-rc-p2 {
-    color: light-dark(#b91c1c, #fca5a5);
+    color: light-dark(var(--po-red-deep), var(--po-red-pale));
     text-align: right;
 }
 
@@ -1282,7 +1282,7 @@
     grid-area: track;
     height: 8px;
     border-radius: 4px;
-    background: linear-gradient(90deg, #22c55e var(--left, 50%), #ef4444 var(--left, 50%));
+    background: linear-gradient(90deg, #22c55e var(--left, 50%), var(--po-red) var(--left, 50%));
 }
 
 /* ── Intro card (1P + 2P) ──────────────────────────────────────────────

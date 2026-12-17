@@ -101,12 +101,11 @@
          stylesheets. It self-hosts Inter and Space Grotesk (fonts/, same-origin, so no CSP
          change) and carries the shared shell: .po-header, .po-version, /diag cards.
          app-tokens.css then aliases the app's own variables to the --po-* tokens.
-         fonts.css only adds Bungee, the PoBrawl HUD's display face. -->
+         Secondary sheets (po-motion.css, po-polish.css, fonts.css, game-shell.css, fx.css)
+         are injected asynchronously by boot.js right before glass.css so first paint blocks
+         only on the core shell styles. -->
     <link rel="stylesheet" href="css/po-tokens.css" />
     <link rel="stylesheet" href="css/app-tokens.css" />
-    <link rel="stylesheet" href="css/po-motion.css" />
-    <link rel="stylesheet" href="css/po-polish.css" />
-    <link rel="stylesheet" href="css/fonts.css" />
 
     <!-- Remove Bootstrap – all styles are custom (payload savings ~187KB) -->
     <!-- app.css carries the design tokens + app shell — render-blocking on purpose
@@ -117,17 +116,6 @@
          component CSS) so every layout reusing the gl-top-bar markup inherits
          identical chrome instead of rendering bare. -->
     <link rel="stylesheet" href="css/app-shell.css" />
-    <!-- §3 Per-game stylesheets are non-render-blocking: each only matters once its
-         game route is entered (by which point it's cached), so loading them async
-         keeps first paint gated on app.css alone (~640 lines) instead of the full
-         ~5,400-line global bundle. Same preload-swap pattern used for the webfonts. -->
-    <!-- game-shell.css is the SHARED game chrome (the end-of-game modal every
-         game ends on). Loaded ahead of games.css so per-game rules can't win a
-         specificity tie against it by accident. -->
-    <link rel="stylesheet" href="css/game-shell.css" />
-    <!-- §GFX fx.css: platform effects layer (glass, animatable gradients,
-         compositor-only motion, adaptive-quality rules). -->
-    <link rel="stylesheet" href="css/fx.css" />
     <!-- fight.css deleted 2026-08-07: 22 classes, none referenced by any markup.
          It was the stylesheet for the old PoFight game and did not follow that
          game through its rename to PoBrawl, which styles itself from

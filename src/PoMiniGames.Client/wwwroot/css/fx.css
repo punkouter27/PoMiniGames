@@ -236,7 +236,7 @@
     inset: auto 0 -1px 0;
     height: 2px;
     pointer-events: none;
-    background: linear-gradient(90deg, transparent, var(--fx-accent, #6366f1) 30%, var(--fx-accent-2, var(--po-cyan)) 70%, transparent);
+    background: linear-gradient(90deg, transparent, var(--fx-accent, var(--po-indigo)) 30%, var(--fx-accent-2, var(--po-cyan)) 70%, transparent);
     opacity: var(--audio-pulse, 0);
     will-change: opacity;
 }

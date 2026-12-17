@@ -12,15 +12,14 @@ Identity, deployment, the F1 budget and other operating notes. Moved out of READ
   app's own wrappers in `Features/Shared/Shell/` keep each game's look (`PoButton`, `PoTextBox`
   carry only the plain class `po-rz-plain`; `PoSelect` is a `RadzenDropDown` over (value, text)
   pairs). Switches, checkboxes, select bars, sliders, grids, tabs and charts are Radzen's own.
-  The start, pause and end cards are still native `<dialog>`s (open item, AGENTS.md). In-game
+  The start, pause, options and end cards now render through Radzen `DialogService` (`PoModalStack`) or inline overlays (no native `<dialog>` elements remain in Razor). In-game
   HUDs and in-canvas UI stay custom CSS / JS.
 - **Each game is a Razor page plus a JavaScript engine, except PoMule**, whose rules are C# in
   `PoMiniGames.Shared/Games/PoMule` (unit-tested, seeded, deterministic) with JavaScript only
   drawing and moving the avatars. The server replays a submitted match from its seed and
   action log (`PoMuleRunVerifier`).
-- **Two three.js versions.** Every 3D engine renders with three r186 `WebGPURenderer` and node materials (TSL): PoEcosystem,
-  PoBrawl, PoMarbleRace, and (ported 2026-11-21) PoCabinet, PoVoxelStrike and PoCapitol. The r165 `three` build is
-  left only for `platform/postFx.js` and `platform/3d/paperField.js`, which no engine imports any more. PoEcosystem's details: it uses the r186 build, imported as `three-eco/webgpu` / `three-eco/tsl` / `three-eco/addons/`; it
+- **One three.js version (r186).** Every 3D engine renders with three r186 `WebGPURenderer` and node materials (TSL): PoEcosystem,
+  PoBrawl, PoMarbleRace, PoCabinet, PoVoxelStrike and PoCapitol. PoEcosystem's details: it uses the r186 build, imported as `three-eco/webgpu` / `three-eco/tsl` / `three-eco/addons/`; it
   falls back to three's WebGL2 backend by itself, and `?ecoBackend=webgl2` forces that.
   On WebGPU it also runs a bird flock and the water's ripples as compute passes
   (`render/flock.js`, `render/ripples.js`; the WebGL2 backend keeps the CPU birds and flat

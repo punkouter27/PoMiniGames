@@ -1,6 +1,7 @@
 using PoMiniGames.Shared;
 using PoMiniGames.Features.Account;       // data export / erase, player cards
 using PoMiniGames.Features.Identity;
+using PoMiniGames.Features.Shared.Lobby;
 using PoMiniGames.Features.Shared.TurnMatch; // ConnectFiveHub + TicTacToeHub (shared turn-match hubs)
 using PoMiniGames.Features.Health;
 using PoMiniGames.Features.Integrity;
@@ -72,6 +73,8 @@ internal static class EndpointRouteExtensions
         // PoBrawl fighter dossiers: public reference text (static facts + a cached Wikipedia
         // summary) that the fighter select shows.
         app.MapPoBrawlDossierEndpoints();
+        // Live multiplayer lobby seat counts for the Home hub Online chips.
+        app.MapLobbyStatusEndpoints();
 
         // ── Game API ──────────────────────────────────────────────────────
         // All game-data endpoints read the player-id/initials identity populated by

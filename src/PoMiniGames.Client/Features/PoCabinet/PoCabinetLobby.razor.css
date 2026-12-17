@@ -31,7 +31,7 @@
 }
 
 ::deep .pocabinet-seat__kick:hover:not(:disabled) {
-    color: var(--color-danger, #c0392b);
+    color: var(--color-danger, var(--po-crimson));
     border-color: currentColor;
 }
 

@@ -14,7 +14,7 @@ Automated audit tooling lives under `scripts/audit/` and runs on every `pwsh scr
   - (`src/PoMiniGames.Client/wwwroot/js/pocouplequiz/matcher.js` was restored from quarantine and allowlisted after `platform-modules.test.mjs` confirmed it is the runtime consumer of `semantic-matcher`.)
 - **Remaining unreferenced candidates:** `0` JS modules, `0` non-allowlisted static assets (`12` allowlisted protected assets skipped), `0` orphaned docs, `0` obsolete build/checkpoint artifacts.
 - **NuGet package counts:** `PoMiniGames.Api` (19), `PoMiniGames.Client` (4), `PoMiniGames.Shared` (1).
-- **CSS hex-literal ratchet baseline (`css-lint.ps1`):** `545` across stylesheets outside `po-tokens.css` / `app-tokens.css`.
+- **CSS hex-literal ratchet baseline (`css-lint.ps1`):** `401` across stylesheets outside `po-tokens.css` / `app-tokens.css`.
 
 ## B. Architecture & Naming Standardization (Items 7–10)
 - **Lifecycle cleanup (`dispose`/`stop`) & entrypoints:** 11 / 11 JS game engine directories pass.

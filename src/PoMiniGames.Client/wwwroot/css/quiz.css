@@ -192,7 +192,7 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
    text they want to read, so it has to stay readable while still receding. */
 .fq-split__opt--muted { opacity: 0.72; }
 .fq-split__badge--wrong {
-  background: var(--accent-danger, #f87171);
+  background: var(--accent-danger, var(--po-red-soft));
   color: #450a0a;
 }
 
@@ -217,7 +217,7 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
   height: 22px;
   border-radius: 50%;
   background: var(--accent-amber);
-  color: #1e293b;
+  color: var(--po-slate-800);
   display: inline-flex;
   align-items: center;
   justify-content: center;

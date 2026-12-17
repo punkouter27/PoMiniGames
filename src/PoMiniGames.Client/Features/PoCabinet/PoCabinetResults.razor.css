@@ -159,8 +159,8 @@
 
 /* Did not finish: the danger tint, no "/100" (a wreck is not a place). */
 .pocabinet-results__place--dnf {
-    background: color-mix(in srgb, var(--color-error, #c0392b) 16%, transparent);
-    color: var(--color-error, #c0392b);
+    background: color-mix(in srgb, var(--color-error, var(--po-crimson)) 16%, transparent);
+    color: var(--color-error, var(--po-crimson));
 }
 
 .pocabinet-results__place small { font-size: 0.85rem; color: var(--color-text-muted); }

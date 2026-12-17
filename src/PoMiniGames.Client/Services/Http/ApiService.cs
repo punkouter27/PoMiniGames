@@ -239,4 +239,10 @@ public partial class ApiService
             return (null, ex.Message);
         }
     }
+
+    public async Task<LobbyPresenceDto[]> GetLobbyStatusAsync(CancellationToken ct = default)
+    {
+        return await GetOrDefaultAsync("/api/lobbies/status", ApiJsonContext.Default.LobbyPresenceDtoArray, ct)
+            ?? [];
+    }
 }

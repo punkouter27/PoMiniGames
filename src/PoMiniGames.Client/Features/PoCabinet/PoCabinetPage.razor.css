@@ -54,7 +54,7 @@
     --pocabinet-rev-mid: #f5c542;
     --pocabinet-rev-high: #ff4d4d;
     --pocabinet-tow: #7fe3ff;
-    --pocabinet-gain: #2ecc71;
+    --pocabinet-gain: var(--po-green);
     --pocabinet-loss: #ff5a5a;
 }
 
@@ -211,7 +211,7 @@
 }
 
 .pocabinet-countdown--go {
-    color: #2ecc71;
+    color: var(--po-green);
     font-size: calc(3.6rem * var(--pocabinet-hud, 1));
     text-shadow: 0 2px 18px rgba(0, 0, 0, 0.65), 0 0 42px rgba(46, 204, 113, 0.8);
     animation: pocabinet-go-burst 1.2s cubic-bezier(0.1, 0.8, 0.3, 1) both;
@@ -449,13 +449,13 @@
 
 .pocabinet-telemetry__bar--thr i {
     height: calc(var(--throttle, 0) * 100%);
-    background: linear-gradient(to top, #22c55e, #86efac);
+    background: linear-gradient(to top, #22c55e, var(--po-green-soft));
     box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
 }
 
 .pocabinet-telemetry__bar--brk i {
     height: calc(var(--brake, 0) * 100%);
-    background: linear-gradient(to top, #ef4444, #fca5a5);
+    background: linear-gradient(to top, var(--po-red), var(--po-red-pale));
     box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
 }
 
@@ -540,11 +540,11 @@
     background: rgba(8, 12, 24, 0.55);
 }
 
-.pocabinet-ping--good { outline: 2px solid #2ecc71; outline-offset: -2px; }
+.pocabinet-ping--good { outline: 2px solid var(--po-green); outline-offset: -2px; }
 
 .pocabinet-ping--fair { outline: 2px solid #e6a23c; outline-offset: -2px; }
 
-.pocabinet-ping--poor { outline: 2px solid #c0392b; outline-offset: -2px; }
+.pocabinet-ping--poor { outline: 2px solid var(--po-crimson); outline-offset: -2px; }
 
 .pocabinet-reconnect {
     position: absolute;
@@ -604,7 +604,7 @@
 }
 
 ::deep .pocabinet-sector--pb {
-    outline: 2px solid #2ecc71;
+    outline: 2px solid var(--po-green);
     outline-offset: -2px;
 }
 
@@ -854,7 +854,7 @@
     pointer-events: none;
 }
 
-.pocabinet-touch__pedal--gas { height: 132px; border-color: #2ecc71; }
+.pocabinet-touch__pedal--gas { height: 132px; border-color: var(--po-green); }
 
 .pocabinet-touch__pedal--brake { border-color: #e74c3c; }
 

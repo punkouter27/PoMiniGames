@@ -97,15 +97,19 @@ const _pending = new Map();
 
 // The settle callback is named `ok` rather than `resolve` so it cannot shadow
 // the module-level resolve() used for the src below.
-function loadClassic(src) {
+function loadClassicOnce(src) {
     return new Promise((ok, reject) => {
         // Idempotent: a second request for the same file resolves immediately
         // rather than re-executing it and clobbering live engine state.
         const existing = document.querySelector(`script[data-engine-dep="${src}"]`);
         if (existing) {
             if (existing.dataset.loaded === '1') ok();
-            else existing.addEventListener('load', () => ok(), { once: true });
-            return;
+            else if (existing.dataset.failed === '1') existing.remove();
+            else {
+                existing.addEventListener('load', () => ok(), { once: true });
+                existing.addEventListener('error', () => reject(new Error(`failed to load ${src}`)), { once: true });
+                return;
+            }
         }
         const el = document.createElement('script');
         if (INTEGRITY[src]) {
@@ -115,9 +119,27 @@ function loadClassic(src) {
         el.src = resolve(src);
         el.dataset.engineDep = src;
         el.addEventListener('load', () => { el.dataset.loaded = '1'; ok(); }, { once: true });
-        el.addEventListener('error', () => reject(new Error(`failed to load ${src}`)), { once: true });
+        el.addEventListener('error', () => {
+            el.dataset.failed = '1';
+            el.remove();
+            reject(new Error(`failed to load ${src}`));
+        }, { once: true });
         document.head.appendChild(el);
     });
+}
+
+async function loadClassic(src) {
+    try {
+        await loadClassicOnce(src);
+    } catch (firstErr) {
+        // One short retry absorbs transient CDN hiccups before surfacing an error card.
+        await new Promise((r) => setTimeout(r, 600));
+        try {
+            await loadClassicOnce(src);
+        } catch {
+            throw firstErr;
+        }
+    }
 }
 
 /**
@@ -189,7 +211,14 @@ export async function loadEngine(name) {
             // Why, for the page's error card (loadEngineError). An import that failed is held
             // failed by the browser for the life of the page (every module it pulls in, the CDN
             // ones included), so only a reload retries it; the card's Retry does that.
-            _errors.set(name, String(err?.message || err || 'unknown error').slice(0, 240));
+            const rawMsg = String(err?.message || err || 'unknown error');
+            const isCdnFailure = /jsdelivr|dynamically imported module|failed to fetch|failed to load https:/i.test(rawMsg);
+            const friendly = isCdnFailure
+                ? (!navigator.onLine
+                    ? 'You appear to be offline and this game engine is not cached yet. Reconnect and tap Retry.'
+                    : 'Could not reach the game library CDN (cdn.jsdelivr.net). Check your connection or network filter, then tap Retry.')
+                : rawMsg;
+            _errors.set(name, friendly.slice(0, 240));
             // Drop the rejected promise so a retry is a real retry.
             _pending.delete(name);
             return false;

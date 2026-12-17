@@ -243,6 +243,7 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 0.35rem;
     /* 32px desktop button; touch screens get 44px below. */
     min-height: 2rem;
     min-width: 2.5rem;
@@ -261,6 +262,22 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
                 background 0.18s var(--ease-standard),
                 color 0.18s var(--ease-standard),
                 transform 0.18s var(--ease-standard);
+}
+
+.home-mode-chip--live {
+    border-color: var(--color-accent);
+}
+
+.home-mode-live-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.05rem 0.35rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--surface-0);
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.25;
 }
 
 .home-mode-chip:hover {
