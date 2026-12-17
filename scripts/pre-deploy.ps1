@@ -104,13 +104,16 @@ $contentTypes = @{
 # Prefer keyless Entra ID RBAC (--auth-mode login) via GitHub OIDC; fall back to key only until
 # scripts/ci/ensure-azure-access.ps1 has been re-run to grant Storage Blob Data Contributor.
 $authMode = 'login'
+$accountKey = $null
 $remote = @{}
 $listJson = az storage blob list --account-name $account --auth-mode login -c models --num-results '*' `
     --query '[].{n:name, m:properties.contentSettings.contentMd5}' -o json 2>$null
 if ($LASTEXITCODE -ne 0) {
-    Write-Warning 'Keyless --auth-mode login failed for models container; falling back to --auth-mode key (re-run scripts/ci/ensure-azure-access.ps1 to enable keyless OIDC blob uploads).'
+    Write-Warning 'Keyless --auth-mode login failed for models container; falling back to single-fetch --account-key (avoids per-file ARM key-list throttling).'
     $authMode = 'key'
-    $listJson = az storage blob list --account-name $account --auth-mode key -c models --num-results '*' `
+    $accountKey = az storage account keys list -g $env:RG --account-name $account --query '[0].value' -o tsv
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($accountKey)) { throw "Could not retrieve storage account key for $account." }
+    $listJson = az storage blob list --account-name $account --account-key $accountKey -c models --num-results '*' `
         --query '[].{n:name, m:properties.contentSettings.contentMd5}' -o json
     if ($LASTEXITCODE -ne 0) { throw "Could not list the 'models' container in $account." }
 }
@@ -131,8 +134,13 @@ function Upload-BlobTree([string]$RootDir, [string]$BlobPrefix, [string[]]$OnlyE
         $md5 = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $f.FullName -Algorithm MD5).Hash))
         if ($remote[$name] -ne $md5) {
             $type = $contentTypes[$f.Extension.ToLowerInvariant()] ?? 'application/octet-stream'
-            az storage blob upload --account-name $account --auth-mode $authMode -c models -n $name -f $f.FullName `
-                --overwrite --content-type $type --content-md5 $md5 --content-cache-control 'public, max-age=604800' -o none
+            if ($accountKey) {
+                az storage blob upload --account-name $account --account-key $accountKey -c models -n $name -f $f.FullName `
+                    --overwrite --content-type $type --content-md5 $md5 --content-cache-control 'public, max-age=604800' -o none
+            } else {
+                az storage blob upload --account-name $account --auth-mode login -c models -n $name -f $f.FullName `
+                    --overwrite --content-type $type --content-md5 $md5 --content-cache-control 'public, max-age=604800' -o none
+            }
             if ($LASTEXITCODE -ne 0) { throw "Uploading asset $name failed; the deploy stops so the site never points at a missing file." }
             $script:uploaded++
         }
