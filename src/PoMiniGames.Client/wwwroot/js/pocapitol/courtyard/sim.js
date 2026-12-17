@@ -13,17 +13,24 @@ import { createAttempt, officer, difficulties, embodied, relocate, blow, deliver
 import { massOf } from '../physics.js';
 import { WAVE_COUNT, WAVE_SIZES, CROWD, openPoint } from './map.js';
 
-export const FIRST_WAVE_AT = 6;
-const NEXT_WAVE_SHARE = 0.3, NEXT_WAVE_GAP = 12, WAVE_PATIENCE = 50, MAX_ACTIVE_WAVES = 2;
+/** Seconds of calm, on the attempt's own clock, before wave 1 steps onto the lawn. */
+export const FIRST_WAVE_AT = 10;
+/** Seconds between a wave being stopped and the next one stepping on, and how long "incoming" stays up. */
+export const WAVE_BREATHER = 8, ANNOUNCE_FOR = 4;
+const STEP = 1 / 60, MAX_STEPS = 6;
+/** A wave still standing this long after it came on lets the next one start behind it (never more than MAX_ACTIVE_WAVES). */
+const WAVE_PATIENCE = 50, MAX_ACTIVE_WAVES = 2;
 const OFFICER_HEALTH = { story: 9, standard: 11 };
 /** A wave that has been in the field this long starts to wear out (heat, weight, no relief), so a few shielded officers cannot camp on the yard for ever. */
 const EXHAUST_AFTER = { story: 45, standard: 80 }, EXHAUST_RATE = 0.3;
 const SHIELD_HP = { story: 8, standard: 7 };
 /** Police damage to the crowd, tuned for this yard's size; the engine's own tiers (Capitol) are left alone. */
-export const COURTYARD_DIFFICULTY = { story: difficulties.story, standard: { ...difficulties.standard, baton: 8, spray: 5, gas: 0.9, interval: 1.1 } };
+export const COURTYARD_DIFFICULTY = { story: difficulties.story, standard: { ...difficulties.standard, baton: 5, spray: 3.5, gas: 0.6, interval: 1.5, playerBaton: 8, playerSpray: 5, playerGas: 3 } };
 const OFFICER_PACE = 1.75, CHARGE_RANGE = 42, SIGHT = 9;
 /** Crowd blows on an officer, as a multiple of the engine's `wear`: the courtyard crowd has to be able to stop a wave. */
 const CROWD_BLOW = 5;
+/** The crowd lands blows this much slower while nobody is leading it (the raider acting, within LEAD_HOLD seconds). */
+const UNLED_SLOWDOWN = 20, LEAD_HOLD = 8;
 const FIELD_EVERY = 0.4;
 const fieldsByAttempt = new WeakMap();
 
@@ -37,8 +44,10 @@ export function createCourtyardAttempt(map, difficulty = 'standard', role = 'rai
     state.lines = lineDefs.map((def, id) => ({ id, state: 'holding', integrity: 100, pressure: 0, hold: 0, support: 0,
         munition: 9 + id * 3, gasLeft: id < 2 ? 1 : 2, flashCooldown: 5, flashLeft: 1, brokenAt: -1, strain: 0,
         spawned: false, size: WAVE_SIZES[difficulty][id], alive: 0 }));
+    state.wave = 0; state.announce = null; state.banner = ''; state.toNext = -1; state.bannerZone = null;
     state.enemies = []; state.racks = []; state.civilians = []; state.reinforcements = 0; state.lastSpawn = -Infinity;
     placeCrowd(state, nav, map);
+    describeWaves(state);
     return state;
 }
 
@@ -94,7 +103,9 @@ function spawnWave(state, k) {
         state.enemies.push(e);
     }
     line.spawned = true; line.alive = size; line.spawnedAt = state.elapsed; state.lastSpawn = state.elapsed;
+    state.wave = k + 1; state.announce = { kind: 'incoming', wave: k + 1, at: state.elapsed };
     state.events.push({ type: 'reinforce', x: zone.x, z: zone.z, line: k });
+    state.events.push({ type: 'announce', kind: 'incoming', wave: k + 1, of: WAVE_COUNT });
 }
 
 /** Spawns the next wave when it is due, reads each wave's strength, and lets it use gas and flash-bangs. */
@@ -103,10 +114,10 @@ function runWaves(state, difficulty, dt) {
     const next = lines.findIndex(l => !l.spawned);
     if (next >= 0) {
         const running = lines.filter(l => l.spawned && l.state === 'holding');
-        const prev = lines[next - 1], since = state.elapsed - state.lastSpawn;
+        const since = state.elapsed - state.lastSpawn;
         const due = next === 0 ? state.elapsed >= FIRST_WAVE_AT
-            : running.length === 0 ? since >= 3
-                : running.length < MAX_ACTIVE_WAVES && (since >= WAVE_PATIENCE || (since >= NEXT_WAVE_GAP && prev.alive <= prev.size * NEXT_WAVE_SHARE));
+            : running.length === 0 ? state.elapsed - Math.max(...lines.map(l => l.brokenAt)) >= WAVE_BREATHER
+                : running.length < MAX_ACTIVE_WAVES && since >= WAVE_PATIENCE;
         if (due) spawnWave(state, next);
     }
     const humanRaider = state.role === 'raider' && state.health > 0;
@@ -159,6 +170,31 @@ function runWaves(state, difficulty, dt) {
     }
 }
 
+/**
+ * What the HUD says about the waves, from the state the sim runs on, so the text, the pips and what is on
+ * the lawn cannot disagree: `wave` is how many have come on, `milestone` how many are stopped, `banner`
+ * the line to show (empty when there is nothing to say), `toNext` the seconds to the next wave while one
+ * is counting down (-1 otherwise) and `bannerZone` where that wave comes from.
+ */
+function describeWaves(state) {
+    const next = state.lines.findIndex(l => !l.spawned), a = state.announce;
+    const lastBreak = state.lines.reduce((t, l) => l.state === 'broken' ? Math.max(t, l.brokenAt) : t, -Infinity);
+    const standing = state.lines.some(l => l.spawned && l.state === 'holding');
+    state.toNext = next === 0 ? Math.max(1, Math.ceil(FIRST_WAVE_AT - state.elapsed))
+        : next > 0 && !standing ? Math.max(1, Math.ceil(WAVE_BREATHER - (state.elapsed - lastBreak))) : -1;
+    state.bannerZone = null; state.banner = '';
+    if (next === 0) {
+        state.banner = `Hold the entrance · wave 1 of ${WAVE_COUNT} in ${state.toNext} s`;
+        state.bannerZone = state.zones[0];
+    } else if (a?.kind === 'incoming' && state.elapsed - a.at < ANNOUNCE_FOR) {
+        state.banner = `Wave ${a.wave} of ${WAVE_COUNT} incoming from the lawn`;
+        state.bannerZone = state.zones[(a.wave - 1) % state.zones.length];
+    } else if (state.toNext > 0) {
+        state.banner = `Wave ${a.wave} repelled · wave ${next + 1} of ${WAVE_COUNT} in ${state.toNext} s`;
+        state.bannerZone = state.zones[next % state.zones.length];
+    } else if (a?.kind === 'repelled' && next >= 0 && state.elapsed - a.at < ANNOUNCE_FOR) state.banner = `Wave ${a.wave} repelled`;
+}
+
 /** A wave with nobody left standing: the crowd takes heart, and the next wave is the objective. */
 function breakWave(state, k) {
     const line = state.lines[k];
@@ -166,7 +202,9 @@ function breakWave(state, k) {
     const at = state.enemies.filter(e => e.line === k).reduce((p, e) => ({ x: p.x + e.x / line.size, z: p.z + e.z / line.size }), { x: 0, z: 0 });
     state.events.push({ type: 'break', x: at.x, z: at.z, line: k, withdrawn: false });
     state.milestone = state.lines.filter(l => l.state === 'broken').length;
+    state.announce = { kind: 'repelled', wave: k + 1, at: state.elapsed };
     state.events.push({ type: 'milestone', x: at.x, z: at.z });
+    state.events.push({ type: 'announce', kind: 'repelled', wave: k + 1, of: WAVE_COUNT });
     for (const c of state.companions) {
         if (!alive(c) || Math.hypot(c.x - at.x, c.z - at.z) > state.reach) continue;
         c.morale = Math.min(1, c.morale + 0.3); c.surge = 3; c.retreating = false;
@@ -401,10 +439,19 @@ function crowdBlows(state, difficulty) {
             if (target.health === 0) state.events.push({ type: 'down', x: target.x, z: target.z, energy: 30, material: 'body' });
         }
         c.attacking = 0.18;
-        c.cooldown = 1.8 + c.id % 5 * 0.2;
+        c.cooldown = (1.8 + c.id % 5 * 0.2) * (ledNow(state) ? 1 : UNLED_SLOWDOWN);
         state.events.push({ type: 'shove', x: c.x, z: c.z });
     }
 }
+
+/** Whether the raider has acted lately (fired, shoved, thrown, moved). The crowd takes its lead from them. */
+function trackLead(state) {
+    const p = state.player, last = state.lead ?? (state.lead = { pushes: state.pushes ?? 0, grenades: state.playerGrenades, smoke: state.playerSmoke, x: p.x, z: p.z, at: -Infinity });
+    const acted = (state.pushes ?? 0) !== last.pushes || state.playerGrenades !== last.grenades || state.playerSmoke !== last.smoke || Math.hypot(p.x - last.x, p.z - last.z) > 0.04;
+    last.pushes = state.pushes ?? 0; last.grenades = state.playerGrenades; last.smoke = state.playerSmoke; last.x = p.x; last.z = p.z;
+    if (acted && state.role === 'raider' && state.health > 0) last.at = state.elapsed;
+}
+const ledNow = state => state.lead && state.elapsed - state.lead.at < LEAD_HOLD;
 
 function finish(state, outcome) {
     state.outcome = outcome;
@@ -417,9 +464,19 @@ export function advanceCourtyard(state, input, seconds) {
     const x = input.x ?? 0, z = input.z ?? 0;
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw new TypeError('Invalid movement input.');
     if (state.status !== 'active') return;
-    const dt = Math.min(seconds, 0.05);
-    const difficulty = COURTYARD_DIFFICULTY[state.difficulty];
+    // Fixed steps, whatever the display does: the crowd, the police and the waves play out the same at
+    // 30, 60 or 144 frames a second (a frame-rate-dependent sim won a tuned fight at 60 that it lost at 30).
+    state.stepClock = Math.min((state.stepClock ?? 0) + seconds, MAX_STEPS * STEP);
+    if (state.stepClock < STEP - 1e-6) return;
     state.events.length = 0;
+    while (state.stepClock >= STEP - 1e-6 && state.status === 'active') {
+        state.stepClock = Math.max(0, state.stepClock - STEP);
+        step(state, x, z, input.sprint, STEP);
+    }
+}
+
+function step(state, x, z, sprint, dt) {
+    const difficulty = COURTYARD_DIFFICULTY[state.difficulty];
     state.elapsed += dt;
     state.cooldown = Math.max(0, state.cooldown - dt);
     state.damageFlash = Math.max(0, state.damageFlash - dt);
@@ -432,7 +489,7 @@ export function advanceCourtyard(state, input, seconds) {
     if (embodied(state) && state.health > 0) {
         const magnitude = Math.max(1, Math.hypot(x, z));
         const climb = 1 / (1 + 2.6 * Math.min(1.4, groundSlope(state.player.x, state.player.z)));
-        const speed = (input.sprint ? 8 : 5) * (state.sprayed > 0 ? 0.6 : 1) * climb;
+        const speed = (sprint ? 8 : 5) * (state.sprayed > 0 ? 0.6 : 1) * climb;
         const fromX = state.player.x, fromZ = state.player.z;
         relocate(state, state.player, fromX + x / magnitude * speed * dt, fromZ + z / magnitude * speed * dt, false);
         state.player.vx = dt > 0 ? (state.player.x - fromX) / dt : 0;
@@ -447,7 +504,9 @@ export function advanceCourtyard(state, input, seconds) {
     for (const effect of state.effects) effect.life -= dt;
     state.effects = state.effects.filter(effect => effect.life > 0);
     const fields = refreshFields(state, state.elapsed <= dt * 1.5);
+    trackLead(state);
     runWaves(state, difficulty, dt);
+    describeWaves(state);
     updatePolice(state, difficulty, dt, fields);
     stepCrowd(state, difficulty, dt, fields);
     stepGrenades(state, dt);

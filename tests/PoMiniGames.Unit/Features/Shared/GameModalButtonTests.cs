@@ -26,6 +26,7 @@ public sealed class GameModalButtonTests
 {
     [Theory]
     [InlineData(nameof(EndModalHasOnlyBackToMainMenu))]
+    [InlineData(nameof(EndModalCanLeadWithPlayAgain))]
     [InlineData(nameof(StartCardHasOnlyOk_WhateverTheGamePassesIn))]
     public Task Scenario(string name) => Scenarios.RunAsync(this, name);
 
@@ -41,6 +42,26 @@ public sealed class GameModalButtonTests
         Assert.Single(buttons);
         Assert.Contains("Back to main menu", buttons[0]);
         Assert.Contains("data-end-action", buttons[0]);
+    }
+
+    /// <summary>The opt-in exception (Courtyard): Play again leads and takes focus, Back to main menu follows as the secondary action.</summary>
+    private static async Task EndModalCanLeadWithPlayAgain()
+    {
+        var html = await RenderAsync<GameOverModal>(new Dictionary<string, object?>
+        {
+            [nameof(GameOverModal.Title)] = (RenderFragment)(b => b.AddContent(0, "Courtyard")),
+            [nameof(GameOverModal.GameSummary)] = (RenderFragment)(b => b.AddContent(0, "Repelled")),
+            [nameof(GameOverModal.OnPlayAgain)] = EventCallback.Factory.Create(new object(), () => { }),
+        });
+
+        var buttons = Buttons(html);
+        Assert.Equal(2, buttons.Count);
+        Assert.Contains("Play again", buttons[0]);
+        Assert.Contains("app-btn--primary", buttons[0]);
+        Assert.Contains("autofocus", buttons[0]);
+        Assert.Contains("Back to main menu", buttons[1]);
+        Assert.Contains("app-btn--secondary", buttons[1]);
+        Assert.DoesNotContain("autofocus", buttons[1]);
     }
 
     private static async Task StartCardHasOnlyOk_WhateverTheGamePassesIn()

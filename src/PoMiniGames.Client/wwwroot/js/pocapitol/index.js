@@ -109,7 +109,7 @@ async function init(hostId, reference, map = 'capitol') {
     // After the tier (and its render scale) is set, never before: see compile() in scene.js. It runs
     // behind the start card; init does not wait for it, but the first frame of play does (loop).
     g.warm = { done: false, progress: 0, pill: null };
-    Promise.resolve(view.compile?.({ onProgress: f => { g.warm.progress = f; } }))
+    g.warm.ready = Promise.resolve(view.compile?.({ onProgress: f => { g.warm.progress = f; } }))
         .catch(() => { /* the first frame builds what is missing */ })
         .then(() => { g.warm.done = true; g.warm.pill?.remove(); g.warm.pill = null; });
     track('init', { ms: g.initMs, tier,
@@ -356,6 +356,8 @@ async function init(hostId, reference, map = 'capitol') {
                 (g.courtyard?.advance ?? advance)(g.state, { x, z, sprint: held('sprint') || pressed(pad, 10) }, dt);
                 // Read this step's events before a shove appends its own.
                 for (const event of g.state.events) {
+                    // A wave announcement is for the HUD (state.banner); it has no place in the world to sound or draw.
+                    if (event.type === 'announce') continue;
                     g.audio?.event(event);
                     view.onEvent?.(event);
                     g.hailer?.event(event, g.state);
@@ -407,6 +409,7 @@ async function init(hostId, reference, map = 'capitol') {
             initRadar('pocapitol-radar');
             if (g.radar) g.radar.render(g.state, g.inspector?.getSelected(), dt);
             g.inspector?.update(g.state);
+            if (g.courtyard) pointAtWave(g);
             // The inspector card follows whoever it describes (leader.js), after the render below.
             const tethered = g.inspector?.getSelected() ?? null;
 
@@ -590,7 +593,8 @@ function notify(g) {
         s.companions.filter(c => c.health > 0).length + (s.role === 'raider' && s.health > 0 ? 1 : 0),
         s.enemies.filter(e => e.health > 0).length, leader ? leader.id + 1 : 0, s.demo,
         s.outcome, s.enemies.length, front ? front.id : -1, front ? Math.round(front.integrity) : 0, g.governor.label(),
-        s.civilians.filter(p => !p.evacuated).length, s.playerGrenades ?? 0, s.playerSmoke ?? 0)
+        s.civilians.filter(p => !p.evacuated).length, s.playerGrenades ?? 0, s.playerSmoke ?? 0,
+        s.banner ?? '', s.wave ?? 0, s.toNext ?? -1)
         .catch(error => {
             if (!g.disposed) {
                 console.error('[PoCapitol] player interface update failed:', error);
@@ -627,6 +631,16 @@ function showScan(host, percent, label = 'Loading') {
 }
 
 /** The "Warming up" pill over the scene while play waits for its pipelines (see loop). */
+/** Turns the banner's arrow toward where the next wave comes from, relative to where the camera looks. */
+function pointAtWave(g) {
+    const arrow = g.waveArrow?.isConnected ? g.waveArrow : (g.waveArrow = document.getElementById('pocapitol-wave-arrow'));
+    const zone = g.state.bannerZone;
+    if (!arrow || !zone) return;
+    const dx = zone.x - g.state.player.x, dz = zone.z - g.state.player.z;
+    const ahead = -dx * Math.sin(g.yaw) - dz * Math.cos(g.yaw), right = dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw);
+    arrow.style.transform = `rotate(${Math.atan2(right, ahead).toFixed(3)}rad)`;
+}
+
 function showWarming(g) {
     if (!g.warm.pill) {
         const pill = document.createElement('div');
@@ -649,6 +663,14 @@ function showWarming(g) {
 
 function start(difficulty, demo = false, role = 'raider') {
     if (!game) throw new Error('PoCapitol is not loaded.');
+    const g = game;
+    // The Courtyard's clock starts only once the scene is built and its shaders are compiled: the call
+    // waits for that, so the attempt (the first wave's countdown, the crowd) begins on a drawn, still scene.
+    if (g.courtyard && !g.warm.done) return g.warm.ready.then(() => { if (game === g && !g.disposed) begin(difficulty, demo, role); });
+    begin(difficulty, demo, role);
+}
+
+function begin(difficulty, demo, role) {
     if (game.courtyard) {
         // The Courtyard has no spectator demo and no police roles: a raider, or an observer of the crowd.
         demo = false; role = role === 'observer' ? 'observer' : 'raider';

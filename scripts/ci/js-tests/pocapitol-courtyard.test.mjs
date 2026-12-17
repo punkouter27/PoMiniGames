@@ -108,7 +108,7 @@ test('police: come in from the far end in waves and advance on the player', () =
         let closest = start, struck = false;
         run(state, 60, s => { closest = Math.min(closest, nearest(s, s.player).d); if (s.health < 100) struck = true; });
         assert.ok(closest < start - 25, `the wave marched on the player (closest ${closest.toFixed(1)} m)`);
-        assert.ok(struck || state.status !== 'active' || state.enemies.some(e => e.health <= 0), 'and reached them: the player was hit or the crowd met the wave');
+        assert.ok(struck || state.status !== 'active' || state.enemies.some(e => e.health <= 0) || state.companions.some(c => c.health < 30), 'and reached them: the player or the crowd was struck, or the wave was');
     } finally { world.useMap(null); }
 });
 
@@ -123,6 +123,73 @@ test('police: later waves follow, but never more than two at once', () => {
         assert.ok(state.lines.filter(l => l.spawned).length >= 2, 'a second wave came');
         assert.ok(most <= 2);
         assert.ok(state.enemies.length <= world.MAX_POLICE);
+    } finally { world.useMap(null); }
+});
+
+test('opening: calm until the first wave, with a countdown that names it', () => {
+    const state = attempt();
+    try {
+        assert.ok(sim.FIRST_WAVE_AT >= 10 && sim.FIRST_WAVE_AT <= 12, 'about ten seconds of calm');
+        assert.equal(state.elapsed, 0);
+        assert.equal(state.enemies.length, 0, 'nothing is on the lawn when the attempt is made');
+        sim.advanceCourtyard(state, { x: 0, z: 0 }, 0);
+        assert.equal(state.elapsed, 0, 'a zero step does not start the clock');
+        assert.equal(state.enemies.length, 0);
+        sim.advanceCourtyard(state, { x: 0, z: 0 }, 1 / 60);
+        assert.equal(state.banner, `Hold the entrance · wave 1 of ${WAVE_COUNT} in ${sim.FIRST_WAVE_AT} s`);
+        assert.ok(state.bannerZone && state.bannerZone === state.zones[0], 'and the cue points at where wave 1 comes from');
+        run(state, sim.FIRST_WAVE_AT - 0.5);
+        assert.equal(state.enemies.length, 0, 'still quiet half a second before');
+        assert.equal(state.wave, 0);
+        assert.match(state.banner, /wave 1 of 5 in 1 s$/);
+        run(state, 1);
+        assert.equal(state.wave, 1);
+        assert.equal(state.banner, `Wave 1 of ${WAVE_COUNT} incoming from the lawn`);
+        assert.equal(state.enemies.length, WAVE_SIZES.standard[0]);
+    } finally { world.useMap(null); }
+});
+
+test('opening: the first wave arrives at the same moment at any frame rate', () => {
+    const at = frame => {
+        const state = attempt();
+        try {
+            for (let t = 0; t < sim.FIRST_WAVE_AT + 2 && !state.lines[0].spawned; t += frame) sim.advanceCourtyard(state, { x: 0, z: 0 }, frame);
+            return state.lines[0].spawnedAt;
+        } finally { world.useMap(null); }
+    };
+    const times = [1 / 30, 1 / 60, 1 / 144].map(at);
+    assert.ok(Math.max(...times) - Math.min(...times) < 0.03, `wave 1 at ${times.map(t => t.toFixed(3))} s`);
+});
+
+test('waves: each is announced once as it comes and once as it is stopped, with a breather between', () => {
+    const state = attempt();
+    try {
+        const seen = [], banners = [];
+        run(state, 600, s => {
+            s.health = 100;
+            for (const e of s.events) if (e.type === 'announce') seen.push({ ...e, at: s.elapsed });
+            // The crowd is not the point here: each wave is stopped a few seconds after it lands.
+            const live = s.lines.findIndex(l => l.spawned && l.state === 'holding');
+            if (live >= 0 && s.elapsed - s.lines[live].spawnedAt > 5) for (const e of s.enemies) if (e.line === live) e.health = 0;
+            // The text and the pips read the same numbers.
+            assert.ok(s.wave >= s.milestone && s.wave - s.milestone <= 2, `wave ${s.wave}, stopped ${s.milestone}`);
+            const incoming = /^Wave (\d) of 5 incoming/.exec(s.banner), repelled = /^Wave (\d) repelled · wave (\d) of 5 in (\d+) s$/.exec(s.banner);
+            if (incoming) assert.equal(Number(incoming[1]), s.wave);
+            if (repelled) { assert.equal(Number(repelled[1]), s.milestone); assert.equal(Number(repelled[2]), s.milestone + 1); assert.equal(Number(repelled[3]), s.toNext); }
+            if (s.banner && !banners.includes(s.banner.replace(/ in \d+ s/, ''))) banners.push(s.banner.replace(/ in \d+ s/, ''));
+        });
+        for (const e of state.events) if (e.type === 'announce') seen.push({ ...e, at: state.elapsed });
+        assert.equal(state.outcome, 'repelled');
+        for (let w = 1; w <= WAVE_COUNT; w++) {
+            assert.equal(seen.filter(e => e.kind === 'incoming' && e.wave === w).length, 1, `wave ${w} announced once`);
+            assert.equal(seen.filter(e => e.kind === 'repelled' && e.wave === w).length, 1, `wave ${w} repelled announced once`);
+        }
+        assert.deepEqual(seen.map(e => `${e.kind[0]}${e.wave}`), ['i1', 'r1', 'i2', 'r2', 'i3', 'r3', 'i4', 'r4', 'i5', 'r5']);
+        for (let w = 1; w < WAVE_COUNT; w++) {
+            const gap = seen.find(e => e.kind === 'incoming' && e.wave === w + 1).at - seen.find(e => e.kind === 'repelled' && e.wave === w).at;
+            assert.ok(gap >= sim.WAVE_BREATHER - 0.1, `a ${gap.toFixed(1)} s breather before wave ${w + 1}`);
+        }
+        assert.ok(banners.includes('Wave 2 repelled · wave 3 of 5'), `the breather banner shows: ${banners}`);
     } finally { world.useMap(null); }
 });
 
@@ -234,6 +301,8 @@ test('scan nav (when shipped): spawn, enemy zones and waves are playable', async
 // careless fire: it shoots only down a lane with no crowd member on it (a machine-gun round takes
 // whoever it meets first), holds 9 to 14 m from the nearest officer, and falls back toward the crowd
 // when one gets closer.
+/** The least of the crowd the worst of eight lane-aware attempts may keep. */
+const MIN_LEFT = 30;
 const shippedNav = path.join(root, 'models/pocapitol/courtyard/courtyard-nav.json');
 const scanMap = async () => {
     const fs = await import('node:fs');
@@ -288,21 +357,28 @@ const playScan = (scan, difficulty, role, bot, seedValue) => {
     } finally { Math.random = originalRandom; world.useMap(null); }
 };
 
-test('balance (scan): a raider who picks clear lanes wins standard with most of the crowd left', async t => {
+test('balance (scan): a raider who picks clear lanes wins standard with most of the crowd left, on every seed', async t => {
     const scan = await scanMap();
     if (!scan) return t.skip('courtyard-nav.json not present');
-    const results = [1, 2, 3, 4].map(seed => playScan(scan, 'standard', 'raider', 'lanes', seed));
+    const results = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => playScan(scan, 'standard', 'raider', 'lanes', seed));
     assert.ok(results.every(r => r.outcome === 'repelled'), `every attempt is won: ${JSON.stringify(results)}`);
-    const left = results.map(r => r.crowd).sort((a, b) => a - b);
-    assert.ok((left[1] + left[2]) / 2 >= (CROWD - 1) / 3, `the median attempt keeps at least a third of the crowd: ${left}`);
-    assert.ok(left[0] >= 20, `and even the worst keeps at least 20: ${left}`);
+    const left = results.map(r => r.crowd).sort((x, y) => x - y);
+    assert.ok((left[3] + left[4]) / 2 >= (CROWD - 1) / 3, `the median attempt keeps at least a third of the crowd: ${left}`);
+    assert.ok(left[0] >= MIN_LEFT, `and even the worst keeps at least ${MIN_LEFT}: ${left}`);
 });
 
-test('balance (scan): standing still loses standard, as raider and as observer', async t => {
+test('balance (scan): a raider who stands still loses standard, on every seed', async t => {
     const scan = await scanMap();
     if (!scan) return t.skip('courtyard-nav.json not present');
-    assert.equal(playScan(scan, 'standard', 'raider', 'idle', 1).outcome, 'overcome');
-    assert.equal(playScan(scan, 'standard', 'observer', 'idle', 1).outcome, 'dispersed');
+    const results = [1, 2, 3, 4, 5, 6].map(seed => playScan(scan, 'standard', 'raider', 'idle', seed).outcome);
+    assert.deepEqual(results, results.map(() => 'overcome'), 'an idle raider is overcome');
+});
+
+test('balance (scan): an observer of an unled crowd sees it lose standard, on every seed', async t => {
+    const scan = await scanMap();
+    if (!scan) return t.skip('courtyard-nav.json not present');
+    const results = [1, 2, 3, 4, 5, 6].map(seed => playScan(scan, 'standard', 'observer', 'idle', seed).outcome);
+    assert.deepEqual(results, results.map(() => 'dispersed'), 'the crowd is dispersed');
 });
 
 test('balance (scan): story is easier than standard', async t => {

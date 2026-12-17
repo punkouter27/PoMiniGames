@@ -51,8 +51,9 @@ The long version is [docs/overview.md](docs/overview.md).
   Ecosystem retains its observation dashboard and does not open a second generic panel. Marble's physics/render metrics join the shared
   stats panel instead of using a separate F3 overlay.
 - Results keep headline facts compact, with full standings/telemetry behind details.
-  The end card has exactly one action, **Back to main menu** (`GameOverModal` takes no extra
-  buttons); another race or match starts from the start card.
+  The end card has exactly one action, **Back to main menu**; another race or match starts from the start card.
+  The one exception is the PoCapitol Courtyard map (owner request, 2026-12-16): its card leads with **Play again**
+  (`GameOverModal` `OnPlayAgain`, opt-in; R or Enter) above a secondary **Back to main menu** (Esc).
   Demos and multi-race runs retain their existing progression.
 - Pause dialogs share focus handling and presentation; online menus explicitly say
   when the match keeps running. There is no settings page (removed in `080be6b6`).

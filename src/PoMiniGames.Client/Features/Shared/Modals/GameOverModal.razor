@@ -39,6 +39,7 @@
    (game-shell.css keeps it faint; a DOM game with no canvas simply gets the plain card). *@
 @code {
     private PoButton? _backButton;
+    private PoButton? _playAgainButton;
     private PoModalStack.Handle? _modal;
     private bool _dialogOpen => Modals.IsOpen(_modal);
 
@@ -152,12 +153,32 @@
         }
 
         <div class="gps-play-again-actions">
-            <PoButton class="app-btn app-btn--primary" data-end-action
-                    @ref="_backButton"
-                    Click="Back" autofocus>
-                <span>Back to main menu</span>
-                <kbd class="gps-kbd gps-kbd--primary">Esc</kbd>
-            </PoButton>
+            @if (OnPlayAgain.HasDelegate)
+            {
+                @* Opt-in (Courtyard): Play again leads and takes focus, so Enter replays; Back to main
+                   menu follows it in the tab order, still on Esc. *@
+                <PoButton class="app-btn app-btn--primary" data-end-action data-end-replay
+                        @ref="_playAgainButton"
+                        Click="PlayAgain" aria-keyshortcuts="R Enter" autofocus>
+                    <span>@PlayAgainLabel</span>
+                    <kbd class="gps-kbd gps-kbd--primary">R</kbd>
+                </PoButton>
+                <PoButton class="app-btn app-btn--secondary" data-end-action
+                        @ref="_backButton"
+                        Click="Back" aria-keyshortcuts="Escape">
+                    <span>Back to main menu</span>
+                    <kbd class="gps-kbd">Esc</kbd>
+                </PoButton>
+            }
+            else
+            {
+                <PoButton class="app-btn app-btn--primary" data-end-action
+                        @ref="_backButton"
+                        Click="Back" autofocus>
+                    <span>Back to main menu</span>
+                    <kbd class="gps-kbd gps-kbd--primary">Esc</kbd>
+                </PoButton>
+            }
         </div>
         @if (_ceremonyRunning)
         {
@@ -200,6 +221,16 @@
     /// the best); the celebration follows then.
     /// </summary>
     [Parameter] public bool NewBest { get; set; }
+
+    /// <summary>
+    /// Opt-in second action: when set, the card leads with a primary "Play again" (key R, and Enter
+    /// from its focus) and Back to main menu becomes the secondary button. Every other game leaves it
+    /// unset and keeps the one Back to main menu action.
+    /// </summary>
+    [Parameter] public EventCallback OnPlayAgain { get; set; }
+
+    /// <summary>The Play again button's words.</summary>
+    [Parameter] public string PlayAgainLabel { get; set; } = "Play again";
 
     [Inject] private NavigationManager Navigation { get; set; } = null!;
     [Inject] private Services.Http.ApiService Api { get; set; } = null!;
@@ -341,9 +372,10 @@
         }
         try { await JS.InvokeVoidAsync("PoDialogInterop.trapFocus", _dialog); } catch { /* best effort */ }
         await ScreenFx.CollideWithAsync(_dialog);
-        if (_backButton is not null)
+        var first = _playAgainButton ?? _backButton;
+        if (first is not null)
         {
-            try { await _backButton.Element.FocusAsync(); } catch { /* gone */ }
+            try { await first.Element.FocusAsync(); } catch { /* gone */ }
         }
         if (!_outcomeCued)
         {
@@ -502,7 +534,7 @@
     private bool IsMe(LeaderboardEntryDto e) =>
         !string.IsNullOrEmpty(Player) && string.Equals(e.Name, Player, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The modal's one action: back to the main menu.</summary>
+    /// <summary>Back to the main menu: the one action, or the secondary one beside Play again.</summary>
     private Task Back()
     {
         if (_leaving) return Task.CompletedTask;
@@ -515,8 +547,22 @@
         return Task.CompletedTask;
     }
 
+    /// <summary>Play again: closes the card and hands control back to the page, which starts a fresh attempt.</summary>
+    private async Task PlayAgain()
+    {
+        if (_leaving) return;
+        _leaving = true;
+        if (_dialogOpen)
+        {
+            Modals.Close(_modal);
+        }
+        await OnPlayAgain.InvokeAsync();
+    }
+
     private Task HandleKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) =>
-        e.Key == "Escape" ? Back() : Task.CompletedTask;
+        e.Key == "Escape" ? Back()
+        : OnPlayAgain.HasDelegate && !e.CtrlKey && !e.MetaKey && !e.AltKey && e.Key is "r" or "R" ? PlayAgain()
+        : Task.CompletedTask;
 
     public async ValueTask DisposeAsync()
     {

@@ -67,9 +67,10 @@ public partial class PoCapitolPage : IAsyncDisposable
     private string _weatherMode = "historical", _weatherCondition = "Jan 6 Archive · 42.4°F";
     private bool _radarExpanded = true, _radarNeedsInit = true;
     private TelemetryDto? _selectedTelemetry;
-    private int _health = 100, _milestone;
+    private int _health = 100, _milestone, _wave, _toNext = -1;
+    private string _banner = "";
     private double _elapsed;
-    private bool _ready, _disposed, _recorded, _demo;
+    private bool _ready, _disposed, _recorded, _demo, _switching, _starting;
     private string? _mode;
     // The map the start card shows, the one the engine really built (they differ if the Courtyard
     // scan would not load), the note that says so, and a `?map=` waiting for the next load.
@@ -156,7 +157,7 @@ public partial class PoCapitolPage : IAsyncDisposable
     private bool Armed => !_demo && _role == "raider";
 
     private string Objective => Courtyard
-        ? (_milestone < CourtyardWaves ? $"Repel wave {_milestone + 1}" : "Courtyard held")
+        ? (_milestone < CourtyardWaves ? $"Repel wave {Math.Max(_wave, _milestone + 1)}" : "Courtyard held")
         : _milestone < Objectives.Length ? Objectives[_milestone] : "Chamber doors reached";
 
     /// <summary>The time of day on the scenario's clock; the Courtyard has no day, so it counts minutes and seconds.</summary>
@@ -167,12 +168,20 @@ public partial class PoCapitolPage : IAsyncDisposable
     private (int Minute, string Time, string Text) OnTheDay =>
         Timeline.Last(entry => entry.Minute <= Math.Max(Timeline[0].Minute, 12 * 60 + 50 + (int)_elapsed));
 
-    private string HudEyebrow => Courtyard ? (_role == "raider" ? $"WAVE {Math.Min(_milestone + 1, CourtyardWaves)} / {CourtyardWaves}" : "OBSERVING · THE CROWD AT THE ENTRANCE")
+    private string HudEyebrow => Courtyard ? (_role == "raider" ? $"WAVE {CourtyardWave} / {CourtyardWaves}" : "OBSERVING · THE CROWD AT THE ENTRANCE")
         : _role == "raider" || _demo ? $"OBJECTIVE {Math.Min(_milestone + 1, Objectives.Length)} / {Objectives.Length}"
         : _role == "police" ? "HOLD UNTIL THE 6:00 PM CURFEW"
         : _role == "commander" ? "INCIDENT COMMAND · HOLD UNTIL 6:00 PM" : "OBSERVING · CROWD PROGRESS";
 
-    private string HudTitle => Courtyard ? (_milestone >= CourtyardWaves ? "Courtyard held" : $"{Objective} · {_activePolice} police on the field")
+    /// <summary>The wave the HUD talks about: the one on the field, or the next one while the lawn is quiet. The pips and the title both read this.</summary>
+    private int CourtyardWave => Math.Min(CourtyardWaves, _toNext > 0 ? _milestone + 1 : Math.Max(_wave, 1));
+
+    private string CourtyardTitle => _milestone >= CourtyardWaves ? "Courtyard held"
+        : _wave == 0 ? (_toNext > 0 ? $"Hold the entrance · wave 1 of {CourtyardWaves} in {_toNext} s" : "Hold the entrance")
+        : _toNext > 0 ? $"Wave {_milestone} repelled · wave {_milestone + 1} of {CourtyardWaves} in {_toNext} s"
+        : $"Wave {_wave} of {CourtyardWaves} · {_activePolice} police on the field";
+
+    private string HudTitle => Courtyard ? CourtyardTitle
         : _role == "police" && !_demo
         ? (_lineIndex >= 0 ? $"Hold the {LineNames[_lineIndex].ToLowerInvariant()}" : "Fall back to the chamber doors")
         : Commanding ? (_command is { } c && c.selected >= 0 && c.selected < LineNames.Length ? $"Commanding the {LineNames[c.selected].ToLowerInvariant()}" : "Command all five lines")
@@ -181,7 +190,7 @@ public partial class PoCapitolPage : IAsyncDisposable
     private string RoleBrief => (Courtyard, _role) switch
     {
         (true, "observer") => "Walk anywhere and watch the crowd hold the entrance. Nobody targets you, you cannot push, and nothing is saved.",
-        (true, _) => "You start at the building entrance with a crowd behind you. The police arrive in waves from the far lawn: stop all five before they reach you. You carry a machine gun, five concussion grenades and two smoke grenades. Not saved to your stats.",
+        (true, _) => "You start at the building entrance with the crowd gathered around you, facing the far lawn. About ten quiet seconds, then the police arrive in five waves: stop all five before they reach you. You carry a machine gun, five concussion grenades and two smoke grenades. Not saved to your stats.",
         (_, "police") => "Stand in the line and push back. You win by keeping the crowd from the chamber doors until the curfew. Not saved to your stats.",
         (_, "observer") => "Walk anywhere and watch. Nobody targets you, you cannot push, and nothing is saved.",
         (_, "commander") => "Run all five lines from above. Brace a line, move officers up from behind, rotate a tired front rank, call gas, or order an orderly fall-back. You win if the crowd never reaches the chamber doors before the curfew. Not saved to your stats.",
@@ -326,9 +335,17 @@ public partial class PoCapitolPage : IAsyncDisposable
         }
     }
 
-    private async Task LoadAsync()
+    private Task LoadAsync() => ReloadAsync(false);
+
+    /// <summary>
+    /// Builds the scene. A map switch from the start card (<paramref name="keepCard"/>) leaves the card up,
+    /// with its OK waiting and a note saying what loads, instead of tearing it down for the full-stage
+    /// skeleton and building it again a second later (a flash of unstyled "Preparing the scene…" on a phone).
+    /// </summary>
+    private async Task ReloadAsync(bool keepCard)
     {
-        _status = "loading";
+        _switching = keepCard && _ready;
+        if (!_switching) _status = "loading";
         StateHasChanged();
         try
         {
@@ -345,11 +362,13 @@ public partial class PoCapitolPage : IAsyncDisposable
             _weatherMode = await Engine.GetWeatherAsync();
             _prefs = await Engine.GetPrefsAsync();
             _ready = true;
+            _switching = false;
             _status = "intro";
             if (_demo) await StartAsync();
         }
         catch (Exception ex) when (ex is JSException or InvalidOperationException)
         {
+            _switching = false;
             // The route changed while the engine was downloading: its container is gone
             // and there is nothing left to initialise. That is a navigation, not a page
             // failure, so it must not be logged — the link audit (and a player reading
@@ -368,8 +387,12 @@ public partial class PoCapitolPage : IAsyncDisposable
 
     private async Task StartAsync()
     {
+        if (_starting) return;
         try
         {
+            // The Courtyard's start waits for its scene to be drawn and compiled, so the card holds (OK off, with a hint) until then.
+            _starting = true;
+            StateHasChanged();
             await Engine.StartAsync(_difficulty, _demo, _role);
             _recorded = false;
             _report = null;
@@ -383,11 +406,13 @@ public partial class PoCapitolPage : IAsyncDisposable
             _dayShown = "";
             _orderMax.Clear();
             _status = "active";
+            _wave = 0; _toNext = -1; _banner = "";
             _health = 100; _milestone = 0; _elapsed = 0; _message = ""; _resultWarning = ""; _outcome = "";
             _activeRaiders = _crowdTotal; _activePolice = Courtyard ? 0 : 44; _totalPolice = Courtyard ? 0 : 44; _subject = 0; _lineIndex = 0; _lineIntegrity = 100; _sheltering = Courtyard ? 0 : 64;
             _announcement = "Scenario started. " + HudTitle;
         }
         catch (JSException ex) { await OnEngineError(ex.Message); }
+        finally { _starting = false; }
     }
 
     /// <summary>
@@ -406,10 +431,15 @@ public partial class PoCapitolPage : IAsyncDisposable
         {
             await Engine.SetMapAsync(_map);
             await Engine.DisposeEngineAsync();
-            await LoadAsync();
+            await ReloadAsync(true);
         }
-        catch (JSException ex) { await OnEngineError(ex.Message); }
+        catch (JSException ex) { _switching = false; await OnEngineError(ex.Message); }
     }
+
+    /// <summary>The Courtyard end card's Play again: a fresh attempt on the same map, difficulty and role.</summary>
+    private Task PlayAgainAsync() => StartAsync();
+
+    private EventCallback Replay => EventCallback.Factory.Create(this, PlayAgainAsync);
 
     private async Task PauseAsync(bool paused)
     {
@@ -501,18 +531,22 @@ public partial class PoCapitolPage : IAsyncDisposable
     [JSInvokable]
     public async Task OnUpdate(int health, int milestone, double elapsed, string status, int crowdTotal, string message,
         int activeRaiders, int activePolice, int subject, bool demo, string outcome, int totalPolice, int lineIndex,
-        int lineIntegrity, string graphics, int sheltering, int grenades = 0, int smoke = 0)
+        int lineIntegrity, string graphics, int sheltering, int grenades = 0, int smoke = 0,
+        string banner = "", int wave = 0, int toNext = -1)
     {
         if (_disposed || demo != _demo) return;
         var previousStatus = _status;
         var changed = _milestone != milestone || _status != status || _lineIndex != lineIndex;
         var lineBroke = lineIndex != _lineIndex && _lineIndex >= 0 && status == "active";
         var ended = status is "completed" or "failed";
+        var waveChanged = Courtyard && wave != _wave && status == "active";
+        var repelled = Courtyard && milestone > _milestone && status == "active";
         if (milestone > _milestone && status == "active") _milestoneAt = DateTime.UtcNow;
         _health = health; _milestone = milestone; _elapsed = elapsed; _status = status; _message = message;
         _crowdTotal = crowdTotal; _activeRaiders = activeRaiders; _activePolice = activePolice; _subject = subject;
         _outcome = outcome; _totalPolice = totalPolice; _lineIndex = lineIndex; _lineIntegrity = lineIntegrity;
         _graphicsLabel = graphics; _sheltering = sheltering; _grenades = grenades; _smoke = smoke;
+        _banner = banner ?? ""; _wave = wave; _toNext = toNext;
         // The historical record's next entry slides in once, when the clock passes it.
         if (!Courtyard && status == "active" && OnTheDay.Time != _dayShown)
         {
@@ -521,7 +555,9 @@ public partial class PoCapitolPage : IAsyncDisposable
         }
         // Each attempt that ends refreshes the report, including the demo's repeated runs.
         if (ended && previousStatus is not ("completed" or "failed") && !Courtyard) _ = LoadReportAsync();
-        if (changed) _announcement = status != "active" ? $"Scenario {status}. {ResultHeading}"
+        if (waveChanged) _announcement = $"Wave {wave} of {CourtyardWaves} incoming from the lawn.";
+        else if (repelled && milestone < CourtyardWaves) _announcement = $"Wave {milestone} repelled. Wave {milestone + 1} of {CourtyardWaves} in {Math.Max(toNext, 1)} seconds.";
+        else if (changed) _announcement = status != "active" ? $"Scenario {status}. {ResultHeading}"
             : lineBroke ? $"{(Courtyard ? "A police wave has been stopped." : "A police line has given way.")} {HudTitle}" : HudTitle;
         if (_role == "raider" && !_demo && !Courtyard && !_recorded && ended)
         {

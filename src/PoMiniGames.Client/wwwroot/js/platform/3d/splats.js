@@ -413,6 +413,7 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
         hoop: uniform(new THREE.Vector4(opts.hide?.low ?? 1e9, opts.hide?.hoopAt ?? 0, opts.hide?.hoopReach ?? 0, opts.hide?.hoopHalf ?? 0)),
         hoopC: uniform(new THREE.Vector2(opts.hide?.cx ?? 0, opts.hide?.cz ?? 0)),
         hideOn: uniform(opts.hide ? 1 : 0), size: uniform(1),
+        nearFade: uniform(new THREE.Vector2(opts.nearFade?.from ?? 0, opts.nearFade?.to ?? 0)),
         ambientTint: uniform(new THREE.Color(opts.ambientTint ?? 0xffffff)),
         flash: uniform(0),
         shOn: uniform(packed.hasSh ? 1 : 0),
@@ -457,6 +458,10 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
         .or(U.cropOn.greaterThan(0.5).and(edge.lessThan(0)))
         .or(U.hideOn.greaterThan(0.5).and(high));
     const fade = select(U.cropOn.greaterThan(0.5), smoothstep(0, U.fade, edge), float(1));
+    // A camera that rides inside or against the scan (a third-person camera in a doorway) sees the nearest
+    // gaussians as huge soft sheets: opt-in `nearFade` = { from, to } fades what is closer than `to` metres
+    // (view depth) out entirely by `from`.
+    const near = select(U.nearFade.y.greaterThan(U.nearFade.x), smoothstep(U.nearFade.x, U.nearFade.y, d), float(1));
     const pk = c.z, cb = pk.div(65536).floor(), cg = pk.sub(cb.mul(65536)).div(256).floor(), cr = pk.sub(cb.mul(65536)).sub(cg.mul(256));
     const base = vec3(cr, cg, cb).div(255);
     // View-dependent colour (degree-1 SH): three world vectors, 8 bits a component, one float each.
@@ -470,7 +475,7 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
     const rgb = clamp(base.add(shCol.mul(U.shOn)), 0, 1);
     const lin = mix(rgb, pow(max(rgb, 0), vec3(2.2)).mul(U.lift), U.linear);
     const lit = lin.mul(U.ambientTint).add(vec3(U.flash));
-    const vColor = varying(lit, 'vSplatColor'), vAlpha = varying(a.w.mul(fade).mul(U.opacity), 'vSplatAlpha'), vQuad = varying(q, 'vSplatQuad');
+    const vColor = varying(lit, 'vSplatColor'), vAlpha = varying(a.w.mul(fade).mul(near).mul(U.opacity), 'vSplatAlpha'), vQuad = varying(q, 'vSplatQuad');
 
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide });
     material.vertexNode = select(drop, vec4(0, 0, 2, 1), vec4(ndc.add(off), clip.z.div(clip.w), 1));
@@ -558,6 +563,8 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
             if (typeof flash === 'number') U.flash.value = Math.max(0, flash);
         },
         setOpacity(v) { U.opacity.value = v; },
+        /** Fade the splats nearer than `to` metres of view depth (gone by `from`); (0, 0) turns it off. */
+        setNearFade(from, to) { U.nearFade.value.set(Number(from) || 0, Number(to) || 0); },
         /** Change the draw budget (0 = none); the next sort applies it. */
         setMaxDraw(v) {
             const next = Math.max(0, Number(v) || 0);

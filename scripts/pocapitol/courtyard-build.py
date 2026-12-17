@@ -58,8 +58,10 @@ CROP = ((-3.5, 46.0), (-3.0, 48.0), (-46.0, 46.0))          # x, y (up), z
 FACADE_X = -3.5
 Y_RANGE = (-3.0, 48.0)
 PLAY_Y = (-3.0, 3.5)                                        # the ground the player and the field use
+# What the budget keeps is weighed by opacity x footprint, then by where the splat is: the playable ground
+# counts most, the high structure less, the ring beyond the region least.
 PLAY_WEIGHT = 1.5
-HIGH_WEIGHT = 0.6     # above 8 m: seen from far below, and the draw budget thins it anyway
+HIGH_WEIGHT = 0.6
 OUTSIDE_WEIGHT = 0.15   # in the ring, beyond the region
 # The far shell (outside the crop) is the sky and the distant trees: small translucent gaussians, and a few
 # hundred huge opaque ones (30 to 60 m across, light blue and white) that are the sky itself. A huge one

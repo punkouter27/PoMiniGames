@@ -100,7 +100,9 @@
                        GameKey="@GameKey"
                        Player="@Player"
                        Outcome="@Outcome"
-                       NewBest="@NewBest" />
+                       NewBest="@NewBest"
+                       OnPlayAgain="@OnPlayAgain"
+                       PlayAgainLabel="@PlayAgainLabel" />
     }
 </div>
 </SwipeBack>
@@ -170,6 +172,10 @@
     [Parameter] public bool NewBest { get; set; }
     [Parameter] public RenderFragment? GameSummary { get; set; }
     [Parameter] public RenderFragment? GameDetails { get; set; }
+    // Opt-in replay, forwarded to GameOverModal: when a page sets it the end card leads with a
+    // primary "Play again". Unset, every game keeps its one Back to main menu action.
+    [Parameter] public EventCallback OnPlayAgain { get; set; }
+    [Parameter] public string PlayAgainLabel { get; set; } = "Play again";
 
     /// <summary>
     /// Sentence read aloud by the shared polite live region whenever it changes —

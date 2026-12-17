@@ -25,6 +25,7 @@ import { CROWD } from './map.js';
 import { loadSplat } from '../../platform/3d/splats.js';
 import { createStage } from '../../platform/stage/stage.js';
 import { buildOccluder, disposeGltf } from './occluder.js';
+import { prepareMeshScan } from './meshscan.js';
 import { createOptimizedGltfLoader } from '../../platform/storage/ktx2MeshoptLoader.js';
 import { createRenderer, attachRenderer, webgpuAvailable } from '../../platform/3d/renderer.js';
 import { fxaa } from 'three-eco/addons/tsl/display/FXAANode.js';
@@ -43,6 +44,9 @@ const LEVELS = {
     full: { splats: 2000000, draw: 900000, near: 4, adapt: [2, 9] },
 };
 const SLOW_FRAME = 0.036, FAST_FRAME = 0.024;
+// The camera starts a few metres behind the raider, which is inside the building's glass door and canopy:
+// the glass and piers a metre or two from the lens drew as one grey, hazy sheet over the top of the view.
+const NEAR_FADE = { from: 2.4, to: 4.6 };
 const INTRO_SECONDS = 3.2, CAMERA_BACK = 6.5, CAMERA_UP = 3.7;
 
 /**
@@ -106,7 +110,7 @@ export async function createCourtyardScene(host, { figure, onScan = null, bounds
     stage.resize();
 
     // ---- the scan: the splat, or its mesh
-    let cloud = null, cloudFile = '', mesh = null, wanted = 'full', loading = 0, disposed = false;
+    let cloud = null, cloudFile = '', mesh = null, meshTriangles = null, wanted = 'full', loading = 0, disposed = false;
     let lod = { near: LEVELS.low.near, floor: 0.08 };
     const wantMesh = /[?&]courtyardMesh/.test(location.search);
     const wantOccluder = !wantMesh && Boolean(bounds) && !/[?&]courtyardNoOccluder/.test(location.search);
@@ -115,7 +119,7 @@ export async function createCourtyardScene(host, { figure, onScan = null, bounds
         const settings = LEVELS[file], token = ++loading, range = { near: settings.near, floor: 0.08 };
         const made = await loadSplat(THREE, TSL, file === 'low' ? SPLAT_LOW : SPLAT, {
             matrix: new THREE.Matrix4(), maxSplats: settings.splats, maxDraw: settings.draw, lod: range,
-            toneMapped: false, name: 'courtyard-scan',
+            toneMapped: false, name: 'courtyard-scan', nearFade: NEAR_FADE,
             onProgress: p => { if (token === loading) onScan?.(Number(p) || 0, file === 'low' ? 'Loading the courtyard' : 'Loading full detail'); },
         });
         if (disposed || token !== loading) { made.dispose(); return false; }
@@ -135,6 +139,7 @@ export async function createCourtyardScene(host, { figure, onScan = null, bounds
         if (disposed) { disposeGltf(gltf.scene); return; }
         mesh = gltf.scene;
         mesh.name = 'courtyard-mesh';
+        meshTriangles = prepareMeshScan(THREE, TSL, mesh);
         scene.add(mesh);
         onScan?.(null);
     }
@@ -350,6 +355,6 @@ export async function createCourtyardScene(host, { figure, onScan = null, bounds
         sun: () => ({ altitude: 55, azimuth: 160 }),
         addons: () => ({}),
         /** What the scan is drawing, for the diagnostics. */
-        scan: () => ({ kind: mesh ? 'mesh' : 'splat', occluder: occluder?.userData.triangles ?? 0, file: cloudFile, splats: cloud?.count ?? 0, drawn: cloud?.drawn ?? 0, near: Math.round(lod.near * 100) / 100, backend: isWebGPU ? 'webgpu' : 'webgl2', ready: cameraReady }),
+        scan: () => ({ kind: mesh ? 'mesh' : 'splat', meshTriangles, occluder: occluder?.userData.triangles ?? 0, file: cloudFile, splats: cloud?.count ?? 0, drawn: cloud?.drawn ?? 0, near: Math.round(lod.near * 100) / 100, backend: isWebGPU ? 'webgpu' : 'webgl2', ready: cameraReady }),
     };
 }
