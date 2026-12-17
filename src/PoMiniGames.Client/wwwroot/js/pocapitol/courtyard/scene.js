@@ -49,10 +49,11 @@ const INTRO_SECONDS = 3.2, CAMERA_BACK = 6.5, CAMERA_UP = 3.7;
  * @param host    the element the canvas goes in
  * @param figure  crowd.js loadFigure()
  * @param bounds  [minX, minZ, maxX, maxZ] of the nav grid, for the depth occluder
+ * @param entrance {x, z, r} of the doorway: the occluder leaves it clear
  * @param onScan  (percent 0..100, label) while a file downloads, (null) when it is in
  * @returns the view index.js drives; rejects if neither the splat nor the mesh will load
  */
-export async function createCourtyardScene(host, { figure, onScan = null, bounds = null } = {}) {
+export async function createCourtyardScene(host, { figure, onScan = null, bounds = null, entrance = null } = {}) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(SKY);
     const forceWebGL = !(await webgpuAvailable()) || /[?&]capitolGl/.test(location.search) || (() => { try { return Boolean(localStorage.getItem('pominigames:pocapitol-gl')); } catch { return false; } })();
@@ -143,7 +144,7 @@ export async function createCourtyardScene(host, { figure, onScan = null, bounds
         const gltf = await loader.loadAsync(MESH);
         dispose();
         if (disposed) { disposeGltf(gltf.scene); return; }
-        const made = buildOccluder(THREE, TSL, gltf.scene, bounds);
+        const made = buildOccluder(THREE, TSL, gltf.scene, bounds, entrance && { x: entrance.x, z: entrance.z, r: entrance.r + 4 });
         disposeGltf(gltf.scene);
         if (!made) return;
         occluder = made;

@@ -71,7 +71,7 @@ async function init(hostId, reference, map = 'capitol') {
             if (!host.isConnected) return map;
             useMap(courtyardMap);
             try {
-                view = await sceneModule.createCourtyardScene(host, { figure, bounds: courtyardMap.nav.bounds, onScan: (percent, label) => showScan(host, percent, label) });
+                view = await sceneModule.createCourtyardScene(host, { figure, bounds: courtyardMap.nav.bounds, entrance: courtyardMap.nav.entrance, onScan: (percent, label) => showScan(host, percent, label) });
                 courtyard = { map: courtyardMap, createAttempt: simModule.createCourtyardAttempt, advance: simModule.advanceCourtyard };
             } catch (error) { useMap(null); throw error; }
         } catch (error) {
