@@ -22,10 +22,6 @@
     <fieldset class="pocabinet-settings__group">
         <legend>Sound</legend>
         <div class="pocabinet-settings__row">
-            <span aria-hidden="true">Race music</span>
-            <RadzenSwitch Value="@Value.Music" Change="@((bool on) => RaiseAsync(s => s.Music = on))" InputAttributes="@Aria("Race music")" />
-        </div>
-        <div class="pocabinet-settings__row">
             <span aria-hidden="true">Radio voices</span>
             <RadzenSwitch Value="@Value.RadioVoice" Change="@((bool on) => RaiseAsync(s => s.RadioVoice = on))" InputAttributes="@Aria("Radio voices")" />
         </div>

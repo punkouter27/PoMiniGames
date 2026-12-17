@@ -263,6 +263,7 @@ export class Weapon {
       this.debris.fragment(hit.piece);
     } else {
       this.enemies.damage(hit.enemy, PRIMARY_ENEMY_DAMAGE, false);
+      this.fx?.hitEnemy?.();
     }
   }
 

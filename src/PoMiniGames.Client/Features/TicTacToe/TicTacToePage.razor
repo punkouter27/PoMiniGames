@@ -32,7 +32,9 @@
     Player="@_playerName"
     BackTo="@_backTo"
     GameOver="@_isGameOver"
-    GameOverDelayMs="5000"
+    GameOverDelayMs="1800"
+    EnableQuickPause="@(PlayMode != "demo" && PlayMode != "online")"
+    QuickControls="Click any open square (or use arrows + Enter) to line up 4 in a row."
     GameKey="@(PlayMode == "ai" ? "tictactoe" : null)"
     Outcome="@OutcomeForCue"
     Stats="@(PlayMode == "ai" ? _statItems : null)"
@@ -378,7 +380,26 @@
                     <span class="cf-elo-cpu">vs CPU @_cpuElo</span>
                 </div>
             }
+            <p class="ttt-insight">@BoardInsight</p>
         </div>;
+
+    private string BoardInsight
+    {
+        get
+        {
+            var moves = 0;
+            for (var r = 0; r < TicTacToeBoard.Size; r++)
+                for (var c = 0; c < TicTacToeBoard.Size; c++)
+                    if (_board.Get(r, c) != CellValue.None) moves++;
+            if (_gameResult == GameResult.Draw) return $"Full-grid stalemate after {moves} moves.";
+            var lineKind = _winCells.Count >= 2
+                ? (_winCells[0].Row == _winCells[1].Row ? "horizontal" : _winCells[0].Col == _winCells[1].Col ? "vertical" : "diagonal")
+                : "4-in-a-row";
+            return _gameResult == GameResult.Win
+                ? $"Clinched a {lineKind} 4-in-a-row in {moves} total moves."
+                : $"Opponent completed a {lineKind} 4-in-a-row on move {moves} — watch diagonal forks early.";
+        }
+    }
 
     private RenderFragment OnlineSummary => @<div>
         @if (_gameResult == GameResult.Win)

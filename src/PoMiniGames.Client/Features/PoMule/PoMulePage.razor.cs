@@ -29,6 +29,7 @@ public partial class PoMulePage : IAsyncDisposable
     private const int TownBuyMule = 0, TownPub = 5, TownAssay = 6;
 
     private static readonly int[] DemoSpeeds = [1, 2, 4, 8, 16];
+    private static readonly int[] SoloSpeeds = [1, 2, 4];
 
     [Parameter] public string? Mode { get; set; }
 
@@ -59,6 +60,7 @@ public partial class PoMulePage : IAsyncDisposable
     private bool _disposed;
     private bool _confirmQuit;
     private int _demoSpeed = 4;
+    private int _soloSpeed = 1;
     private Phase _shownPhase;
     private long _lastRender;
 
@@ -433,6 +435,13 @@ public partial class PoMulePage : IAsyncDisposable
     private async Task SetDemoSpeedAsync(int speed)
     {
         _demoSpeed = speed;
+        try { await JS.InvokeVoidAsync("PoMule.setSpeed", speed); }
+        catch (JSException) { }
+    }
+
+    private async Task SetSoloSpeedAsync(int speed)
+    {
+        _soloSpeed = speed;
         try { await JS.InvokeVoidAsync("PoMule.setSpeed", speed); }
         catch (JSException) { }
     }

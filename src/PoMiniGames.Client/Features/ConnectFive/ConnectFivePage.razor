@@ -32,7 +32,9 @@
     Player="@_playerName"
     BackTo="@_backTo"
     GameOver="@_isGameOver"
-    GameOverDelayMs="5000"
+    GameOverDelayMs="1800"
+    EnableQuickPause="@(PlayMode != "demo" && PlayMode != "online")"
+    QuickControls="Click a column or press 1–9 / Left–Right + Enter to drop your disc."
     GameKey="@(PlayMode == "ai" ? "connectfive" : PlayMode == "online" ? "connectfive-online" : null)"
     Outcome="@OutcomeForCue"
     Stats="@(PlayMode == "ai" ? _statItems : null)"
@@ -452,7 +454,30 @@
                 <span class="cf-elo-cpu">vs CPU @_cpuElo</span>
             </div>
         }
+        <p class="cf-online-note">@BoardInsight</p>
     </div>;
+
+    private string BoardInsight
+    {
+        get
+        {
+            var discs = 0;
+            for (var r = 0; r < ConnectFiveBoard.Rows; r++)
+                for (var c = 0; c < ConnectFiveBoard.Cols; c++)
+                    if (_board.Get(r, c) != Piece.None) discs++;
+            if (_gameResult == GameResult.Draw) return $"Full-grid draw after {discs} discs.";
+            var lineKind = _winCells.Count >= 2
+                ? (_winCells[0].Row == _winCells[1].Row ? "horizontal" : _winCells[0].Col == _winCells[1].Col ? "vertical" : "diagonal")
+                : "5-in-a-row";
+            var centerControl = 0;
+            for (var r = 0; r < ConnectFiveBoard.Rows; r++)
+                for (var c = 3; c <= 5; c++)
+                    if (_board.Get(r, c) == Piece.Red) centerControl++;
+            return _gameResult == GameResult.Win
+                ? $"Sealed a {lineKind} 5-in-a-row in {discs} moves ({centerControl} center discs)."
+                : $"Lost to a {lineKind} line on move {discs} — fight for columns 4–6 early.";
+        }
+    }
 
     protected override void OnInitialized()
     {

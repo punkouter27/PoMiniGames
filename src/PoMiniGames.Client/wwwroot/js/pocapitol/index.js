@@ -216,10 +216,31 @@ async function init(hostId, reference, map = 'capitol') {
         }
         return Boolean(thrown);
     };
+    // Hold G/H to preview throw range & arc cue, release to lob (quick tap still throws cleanly).
+    let aimingKind = null;
     listen(window, 'keydown', e => {
         if (e.repeat || e.target.closest?.('button, a, summary, input, select, textarea, [role="radio"]')) return;
         if (e.code !== 'KeyG' && e.code !== 'KeyH') return;
-        if (lob(e.code === 'KeyH' ? 'smoke' : 'concussion')) e.preventDefault();
+        if (!human() || g.state.status !== 'active') return;
+        e.preventDefault();
+        aimingKind = e.code === 'KeyH' ? 'smoke' : 'concussion';
+        const stock = aimingKind === 'smoke' ? (g.state.playerSmoke ?? 0) : (g.state.playerGrenades ?? 0);
+        if (stock <= 0) {
+            window.PoHudHint?.show(`Out of ${aimingKind} grenades`, 1400, 'warn');
+            aimingKind = null;
+            return;
+        }
+        const rangeM = Math.round(14 + Math.max(0, 0.35 - (g.pitch || 0)) * 16);
+        window.PoHudHint?.show(
+            `${aimingKind.toUpperCase()} ARC ~${rangeM}m · Release ${e.code === 'KeyH' ? 'H' : 'G'} to throw`,
+            1600, 'info');
+    });
+    listen(window, 'keyup', e => {
+        if (e.code !== 'KeyG' && e.code !== 'KeyH') return;
+        const kind = e.code === 'KeyH' ? 'smoke' : 'concussion';
+        if (aimingKind !== kind) return;
+        aimingKind = null;
+        if (lob(kind)) e.preventDefault();
     });
     listen(window, 'blur', () => { clearInput(); if (human() || commanding()) pause(true); });
     listen(document, 'visibilitychange', () => { if (document.hidden) { clearInput(); if (human() || commanding()) pause(true); } });

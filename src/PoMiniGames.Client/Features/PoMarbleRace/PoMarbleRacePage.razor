@@ -28,6 +28,8 @@
            GameKey="pomarblerace"
            RequiresWebGl="true"
            Fullscreen="true"
+           EnableQuickPause="@(!_demo && !_online)"
+           QuickControls="A/D or Left/Right (or drag on touch) steer · R restarts · G toggles ghost · M mutes."
            OptionsContent="@(_demo ? null : SettingsContent)"
            OptionsHeading="Race settings"
            GameSummary="@RaceSummary">

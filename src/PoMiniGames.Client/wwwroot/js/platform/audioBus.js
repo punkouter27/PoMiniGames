@@ -45,7 +45,8 @@ let _muted = readMutedFromStorage();
 let _volume = readVolumeFromStorage();
 let _busVolume = {
     sfx: readPercent(BUS_VOLUME_KEYS.sfx, BUS_VOLUME_DEFAULTS.sfx),
-    music: readPercent(BUS_VOLUME_KEYS.music, BUS_VOLUME_DEFAULTS.music),
+    // Background music is removed across all PoMiniGames apps; the music bus stays at 0.
+    music: 0,
 };
 let _analyserData = null;
 
@@ -287,7 +288,7 @@ export function setVolume(volume) {
  * @param {'sfx'|'ui'|'music'} name
  */
 export function getBusVolume(name) {
-    return name === 'music' ? _busVolume.music : _busVolume.sfx;
+    return name === 'music' ? 0 : _busVolume.sfx;
 }
 
 /**
@@ -297,15 +298,19 @@ export function getBusVolume(name) {
  * @param {number} volume
  */
 export function setBusVolume(name, volume) {
-    const key = name === 'music' ? 'music' : 'sfx';
+    if (name === 'music') {
+        _busVolume.music = 0;
+        if (_nodes && _ctx) _nodes.musicVol.gain.setValueAtTime(0, _ctx.currentTime);
+        return;
+    }
     const v = Number(volume);
-    _busVolume[key] = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : BUS_VOLUME_DEFAULTS[key];
-    try { localStorage.setItem(BUS_VOLUME_KEYS[key], String(Math.round(_busVolume[key] * 100))); } catch { /* private mode */ }
+    _busVolume.sfx = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : BUS_VOLUME_DEFAULTS.sfx;
+    try { localStorage.setItem(BUS_VOLUME_KEYS.sfx, String(Math.round(_busVolume.sfx * 100))); } catch { /* private mode */ }
     if (_nodes && _ctx) {
-        const g = (key === 'music' ? _nodes.musicVol : _nodes.sfxVol).gain;
+        const g = _nodes.sfxVol.gain;
         const t = _ctx.currentTime;
         g.cancelScheduledValues(t);
-        g.setTargetAtTime(_busVolume[key], t, 0.02);
+        g.setTargetAtTime(_busVolume.sfx, t, 0.02);
     }
     try { window.dispatchEvent(new Event('po-audio-change')); } catch { /* no window */ }
 }

@@ -63,3 +63,55 @@ test('PoBrawl netplay supports KeyT grab and punch+kick chord grab for gamepads'
     assert.ok(netplay.includes("code === 'KeyT'"), 'online NetInput must bind KeyT to PRESS_GRAB');
     assert.ok(netplay.includes('GRAB.chord') && netplay.includes('PRESS_GRAB'), 'online NetInput must support punch+kick chord grab');
 });
+
+
+import * as AudioBus from '../../../src/PoMiniGames.Client/wwwroot/js/platform/audioBus.js';
+import { createMusicLayers } from '../../../src/PoMiniGames.Client/wwwroot/js/platform/musicLayers.js';
+import { createToneMusic } from '../../../src/PoMiniGames.Client/wwwroot/js/platform/toneMusic.js';
+import { Music as CabinetMusic } from '../../../src/PoMiniGames.Client/wwwroot/js/pocabinet/music.js';
+import { createMusic as createEcoMusic } from '../../../src/PoMiniGames.Client/wwwroot/js/poecosystem/render/music.js';
+import { CHALLENGES, starsForChallenge } from '../../../src/PoMiniGames.Client/wwwroot/js/sand-playground/sand-playground-challenges.js';
+import { createDirector } from '../../../src/PoMiniGames.Client/wwwroot/js/poecosystem/render/director.js';
+import { isChronicleEvent } from '../../../src/PoMiniGames.Client/wwwroot/js/poecosystem/render/chronicle.js';
+
+test('All background music modules are permanently disabled across PoMiniGames', () => {
+    AudioBus.setBusVolume('music', 1);
+    assert.equal(AudioBus.getBusVolume('music'), 0);
+    assert.equal(AudioBus.isAudible('music'), false);
+
+    const layers = createMusicLayers();
+    layers.start();
+    assert.equal(layers.isRunning(), false);
+
+    const tone = createToneMusic('arcade');
+    tone.start();
+    tone.setStem('bass', 1);
+    tone.dispose();
+
+    const cab = new CabinetMusic();
+    assert.equal(cab.enabled, false);
+    assert.equal(cab.running, false);
+
+    const eco = createEcoMusic();
+    eco.start();
+    assert.equal(eco.running, false);
+});
+
+test('SandPlayground defines 10 world challenges with 1-3 star par scoring', () => {
+    const ids = Object.keys(CHALLENGES);
+    assert.equal(ids.length, 10);
+    assert.equal(starsForChallenge('drain', 1), 3);
+    assert.equal(starsForChallenge('drain', 2), 2);
+    assert.equal(starsForChallenge('drain', 5), 1);
+    assert.equal(starsForChallenge('toppleTower', 1), 3);
+});
+
+test('PoEcosystem director supports instant drama retake and chronicle tracks village/milestone events', () => {
+    const dir = createDirector();
+    assert.equal(dir.enabled, false);
+    dir.retakeNow();
+    assert.equal(dir.enabled, true);
+
+    assert.equal(isChronicleEvent({ kind: 'village' }), true);
+    assert.equal(isChronicleEvent({ kind: 'milestone' }), true);
+});

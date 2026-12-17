@@ -998,3 +998,25 @@
     .pvs-settings { grid-template-columns: 1fr; }
     .pvs-hud { gap: 0.5rem; }
 }
+
+
+/* Crosshair hitmarker (added for crisp enemy hit/kill confirmation) */
+.pvs-crosshair ::deep .pvs-hitmarker,
+::deep .pvs-hitmarker {
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.75) rotate(45deg);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  border: 2px solid var(--po-white);
+  border-radius: 2px;
+}
+::deep .pvs-hitmarker.is-hit {
+  opacity: 0.95;
+  transform: scale(1) rotate(45deg);
+}
+::deep .pvs-hitmarker.is-kill {
+  border-color: var(--po-red-soft);
+  transform: scale(1.2) rotate(45deg);
+}

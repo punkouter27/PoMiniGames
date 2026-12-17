@@ -538,3 +538,55 @@
     .pc-ring, ::deep .pc-order, .pc-order--cooling::before { transition: none; }
 }
 @keyframes pc-toast-calm { 0%, 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+
+/* Courtyard tactical wave meter & officer role pills */
+.pc-courtyard-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+.pc-wave-meter {
+  width: min(88vw, 22rem);
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--po-radius-sm);
+  border: 1px solid var(--po-glass-border);
+  background: color-mix(in srgb, var(--po-slate-800) 82%, transparent);
+  color: var(--po-white);
+  font-size: var(--po-text-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.pc-wave-meter__head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.pc-wave-meter__track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--po-glass-tint);
+  overflow: hidden;
+}
+.pc-wave-meter__fill {
+  height: 100%;
+  background: var(--po-amber);
+  transition: width 0.25s ease;
+}
+.pc-role-pills {
+  display: flex;
+  gap: 0.35rem;
+}
+.pc-role-pill {
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border: 1px solid var(--po-glass-border);
+}
+.pc-role-pill--shield { color: var(--po-cyan); }
+.pc-role-pill--gas { color: var(--po-amber); }
+.pc-role-pill--baton { color: var(--po-red-pale); }

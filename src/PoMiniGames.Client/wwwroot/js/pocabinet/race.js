@@ -577,7 +577,27 @@ class Race {
             }
             if (car.body.wide && !car.lapInvalid) {
                 car.lapInvalid = true;
-                if (car.isLocal && this.mode !== 'demo') this.cue('wall', 0.15);
+                if (car.isLocal && this.mode !== 'demo') {
+                    this.cue('wall', 0.15);
+                    window.PoHudHint?.show('LAP INVALID — 4 wheels off track', 2600, 'warn');
+                }
+            }
+            // Dynamic corner-approach braking cue for the local human car.
+            if (car.isLocal && this.mode !== 'demo' && !car.finished && !car.body.wrecked && this.track?.sample) {
+                const nowMs = performance.now();
+                if (!this._lastBrakeHintAt || nowMs - this._lastBrakeHintAt > 2800) {
+                    const here = this.track.sample(car.body.distance);
+                    const ahead = this.track.sample(car.body.distance + 48);
+                    if (here && ahead) {
+                        const dAng = Math.abs(Math.atan2(Math.sin(ahead.heading - here.heading), Math.cos(ahead.heading - here.heading)));
+                        const spd = Math.hypot(car.body.vx || 0, car.body.vy || 0);
+                        if (dAng > 0.55 && spd > (ph.MAX_SPEED || 80) * 0.68 && (this.lastControls?.brake || 0) < 0.15) {
+                            this._lastBrakeHintAt = nowMs;
+                            const dir = Math.sin(ahead.heading - here.heading) > 0 ? 'RIGHT' : 'LEFT';
+                            window.PoHudHint?.show(`BRAKE — SHARP ${dir} AHEAD`, 1300, 'warn');
+                        }
+                    }
+                }
             }
         }
         const order = [...this.cars].sort((a, b) => {
@@ -689,6 +709,20 @@ class Race {
             const seconds = t - s.lastT;
             s.lastT = t;
             s.next++;
+            // Live green/red PB sector delta callout for the human driver.
+            if (this.mode !== 'demo' && seconds > 1 && this.local && !this.local.lapInvalid) {
+                const key = `pominigames:pocabinet:pb-s${sector}:${this.track?.id || 'gp'}`;
+                let prevPb = 0;
+                try { prevPb = parseFloat(localStorage.getItem(key) || '0') || 0; } catch { /* private */ }
+                if (prevPb > 0) {
+                    const delta = seconds - prevPb;
+                    const sign = delta <= 0 ? '' : '+';
+                    window.PoHudHint?.show(`S${sector + 1} ${seconds.toFixed(2)}s (${sign}${delta.toFixed(2)}s)`, 2200, delta <= 0 ? 'good' : 'info');
+                }
+                if (prevPb <= 0 || seconds < prevPb) {
+                    try { localStorage.setItem(key, seconds.toFixed(3)); } catch { /* private */ }
+                }
+            }
             try { this.dotnet.invokeMethodAsync('OnSectorAsync', sector, seconds, t); } catch { /* disposed */ }
         }
     }

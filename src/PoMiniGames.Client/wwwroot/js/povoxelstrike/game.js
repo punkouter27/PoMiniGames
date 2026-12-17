@@ -456,7 +456,22 @@ export class Engine {
       onKill: (type, byCrush) => {
         this.kills++;
         if (type === 'brute') this.bruteKills++;
-        if (byCrush) { this.crushKills++; this.audio?.crush(0); }
+        this._flashHitmarker(true);
+        if (byCrush) {
+          this.crushKills++;
+          this.audio?.crush(0);
+          const nowMs = performance.now();
+          this._crushCombo = (this._lastCrushAt && nowMs - this._lastCrushAt < 2800) ? (this._crushCombo || 0) + 1 : 1;
+          this._lastCrushAt = nowMs;
+          const label = this._crushCombo > 1
+            ? `COLLAPSE CRUSH ×${this._crushCombo}!`
+            : 'COLLAPSE CRUSH!';
+          window.PoHudHint?.show(label, 2400, 'good');
+        }
+        if (this.survival && !this.demo && this.kills > 0 && this.kills % 10 === 0) {
+          const wave = Math.floor(this.kills / 10) + 1;
+          window.PoHudHint?.show(`SURVIVAL MILESTONE · WAVE ${wave} (${this.kills} KOs)`, 2600, 'info');
+        }
       },
       onCarve: (removed, clusterVoxels) => { this.voxelsDestroyed += removed + clusterVoxels; },
       fx: {
@@ -473,7 +488,16 @@ export class Engine {
     this.weapon = new Weapon(this.scene, this.camera, this.structures, this.terrain, this.debris,
       this.enemies, (removed, clusterVoxels) => { this.voxelsDestroyed += removed + clusterVoxels; },
       {
-        shot: (muzzle) => { this.audio?.shot(); this.vfx.muzzleFlash(muzzle); this._firedT = 0.1; },
+        shot: (muzzle) => {
+          this.audio?.shot();
+          this.vfx.muzzleFlash(muzzle);
+          this._firedT = 0.1;
+          this._shotCount = (this._shotCount || 0) + 1;
+          if (!this.demo && this._shotCount === 6) {
+            window.PoHudHint?.showOnce('pvs:alt', 'Tip: Right-click or press G to lob an explosive carving orb!', 4600);
+          }
+        },
+        hitEnemy: () => this._flashHitmarker(false),
         altLaunch: () => this.audio?.altLaunch(),
         // Online: every carve that lands here is offered to the squad (see index.js).
         carved: (kind, structureIndex, point) =>
@@ -1846,10 +1870,13 @@ export class Engine {
     // a glance away from where the player is aiming.
     this.crosshair.innerHTML =
       '<div class="pvs-ring pvs-ring-heat" style="--p: 0"></div>' +
-      '<div class="pvs-ring pvs-ring-alt" style="--p: 100"></div>';
+      '<div class="pvs-ring pvs-ring-alt" style="--p: 100"></div>' +
+      '<div class="pvs-hitmarker" aria-hidden="true"></div>';
     this.ringHeat = this.crosshair.querySelector('.pvs-ring-heat');
     this.ringAlt = this.crosshair.querySelector('.pvs-ring-alt');
+    this.hitmarker = this.crosshair.querySelector('.pvs-hitmarker');
     this.host.appendChild(this.crosshair);
+    this._hitmarkerTimer = 0;
 
     // Which way the hit came from (see _showHitArc). Always in the DOM; the class shows it.
     this.hitArc = document.createElement('div');
@@ -1865,6 +1892,18 @@ export class Engine {
       '<path d="M0 8 L9 13 L14 9 L22 18 M9 13 L7 24 L13 31 M100 90 L90 84 L86 90 L77 80 M90 84 L93 73 L87 66' +
       ' M0 78 L8 74 L11 80 L19 72 M100 14 L92 19 L89 13 L82 22 M92 19 L94 29"/></svg>';
     this.host.appendChild(this.cracks);
+  }
+
+  _flashHitmarker(isKill) {
+    if (!this.hitmarker) return;
+    this.hitmarker.classList.remove('is-hit', 'is-kill');
+    void this.hitmarker.offsetWidth;
+    this.hitmarker.classList.add('is-hit');
+    if (isKill) this.hitmarker.classList.add('is-kill');
+    if (this._hitmarkerTimer) clearTimeout(this._hitmarkerTimer);
+    this._hitmarkerTimer = setTimeout(() => {
+      this.hitmarker?.classList.remove('is-hit', 'is-kill');
+    }, isKill ? 180 : 110);
   }
 
   _notify(method, ...args) {

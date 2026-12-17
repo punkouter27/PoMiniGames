@@ -27,8 +27,9 @@ export class InputMixin {
   // where world-space X would flip under the player.
   _applySteer(sdt) {
     if (this.demo || this.phase !== 'racing') return;
-    const dir = (this._steerRight ? 1 : 0) - (this._steerLeft ? 1 : 0);
-    if (dir) this._pushMarble(this.marbleSet.marbles[this.chosen], dir, sdt);
+    const digital = (this._steerRight ? 1 : 0) - (this._steerLeft ? 1 : 0);
+    const dir = digital !== 0 ? digital : (this._touchSteer || 0);
+    if (Math.abs(dir) > 0.04) this._pushMarble(this.marbleSet.marbles[this.chosen], dir, sdt);
     // Online host: the guest's held direction drives the guest's marble through the SAME push
     // below, so both humans steer with identical physics.
     if (this.online && !this.isGuest && this._guestSteer) {
@@ -94,14 +95,46 @@ export class InputMixin {
     };
     // Losing focus (alt-tab, click away) has no keyup, so release steering here or the marble
     // keeps drifting into the wall with nothing held.
-    this._blurHandler = () => { this._steerLeft = this._steerRight = false; };
+    this._blurHandler = () => { this._steerLeft = this._steerRight = false; this._touchSteer = 0; this._touchDrag = null; };
+    this._touchSteer = 0;
+    this._touchDrag = null;
+    this._pointerDown = (e) => {
+      if (e.pointerType !== 'touch' || this.demo) return;
+      if (e.target?.closest?.('button, a, input, select, [role="button"]')) return;
+      this._touchDrag = { id: e.pointerId, startX: e.clientX };
+    };
+    this._pointerMove = (e) => {
+      if (!this._touchDrag || e.pointerId !== this._touchDrag.id) return;
+      const dx = e.clientX - this._touchDrag.startX;
+      this._touchSteer = Math.abs(dx) < 6 ? 0 : Math.max(-1, Math.min(1, dx / 64));
+      if (this.isGuest) {
+        const net = this._touchSteer > 0.2 ? 1 : this._touchSteer < -0.2 ? -1 : 0;
+        if (net !== this._sentSteer) { this._sentSteer = net; this._invoke('OnSteer', net); }
+      }
+    };
+    this._pointerUp = (e) => {
+      if (!this._touchDrag || e.pointerId !== this._touchDrag.id) return;
+      this._touchDrag = null;
+      this._touchSteer = 0;
+      if (this.isGuest && this._sentSteer !== 0) { this._sentSteer = 0; this._invoke('OnSteer', 0); }
+    };
     window.addEventListener('keydown', this._keyHandler);
     window.addEventListener('keyup', this._keyUpHandler);
     window.addEventListener('blur', this._blurHandler);
+    window.addEventListener('pointerdown', this._pointerDown, { passive: true });
+    window.addEventListener('pointermove', this._pointerMove, { passive: true });
+    window.addEventListener('pointerup', this._pointerUp, { passive: true });
+    window.addEventListener('pointercancel', this._pointerUp, { passive: true });
   }
   _unbindKeys() {
     if (this._keyHandler) window.removeEventListener('keydown', this._keyHandler);
     if (this._keyUpHandler) window.removeEventListener('keyup', this._keyUpHandler);
     if (this._blurHandler) window.removeEventListener('blur', this._blurHandler);
+    if (this._pointerDown) window.removeEventListener('pointerdown', this._pointerDown);
+    if (this._pointerMove) window.removeEventListener('pointermove', this._pointerMove);
+    if (this._pointerUp) {
+      window.removeEventListener('pointerup', this._pointerUp);
+      window.removeEventListener('pointercancel', this._pointerUp);
+    }
   }
 }

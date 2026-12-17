@@ -91,6 +91,39 @@
        flash / highlight on the board. The win-cascade animation finishes
        well inside the default 5s window; games that don't care (or want
        immediate feedback) pass 0. *@
+    @if (GameOver && !_showGameOver && GameOverDelayMs > 0)
+    {
+        <button type="button" class="gps-skip-delay" @onclick="SkipGameOverDelay"
+                aria-label="Skip wait and show results now">
+            Show results now ↵
+        </button>
+    }
+
+    @if (_pauseOpen)
+    {
+        <div class="gps-pause-backdrop" role="dialog" aria-modal="true" aria-label="Game paused"
+             @onkeydown="OnPauseKeyDown" tabindex="-1">
+            <div class="gps-pause-card">
+                <h2 class="gps-pause-title">Paused</h2>
+                @if (!string.IsNullOrWhiteSpace(QuickControls))
+                {
+                    <p class="gps-pause-controls">@QuickControls</p>
+                }
+                <div class="gps-pause-actions">
+                    <PoButton class="gps-pause-btn gps-pause-btn--primary" Click="ClosePause">Resume</PoButton>
+                    @if (OnRestart.HasDelegate)
+                    {
+                        <PoButton class="gps-pause-btn" Click="TriggerRestartAsync">Restart</PoButton>
+                    }
+                    <PoButton class="gps-pause-btn" Click="ToggleSfxMuteAsync">
+                        @(Settings.Muted ? "Unmute SFX" : "Mute SFX")
+                    </PoButton>
+                    <a class="gps-pause-btn gps-pause-btn--link" href="/">Back to main menu</a>
+                </div>
+            </div>
+        </div>
+    }
+
     @if (GameOver && _showGameOver)
     {
         <GameOverModal Title="@Title"
@@ -132,6 +165,15 @@
             @if (OptionsContent != null)
             {
                 <GameOptionsSheet Heading="@OptionsHeading">@OptionsContent</GameOptionsSheet>
+            }
+
+            @if (EnableQuickPause && !GameOver)
+            {
+                <button type="button" class="gps-pause-trigger" @onclick="TogglePause"
+                        aria-label="@(_pauseOpen ? "Resume game" : "Pause game")"
+                        title="@(_pauseOpen ? "Resume (Esc)" : "Pause (P / Esc)")">
+                    <span class="material-symbols-outlined" aria-hidden="true">@(_pauseOpen ? "play_arrow" : "pause")</span>
+                </button>
             }
 
             @* The header has no "All games" pill: it would compete for width with the
@@ -256,9 +298,60 @@
     /// <summary>Heading of the options drawer.</summary>
     [Parameter] public string OptionsHeading { get; set; } = "Game options";
 
+    /// <summary>When true, adds a compact Pause button (with Resume, Restart, Mute SFX, and quick controls) to the header.</summary>
+    [Parameter] public bool EnableQuickPause { get; set; }
+
+    /// <summary>Short single-line control reminder shown inside the shared Pause overlay.</summary>
+    [Parameter] public string? QuickControls { get; set; }
+
+    /// <summary>Optional restart callback invoked by the shared Pause overlay.</summary>
+    [Parameter] public EventCallback OnRestart { get; set; }
+
+    /// <summary>Optional notification when the shared Pause overlay opens or closes.</summary>
+    [Parameter] public EventCallback<bool> OnPauseChanged { get; set; }
+
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private NavigationManager Nav { get; set; } = null!;
     [Inject] private Services.Play.AchievementService Achievements { get; set; } = null!;
+    [Inject] private Services.Ui.SettingsService Settings { get; set; } = null!;
+
+    private bool _pauseOpen;
+
+    private async Task TogglePause()
+    {
+        _pauseOpen = !_pauseOpen;
+        if (OnPauseChanged.HasDelegate) await OnPauseChanged.InvokeAsync(_pauseOpen);
+    }
+
+    private async Task ClosePause()
+    {
+        if (!_pauseOpen) return;
+        _pauseOpen = false;
+        if (OnPauseChanged.HasDelegate) await OnPauseChanged.InvokeAsync(false);
+    }
+
+    private async Task TriggerRestartAsync()
+    {
+        await ClosePause();
+        if (OnRestart.HasDelegate) await OnRestart.InvokeAsync();
+    }
+
+    private Task ToggleSfxMuteAsync() => Settings.SetMutedAsync(!Settings.Muted);
+
+    private Task OnPauseKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key is "Escape" or "p" or "P") return ClosePause();
+        return Task.CompletedTask;
+    }
+
+    private void SkipGameOverDelay()
+    {
+        if (!GameOver || _showGameOver) return;
+        _gameOverCts?.Cancel();
+        _gameOverCts?.Dispose();
+        _gameOverCts = null;
+        _showGameOver = true;
+    }
 
     // ── Session count ──
     // Every game page sits in this shell, so this is the one place a game session can be

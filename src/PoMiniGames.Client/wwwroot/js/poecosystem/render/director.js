@@ -27,8 +27,8 @@ export const DIRECTOR = Object.freeze({
 
 // What makes a creature worth watching (#13 story-aware weights).
 const PRIORITY = {
-  [GOAL.FIGHT_RIVAL]: 8, [GOAL.HUNT]: 6, [GOAL.FLEE]: 5, [GOAL.BUILD]: 4.5,
-  [GOAL.MATE]: 3.5, [GOAL.PATROL]: 2.8, [GOAL.CHOP]: 2.5, [GOAL.TEND_FIELD]: 2.2,
+  [GOAL.FIGHT_RIVAL]: 8, [GOAL.HUNT]: 6.5, [GOAL.BUILD]: 5.5, [GOAL.FLEE]: 5.2,
+  [GOAL.MATE]: 5.0, [GOAL.PATROL]: 2.8, [GOAL.CHOP]: 2.5, [GOAL.TEND_FIELD]: 2.2,
   [GOAL.FOLLOW_PARENT]: 2, [GOAL.EAT]: 1, [GOAL.DRINK]: 1,
 };
 
@@ -84,6 +84,11 @@ export function createDirector({ onSubject = () => {}, onCaption = () => {}, ran
       enabled = !!on;
       shot = null;
       if (!enabled) { onSubject(-1); onCaption(''); }
+    },
+    /** Force the director to cut immediately to the highest-drama creature on the next step. */
+    retakeNow() {
+      enabled = true;
+      shot = null;
     },
     /** Cut to a world point (an event tile) for a while. Ignored while off. */
     cut(x, z, caption, now) {

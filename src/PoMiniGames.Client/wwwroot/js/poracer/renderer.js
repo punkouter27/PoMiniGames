@@ -694,6 +694,86 @@ function drawPlayerMarker(g, c, camX, camY, scale, w, h) {
     g.restore();
 }
 
+let lastRacerSector = -1, lastRacerSectorAt = 0;
+function drawRacerCues(g, player, cars, camX, camY, scale, w, h, now) {
+    // 1. Live gap pill above the rival immediately ahead (within view).
+    let ahead = null;
+    if (player.rank > 1) {
+        ahead = cars.find(c => !c.isPlayer && c.rank === player.rank - 1);
+    }
+    if (ahead) {
+        const dist = Math.hypot(ahead.x - player.x, ahead.y - player.y);
+        if (dist > 14 && dist < 480) {
+            const [ax, ay] = project(ahead.x, ahead.y, camX, camY, scale, w, h);
+            if (ax > 36 && ax < w - 36 && ay > 46 && ay < h - 24) {
+                const gap = Math.max(0.05, dist / Math.max(95, Math.abs(player.v || 180)));
+                g.save();
+                g.fillStyle = 'rgba(15, 23, 42, 0.84)';
+                g.beginPath(); g.roundRect(ax - 32, ay - 46, 64, 20, 6); g.fill();
+                g.fillStyle = '#4ade80';
+                g.font = 'bold 11px system-ui';
+                g.textAlign = 'center';
+                g.fillText(`▲ -${gap.toFixed(2)}s`, ax, ay - 32);
+                g.restore();
+            }
+        }
+    }
+
+    // 2. World-space turn-ahead chevron + live PB sector splits along centerline.
+    if (!centerXY || centerN < 12) return;
+    let bestI = 0, bestD2 = Infinity;
+    const step = Math.max(1, Math.floor(centerN / 120));
+    for (let i = 0; i < centerN; i += step) {
+        const dx = centerXY[i * 2] - player.x, dy = centerXY[i * 2 + 1] - player.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) { bestD2 = d2; bestI = i; }
+    }
+
+    const sector = Math.min(2, Math.floor((bestI / centerN) * 3));
+    if (lastRacerSector >= 0 && sector !== lastRacerSector && Math.abs(player.v || 0) > 40) {
+        const elapsed = (now - lastRacerSectorAt) / 1000;
+        if (elapsed > 1.2 && elapsed < 90 && (sector === (lastRacerSector + 1) % 3)) {
+            const key = `pominigames:poracer:pb-s${lastRacerSector}:${currentTheme}`;
+            let prev = 0;
+            try { prev = parseFloat(localStorage.getItem(key) || '0') || 0; } catch { /* private */ }
+            if (prev > 0) {
+                const delta = elapsed - prev;
+                const sign = delta <= 0 ? '' : '+';
+                window.PoHudHint?.show(`S${lastRacerSector + 1} ${elapsed.toFixed(2)}s (${sign}${delta.toFixed(2)}s)`, 2000, delta <= 0 ? 'good' : 'info');
+            }
+            if (prev <= 0 || elapsed < prev) {
+                try { localStorage.setItem(key, elapsed.toFixed(3)); } catch { /* private */ }
+            }
+        }
+        lastRacerSectorAt = now;
+        lastRacerSector = sector;
+    } else if (lastRacerSector < 0) {
+        lastRacerSector = sector;
+        lastRacerSectorAt = now;
+    }
+
+    const look = Math.max(4, Math.floor(centerN * 0.045));
+    const i1 = (bestI + 2) % centerN;
+    const i2 = (bestI + look) % centerN;
+    const i3 = (bestI + look + 3) % centerN;
+    const h0 = Math.atan2(centerXY[i1 * 2 + 1] - centerXY[bestI * 2 + 1], centerXY[i1 * 2] - centerXY[bestI * 2]);
+    const h1 = Math.atan2(centerXY[i3 * 2 + 1] - centerXY[i2 * 2 + 1], centerXY[i3 * 2] - centerXY[i2 * 2]);
+    const turn = Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0));
+    if (Math.abs(turn) > 0.42 && Math.abs(player.v || 0) > 85) {
+        const [tx, ty] = project(centerXY[i2 * 2], centerXY[i2 * 2 + 1], camX, camY, scale, w, h);
+        const cx = Math.max(38, Math.min(w - 38, tx));
+        const cy = Math.max(70, Math.min(h - 46, ty));
+        g.save();
+        g.fillStyle = Math.abs(turn) > 0.9 ? 'rgba(239, 68, 68, 0.88)' : 'rgba(251, 191, 36, 0.88)';
+        g.beginPath(); g.roundRect(cx - 22, cy - 13, 44, 26, 8); g.fill();
+        g.fillStyle = '#0f172a';
+        g.font = 'bold 15px system-ui';
+        g.textAlign = 'center';
+        g.fillText(turn > 0 ? '►►' : '◄◄', cx, cy + 5);
+        g.restore();
+    }
+}
+
 // ── Public API (index.js is the only caller) ───────────────────────────────
 
 /** Bind the race canvas. */
@@ -915,7 +995,10 @@ export function draw(cars, w, h) {
     drawVignette(g, w, h, layerDpr);
     g.restore();
 
-    if (player && !zooming) drawPlayerMarker(g, player, camX, camY, scale, w, h);
+    if (player && !zooming) {
+        drawPlayerMarker(g, player, camX, camY, scale, w, h);
+        drawRacerCues(g, player, cars, camX, camY, scale, w, h, now);
+    }
     if (profiled) {
         drawProfile.count++;
         drawProfile.backgroundMs += backgroundMs;

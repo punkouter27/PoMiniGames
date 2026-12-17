@@ -18,11 +18,29 @@
 // landmark survives the wait. A century of history must not become a slideshow.
 const MIN_GAP_MS = 30000;
 const SHOW_MS = 5200;
-const PRIORITY = { extinction: 6, variety: 4, tech: 5, diplomacy: 3, eruption: 4, outbreak: 4, weather: 1 };
+const PRIORITY = { extinction: 6, village: 5, tech: 5, milestone: 4, variety: 4, eruption: 4, outbreak: 4, diplomacy: 3, weather: 1 };
 const KICKER = {
-  extinction: 'Extinction', variety: 'A new variety', tech: 'A new age',
+  extinction: 'Extinction', village: 'Village Founded', milestone: 'Island Milestone',
+  variety: 'A new variety', tech: 'A new age',
   eruption: 'Eruption', outbreak: 'Outbreak', weather: 'Weather',
 };
+const MILESTONE_POSTCARDS_KEY = 'pominigames:poecosystem:milestones';
+
+function recordMilestonePostcard(ev, year) {
+  try {
+    const raw = localStorage.getItem(MILESTONE_POSTCARDS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    const entry = {
+      kind: ev.kind,
+      year: year ?? 0,
+      title: ev.title || ev.message || KICKER[ev.kind] || 'Milestone',
+      recordedAt: new Date().toISOString(),
+    };
+    list.unshift(entry);
+    if (list.length > 16) list.length = 16;
+    localStorage.setItem(MILESTONE_POSTCARDS_KEY, JSON.stringify(list));
+  } catch { /* private mode or quota */ }
+}
 
 // What the narrator says as a card comes up (voices.js; voiced once, offline, by
 // scripts/poecosystem/voices.mjs: run it again after changing a line). The card's own title
@@ -175,6 +193,7 @@ export function createChronicle(host, { reducedMotion = () => false, onPresent =
     /** A landmark event; `year` is the island's current year. */
     show(ev, year) {
       if (disposed || !isChronicleEvent(ev)) return;
+      recordMilestonePostcard(ev, year);
       const item = { ev, year: year ?? 0, p: PRIORITY[ev.kind] ?? 1 };
       const wait = MIN_GAP_MS - (performance.now() - lastAt);
       if (busy || wait > 0) {

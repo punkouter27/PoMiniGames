@@ -51,6 +51,7 @@ import './audioBus.js';
 import './uiAudio.js';        // keyboard data-sonify cues; without it the hub is silent
 import './visualRuntime.js';  // the single rAF loop for reactive bands and the adaptive-quality tier
 import './springUi.js';
+import './hudHint.js';        // contextual first-moment HUD micro-hints & transient callouts
 
 // Quality tier, accent palette and route wipe: decided before first paint.
 import './fxBootstrap.js';

@@ -19,7 +19,7 @@ import {
     TNT_FUSE_MS, TNT_BLAST_R, TNT_SHATTER_R, BLAST_SOLID_BUDGET, BALLOON_R, LW, LH, NP, KIND, PAINT_TOOLS,
     UNDO_DEPTH, SLOT_KEY, SLOT_INDEX, UNIFORM_NAMES, CANTILEVER_LIMIT, SPAN_LIMIT, TOOL_KEYS, DAY_MS, MAT_NAMES,
 } from './sand-playground-constants.js';
-import { CHALLENGES, BEST_KEY } from './sand-playground-challenges.js';
+import { CHALLENGES, BEST_KEY, starsForChallenge } from './sand-playground-challenges.js';
 import { dailySeed, makeRng, gzip, toB64, fromB64, parseSections } from './sand-playground-codec.js';
 import { createWorldPresets, sandWetByte, sandSoilName } from './worldPresets.js';
 
@@ -1068,13 +1068,16 @@ function updateChallenge(dt) {
     if (c.held < 4) return; // about a second: a splash must not win it
     c.done = true;
     const seconds = Math.round(c.t / 100) / 10;
+    const stars = starsForChallenge(c.id, d.tnt > 0 ? Math.max(1, d.tnt - (c.tntLeft ?? 0)) : seconds);
     const before = bestOf(c.id);
     const record = !before || seconds < before;
     if (record) { try { localStorage.setItem(BEST_KEY(c.id), String(seconds)); } catch { /* private mode */ } }
     const [rx, ry, rw, rh] = d.rects[0];
     spawnSparks(rx + rw / 2, ry + rh / 2, 60, 5, 40, 60);
     haptic(120, 0);
-    notify('challenge-done', JSON.stringify({ id: c.id, name: d.name, seconds, best: record ? seconds : before, record }));
+    const starGlyphs = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    window.PoHudHint?.show(`${starGlyphs} ${d.name} cleared in ${seconds}s!`, 3200, 'good');
+    notify('challenge-done', JSON.stringify({ id: c.id, name: d.name, seconds, stars, best: record ? seconds : before, record }));
 }
 
 // ---------------------------------------------------------------------------

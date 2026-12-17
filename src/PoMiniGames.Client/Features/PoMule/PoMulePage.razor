@@ -12,7 +12,9 @@
            BackTo="/"
            Fullscreen="true"
            GameOver="@(_finished && !_demo)"
-           GameOverDelayMs="6000"
+           GameOverDelayMs="2000"
+           EnableQuickPause="@(!_demo)"
+           QuickControls="Arrows/WASD move · Space/Enter act · In Market walk up/down to bid or sell."
            Outcome="@_outcome"
            GameKey="@(_demo ? null : "pomule")"
            Stats="@_endStats"
@@ -73,11 +75,27 @@
             }
             else if (state.Phase == Phase.Market && state.MarketGood >= 0)
             {
-                @* Which side of the auction to stand on. Everything else is done by walking. *@
+                var storePrice = state.Store.Price[state.MarketGood];
+                @* Which side of the auction to stand on, plus live Store price anchor. *@
                 <div class="pm-bar">
+                    <span class="pm-hint">Store: $@storePrice</span>
                     <RadzenButton Text="Sell" Size="ButtonSize.Small" ButtonStyle="@RoleStyle(PoMuleMarket.Seller)" Click="@(_ => SetRole(PoMuleMarket.Seller))" />
                     <RadzenButton Text="Sit out" Size="ButtonSize.Small" ButtonStyle="@RoleStyle(0)" Click="@(_ => SetRole(0))" />
                     <RadzenButton Text="Buy" Size="ButtonSize.Small" ButtonStyle="@RoleStyle(PoMuleMarket.Buyer)" Click="@(_ => SetRole(PoMuleMarket.Buyer))" />
+                </div>
+            }
+            else
+            {
+                <div class="pm-bar pm-bar--speed">
+                    <span class="pm-hint">AI Speed</span>
+                    <RadzenSelectBar TValue="int" Value="@_soloSpeed" Change="@(v => SetSoloSpeedAsync(v))" Size="ButtonSize.Small">
+                        <Items>
+                            @foreach (var speed in SoloSpeeds)
+                            {
+                                <RadzenSelectBarItem Text="@(speed + "×")" Value="speed" />
+                            }
+                        </Items>
+                    </RadzenSelectBar>
                 </div>
             }
 

@@ -55,8 +55,8 @@
             Click="() => OnSound.InvokeAsync(!Sound)">@if (Sound) { <span class="material-symbols-outlined" aria-hidden="true">volume_up</span> } else { <span class="material-symbols-outlined" aria-hidden="true">volume_off</span> }</PoButton>
 
     <PoButton class="@($"poeco-pill {(Director ? "poeco-pill--on" : "")}")" aria-pressed="@(Director ? "true" : "false")"
-            title="Cinematic camera — let the director find the drama (C)" aria-label="Cinematic camera"
-            Click="OnDirector">🎬</PoButton>
+            title="Follow Drama — track the island's highest-drama hunt, birth, or village build (C)" aria-label="Follow Drama cinematic camera"
+            Click="OnDirector">🎬 Drama</PoButton>
 
     <PoButton class="poeco-pill" title="Find a creature or a clan (/)" aria-label="Find a creature or a clan"
             Click="Find">🔍</PoButton>

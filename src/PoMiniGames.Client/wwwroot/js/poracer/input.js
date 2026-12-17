@@ -13,6 +13,7 @@ const keyMap = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft
 const KEYS = ['up', 'down', 'left', 'right', 'space'];
 const PAD_DEADZONE = 0.12;
 let pad = { steer: 0, throttle: 0, brake: 0, space: false }, padStartWas = false, lastRumble = 0;
+let drag = null; // { id, startX, startY, steer, throttle, brake } for analog touch steering on canvas
 
 function emit(next) {
     if (Object.keys(input).every(key => input[key] === next[key])) return;
@@ -25,15 +26,16 @@ function update() {
     for (const { key } of pointers.values()) active.add(key);
     const next = Object.fromEntries(KEYS.map(key => [key, enabled && active.has(key)]));
     next.space = next.space || (enabled && pad.space);
-    next.steer = enabled ? pad.steer : 0;
-    next.throttle = enabled ? pad.throttle : 0;
-    next.brake = enabled ? pad.brake : 0;
+    next.steer = enabled ? (drag ? drag.steer : pad.steer) : 0;
+    next.throttle = enabled ? (drag ? drag.throttle : pad.throttle) : 0;
+    next.brake = enabled ? (drag ? drag.brake : pad.brake) : 0;
     emit(next);
 }
 function reset() {
     pressedKeys.clear();
     for (const { element } of pointers.values()) element.classList.remove('is-pressed');
     pointers.clear();
+    drag = null;
     pad = { steer: 0, throttle: 0, brake: 0, space: false };
     update();
 }
@@ -54,14 +56,37 @@ function keyboard(event, down) {
 function pointerDown(event) {
     const element = event.target.closest?.('[data-po-input]');
     const key = element?.dataset.poInput;
-    if (!enabled || !KEYS.includes(key)) return;
-    event.preventDefault();
-    try { element.setPointerCapture(event.pointerId); } catch { /* synthetic pointer or released contact */ }
-    pointers.set(event.pointerId, { key, element });
-    element.classList.add('is-pressed');
+    if (enabled && KEYS.includes(key)) {
+        event.preventDefault();
+        try { element.setPointerCapture(event.pointerId); } catch { /* synthetic pointer or released contact */ }
+        pointers.set(event.pointerId, { key, element });
+        element.classList.add('is-pressed');
+        update();
+        return;
+    }
+    // Analog thumb-drag steering when touching the canvas directly on mobile.
+    if (enabled && event.pointerType === 'touch' && canvas && event.target === canvas && !drag) {
+        event.preventDefault();
+        try { canvas.setPointerCapture(event.pointerId); } catch { /* synthetic */ }
+        drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, steer: 0, throttle: 0.9, brake: 0 };
+        update();
+    }
+}
+function pointerMove(event) {
+    if (!drag || event.pointerId !== drag.id || !enabled) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    const raw = Math.abs(dx) < 8 ? 0 : Math.max(-1, Math.min(1, dx / 72));
+    drag.steer = Math.round(raw * 10) / 10;
+    drag.brake = dy > 44 ? Math.min(1, Math.round(((dy - 44) / 60) * 5) / 5) : 0;
+    drag.throttle = drag.brake > 0 ? 0 : 0.9;
     update();
 }
 function pointerUp(event) {
+    if (drag && event.pointerId === drag.id) {
+        drag = null;
+        update();
+    }
     const released = pointers.get(event.pointerId);
     if (!released) return;
     pointers.delete(event.pointerId);
@@ -125,6 +150,7 @@ export function startInput(canvasId, dotnetReference) {
     window.addEventListener('blur', reset, options);
     document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); }, options);
     document.addEventListener('pointerdown', pointerDown, { ...options, passive: false });
+    document.addEventListener('pointermove', pointerMove, options);
     document.addEventListener('pointerup', pointerUp, options);
     document.addEventListener('pointercancel', pointerUp, options);
     document.addEventListener('lostpointercapture', pointerUp, options);

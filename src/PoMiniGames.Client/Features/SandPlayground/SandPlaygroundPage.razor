@@ -17,6 +17,8 @@
            GameKey="sandplayground"
            RequiresWebGl="true"
            Announcement="@_status"
+           EnableQuickPause="@(!IsDemo)"
+           QuickControls="Click/drag to sculpt · Scroll or pinch adjusts brush · 1–7 switch tools · Z undoes."
            Fullscreen="true">
 
     @* Gated rather than overlaid: the WebGL context, the rAF loop and the

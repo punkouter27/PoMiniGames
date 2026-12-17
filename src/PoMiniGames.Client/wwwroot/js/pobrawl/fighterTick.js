@@ -248,6 +248,22 @@ class FighterTickMethods {
     // fighter with the opponent out of strike range: see _canTaunt.
     if (intent.taunt && this._canTaunt(f, opp)) this._enterTaunt(f);
 
+    // 85 ms input buffer so strikes pressed slightly before recovery/cancel windows still land.
+    if (f.controller?.isHuman) {
+      if (intent.punch) { f._bufAction = 'punch'; f._bufUntil = this.t + 0.085; }
+      else if (intent.kick) { f._bufAction = 'kick'; f._bufUntil = this.t + 0.085; }
+      // Contextual HUD tips for human players: Grab when opponent turtles, Daze warning when rattled.
+      if (opp && opp.state === 'block' && opp.stateT > 0.55) {
+        window.PoHudHint?.showOnce('pobrawl:grab', 'Guard held! Press T or Punch+Kick together to Grab through it.', 4600);
+      }
+      if (f.daze >= 65 && (!f._dazeHintAt || this.t - f._dazeHintAt > 6)) {
+        f._dazeHintAt = this.t;
+        window.PoHudHint?.show('DAZED — Guard or step back to recover!', 1800, 'warn');
+      }
+    }
+    const bufferedPunch = f._bufAction === 'punch' && this.t <= (f._bufUntil || 0);
+    const bufferedKick = f._bufAction === 'kick' && this.t <= (f._bufUntil || 0);
+
     // ── State machine ────────────────────────────────────────────────
     switch (f.state) {
       case 'idle': {
@@ -260,11 +276,15 @@ class FighterTickMethods {
         const hasEnergy = this._canAttack(f);
         // Both buttons on the same tick: the grab (constants.js GRAB). It needs a hand.
         if (intent.punch && intent.kick && hasEnergy && this._canGrab(f)) {
+          f._bufAction = null;
           this._enterGrab(f, intent);
           break;
         }
-        const canPunch = intent.punch && hasEnergy && this._canPunch(f);
-        if (canPunch || (intent.kick && hasEnergy)) {
+        const wantsPunch = intent.punch || bufferedPunch;
+        const wantsKick = intent.kick || bufferedKick;
+        const canPunch = wantsPunch && hasEnergy && this._canPunch(f);
+        if (canPunch || (wantsKick && hasEnergy)) {
+          f._bufAction = null;
           const name = canPunch ? 'punch' : 'kick';
           this._enterCharge(f, name);
           break;
@@ -311,10 +331,17 @@ class FighterTickMethods {
         f.animator.setCharge(f.chargeName, f.chargeAmt);
         // The coil in the hand: a pulse train that rises with it (haptics.js).
         this.haptics?.charge(f, f.chargeAmt);
-        // Full-charge cue: one audible snap when the coil tops out.
-        if (f.chargeAmt >= 1 && !f.chargeCued) {
+        // Sweet-spot charge cue: bright burst + snap when coil hits peak power (>= 0.92).
+        if (f.chargeAmt >= 0.92 && !f.chargeCued) {
           f.chargeCued = true;
           this.audio.whoosh();
+          const anchor = f.rig.joints[f.chargeName === 'punch' ? 'fistR' : 'footR'];
+          if (anchor) {
+            const p = new THREE.Vector3();
+            anchor.getWorldPosition(p);
+            this._spawnSparks(p, 0xfff3b0, 8, 1.15);
+          }
+          if (f.controller?.isHuman) this.haptics?.perfectGuard?.(f);
         }
         // Spark motes at the loaded fist/foot once the charge means something.
         f.chargeSparkT -= dt;
@@ -358,9 +385,13 @@ class FighterTickMethods {
         // Cancel windows: if the player input another action and we're past the
         // configured stateT threshold for that target, transition immediately.
         // Attack cancels re-enter the charge state so a held follow-up charges too.
-        if (intent.punch && this._canAttack(f) && this._canPunch(f) && f.stateT >= a.cancelInto.punch) this._enterCharge(f, 'punch');
-        else if (intent.kick && this._canAttack(f) && f.stateT >= a.cancelInto.kick) this._enterCharge(f, 'kick');
-        else if (intent.block && f.stateT >= a.cancelInto.block) {
+        if ((intent.punch || bufferedPunch) && this._canAttack(f) && this._canPunch(f) && f.stateT >= a.cancelInto.punch) {
+          f._bufAction = null;
+          this._enterCharge(f, 'punch');
+        } else if ((intent.kick || bufferedKick) && this._canAttack(f) && f.stateT >= a.cancelInto.kick) {
+          f._bufAction = null;
+          this._enterCharge(f, 'kick');
+        } else if (intent.block && f.stateT >= a.cancelInto.block) {
           f.state = 'block'; f.stateT = 0; f.guardAt = this.t;
           f.animator.setBlocking(true);
         } else if (f.stateT >= a.windup + a.active + a.recover) {

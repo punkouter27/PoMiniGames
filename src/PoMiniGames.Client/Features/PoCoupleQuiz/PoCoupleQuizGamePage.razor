@@ -91,15 +91,25 @@
                 </EditForm>
                 @if (_submitted)
                 {
-                    <p class="cq-hint">Waiting for the others… the round scores itself when everyone is in.</p>
+                    <p class="cq-hint cq-hint--locked" role="status">🔒 Locked in — waiting for partner to submit…</p>
+                }
+                else
+                {
+                    <p class="cq-hint">Partner is answering — lock yours in before time runs out!</p>
                 }
             }
 
             @if (_phase == Phase.Results && _lastResult is not null)
             {
+                var matchedMe = !_isKing && _lastResult.MatchedPlayers.Contains(_playerName);
+                var closeMatch = matchedMe && !string.Equals(_myAnswer.Trim(), _lastResult.KingAnswer.Trim(), StringComparison.OrdinalIgnoreCase);
                 <div class="cq-results">
                     <h3>Round result</h3>
                     <p>King's answer: <strong>@_lastResult.KingAnswer</strong></p>
+                    @if (closeMatch)
+                    {
+                        <p class="cq-close-match" role="status">✨ Close enough! "@_myAnswer.Trim()" ≈ "@_lastResult.KingAnswer" — counted!</p>
+                    }
                     <p>
                         @(_lastResult.MatchedPlayers.Count > 0
                             ? $"Matched: {string.Join(", ", _lastResult.MatchedPlayers)}"

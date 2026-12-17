@@ -78,9 +78,16 @@
             <h2 class="gps-phase-h">Fun Quiz · @CategoryLabel</h2>
             @if (IsInProgress && _currentQuestion is not null)
             {
-                <div class="fq-question">
-                    <h3>Question @(_state.CurrentQuestionIndex + 1) of @_state.Questions.Count</h3>
+                <div class="fq-question" tabindex="0" @onkeydown="HandleOptionKeyDown">
+                    <div class="fq-question-head">
+                        <h3>Question @(_state.CurrentQuestionIndex + 1) of @_state.Questions.Count</h3>
+                        @if (MyStreak >= 2)
+                        {
+                            <span class="fq-streak-badge" role="status">@($"🔥 {MyStreak}× STREAK")</span>
+                        }
+                    </div>
                     <p>@_currentQuestion.Text</p>
+                    <p class="fq-key-hint">Keys 1–4 answer instantly</p>
                     <div class="fq-options">
                         @for (var i = 0; i < _currentQuestion.Options.Count; i++)
                         {
@@ -163,6 +170,8 @@
     private int HostQuestionCount => HostSeat?.QuestionCount ?? 10;
 
     private int MyScore => _state?.Players.FirstOrDefault(p => p.Name == _playerName)?.Score ?? 0;
+    private int MyStreak => _state?.Players.FirstOrDefault(p => p.Name == _playerName)?.Streak ?? 0;
+    private DateTimeOffset _questionStartedAt = DateTimeOffset.UtcNow;
     private int OpponentScore => _state?.Players.FirstOrDefault(p => p.Name != _playerName)?.Score ?? 0;
     private string OpponentName => _state?.Players.FirstOrDefault(p => p.Name != _playerName)?.Name ?? "Opponent";
 
@@ -286,6 +295,7 @@
         {
             _hasAnswered = false;
             _finishedThisQuestion = 0;
+            _questionStartedAt = DateTimeOffset.UtcNow;
         }
         _state = s;
         _currentQuestion = s.Questions.Count > s.CurrentQuestionIndex ? s.Questions[s.CurrentQuestionIndex] : null;
@@ -337,6 +347,17 @@
         : option == _currentQuestion?.CorrectOptionIndex ? "fq-option--correct"
         : option == _selectedOption ? "fq-option--wrong" : "fq-option--muted";
 
+    private Task HandleOptionKeyDown(KeyboardEventArgs e)
+    {
+        if (_hasAnswered || _currentQuestion is null) return Task.CompletedTask;
+        var idx = e.Key switch { "1" => 0, "2" => 1, "3" => 2, "4" => 3, _ => -1 };
+        if (idx >= 0 && idx < _currentQuestion.Options.Count)
+        {
+            return Select(idx);
+        }
+        return Task.CompletedTask;
+    }
+
     private async Task Select(int option)
     {
         if (_state is null || _currentQuestion is null || _hasAnswered) return;
@@ -347,8 +368,12 @@
         var scored = false;
         try
         {
-            // For the consolidation MVP we treat every answer as 1.0× speed (no timer running yet).
-            await Hub.UpdateScore(isCorrect, speedMultiplier: 1.0, secondsRemaining: 0);
+            var elapsed = Math.Max(0, (DateTimeOffset.UtcNow - _questionStartedAt).TotalSeconds);
+            var remaining = Math.Max(0, 15.0 - elapsed);
+            // Reward fast answers (up to 1.5×) plus consecutive streaks (up to +0.5×).
+            var streakBonus = isCorrect ? Math.Min(0.5, MyStreak * 0.15) : 0.0;
+            var speedMult = Math.Round(1.0 + (remaining / 30.0) + streakBonus, 2);
+            await Hub.UpdateScore(isCorrect, speedMultiplier: speedMult, secondsRemaining: (int)Math.Round(remaining));
             scored = true;
             // Mark the local player as finished for this question — once both
             // players finish, the server advances to the next question (or ends

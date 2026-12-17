@@ -643,6 +643,11 @@ function createEngine(container, dotnetRef, opts) {
     watch: (handle, on) => state.host?.send({ type: 'watch', handle, on: !!on }),
     setTint: (traitIndex) => state.renderer?.setTint(traitIndex),
     setDirector: (on) => state.renderer?.setDirector(!!on),
+    followDrama: () => {
+      state.renderer?.setDirector(true);
+      const cap = state.renderer?.directorCaption;
+      window.PoHudHint?.show(cap ? `🎬 Following: ${cap}` : '🎬 Drama Cam: tracking island highlights', 2600, 'info');
+    },
     togglePip: () => state.renderer?.togglePip(),
     async setLiveWeather(cityId) {
       if (state.liveWeatherTimer) { clearInterval(state.liveWeatherTimer); state.liveWeatherTimer = null; }
@@ -869,6 +874,7 @@ const PoEcosystem = {
   setTint: (traitIndex) => engine?.setTint(traitIndex),
   setLiveWeather: (cityId) => engine?.setLiveWeather(cityId) ?? Promise.resolve(''),
   setDirector: (on) => engine?.setDirector(on),
+  followDrama: () => engine?.followDrama(),
   togglePip: () => engine?.togglePip(),
   toggleReel: () => engine?.toggleReel() ?? false,
   toggleFly: () => engine?.state.renderer?.toggleFly(),

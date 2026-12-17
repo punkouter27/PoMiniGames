@@ -977,7 +977,6 @@ export function createAudio() {
   // Two processors from the one module: the synth (impacts, rolling grain, #18 Doppler passes) on
   // the one-shot bus, stereo; and (#19) the score on the bed bus, so every duck() pulls it down too.
   let workletNode = null;
-  let musicNode = null;
   let workletLoading = false;
 
   function ensureWorklet() {
@@ -985,11 +984,9 @@ export function createAudio() {
     workletLoading = true;
     ctx.audioWorklet.addModule('/js/pomarblerace/marble-audio-worklet.js')
       .then(() => {
-        if (!ctx || !sfxBus || !bedBus) return;
+        if (!ctx || !sfxBus) return;
         workletNode = new AudioWorkletNode(ctx, 'marble-synth-processor', { outputChannelCount: [2] });
         workletNode.connect(sfxBus);
-        musicNode = new AudioWorkletNode(ctx, 'marble-music-processor', { outputChannelCount: [2] });
-        musicNode.connect(bedBus);
       })
       .catch(() => { /* fallback to standard Web Audio bank */ });
   }
@@ -1005,34 +1002,19 @@ export function createAudio() {
     workletNode.port.postMessage({ type: 'roll', speed, slip, surface: surfaceCode });
   }
 
-  // ── #19 the score (marble-music-processor) ──
-  // Always on (the Sound switch and the app's mute still silence it): a pad under the grid, then
-  // bass, drums once you are in the top ten, a lead on the podium or in the final stretch. The
-  // processor quantises every change to its own bar line; this only reports the race to it, at
-  // most ten times a second.
-  let musicSent = 0;
-  let musicLast = '';
-  function updateMusic(progress, speed, boosting, dt, place = -1, act = -1, racing = true) {
-    if (!ctx || !bedBus || dt <= 0) return;
+  // Background music is disabled across PoMiniGames; keep rolling-grain SFX updates only.
+  function updateMusic(progress, speed, boosting, dt, _place = -1, _act = -1, racing = true) {
+    if (!ctx || dt <= 0) return;
     ensureWorklet();
     const p = Math.max(0, Math.min(1, progress || 0));
     if (racing) {
       const surfaceCode = boosting ? 3 : (p >= 0.77 && p <= 0.82) ? 2 : (p >= 0.695 && p <= 0.765) ? 1 : 0;
       updateWorkletRoll(speed || 0, boosting ? 0.35 : 0, surfaceCode);
     }
-    if (!musicNode) return;
-    const now = ctx.currentTime;
-    const msg = { type: 'music', mode: racing ? 'race' : 'grid', prog: Math.round(p * 100) / 100, place, boost: !!boosting, act };
-    const key = `${msg.mode}|${msg.prog}|${place}|${msg.boost}|${act}`;
-    if (key === musicLast || now - musicSent < 0.1) return;
-    musicLast = key;
-    musicSent = now;
-    musicNode.port.postMessage(msg);
   }
 
   function stopMusic() {
-    musicLast = '';
-    if (musicNode) musicNode.port.postMessage({ type: 'music', mode: 'off' });
+    // No background music node to stop.
   }
 
   // ── #18 a rival passing close by ──
@@ -1196,8 +1178,8 @@ export function createAudio() {
         if (probe) { probe = null; clearEarlyTaps(); }
         resetListener();
         // The shared context outlives this game: detach our graph from it instead of closing it.
-        try { workletNode && workletNode.disconnect(); musicNode && musicNode.disconnect(); } catch { }
-        workletNode = null; musicNode = null; workletLoading = false;
+        try { workletNode && workletNode.disconnect(); } catch { }
+        workletNode = null; workletLoading = false;
         try { master && master.disconnect(); } catch { }
         ctx = null; master = null; comp = null; bedBus = null; sfxBus = null;
         rollTrem = null; tremOsc = null; tremDepth = null;
