@@ -42,6 +42,12 @@ export function recoveryWeight(t, duration = 0.4) {
     return 1 - (1 - (1 - k) * (1 - k));
 }
 
+/** Smoothly blends animated pose and physics pose during a hit stumble using speed-gated damping. */
+export function blendHitImpulse(animQ, physQ, elapsed, speed, out = { x: 0, y: 0, z: 0, w: 1 }) {
+    const w = crossfadeWeight(elapsed, 0.14) * settleAlpha(speed);
+    return nlerp(animQ, physQ, w, out);
+}
+
 /**
  * Fraction of the new physics pose to take this frame, from the body's speed (m/s).
  * Moving: 1 (follow physics exactly). Still: `minAlpha` (heavy low-pass kills solver jitter).

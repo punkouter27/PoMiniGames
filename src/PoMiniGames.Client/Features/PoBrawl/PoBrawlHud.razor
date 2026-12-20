@@ -12,7 +12,7 @@
        beat and then drains to meet it (a delayed width transition on the same --hp).
        InDanger cracks the plate. *@
     <div class="pb-hp-side @(InDanger(_p1Hp) ? "pb-hp-side--danger" : "")">
-        <span class="pb-hp-name" title="@P1Name">@if (LocalSide == 1) { <b class="pb-hp-you">YOU</b> }@P1Name</span>
+        <span class="pb-hp-name" title="@P1Name">@if (LocalSide == 1) { <b class="pb-hp-you">YOU</b> }@P1Name@if (P1Rounds > 0 || P2Rounds > 0) { <span class="pb-round-pips" aria-label="@P1Rounds rounds won">@for (var i = 0; i < 2; i++) { <i class="pb-pip @(i < P1Rounds ? "pb-pip--won" : "")"></i> }</span> }</span>
         @* Real meters: a screen reader can query either bar between the sparse announcements. *@
         <div class="pb-hp-track" role="meter" aria-valuemin="0" aria-valuemax="100"
              aria-valuenow="@_p1Hp" aria-label="@P1Fighter — health">
@@ -23,6 +23,10 @@
             <div class="pb-en-fill @EnergyClass(_p1Energy)" style="--en: @(_p1Energy)%; --en-r: @Ratio(_p1Energy);"></div>
             @if (_p1Energy < EnergySpentPct) { <span class="pb-en-tag" aria-hidden="true">GASSED</span> }
         </div>
+        @if (P1Daze > 0)
+        {
+            <div class="pb-daze-track" aria-hidden="true"><div class="pb-daze-fill @(P1Daze >= 75 ? "pb-daze-fill--crit" : "")" style="--daze-r: @Ratio(P1Daze);"></div></div>
+        }
     </div>
     @BodyDiagram(_p1Regions)
     @* The clock and, under it, whatever the mode keeps track of (the ladder rung and votes,
@@ -33,7 +37,7 @@
     </div>
     @BodyDiagram(_p2Regions)
     <div class="pb-hp-side pb-hp-right @(InDanger(_p2Hp) ? "pb-hp-side--danger" : "")">
-        <span class="pb-hp-name" title="@P2Name">@P2Name@if (LocalSide == 2) { <b class="pb-hp-you">YOU</b> }</span>
+        <span class="pb-hp-name" title="@P2Name">@if (P1Rounds > 0 || P2Rounds > 0) { <span class="pb-round-pips" aria-label="@P2Rounds rounds won">@for (var i = 0; i < 2; i++) { <i class="pb-pip @(i < P2Rounds ? "pb-pip--won" : "")"></i> }</span> }@P2Name@if (LocalSide == 2) { <b class="pb-hp-you">YOU</b> }</span>
         <div class="pb-hp-track" role="meter" aria-valuemin="0" aria-valuemax="100"
              aria-valuenow="@_p2Hp" aria-label="@P2Fighter — health">
             <div class="pb-hp-ghost" style="--hp: @(_p2Hp)%; --hp-r: @Ratio(_p2Hp);"></div><div class="pb-hp-fill pb-hp-p2" style="--hp: @(_p2Hp)%; --hp-r: @Ratio(_p2Hp);"></div>
@@ -43,6 +47,10 @@
             <div class="pb-en-fill @EnergyClass(_p2Energy)" style="--en: @(_p2Energy)%; --en-r: @Ratio(_p2Energy);"></div>
             @if (_p2Energy < EnergySpentPct) { <span class="pb-en-tag" aria-hidden="true">GASSED</span> }
         </div>
+        @if (P2Daze > 0)
+        {
+            <div class="pb-daze-track" aria-hidden="true"><div class="pb-daze-fill @(P2Daze >= 75 ? "pb-daze-fill--crit" : "")" style="--daze-r: @Ratio(P2Daze);"></div></div>
+        }
     </div>
     @* Decoration over the tracks; the meters above stay the accessible truth. *@
     <canvas class="pb-liquid" aria-hidden="true"></canvas>
@@ -59,6 +67,12 @@
     [Parameter] public bool Training { get; set; }
     /// <summary>Online: the local player's corner (1 or 2) gets a YOU tag; 0 for none.</summary>
     [Parameter] public int LocalSide { get; set; }
+    /// <summary>Best-of-3 round wins displayed as symmetrical pips when > 0.</summary>
+    [Parameter] public int P1Rounds { get; set; }
+    [Parameter] public int P2Rounds { get; set; }
+    /// <summary>Optional daze percentage (0..100) for GPU knockdown-warning underline.</summary>
+    [Parameter] public int P1Daze { get; set; }
+    [Parameter] public int P2Daze { get; set; }
     /// <summary>A small readout under the clock. It must not re-render on the HUD pump.</summary>
     [Parameter] public RenderFragment? Below { get; set; }
 

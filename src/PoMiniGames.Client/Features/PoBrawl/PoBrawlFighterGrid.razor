@@ -10,11 +10,25 @@
    Brawl Cup start card: the 8-slot field, read-only (Disabled), each tile captioned
    with its seed and Elo (Caption), and every open slot a BYE tile (ByeSlots) after the fighters.
    Styles: PoBrawlPage.razor.css (.pb-select-*); this component shares that CSS scope. *@
+@if (ShowArchetypeFilter)
+{
+    <div class="pb-arch-bar" role="tablist" aria-label="Filter fighters by style">
+        @foreach (var arch in Archetypes)
+        {
+            var a = arch;
+            <button type="button" role="tab"
+                    class="pb-arch-chip @(_archFilter == a ? "pb-arch-chip--on" : "")"
+                    aria-selected="@(_archFilter == a ? "true" : "false")"
+                    @onclick="() => _archFilter = a">@a</button>
+        }
+    </div>
+}
 <ul class="pb-select-grid @(Face is not null ? "pb-select-grid--faces" : "")" role="radiogroup" aria-label="Fighters">
     @for (var i = 0; i < Fighters.Count; i++)
     {
         var idx = i;
         var f = Fighters[idx];
+        if (!MatchesArchetype(f.Id)) continue;
         var p1 = idx == P1Index;
         var p2 = idx == P2Index;
         <li role="none">
@@ -107,6 +121,20 @@
     [Parameter] public int ByeSlots { get; set; }
     /// <summary>Optional typed empty slots ("Unassigned", "Locked", "Loading") with zero layout shift.</summary>
     [Parameter] public IReadOnlyList<string>? EmptySlotStates { get; set; }
+    /// <summary>Shows compact Aggressor / Counter / Turtle filter chips.</summary>
+    [Parameter] public bool ShowArchetypeFilter { get; set; }
+
+    private static readonly string[] Archetypes = ["All", "Aggressor", "Counter", "Turtle"];
+    private string _archFilter = "All";
+
+    private bool MatchesArchetype(string id) => _archFilter == "All" || ArchetypeOf(id) == _archFilter;
+
+    private static string ArchetypeOf(string id) => id?.ToLowerInvariant() switch
+    {
+        "obama" or "clinton" or "nixon" or "ford" or "fdr" => "Counter",
+        "bushsr" or "carter" or "eisenhower" or "hoover" => "Turtle",
+        _ => "Aggressor",
+    };
 
     private readonly HashSet<string> _failed = [];
 }

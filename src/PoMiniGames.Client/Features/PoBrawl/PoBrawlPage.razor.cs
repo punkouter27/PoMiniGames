@@ -95,6 +95,10 @@ public partial class PoBrawlPage
     private PoBrawlHud? _hud;
     private PoBrawlNetMeter? _netMeter;   // online only: the signal pill (OnNetSignal)
     private int _winner;
+    private int _p1Rounds;
+    private int _p2Rounds;
+    private string? _cornerTip;
+    private double _replaySpeed = 1.0;
     private double _lastKo;
     private double _bestKo;
     private bool _newRecord;
@@ -930,10 +934,25 @@ public partial class PoBrawlPage
     public void OnHud(int p1Hp, int p2Hp, double elapsed, int[]? p1Regions, int[]? p2Regions,
         int p1Energy, int p2Energy)
     {
+        // Clear any between-round coach pill once fighting is underway.
+        if (_cornerTip is not null && elapsed < 58.0) _cornerTip = null;
         // The pump re-renders the HUD component only (it skips identical pumps itself); the
         // page re-renders just for a new danger milestone, which is live-region text.
         _hud?.Update(p1Hp, p2Hp, elapsed, p1Regions, p2Regions, p1Energy, p2Energy);
         if (UpdateDangerAnnouncements(p1Hp, p2Hp)) InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void OnCornerTip(string? tip)
+    {
+        _cornerTip = string.IsNullOrWhiteSpace(tip) ? null : tip.Trim();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SetReplaySpeedAsync(double speed)
+    {
+        _replaySpeed = speed;
+        try { await JSRuntime.InvokeVoidAsync("PoBrawl.setReplaySpeed", speed); } catch { }
     }
 
     // The first reading of a fighter in the red is a milestone the shared live region
@@ -1007,7 +1026,12 @@ public partial class PoBrawlPage
     {
         _winner = winner;
         _lastKo = elapsedSeconds;
-        if (recap is not null) _recap = Accumulate(_recap, recap);
+        if (recap is not null)
+        {
+            _recap = Accumulate(_recap, recap);
+            _p1Rounds = recap.P1Rounds;
+            _p2Rounds = recap.P2Rounds;
+        }
         _lastRecap = recap;
 
         // Online: the engine only presents the server's result (netplay.js ends the fight when

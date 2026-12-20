@@ -6,39 +6,43 @@
 
 @if (Part != "tips" && Mode == "2p")
 {
+    <div class="pbc-wrap" tabindex="0" @onkeydown="OnLiveKeyDown" @onkeyup="OnLiveKeyUp">
     <table class="pbc-table">
         <thead>
             <tr><th scope="col"><span class="pbc-visually-hidden">Action</span></th><th scope="col">Player 1</th><th scope="col">Player 2</th></tr>
         </thead>
         <tbody>
-            <tr><th scope="row">Move <small>· pick</small></th><td><kbd>A</kbd><kbd>D</kbd></td><td><kbd>←</kbd><kbd>→</kbd></td></tr>
-            <tr><th scope="row">Circle</th><td><kbd>W</kbd><kbd>S</kbd></td><td><kbd>↑</kbd><kbd>↓</kbd></td></tr>
-            <tr><th scope="row">Block <small>(hold)</small></th><td><kbd>R</kbd></td><td><kbd>;</kbd></td></tr>
-            <tr><th scope="row">Punch · kick <small>· lock</small></th><td><kbd>F</kbd> · <kbd>G</kbd></td><td><kbd>K</kbd> · <kbd>L</kbd></td></tr>
-            <tr><th scope="row">Grab</th><td><kbd>T</kbd></td><td><kbd>O</kbd></td></tr>
-            <tr><th scope="row">Taunt <small>(from range)</small></th><td><kbd>R</kbd><kbd>R</kbd></td><td><kbd>;</kbd><kbd>;</kbd></td></tr>
+            <tr><th scope="row">Move <small>· pick</small></th><td><kbd class="@LiveClass("KeyA")">A</kbd><kbd class="@LiveClass("KeyD")">D</kbd></td><td><kbd class="@LiveClass("ArrowLeft")">←</kbd><kbd class="@LiveClass("ArrowRight")">→</kbd></td></tr>
+            <tr><th scope="row">Circle</th><td><kbd class="@LiveClass("KeyW")">W</kbd><kbd class="@LiveClass("KeyS")">S</kbd></td><td><kbd class="@LiveClass("ArrowUp")">↑</kbd><kbd class="@LiveClass("ArrowDown")">↓</kbd></td></tr>
+            <tr><th scope="row">Block <small>(hold)</small></th><td><kbd class="@LiveClass("KeyR")">R</kbd></td><td><kbd class="@LiveClass("Semicolon")">;</kbd></td></tr>
+            <tr><th scope="row">Punch · kick <small>· lock</small></th><td><kbd class="@LiveClass("KeyF")">F</kbd> · <kbd class="@LiveClass("KeyG")">G</kbd></td><td><kbd class="@LiveClass("KeyK")">K</kbd> · <kbd class="@LiveClass("KeyL")">L</kbd></td></tr>
+            <tr><th scope="row">Grab</th><td><kbd class="@LiveClass("KeyT")">T</kbd></td><td><kbd class="@LiveClass("KeyO")">O</kbd></td></tr>
+            <tr><th scope="row">Taunt <small>(from range)</small></th><td><kbd class="@LiveClass("KeyR")">R</kbd><kbd class="@LiveClass("KeyR")">R</kbd></td><td><kbd class="@LiveClass("Semicolon")">;</kbd><kbd class="@LiveClass("Semicolon")">;</kbd></td></tr>
         </tbody>
     </table>
     <p class="pbc-touch-note">On a phone the touch pad drives Player 1. Player 2 needs a keyboard, or a second gamepad: the first pad is Player 1, the second Player 2.</p>
+    </div>
 }
 else if (Part != "tips")
 {
+    <div class="pbc-wrap" tabindex="0" @onkeydown="OnLiveKeyDown" @onkeyup="OnLiveKeyUp">
     <dl class="pbc-keys">
-        <div><dt>Move</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("left")</kbd><kbd>@KeyLabel("right")</kbd></span><span class="pbc-touch">◀ ▶</span></dd></div>
+        <div><dt>Move</dt><dd><span class="pbc-kb"><kbd class="@LiveClass(_keys.GetValueOrDefault("left", "KeyA"))">@KeyLabel("left")</kbd><kbd class="@LiveClass(_keys.GetValueOrDefault("right", "KeyD"))">@KeyLabel("right")</kbd></span><span class="pbc-touch">◀ ▶</span></dd></div>
         @if (Mode != "online")
         {
-            <div><dt>Circle</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("depthAway")</kbd><kbd>@KeyLabel("depthToward")</kbd></span><span class="pbc-touch">↺ ↻</span></dd></div>
+            <div><dt>Circle</dt><dd><span class="pbc-kb"><kbd class="@LiveClass(_keys.GetValueOrDefault("depthAway", "KeyW"))">@KeyLabel("depthAway")</kbd><kbd class="@LiveClass(_keys.GetValueOrDefault("depthToward", "KeyS"))">@KeyLabel("depthToward")</kbd></span><span class="pbc-touch">↺ ↻</span></dd></div>
         }
-        <div><dt>Block <small>(hold)</small></dt><dd><span class="pbc-kb"><kbd>@KeyLabel("block")</kbd></span><span class="pbc-touch">🛡</span></dd></div>
-        <div><dt>Punch</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("punch")</kbd></span><span class="pbc-touch">👊</span></dd></div>
-        <div><dt>Kick</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("kick")</kbd></span><span class="pbc-touch">🦵</span></dd></div>
-        <div><dt>Grab</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("grab")</kbd></span><span class="pbc-touch">🤼</span></dd></div>
-        <div><dt>Taunt</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("block")</kbd><kbd>@KeyLabel("block")</kbd></span><span class="pbc-touch">🛡🛡</span></dd></div>
+        <div><dt>Block <small>(hold)</small></dt><dd><span class="pbc-kb"><kbd class="@LiveClass(_keys.GetValueOrDefault("block", "KeyR"))">@KeyLabel("block")</kbd></span><span class="pbc-touch">🛡</span></dd></div>
+        <div><dt>Punch</dt><dd><span class="pbc-kb"><kbd class="@LiveClass(_keys.GetValueOrDefault("punch", "KeyF"))">@KeyLabel("punch")</kbd></span><span class="pbc-touch">👊</span></dd></div>
+        <div><dt>Kick</dt><dd><span class="pbc-kb"><kbd class="@LiveClass(_keys.GetValueOrDefault("kick", "KeyG"))">@KeyLabel("kick")</kbd></span><span class="pbc-touch">🦵</span></dd></div>
+        <div><dt>Grab</dt><dd><span class="pbc-kb"><kbd class="@LiveClass(_keys.GetValueOrDefault("grab", "KeyT"))">@KeyLabel("grab")</kbd></span><span class="pbc-touch">🤼</span></dd></div>
+        <div><dt>Taunt</dt><dd><span class="pbc-kb"><kbd class="@LiveClass(_keys.GetValueOrDefault("block", "KeyR"))">@KeyLabel("block")</kbd><kbd class="@LiveClass(_keys.GetValueOrDefault("block", "KeyR"))">@KeyLabel("block")</kbd></span><span class="pbc-touch">🛡🛡</span></dd></div>
         @if (Mode == "online")
         {
-            <div><dt>Special</dt><dd><span class="pbc-kb"><kbd>H</kbd></span><span class="pbc-touch">⚡</span></dd></div>
+            <div><dt>Special</dt><dd><span class="pbc-kb"><kbd class="@LiveClass("KeyH")">H</kbd></span><span class="pbc-touch">⚡</span></dd></div>
         }
     </dl>
+    </div>
     <p class="pbc-pad-note">Gamepad: Stick/D-pad move · A/X punch · B/Y kick · LB/RB/LT/RT block · Punch+Kick grab.</p>
     <details class="pbc-remap">
         <summary>Customize keys</summary>
@@ -111,6 +115,11 @@ else if (Part != "tips")
     };
 
     private string? _listening;
+    private readonly HashSet<string> _activeCodes = new(StringComparer.OrdinalIgnoreCase);
+
+    private string? LiveClass(string code) => _activeCodes.Contains(code) ? "pbc-kbd--live" : null;
+    private void OnLiveKeyDown(KeyboardEventArgs e) { if (!string.IsNullOrEmpty(e.Code)) _activeCodes.Add(e.Code); }
+    private void OnLiveKeyUp(KeyboardEventArgs e) { if (!string.IsNullOrEmpty(e.Code)) _activeCodes.Remove(e.Code); }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

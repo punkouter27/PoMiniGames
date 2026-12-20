@@ -28,135 +28,13 @@
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import {
+  AiController, applyRungTuning, rungParams, RandomGenerator, fight, makeCpu,
+} from '../pobrawl/sim.mjs';
+
 const js = (name) => new URL(`../../src/PoMiniGames.Client/wwwroot/js/pobrawl/${name}`, import.meta.url);
-const { AiController, applyRungTuning, rungParams } = await import(js('ai.js'));
 const { PERSONALITIES } = await import(js('personalities.js'));
-const { RandomGenerator } = await import(js('rng.js'));
-const { ATTACKS, MAX_HP, HITSTUN, TIME_LIMIT, SIM_DT } = await import(js('constants.js'));
-const { tickEnergy, drainCharge, paySwing, canAttack, chargeMultiplier } = await import(js('energy.js'));
-
-const HALF = 5.2;          // ring half-length (arena.js RING_HALF)
-const KICK_RANGE = ATTACKS.kick.reach + 0.3;
-const LUNGE = 0.3;         // hit distance = reach + LUNGE
-const WALK = 2.4, BACK = 1.9, KNOCK = 0.3, BLOCK_STUN = 0.5;
 const CHARS = Object.keys(PERSONALITIES);
-
-// ── a fighter and the rules that move it ─────────────────────────────────────
-function makeFighter(x, ctrl) {
-  return {
-    x, ctrl, hp: MAX_HP, state: 'idle', stateT: 0, energy: 1, gassed: false, chargeAmt: 0,
-    chargeName: null, atk: null, mul: 1, hit: false, blockStunT: 0, dealt: 0,
-  };
-}
-
-const swinging = (f) => f.state === 'punch' || f.state === 'kick';
-
-function makeCtx(f, o, clock, dt) {
-  const dir = Math.sign(o.x - f.x) || 1;
-  const back = dir > 0 ? f.x + HALF : HALF - f.x;
-  const a = swinging(o) ? o.atk : null;
-  return {
-    dt, distance: Math.abs(o.x - f.x), kickRange: KICK_RANGE,
-    backRoom: back, sideRoomPos: 5, sideRoomNeg: 5, ropeDist: HALF - Math.abs(f.x),
-    selfHp: f.hp / MAX_HP, opponentHp: o.hp / MAX_HP, clock, timeLimit: TIME_LIMIT,
-    opponentSwingLeft: a ? Math.max(0, a.windup + a.active - o.stateT) : 0,
-    opponentCharging: o.state === 'charge', opponentChargeT: o.state === 'charge' ? o.stateT : 0,
-    opponentBlockStun: o.blockStunT,
-    opponentHitstunLeft: o.state === 'hitstun' ? Math.max(0, HITSTUN - o.stateT) : 0,
-    selfState: f.state, selfCharge: f.state === 'charge' ? f.chargeAmt : 0,
-    canSuper: false, superMeterFull: false, towardX: dir,
-    opponentWindup: o.state === 'charge' || (!!a && o.stateT < a.windup),
-    opponentActive: !!a && o.stateT >= a.windup && o.stateT <= a.windup + a.active,
-    opponentRecover: !!a && o.stateT > a.windup + a.active,
-    opponentState: o.state, ownAttacks: ATTACKS,
-    selfExhausted: f.gassed, selfEnergy: f.energy, opponentExhausted: o.gassed,
-    opponentFloored: false, opponentRiseIn: 0, selfDownT: 0,
-  };
-}
-
-function startSwing(f, name, mul) {
-  f.state = name; f.stateT = 0; f.atk = ATTACKS[name]; f.mul = mul; f.hit = false;
-  paySwing(f, f.atk.energyMul);
-}
-
-function applyIntent(f, o, intent, dt) {
-  f.stateT += dt;
-  if (f.blockStunT > 0) f.blockStunT = Math.max(0, f.blockStunT - dt);
-  const movable = f.state === 'idle' || f.state === 'block';
-  if (f.state === 'hitstun') {
-    if (f.stateT >= HITSTUN) { f.state = 'idle'; f.stateT = 0; }
-  } else if (swinging(f)) {
-    const a = f.atk, end = a.windup + a.active + a.recover;
-    const t = f.stateT;
-    // The cancel windows (ATTACKS.cancelInto) the AI's strings and baits use.
-    if (f.state === 'punch' && intent.kick && canAttack(f) && t >= a.cancelInto.kick) startSwing(f, 'kick', 1);
-    else if (intent.block && t >= a.cancelInto.block) { f.state = 'block'; f.stateT = 0; }
-    else if (t >= end && f.blockStunT <= 0) { f.state = 'idle'; f.stateT = 0; }
-  } else if (f.state === 'charge') {
-    drainCharge(f, dt);
-    if (!intent[f.chargeName + 'Held'] || f.chargeAmt >= 1 || f.energy <= 0) {
-      const name = f.chargeName;
-      const mul = chargeMultiplier(f.chargeAmt);
-      f.chargeAmt = 0; f.chargeName = null;
-      startSwing(f, name, mul);
-    }
-  } else if (f.blockStunT <= 0) {
-    if ((intent.punch || intent.kick) && canAttack(f)) {
-      const name = intent.punch ? 'punch' : 'kick';
-      if (intent[name + 'Held']) { f.state = 'charge'; f.stateT = 0; f.chargeName = name; f.chargeAmt = 0; }
-      else startSwing(f, name, 1);
-    } else {
-      const want = intent.block ? 'block' : 'idle';
-      if (f.state !== want) { f.state = want; f.stateT = 0; }
-    }
-  }
-  if (movable && f.state !== 'charge' && !swinging(f)) {
-    const v = intent.move > 0 ? WALK : intent.move < 0 ? BACK : 0;
-    const dir = Math.sign(o.x - f.x) || 1;
-    f.x += dir * Math.sign(intent.move || 0) * v * dt * (f.state === 'block' ? 0.5 : 1);
-  }
-  f.x = Math.max(-HALF, Math.min(HALF, f.x));
-  tickEnergy(f, dt);
-}
-
-// A swing connects once, on its first active tick inside reach.
-function resolveHit(f, o) {
-  if (!swinging(f) || f.hit) return;
-  const a = f.atk;
-  if (f.stateT < a.windup || f.stateT > a.windup + a.active) return;
-  if (Math.abs(o.x - f.x) > a.reach + LUNGE) return;
-  f.hit = true;
-  if (o.state === 'block') {
-    f.blockStunT = BLOCK_STUN;
-    return;
-  }
-  const dmg = a.dmg * f.mul;
-  o.hp = Math.max(0, o.hp - dmg);
-  f.dealt += dmg;
-  o.state = 'hitstun'; o.stateT = 0; o.chargeAmt = 0; o.chargeName = null;
-  o.x += Math.sign(o.x - f.x || 1) * KNOCK;
-  o.x = Math.max(-HALF, Math.min(HALF, o.x));
-  o.ctrl.notifyHit?.();
-}
-
-/** One round. `ca` and `cb` are controllers; returns 1 (A), 0 (B) or 0.5. */
-function fight(ca, cb, flip) {
-  const A = makeFighter(flip ? 1.2 : -1.2, ca);
-  const B = makeFighter(flip ? -1.2 : 1.2, cb);
-  const dt = SIM_DT;
-  let clock = 0;
-  while (clock < TIME_LIMIT && A.hp > 0 && B.hp > 0) {
-    const ia = A.ctrl.update(makeCtx(A, B, clock, dt));
-    const ib = B.ctrl.update(makeCtx(B, A, clock, dt));
-    applyIntent(A, B, ia, dt);
-    applyIntent(B, A, ib, dt);
-    resolveHit(A, B);
-    resolveHit(B, A);
-    clock += dt;
-  }
-  const res = A.hp > B.hp ? 1 : A.hp < B.hp ? 0 : 0.5;
-  return { res, ko: A.hp <= 0 || B.hp <= 0, secs: clock };
-}
 
 // ── a button-masher: walks in, punches on a fixed beat, never guards ──────────
 class Masher {
@@ -171,10 +49,7 @@ class Masher {
   notifyHit() {}
 }
 
-// ── matches ──────────────────────────────────────────────────────────────────
-function makeCpu(level, seed, char) {
-  return new AiController(level, new RandomGenerator(seed), char, { profile: null });
-}
+// ── matches (reuses sim.mjs fight/makeCpu) ───────────────────────────────────
 
 /** A (rung or 'mash') vs B over `seeds` fights, sides alternating. */
 function match(a, b, seeds, chars) {

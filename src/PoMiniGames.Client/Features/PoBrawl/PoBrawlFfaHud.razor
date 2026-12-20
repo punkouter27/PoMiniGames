@@ -53,11 +53,11 @@
             var hp = Health.GetValueOrDefault(fighter.Id);
             var isWinner = fighter.Id == Champion;
             <li @key="fighter.Id" class="pffa-fighter @(hp > 0 ? "pffa-fighter--alive" : "pffa-fighter--out") @(isWinner ? "pffa-fighter--winner" : "") @(Broadcast.Focus == fighter.Id ? "pffa-fighter--featured" : "")">
-                <span class="pffa-fighter-name">@fighter.Name</span>
+                <span class="pffa-fighter-name">@if (Broadcast.Focus == fighter.Id && hp > 0) { <span aria-hidden="true">👑 </span> }@fighter.Name</span>
                 @if (!Places.ContainsKey(fighter.Id) || isWinner)
                 {
                     <span class="pffa-health" aria-label="@($"{hp} health")">
-                        <span style="@($"width:{hp}%")"></span>
+                        <span style="@($"--hp-r:{(hp / 100.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}")"></span>
                     </span>
                 }
                 else
@@ -85,9 +85,9 @@
     {
         <small>OVERTIME · guards exhausted · stronger hits</small>
     }
-    @foreach (var knockout in Broadcast.Feed.Take(2))
+    @foreach (var knockout in Broadcast.Feed.Take(3))
     {
-        <small>#@knockout.Place @NameOf(knockout.Id) out @(knockout.Attacker.Length > 0 ? $"— KO by {NameOf(knockout.Attacker)}" : "")</small>
+        <small class="pffa-feed-item">#@knockout.Place @NameOf(knockout.Id) out @(knockout.Attacker.Length > 0 ? $"— KO by {NameOf(knockout.Attacker)}" : "")</small>
     }
     @if (FactsEnabled && Champion is not null)
     {

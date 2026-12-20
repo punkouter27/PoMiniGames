@@ -176,4 +176,20 @@ export class PlayerProfile {
     if (this.data.inRangeT < 3 && this.data.ourSwings < 4) return null;
     return { obsT: t, oppBlockT: t * guard, clockT: t, oppAtkN: t * this.swingRate() };
   }
+
+  /** Fixed zero-alloc normalized 8-float habit vector [punch, kick, coil, guardRate, plain, guard, roll, strike]. */
+  habitVector(out = new Float32Array(8)) {
+    const mix = this.strikeMix();
+    const g = this.data.getUp;
+    const gSum = Math.max(1e-6, g.plain + g.guard + g.roll + g.strike);
+    out[0] = mix.punch;
+    out[1] = mix.kick;
+    out[2] = mix.coil;
+    out[3] = this.guardRate();
+    out[4] = g.plain / gSum;
+    out[5] = g.guard / gSum;
+    out[6] = g.roll / gSum;
+    out[7] = g.strike / gSum;
+    return out;
+  }
 }

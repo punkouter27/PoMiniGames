@@ -206,7 +206,9 @@
                                         @if (!string.IsNullOrEmpty(_posterUrl))
                                         {
                                             <figure class="hq-keep-item">
-                                                <img src="@_posterUrl" alt="Poster: @_caption" />
+                                                <button type="button" class="hq-keep-thumb" @onclick="() => _lightboxOpen = true" aria-label="Expand fight poster">
+                                                    <img src="@_posterUrl" alt="Poster: @_caption" decoding="async" />
+                                                </button>
                                                 <figcaption class="hq-keep-actions">
                                                     <PoButton class="app-btn app-btn--primary" Click="@(() => DownloadKeepsakeAsync("poster"))">Download poster</PoButton>
                                                     @if (_posterShare)
@@ -217,6 +219,18 @@
                                             </figure>
                                         }
                                     </div>
+                                    @if (_lightboxOpen && !string.IsNullOrEmpty(_posterUrl))
+                                    {
+                                        <div class="hq-lightbox" role="dialog" aria-modal="true" aria-label="Fight poster preview" @onclick="() => _lightboxOpen = false">
+                                            <div class="hq-lightbox-card" @onclick:stopPropagation="true">
+                                                <img src="@_posterUrl" alt="Poster: @_caption" />
+                                                <div class="hq-lightbox-bar">
+                                                    <span>@_caption</span>
+                                                    <PoButton class="app-btn app-btn--ghost" Click="@(() => _lightboxOpen = false)">Close</PoButton>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
                                     @if (_keepStatus is not null)
                                     {
                                         <p class="hq-board-note" role="status">@_keepStatus</p>
@@ -253,6 +267,7 @@
     private string _posterUrl = "";
     private string _caption = "";
     private bool _posterShare;
+    private bool _lightboxOpen;
     private string? _keepStatus;
 
     private string _board = "pobrawl";

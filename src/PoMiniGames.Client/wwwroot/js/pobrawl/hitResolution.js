@@ -15,6 +15,7 @@
 
 import * as THREE from 'three-eco/webgpu';
 import { setExpression } from './fighters.js';
+import { totemAnimalFor } from './audio.js';
 import { COMBAT_EVENTS, REGIONS, regionEffect, regionTier, REGION_CALLOUTS } from './combat.js';
 import { addDaze, isKnockdown, isFloored } from './knockdown.js';
 import { PERSONALITIES } from './personalities.js';
@@ -1060,6 +1061,7 @@ class HitResolutionMethods {
         // the contact point and every camera at ringside.
         this._comicKO(hit.point, attack.name);
         this._shockwave(hit.point, 1.1);
+        this._emitSmokePlume?.(dpos, 24, 0xd8dce6);
         this._pressBurst(10);
         // The body reaches the mat ~0.55 s into the slow-mo fall (game.js
         // _updateMatWear: dust and a scrape); every human's pad gets the long
@@ -1103,7 +1105,8 @@ class HitResolutionMethods {
       // its own. Reads as a momentary loss of control without a knockdown.
       if (baseDmg >= HEAVY_HIT_DMG * 1.35) {
         this._staggerFlail(defender, knockDir);
-        this.audio?.animalCall?.('hawk', 'swoop', { arousal: 0.7, worldPos: defender.rig.root.position });
+        const totem = totemAnimalFor(s.attacker?.charId);
+        this.audio?.animalCall?.(totem.species, totem.call, { arousal: 0.72, worldPos: defender.rig.root.position });
       }
     }
   }

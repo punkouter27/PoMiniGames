@@ -2180,3 +2180,61 @@
 .pb-result-keep {
     font-size: 0.8rem;
 }
+
+/* Wave 2: Between-round coach tip pill, KO replay speed pill, and archetype filter chips. */
+.pb-coach-pill {
+    align-self: center;
+    max-width: min(92vw, 34rem);
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 209, 102, 0.45);
+    background: rgba(8, 12, 28, 0.86);
+    color: var(--pb-gold);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-align: center;
+    pointer-events: none;
+    animation: pb-panel-in 0.22s ease-out both;
+}
+
+.pb-replay-bar {
+    align-self: center;
+    display: inline-flex;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(8, 12, 28, 0.82);
+    pointer-events: auto;
+    animation: pb-panel-in 0.2s ease-out both;
+}
+
+.pb-arch-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.pb-arch-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    background: var(--surface-2);
+    color: var(--color-text-secondary);
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease-out, opacity 0.12s ease-out;
+}
+
+.pb-arch-chip:active {
+    transform: scale(0.95);
+}
+
+.pb-arch-chip--on {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--surface-2));
+    color: var(--color-text-primary);
+}

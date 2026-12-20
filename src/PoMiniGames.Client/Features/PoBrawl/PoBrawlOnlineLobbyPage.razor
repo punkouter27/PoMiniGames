@@ -78,11 +78,28 @@ else
                     {
                         var selectedIdx = RosterForPicker.ToList().FindIndex(f => string.Equals(f.Id, _pick, StringComparison.OrdinalIgnoreCase));
                         <div class="pbl-picker-wrap">
+                            <div class="pbl-status-row">
+                                @if (_pingMs is { } ping)
+                                {
+                                    <span class="pbl-ping" aria-label="@($"Server ping {ping} milliseconds")">● @ping ms</span>
+                                }
+                                @if (_countdown is > 0 and var cd)
+                                {
+                                    <span class="pbl-countdown-wrap" role="status" aria-label="@($"Starting in {cd}")">
+                                        <svg class="pbl-countdown-ring" viewBox="0 0 36 36" aria-hidden="true">
+                                            <circle class="pbl-cd-bg" cx="18" cy="18" r="15" />
+                                            <circle class="pbl-cd-fg" cx="18" cy="18" r="15" style="@($"stroke-dashoffset:{(94.25 * (1 - cd / (double)CountdownSeconds)).ToString("0.##", CultureInfo.InvariantCulture)}")" />
+                                        </svg>
+                                        <b>@cd</b>
+                                    </span>
+                                }
+                            </div>
                             <PoBrawlFighterGrid Fighters="@RosterForPicker"
                                                 P1Index="@selectedIdx"
                                                 P2Index="-1"
                                                 P1Name="You"
                                                 P1Label="YOU"
+                                                ShowArchetypeFilter="true"
                                                 Face="@FaceOf"
                                                 OnPick="OnFighterGridPickAsync" />
                             <details class="pbl-dossier-peek">
@@ -109,6 +126,7 @@ else
 
     private LobbyClient<PoBrawlLobbyPlayer>? _lobby;   // handed out by OnlineLobby
     private string? _failed;   // why the server could not be reached; the retry card shows it
+    private int? _pingMs;
 
     private bool _introDone;
 
@@ -312,11 +330,15 @@ else
     {
         _failed = null;
         StateHasChanged();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         if (!await Api.IsAvailableAsync())
         {
             _failed = "The server isn't answering right now, so there's no lobby to join.";
             StateHasChanged();
+            return;
         }
+        sw.Stop();
+        _pingMs = Math.Max(1, (int)sw.ElapsedMilliseconds);
     }
 
     private async Task OnGameStarted(OnlineLobbyStart start)

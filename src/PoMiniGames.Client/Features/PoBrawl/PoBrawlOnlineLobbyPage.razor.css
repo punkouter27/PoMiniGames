@@ -219,6 +219,64 @@
     gap: 8px;
 }
 
+.pbl-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 28px;
+}
+
+.pbl-ping {
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    background: var(--surface-2);
+    color: var(--color-text-secondary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.pbl-countdown-wrap {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    animation: pbl-cd-pop 0.28s ease-out both;
+}
+
+.pbl-countdown-ring {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+}
+
+.pbl-cd-bg,
+.pbl-cd-fg {
+    fill: none;
+    stroke-width: 3;
+}
+
+.pbl-cd-bg {
+    stroke: var(--color-border);
+}
+
+.pbl-cd-fg {
+    stroke: var(--color-accent);
+    stroke-dasharray: 94.25;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.25s ease-out;
+}
+
+@keyframes pbl-cd-pop {
+    from { opacity: 0.5; transform: scale(0.84); }
+    to { opacity: 1; transform: scale(1); }
+}
+
 .pbl-dossier-peek {
     font-size: var(--text-sm);
     color: var(--color-text-secondary);

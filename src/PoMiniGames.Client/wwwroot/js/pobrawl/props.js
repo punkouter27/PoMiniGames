@@ -49,6 +49,18 @@ const STACK = [
   { x:  0.00, y: HALF + 3 * BOX,  z:  0.00 },
 ];
 
+/** Deterministic PCG per-rung crate stack offsets (rung 0 keeps the canonical pyramid). */
+export function pcgPropLayout(rungIndex = 0) {
+  const r = Math.abs(rungIndex | 0) % 16;
+  if (r === 0) return STACK;
+  const jitter = ((r * 37) % 11 - 5) * 0.008;
+  return STACK.map((p, i) => ({
+    x: p.x + (i % 2 === 0 ? jitter : -jitter),
+    y: p.y,
+    z: p.z + (i % 3 === 0 ? -jitter : jitter),
+  }));
+}
+
 // ── Crate texture: planks + a corner brace, so a crate reads as a crate ──
 let _crateTex = null;
 function crateTexture() {

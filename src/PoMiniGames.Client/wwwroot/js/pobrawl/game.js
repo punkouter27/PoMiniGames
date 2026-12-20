@@ -1525,6 +1525,7 @@ export class BrawlGame {
         f._skidT -= dt;
         if (f._skidT <= 0) {
           f._skidT = 0.05;
+          this.audio?.footworkGrain?.(Math.min(1, kb / 8), Math.min(1, (kb - 2.5) / 6), pos);
           this._spawnParticle(
             pos.x + (this.rng.random() - 0.5) * 0.25, 0.1,
             pos.z + (this.rng.random() - 0.5) * 0.25,

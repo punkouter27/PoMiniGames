@@ -2,6 +2,7 @@
 import { BrawlGame } from './game.js';
 import * as SelectStage from './selectStage.js';
 import { getBindings, setBindings, resetBindings } from './input.js';
+import { listPosters } from './keepsake.js';
 
 let game = null;
 
@@ -106,6 +107,14 @@ window.PoBrawl = {
     const m = Number(multiplier);
     game.speed = m === 2 || m === 4 ? m : 1;
   },
+  /** KO/replay playback speed multiplier clamped to 0.25..1.5. */
+  setReplaySpeed(multiplier) {
+    if (!game) return;
+    const m = Math.max(0.25, Math.min(1.5, Number(multiplier) || 1));
+    game.replaySpeed = m;
+    if (game.phase === 'ko' || game.phase === 'replay') game.timeScale = m;
+  },
+  listKeepsakes: () => listPosters(),
   setMuted(muted) { if (game) game.setMuted(muted); },
   /** Tournament: the broadcast director camera (director.js). Player modes ignore it. */
   setDirector(on) { if (game) game.setDirector(!!on); },

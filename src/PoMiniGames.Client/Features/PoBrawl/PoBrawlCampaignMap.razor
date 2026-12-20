@@ -18,7 +18,7 @@
     <div class="pbm-head">
         <span class="pbm-kicker">@Kicker</span>
         <span class="pbm-title">@Title</span>
-        <span class="pbm-count"><b>@_shown</b><span class="pbm-count-of"> / @PoBrawlCampaign.ToWin</span></span>
+        <span class="pbm-count"><b>@_shown</b><span class="pbm-count-of"> / @PoBrawlCampaign.ToWin</span><span class="pbm-rung-chip">Rung @Math.Min(Beaten + 1, Count)/@Count</span></span>
     </div>
     @if (Subtitle is { } sub)
     {
@@ -73,7 +73,7 @@
         }
     </div>
     <div class="pbm-meter" aria-hidden="true">
-        <span class="pbm-meter-fill" style="@F($"width:{_shown * 100.0 / PoBrawlCampaign.TotalVotes:0.##}%")"></span>
+        <span class="pbm-meter-fill" style="@F($"--m-r:{_shown / (double)PoBrawlCampaign.TotalVotes:0.####}")"></span>
         <span class="pbm-meter-mark"></span>
     </div>
     @if (Variant == "interlude" && Next is { } dest)

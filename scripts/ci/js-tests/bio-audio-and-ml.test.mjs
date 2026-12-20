@@ -106,7 +106,7 @@ test('Item 16: PcgBiomeScatter is deterministic and SparkSplatRenderer enforces 
 });
 
 test('Item 17: Bio-Acoustic animal voice presets & mass/arousal scaling', () => {
-    const expected = ['wolf', 'deer', 'rabbit', 'bird', 'flock', 'mule', 'wampus'];
+    const expected = ['wolf', 'deer', 'rabbit', 'bird', 'flock', 'mule', 'wampus', 'eagle', 'elephant', 'bull', 'hawk', 'grizzly', 'rattlesnake', 'mustang'];
     assert.deepEqual(Object.keys(ANIMAL_SPECIES_PROFILES), expected);
 
     const smallWolf = computeAnimalVoiceParams('wolf', 'howl', { bodyMassKg: 20, arousal: 0.4 });

@@ -33,6 +33,7 @@ export function createSoftGrid(o = {}) {
     const pos = new Float32Array(N * 3), prev = new Float32Array(N * 3), rest = new Float32Array(N * 3);
     const inv = new Uint8Array(N); // 1 = free, 0 = pinned
     const memory = o.memory ?? 0.06, damping = o.damping ?? 0.985, iters = o.iterations ?? 3;
+    const compliance = Math.max(0, o.compliance ?? 0.0015);
     const gravity = o.gravity ?? -2;
     const pin = o.pin ?? 'top';
     const dx = cols > 1 ? width / (cols - 1) : 0, dy = height / (rows - 1);
@@ -99,6 +100,7 @@ export function createSoftGrid(o = {}) {
                     pos[k + a] = next;
                 }
             }
+            const alpha = compliance / Math.max(1e-6, dt2);
             for (let it = 0; it < iters; it++) {
                 for (let k = 0; k < linkA.length; k++) {
                     const ia = linkA[k], ib = linkB[k], a = ia * 3, b = ib * 3;
@@ -106,7 +108,7 @@ export function createSoftGrid(o = {}) {
                     const d = Math.hypot(ddx, ddy, ddz) || 1e-6;
                     const wa = inv[ia], wb = inv[ib], w = wa + wb;
                     if (!w) continue;
-                    const diff = (d - linkLen[k]) / d / w;
+                    const diff = (d - linkLen[k]) / (d * (w + alpha));
                     pos[a] += ddx * diff * wa; pos[a + 1] += ddy * diff * wa; pos[a + 2] += ddz * diff * wa;
                     pos[b] -= ddx * diff * wb; pos[b + 1] -= ddy * diff * wb; pos[b + 2] -= ddz * diff * wb;
                 }

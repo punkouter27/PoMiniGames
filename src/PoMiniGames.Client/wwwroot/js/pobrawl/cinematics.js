@@ -71,6 +71,7 @@ class CinematicsMethods {
       this.cameraMode = mode;
       this.cameraModeT = 0;
       this._camModeSwitchAt = t;
+      this.audio?.updateCameraZone?.(this.camera?.position, null, mode, 1 / 60);
     }
   }
 
@@ -239,6 +240,7 @@ class CinematicsMethods {
     this._cornerLine = line;
     try {
       this.dotnet?.invokeMethodAsync('OnCornerAdvice', line).catch(() => {});
+      this.dotnet?.invokeMethodAsync('OnCornerTip', line).catch(() => {});
     } catch { /* the page's reference is already disposed */ }
   }
 

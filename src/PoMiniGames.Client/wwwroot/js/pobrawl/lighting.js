@@ -25,6 +25,33 @@ const _lookA = new THREE.Vector3();
 const _lookB = new THREE.Vector3();
 const _rimTint = new THREE.Color();
 const _rimTmp = new THREE.Color();
+let _bounceAcc = 0;
+
+/** MegaLights-style priority slot allocator over a fixed light pool (0 extra shader compiles). */
+export function allocateDynamicLight(pool, priority, pos, colorHex, intensity) {
+  if (!pool || !pool.length) return null;
+  let slot = pool.find((s) => s.life <= 0);
+  if (!slot) {
+    slot = pool.reduce((best, cur) => ((cur.priority ?? 0) < (best.priority ?? 0) ? cur : best), pool[0]);
+    if ((slot.priority ?? 0) > priority) return null;
+  }
+  slot.priority = priority;
+  slot.light.position.copy(pos);
+  slot.light.color.setHex(colorHex);
+  slot.light.intensity = intensity;
+  slot.life = slot.dur || 0.16;
+  return slot;
+}
+
+/** 10 Hz throttled Lumen-Lite hemisphere/fill ambient bounce tint update. */
+export function updateBounceTint(L, accentColor, dt) {
+  _bounceAcc += dt;
+  if (_bounceAcc < 0.1) return false;
+  _bounceAcc = 0;
+  if (L?.hemi?.color) L.hemi.color.setHex(0xc8d4ff).lerp(accentColor, 0.16);
+  if (L?.fill?.color) L.fill.color.setHex(0xfff0dd).lerp(accentColor, 0.08);
+  return true;
+}
 
 class LightingMethods {
   // House-light choreography. Backlights track their fighters every frame for
@@ -86,11 +113,10 @@ class LightingMethods {
     }
     L.rim.color.copy(rimTint);
     L.rim.intensity *= rimMul;
-    // MegaLights-style tier light cap + Lumen-Lite SH ambient bounce tint.
+    // MegaLights-style tier light cap + 10 Hz throttled Lumen-Lite SH ambient bounce tint.
     const gfxTier = (typeof document !== 'undefined' && document.documentElement.getAttribute('data-gfx')) || 'high';
     const isLow = gfxTier === 'low';
-    L.hemi.color.setHex(0xc8d4ff).lerp(rimTint, 0.16);
-    L.fill.color.setHex(0xfff0dd).lerp(rimTint, 0.08);
+    updateBounceTint(L, rimTint, dt);
     L.cornerA.intensity = isLow ? 0 : 1.7 * (1 - d * 0.9);
     L.cornerB.intensity = isLow ? 0 : 1.7 * (1 - d * 0.9);
     L.spot.intensity = SPOT_INTENSITY + d * 1.6;

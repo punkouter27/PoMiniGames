@@ -624,6 +624,17 @@ class AudioBus {
         noise(rand(1800, 4200), 3, t, 0.05 * (1 - i / n) + 0.01, 0.03);
       }
     }
+    // Kinetic-energy modal accent (E = 0.5 * m * v^2) on props, 8-voice capped.
+    if (this._modalBank && material !== 'rope') {
+      const pan = worldPos ? clamp(worldPos.x / ARENA_HALF_WIDTH, -1, 1) * 0.75 : 0;
+      this._modalBank.trigger({
+        mass: material === 'steel' ? 2.6 : 1.2,
+        impactSpeed: Math.min(18, 2.5 + p * 5.0),
+        material: material === 'steel' ? 'steel' : 'wood',
+        pan,
+        nowMs: now * 1000,
+      });
+    }
     // Tear the shared spatializer down once every layer is done.
     const k = ctx.createConstantSource();
     k.start(now); k.stop(end + 0.05);
@@ -758,6 +769,73 @@ class AudioBus {
       o.connect(g).connect(this.sfxGain);
       o.start(t0); o.stop(t0 + 0.22);
       autoDisconnect(o, [o, g]);
+    }
+  }
+
+  /**
+   * Granular canvas footwork scuff scaled continuously by fighter speed and slip (0..1).
+   */
+  footworkGrain(speed = 0.5, slip = 0.4, worldPos = null) {
+    if (!this._ensure() || this.muted) return;
+    const s = clamp(speed, 0, 1);
+    const sl = clamp(slip, 0, 1);
+    if (s < 0.15 && sl < 0.15) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const spat = this._connectSpat(this._spatializer(worldPos));
+    const dur = 0.045 + sl * 0.04;
+    const src = this._noiseSource(dur + 0.01);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = (680 + s * 620 + sl * 950) * rand(0.9, 1.12);
+    bp.Q.value = 3.2 + sl * 4.0;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.025 + 0.04 * sl, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+    src.connect(bp).connect(g).connect(spat);
+    src.start(now, src._offset); src.stop(now + dur + 0.01);
+    autoDisconnect(src, [src, bp, g, spat, spat.output].filter(Boolean));
+  }
+
+  /** Modal brass ring bell scaled by kinetic energy (E = 0.5 * m * v^2). */
+  bell(intensity = 1) {
+    if (!this._ensure() || this.muted) return;
+    const k = clamp(intensity, 0.3, 1.4);
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    if (this._modalBank) {
+      this._modalBank.trigger({ mass: 3.5, impactSpeed: 7.5 * k, material: 'steel', pan: 0, nowMs: now * 1000 });
+    }
+    const base = 784;
+    [1, 2.0, 2.76, 4.07].forEach((m, i) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = base * m;
+      const g = ctx.createGain();
+      const dur = 1.6 - i * 0.28;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime((0.12 - i * 0.022) * k, now + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+      o.connect(g).connect(this.sfxGain);
+      o.start(now); o.stop(now + dur + 0.04);
+      autoDisconnect(o, [o, g]);
+    });
+  }
+
+  /** Director-tracked HRTF listener & acoustic-zone reverb morpher. */
+  updateCameraZone(camPos, camForward, mode = 'normal', dt = 1 / 60) {
+    if (!this._ensure() || this.muted || !this._spatialMorpher) return;
+    const zone = mode === 'ko' || mode === 'super' ? 'hall' : 'open';
+    const res = this._spatialMorpher.updateListener(
+      camPos || { x: 0, y: 2.4, z: 7 },
+      camForward || { x: 0, y: 0, z: -1 },
+      zone,
+      dt,
+    );
+    if (this.reverbGain) {
+      const target = clamp(0.12 + (res?.wetMix ?? 0.2) * 0.28, 0.12, 0.30);
+      this.reverbGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
     }
   }
 
@@ -1317,3 +1395,16 @@ class AudioBus {
 mixin(AudioBus.prototype, AudioAnnouncer, AudioShowtime);
 
 export { AudioBus };
+
+/** Maps each president ID to a bio-acoustic totem animal cue. */
+export function totemAnimalFor(charId) {
+  switch (String(charId || '').toLowerCase()) {
+    case 'taft': case 'lbj': case 'hoover': return { species: 'grizzly', call: 'roar' };
+    case 'nixon': case 'clinton': return { species: 'rattlesnake', call: 'rattle' };
+    case 'teddy': case 'jackson': case 'reagan': return { species: 'mustang', call: 'whinny' };
+    case 'trump': case 'bush': return { species: 'elephant', call: 'trumpet' };
+    case 'obama': case 'jfk': case 'fdr': return { species: 'eagle', call: 'screech' };
+    case 'biden': case 'ford': case 'carter': return { species: 'wolf', call: 'growl' };
+    default: return { species: 'hawk', call: 'swoop' };
+  }
+}

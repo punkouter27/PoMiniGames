@@ -82,7 +82,8 @@ export function spawnBatch(o) {
  * @param {(c:object)=>void} [opts.onRemove] release an engine mesh
  */
 export function createDebrisField(opts = {}) {
-    const maxCount = opts.maxCount ?? 64;
+    const tierCap = opts.tier === 'low' ? 16 : opts.tier === 'medium' ? 32 : 64;
+    const maxCount = opts.maxCount ?? tierCap;
     const maxAge = opts.maxAge ?? 4;
     const g = opts.gravity ?? -9.8;
     const floorY = opts.floorY ?? 0;

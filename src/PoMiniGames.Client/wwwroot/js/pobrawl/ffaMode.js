@@ -138,6 +138,7 @@ class FfaModeMethods {
     f.knockouts = 0;
     f.rearHitsTaken = 0;
     f.lastAttacker = null;
+    f.ffaGrudge = new Float32Array(FFA_FIELD);
     f.ffaKoAt = 0;
     f.ffaRetired = false;
     f.ffaBody = null;
@@ -209,6 +210,10 @@ class FfaModeMethods {
       if (tk && tk.full(o.ffaIdx) && tk.holds[f.ffaIdx] !== o.ffaIdx) s *= 1.4;
       // Switch hysteresis: keep current living rival unless another is clearly better.
       if (o === f.target) s *= 0.88;
+      // Fixed 8-slot grudge memory: prioritize rivals who recently hit us.
+      if (f.ffaGrudge && o.ffaIdx < f.ffaGrudge.length && f.ffaGrudge[o.ffaIdx] > 0.05) {
+        s *= Math.max(0.65, 1.0 - f.ffaGrudge[o.ffaIdx] * 0.25);
+      }
       if (s < score) { score = s; best = o; }
     }
     return best;

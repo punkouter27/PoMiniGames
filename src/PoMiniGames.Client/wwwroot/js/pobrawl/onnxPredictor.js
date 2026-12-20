@@ -9,6 +9,7 @@
 //     cache, and the caller gets the last distribution (or null -> predictor.js n-gram) at once.
 import { createInferQueue } from '../platform/inferQueue.js';
 import { DoubleBufferedInferenceQueue, ConstraintActionShield } from '../platform/ai/asyncInferenceAndRl.js';
+import { decodeInt8Policy, QuantizedMlpPolicy } from '../platform/ai/onnxPolicyRunner.js';
 
 export const ACTIONS = ['jab', 'cross', 'kick', 'grab', 'guard', 'taunt'];
 const DEFAULT_MODEL_URL = '/models/pobrawl/intent-v1.onnx';
@@ -19,6 +20,16 @@ let _modelPromise = null;
 /** @returns {Promise<null | ((features: Float32Array) => Promise<ArrayLike<number>>)>} */
 async function loadModel(url = DEFAULT_MODEL_URL) {
   _modelPromise ??= (async () => {
+    // A9: prefer compact INT8 .qmlp binary (~344 B) when running in browser.
+    if (url === DEFAULT_MODEL_URL) {
+      try {
+        const qRes = await fetch(url.replace(/\.onnx$/, '.qmlp'));
+        if (qRes.ok) {
+          const policy = new QuantizedMlpPolicy(decodeInt8Policy(await qRes.arrayBuffer()));
+          return async (features) => policy.infer(features);
+        }
+      } catch { /* fall through to ONNX / weights.json */ }
+    }
     const head = await fetch(url, { method: 'HEAD' });
     if (!head.ok) return null;
     const ort = globalThis.ort;

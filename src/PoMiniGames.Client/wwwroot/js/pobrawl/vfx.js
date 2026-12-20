@@ -489,6 +489,24 @@ class VfxMethods {
     });
   }
 
+  /** Tier-bounded soft smoke plume for pyro bursts and knockdowns (high: 192, med: 96, low: 32). */
+  _emitSmokePlume(origin, count = 18, color = 0xd8dce6) {
+    const tier = Quality.tier?.() || 'high';
+    const cap = tier === 'low' ? 32 : tier === 'medium' ? 96 : 192;
+    const scale = tier === 'low' ? 0.35 : tier === 'medium' ? 0.65 : 1.0;
+    const n = Math.min(cap, Math.max(2, Math.round(count * scale)));
+    for (let i = 0; i < n; i++) {
+      const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.4;
+      const spd = 0.25 + Math.random() * 0.9;
+      this._spawnParticle(
+        origin.x + (Math.random() - 0.5) * 0.45,
+        origin.y + Math.random() * 0.2,
+        origin.z + (Math.random() - 0.5) * 0.45,
+        Math.cos(ang) * spd, 0.45 + Math.random() * 0.85, Math.sin(ang) * spd,
+        color, 0.75 + Math.random() * 0.7, 0.08, 0.14 + Math.random() * 0.14, 0);
+    }
+  }
+
   _spawnConfetti() {
     if (this._confetti) {
       // Let go from the rafters over the whole ring; it drifts down and stays where it lands.

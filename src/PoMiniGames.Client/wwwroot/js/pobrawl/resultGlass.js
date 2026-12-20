@@ -119,9 +119,13 @@ void main() {
   n = length(n) > 1e-5 ? normalize(n) : vec2(0.0);
   float b = clamp(-d / uBevel, 0.0, 1.0);
   float slope = (1.0 - b) * (1.0 - b);
+  // Bounded Schlick-Fresnel rim + subtle Voronoi-style bevel micro-fracture normal offset.
+  float fresnel = 0.04 + 0.96 * pow(1.0 - b, 3.0);
+  float crack = sin(p.x * 0.11 / uDpr + p.y * 0.07 / uDpr) * cos(p.y * 0.13 / uDpr - p.x * 0.05 / uDpr);
+  vec2 fn = normalize(n + vec2(crack, -crack) * 0.08 * slope);
 
-  // Refraction pulls the frame in toward the rim; each channel bends a little differently.
-  vec2 off = -n * slope * 46.0 * uDpr / uRes;
+  // Refraction pulls the frame in toward the rim; 3-tap RGB IOR chromatic dispersion.
+  vec2 off = -fn * slope * (46.0 + fresnel * 12.0) * uDpr / uRes;
   vec3 glass = vec3(
     texture(uBlur, uv + off * 1.0).r,
     texture(uBlur, uv + off * 1.18).g,
@@ -132,11 +136,11 @@ void main() {
   // Specular: the bevel facing the light catches it; a broad soft spot under the light.
   vec2 toL = uPtr - (uRect.xy + hb);
   vec2 ldir = length(toL) > 1.0 ? normalize(toL) : vec2(-0.6, 0.8);
-  float facing = max(dot(n, ldir), 0.0);
+  float facing = max(dot(fn, ldir), 0.0);
   float rim = smoothstep(2.4 * uDpr, 0.0, abs(d + 1.4 * uDpr));
   vec2 dl = (px - uPtr) / (220.0 * uDpr);
   float spot = exp(-dot(dl, dl)) * 0.085;
-  glass += vec3(0.95, 0.97, 1.0) * (slope * (0.05 + facing * 0.3) + rim * (0.2 + 0.5 * facing) + spot);
+  glass += vec3(0.95, 0.97, 1.0) * (slope * (0.05 + facing * 0.3) + rim * (0.2 + 0.5 * facing + fresnel * 0.18) + spot);
 
   // One diagonal light sweep across the slab on arrival, with a faint caustic ripple in it.
   if (uSweep >= 0.0) {

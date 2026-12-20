@@ -129,6 +129,6 @@ if (dry) { console.log('--dry: nothing written'); process.exit(0); }
 const dir = fileURLToPath(new URL('../../src/PoMiniGames.Client/wwwroot/models/pobrawl/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 writeFileSync(dir + 'intent-v1.onnx', model);
-writeFileSync(dir + 'intent-v1.qmlp', quantized.binary);
+writeFileSync(dir + 'intent-v1.qmlp', new Uint8Array(quantized.binary));
 writeFileSync(dir + 'intent-v1.weights.json', JSON.stringify(weights));
 console.log(`wrote ${dir}intent-v1.{onnx,qmlp,weights.json}`);

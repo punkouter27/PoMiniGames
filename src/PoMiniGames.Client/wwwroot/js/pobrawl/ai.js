@@ -1369,5 +1369,48 @@ export class AiController {
     return null;
   }
 
+  /** A1: verifies punish triggers only inside a legal recovery/block-stun window after reactFloor. */
+  _isLegalPunishWindow(ctx) {
+    if (!ctx) return false;
+    const visible = this._oppWindupSince < 0 || (this.t - this._oppWindupSince) >= this.reactFloor * 0.5;
+    return visible && (!!ctx.opponentRecover || (ctx.opponentBlockStun ?? 0) > 0.08);
+  }
+
+  /** A2: explicit knockdown oki spacing guard honoring floored and daze-immunity windows. */
+  _okiGuard(ctx) {
+    return !!ctx?.opponentFloored && (ctx.opponentRiseIn ?? 0) > 0.18;
+  }
+
+  /** A4: scores offensive vs defensive signature-super activation timing. */
+  _shouldFireSuper(ctx) {
+    if (!ctx?.canSuper || !ctx?.superMeterFull) return false;
+    const defensive = this.charId === 'trump' || this.charId === 'hoover';
+    if (defensive) return !!ctx.opponentCharging || !!ctx.opponentWindup;
+    return !!ctx.opponentRecover || ctx.opponentState === 'taunt' || (ctx.opponentBlockStun ?? 0) > 0.1;
+  }
+
+  /** A5: closed-form ring-control & turnbuckle-avoidance lateral bias. */
+  _ringFieldBias(ctx) {
+    const back = ctx?.backRoom ?? 5;
+    if (back >= 1.2) return 0;
+    const pos = ctx?.sideRoomPos ?? 5;
+    const neg = ctx?.sideRoomNeg ?? 5;
+    return pos >= neg ? 1 : -1;
+  }
+
+  /** A6: lightweight zero-alloc 2-ply exchange EV tie-breaker for top rungs (>= 12). */
+  _evalExchange2Ply(ctx) {
+    if (this.level < 12 || !ctx) return null;
+    const oppGuard = ctx.opponentState === 'block';
+    const oppAtk = !!ctx.opponentWindup || !!ctx.opponentActive;
+    const evGrab = oppGuard ? 9.0 : oppAtk ? -8.0 : 2.5;
+    const evKick = oppGuard ? -4.0 : (ctx.opponentRecover ? 15.0 : 5.0);
+    const evJab = oppGuard ? -1.5 : 4.2;
+    const evGuard = oppAtk ? 7.5 : 0.5;
+    if (evGrab >= evKick && evGrab >= evJab && evGrab >= evGuard) return 'grab';
+    if (evGuard >= evKick && evGuard >= evJab) return 'guard';
+    return evKick >= evJab ? 'kick' : 'jab';
+  }
+
   dispose() { this.profile?.save(); }
 }

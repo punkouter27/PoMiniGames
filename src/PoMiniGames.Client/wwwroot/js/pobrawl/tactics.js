@@ -133,11 +133,13 @@ export function scoreTactics(base, ctx, f, st, strength = 1) {
   const danger = (1 - selfHp) * f.predSwing;               // low health and a swing coming
   const ropeNear = f.cornered || (ctx.ropeDist ?? 9) < 1.6;
   const tired = energy < 0.45;                              // swings are about to gas us
+  const armWear = Math.max(0, Math.min(1, (ctx.selfArmWear ?? 0) / 100));
   const sc = {
     // Attacking is worth less when tired, hurt in the face of a swing, or boxed in.
-    attack: base.attack * (tired ? 0.55 : 1) * (1 - 0.5 * danger) * (1 + 0.25 * (energy - 0.6)),
-    // Guarding rises with a read swing, with low health, and when tired (it refills fastest).
-    guard: base.guard * (1 + 2.2 * f.predSwing + 1.2 * (selfHp < 0.35 ? 1 : 0) + (tired ? 0.8 : 0)),
+    attack: base.attack * (tired ? 0.50 : 1) * (1 - 0.5 * danger) * (1 + 0.25 * (energy - 0.6)) * (1 - 0.25 * armWear),
+    // Guarding rises with a read swing, with low health, and when tired (it refills fastest),
+    // tempered when battered arms start leaking chip damage.
+    guard: base.guard * (1 + 2.2 * f.predSwing + 1.2 * (selfHp < 0.35 ? 1 : 0) + (tired ? 0.85 : 0)) * (1 - 0.2 * armWear),
     // Stepping out: a swing read at distance, but never into the ropes.
     retreat: base.space * 0.35 * (1 + 1.5 * f.predSwing + (f.protect ? 0.8 : 0)) * (ropeNear ? 0.15 : 1),
     // Circling: the answer to ropes, and the neutral default.

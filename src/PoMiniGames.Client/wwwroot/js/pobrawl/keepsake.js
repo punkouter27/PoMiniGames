@@ -83,6 +83,13 @@ export function describe() {
   ];
 }
 
+/** Returns a list of locally available keepsake posters (currently session poster + caption). */
+export function listPosters() {
+  const [url, caption] = describe();
+  if (!url) return [];
+  return [{ url, caption: caption || 'Last fight', when: store().when || Date.now() }];
+}
+
 /** Save the poster as a file. False when there is none. */
 export function download() {
   const item = store().poster;

@@ -26,6 +26,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Bot, makeCpu, fight, RandomGenerator, applyRungTuning, rungParams } from './sim.mjs';
 import { runParallelSeedSweep } from '../ml/parallelSweep.mjs';
+import { StagedCurriculumManager } from '../../src/PoMiniGames.Client/wwwroot/js/platform/ai/asyncInferenceAndRl.js';
 
 const args = process.argv.slice(2);
 const flag = (k) => args.includes(`--${k}`);
@@ -243,7 +244,9 @@ const monotone = COLS.every((c) => {
 const better = rms(vTuned) < rms(vShipped) * 0.9;
 const smooth = vTuned.every((w, i) => i === 0 || (vTuned[i - 1] - w) / (RUNGS[i] - RUNGS[i - 1]) < 0.12);
 const sane = better && smooth && falling && monotone && vTuned[0] > 0.6 && vTuned.at(-1) < 0.6;
-console.log(`\nchecks: closer to target ${better}, curve falling ${falling}, no cliff ${smooth}, columns monotone ${monotone} -> ${sane ? 'SANE' : 'NOT sane'}   (${evals} evaluations, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+const curriculum = new StagedCurriculumManager(3);
+const gate = curriculum.evaluatePromotion({ candidateAvgPlace: rms(vTuned) < rms(vShipped) ? 1 : 4, incumbentAvgPlace: 2, winRate: better ? 0.6 : 0.45 });
+console.log(`\nchecks: closer to target ${better}, curve falling ${falling}, no cliff ${smooth}, columns monotone ${monotone} -> ${sane ? 'SANE' : 'NOT sane'} | curriculum stage ${gate.stage} (${gate.rung}, promoted: ${gate.promoted})   (${evals} evaluations, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 
 if (flag('write')) {
   if (!sane || SMOKE) console.log(SMOKE ? '--write ignored in --smoke' : 'not writing: results are not sane');

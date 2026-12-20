@@ -191,13 +191,31 @@
             }
         </div>
         <div class="pt-tabpanel" id="pt-tabpanel" role="tabpanel" aria-labelledby="pt-tab-@_drawerTab">
+            @if (_cup?.Current is { } live && live.P1Id is not null && live.P2Id is not null)
+            {
+                var mom = _cup.ExpectedP1(live);
+                <div class="pt-momentum" aria-label="Live bout odds">
+                    <span class="pt-mom-fill" style="--mom-r:@mom.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"></span>
+                </div>
+            }
             @if (_drawerTab == "next")
             {
                 @NextBout
             }
             else
             {
-                @Bracket
+                <div class="pt-mobile-rounds" role="tablist" aria-label="Round filter">
+                    @foreach (var r in new[] { "all", "qf", "sf", "final" })
+                    {
+                        var key = r;
+                        <button type="button" role="tab" class="pt-mr-tab @(_mobileRound == key ? "pt-mr-tab--on" : "")"
+                                aria-selected="@(_mobileRound == key ? "true" : "false")"
+                                @onclick="() => _mobileRound = key">@(key.ToUpperInvariant())</button>
+                    }
+                </div>
+                <div class="pt-bracket-wrap pt-round-@_mobileRound">
+                    @Bracket
+                </div>
             }
         </div>
         @* Cup titles live on Brawl HQ, with every other Brawl board. *@
@@ -207,6 +225,7 @@
     // ── The hub's tabs ──
     private static readonly string[] DrawerTabs = ["bracket", "next"];
     private string _drawerTab = "bracket";
+    private string _mobileRound = "all";
     private bool _engineFailed;
 
     private void OnDrawerTabKey(KeyboardEventArgs e)

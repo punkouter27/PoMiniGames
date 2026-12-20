@@ -73,7 +73,19 @@
                             P1Fighter="@CharName(_p1Char)" P2Fighter="@CharName(_p2Char)"
                             Training="_training"
                             LocalSide="@HudLocalSide"
+                            P1Rounds="@_p1Rounds" P2Rounds="@_p2Rounds"
                             Below="@HudBelow" />
+            }
+            @if (!string.IsNullOrEmpty(_cornerTip) && _phase == "fighting")
+            {
+                <div class="pb-coach-pill" role="status">@_cornerTip</div>
+            }
+            @if (_phase == "ko")
+            {
+                <div class="pb-replay-bar" role="group" aria-label="KO replay speed">
+                    <PoButton class="@($"pb-seg {(_replaySpeed <= 0.6 ? "pb-seg--on" : "")}")" Click="() => SetReplaySpeedAsync(0.5)">0.5×</PoButton>
+                    <PoButton class="@($"pb-seg {(_replaySpeed > 0.6 ? "pb-seg--on" : "")}")" Click="() => SetReplaySpeedAsync(1.0)">1×</PoButton>
+                </div>
             }
 
             @* Online: joining, and anything the network is doing to the fight. *@

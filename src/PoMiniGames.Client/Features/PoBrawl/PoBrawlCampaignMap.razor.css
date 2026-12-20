@@ -137,6 +137,20 @@
     color: var(--pbm-ink);
 }
 
+.pbm-rung-chip {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill, 999px);
+    border: 1px solid var(--pbm-edge);
+    background: var(--pbm-tile);
+    color: var(--pbm-ink-soft);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    vertical-align: middle;
+}
+
 .pbm--elected .pbm-count b {
     color: var(--pbm-won-hi);
 }
@@ -229,8 +243,8 @@
 }
 
 @keyframes pbm-dest {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0); }
-    50% { box-shadow: 0 0 0 5px rgba(255, 209, 102, 0.35); }
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.08); opacity: 0.85; }
 }
 
 .pbm-route {
@@ -282,10 +296,14 @@
 
 .pbm-meter-fill {
     position: absolute;
-    inset: 0 auto 0 0;
+    inset: 0;
+    width: 100%;
+    transform-origin: left center;
+    transform: scaleX(var(--m-r, 0));
     background: linear-gradient(90deg, var(--pbm-won-lo), var(--pbm-won-hi));
     border-radius: inherit;
-    transition: width 0.18s ease-out;
+    transition: transform 0.18s ease-out;
+    will-change: transform;
 }
 
 .pbm-meter-mark {

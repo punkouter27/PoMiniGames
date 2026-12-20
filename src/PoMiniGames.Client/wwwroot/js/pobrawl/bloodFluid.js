@@ -27,14 +27,15 @@
 //
 // Presentation only: nothing here feeds back into the match.
 import * as THREE from 'three-eco/webgpu';
+import * as Quality from './quality.js';
 import {
   Fn, If, Loop, abs, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, exp, float, floor, fract, hash,
   instanceIndex, instancedArray, int, length, max, min, mix, positionGeometry, select, smoothstep, step, storage,
   normalView, normalize, transformNormalToView, uint, uniform, uniformArray, uv, varying, vec2, vec3, vec4,
 } from 'three-eco/tsl';
 
-const DROPS = 16384;          // droplets in the ring buffer
-const GRID = 192;             // film cells per side
+let DROPS = 16384;          // droplets in the ring buffer (tiered in createBloodFluid)
+let GRID = 192;             // film cells per side (tiered in createBloodFluid)
 const COLLIDERS = 12;         // spheres the droplets glance off: body parts, and the crate stacks
 const PUSHERS = 8;            // feet and bodies that drag the film
 const SPLATS = 12;            // lit-drop landings accepted per frame
@@ -65,6 +66,10 @@ const FILM_RELIEF = 0.9;       // how steep the film's edge is shaded, per unit 
  */
 export function createBloodFluid(renderer, { half, floorY }) {
   if (!renderer?.backend?.isWebGPUBackend) return null;
+  const tier = Quality.tier?.() || 'high';
+  if (tier === 'low') return null;
+  DROPS = tier === 'medium' ? 6144 : 16384;
+  GRID = tier === 'medium' ? 128 : 192;
 
   // ── Droplets ─────────────────────────────────────────────────────────
   const P = instancedArray(DROPS, 'vec4');     // xyz, seconds left (<= 0: free slot)

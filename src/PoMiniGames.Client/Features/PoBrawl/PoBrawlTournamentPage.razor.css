@@ -603,7 +603,60 @@
 }
 
 /* A phone: the controls stack, and the bracket hub keeps its own scroll. */
+.pt-momentum {
+    position: relative;
+    height: 5px;
+    margin-bottom: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--po-red);
+}
+
+.pt-mom-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--po-green-bright);
+    transform-origin: left center;
+    transform: scaleX(var(--mom-r, 0.5));
+    transition: transform 0.22s ease-out;
+    will-change: transform;
+}
+
+.pt-mobile-rounds {
+    display: none;
+}
+
 @media (max-width: 640px) {
+    .pt-mobile-rounds {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+
+    .pt-mr-tab {
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--color-border);
+        background: var(--surface-2);
+        color: var(--color-text-secondary);
+        font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .pt-mr-tab--on {
+        border-color: var(--pb-gold);
+        color: var(--pb-gold);
+    }
+
+    .pt-round-qf .pt-bracket > :not([style*="grid-column:1"]),
+    .pt-round-sf .pt-bracket > :not([style*="grid-column:3"]),
+    .pt-round-final .pt-bracket > :not([style*="grid-column:5"]):not([style*="grid-column:7"]) {
+        display: none;
+    }
+
     .pt-controls-row {
         flex-direction: column;
         align-items: flex-start;

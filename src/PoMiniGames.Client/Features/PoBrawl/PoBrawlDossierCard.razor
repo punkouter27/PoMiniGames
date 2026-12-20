@@ -26,6 +26,15 @@
             </div>
         </div>
         <p class="pbd-style"><b>🥊 Fighting style</b> @d.FightingStyle</p>
+        <div class="pbd-stats" aria-label="Fighter attributes">
+            @foreach (var stat in StatsOf(FighterId))
+            {
+                <div class="pbd-stat">
+                    <span>@stat.Label</span>
+                    <span class="pbd-stat-track"><i style="--stat-r:@stat.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"></i></span>
+                </div>
+            }
+        </div>
         <p class="pbd-summary">@d.Summary</p>
         <p class="pbd-source">
             @if (d.FromWikipedia && d.ArticleUrl is { } article)
@@ -81,4 +90,16 @@
         party.StartsWith("Rep", StringComparison.OrdinalIgnoreCase) ? "rep"
         : party.StartsWith("Dem", StringComparison.OrdinalIgnoreCase) ? "dem"
         : "ind";
+
+    private static (string Label, double Value)[] StatsOf(string id) => id?.ToLowerInvariant() switch
+    {
+        "taft" or "lbj" => [("PWR", 0.92), ("RCH", 0.72), ("MASS", 0.98), ("GRD", 0.76)],
+        "trump" or "hoover" => [("PWR", 0.88), ("RCH", 0.78), ("MASS", 0.86), ("GRD", 0.82)],
+        "teddy" or "jackson" => [("PWR", 0.86), ("RCH", 0.74), ("MASS", 0.76), ("GRD", 0.68)],
+        "obama" or "jfk" => [("PWR", 0.74), ("RCH", 0.88), ("MASS", 0.62), ("GRD", 0.78)],
+        "eisenhower" or "bushsr" or "carter" => [("PWR", 0.72), ("RCH", 0.75), ("MASS", 0.74), ("GRD", 0.90)],
+        "nixon" or "clinton" or "reagan" => [("PWR", 0.80), ("RCH", 0.82), ("MASS", 0.72), ("GRD", 0.74)],
+        "biden" or "ford" or "truman" or "fdr" => [("PWR", 0.78), ("RCH", 0.76), ("MASS", 0.78), ("GRD", 0.84)],
+        _ => [("PWR", 0.70), ("RCH", 0.70), ("MASS", 0.68), ("GRD", 0.75)],
+    };
 }

@@ -1,7 +1,7 @@
 // animalAudio.js — Bio-Acoustic Procedural Animal Synthesizer API (Item 17).
 // Pure-math vocal-tract & grain parameter mapper + lazy AudioWorklet bridge
 // (js/worklets/animalVoiceProcessor.js) with graceful WebAudio fallback.
-// Supports: wolf, deer, rabbit, bird, flock, mule, wampus, eagle, elephant, bull, hawk.
+// Supports: wolf, deer, rabbit, bird, flock, mule, wampus, eagle, elephant, bull, hawk, grizzly, rattlesnake, mustang.
 
 export const ANIMAL_SPECIES_PROFILES = Object.freeze({
     wolf: Object.freeze({
@@ -73,6 +73,24 @@ export const ANIMAL_SPECIES_PROFILES = Object.freeze({
         bodyMassKg: 1.4, f0Base: 2150, f1: 2600, f2: 4300, f3: 6000,
         calls: {
             swoop: { durSec: 0.48, f0Mul: [1.45, 0.92, 0.62], peakAt: 0.2, vibRateHz: 18, vibDepth: 0.035, roughness: 0.18, noiseMix: 0.22, grainRateHz: 16, grainMix: 0.25 },
+        },
+    }),
+    grizzly: Object.freeze({
+        bodyMassKg: 340, f0Base: 125, f1: 340, f2: 880, f3: 1920,
+        calls: {
+            roar: { durSec: 0.88, f0Mul: [0.85, 1.28, 0.64], peakAt: 0.3, vibRateHz: 22, vibDepth: 0.07, roughness: 0.82, noiseMix: 0.38, grainRateHz: 28, grainMix: 0.45 },
+        },
+    }),
+    rattlesnake: Object.freeze({
+        bodyMassKg: 2.2, f0Base: 2400, f1: 3200, f2: 5200, f3: 7000,
+        calls: {
+            rattle: { durSec: 0.42, f0Mul: [1.0, 1.08, 0.92], peakAt: 0.25, vibRateHz: 52, vibDepth: 0.06, roughness: 0.9, noiseMix: 0.88, grainRateHz: 48, grainMix: 0.92 },
+        },
+    }),
+    mustang: Object.freeze({
+        bodyMassKg: 460, f0Base: 410, f1: 720, f2: 1680, f3: 2950,
+        calls: {
+            whinny: { durSec: 0.72, f0Mul: [1.15, 1.55, 0.78], peakAt: 0.28, vibRateHz: 13, vibDepth: 0.06, roughness: 0.34, noiseMix: 0.2, grainRateHz: 18, grainMix: 0.28 },
         },
     }),
 });
