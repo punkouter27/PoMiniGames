@@ -971,6 +971,13 @@ export class BrawlGame {
     return Math.max(0, Math.round(this.combat.getPlayer(f.playerId).health));
   }
 
+  _notifyKoPhase(active) {
+    const next = !!active;
+    if (this._koPhaseNotified === next) return;
+    this._koPhaseNotified = next;
+    try { this.dotnet?.invokeMethodAsync('OnKoPhase', next).catch(() => {}); } catch { /* disposed */ }
+  }
+
   _startCountdown() {
     this.phase = 'countdown';
     this.phaseT = 0;
@@ -979,7 +986,8 @@ export class BrawlGame {
     this.winner = 0;
     // Rebuild the corner crate stacks so each round opens with an intact ring.
     // The tournament restacks only what survived: broken crates stay broken all night.
-    if (this.props) resetProps(this.props, { keepBroken: this.options.mode === 'tournament' });
+    if (this.props) resetProps(this.props, { keepBroken: this.options.mode === 'tournament', rung: this.options?.rung ?? 0 });
+    this._notifyKoPhase(false);
     // Drop the previous round's floating numbers and combo badges.
     this._clearFx();
     this._clearSpectacle();
@@ -1273,6 +1281,7 @@ export class BrawlGame {
         if (remaining <= 0) {
           // The banner already says FIGHT! (no caption under it); the jumbotron echoes it in-world.
           this._jumboCaption('FIGHT', 1.4);
+          this.audio?.bell?.(0.95);
           this.audio?.crowdSwell(0.85);
         }
       }

@@ -130,5 +130,4 @@ const dir = fileURLToPath(new URL('../../src/PoMiniGames.Client/wwwroot/models/p
 mkdirSync(dir, { recursive: true });
 writeFileSync(dir + 'intent-v1.onnx', model);
 writeFileSync(dir + 'intent-v1.qmlp', new Uint8Array(quantized.binary));
-writeFileSync(dir + 'intent-v1.weights.json', JSON.stringify(weights));
-console.log(`wrote ${dir}intent-v1.{onnx,qmlp,weights.json}`);
+console.log(`wrote ${dir}intent-v1.{onnx,qmlp}`);

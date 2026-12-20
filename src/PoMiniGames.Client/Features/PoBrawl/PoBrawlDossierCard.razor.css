@@ -75,7 +75,7 @@
     background: var(--po-slate-muted);
 }
 
-.pbd-party-dot--dem { background: #3b82f6; }
+.pbd-party-dot--dem { background: var(--po-info); }
 .pbd-party-dot--rep { background: var(--color-error); }
 
 .pbd-style,

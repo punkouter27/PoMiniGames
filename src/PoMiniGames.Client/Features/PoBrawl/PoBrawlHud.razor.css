@@ -490,3 +490,30 @@
         gap: 2px;
     }
 }
+
+/* Narrow portrait phones (e.g. 390×844): hide body diagrams so P1/P2 meters stay
+   wide and symmetrical around the center clock without horizontal overflow. */
+@media (max-width: 480px) {
+    .pb-hud {
+        gap: 6px;
+        padding: 4px 6px;
+    }
+
+    .pb-body {
+        display: none;
+    }
+
+    .pb-hp-side {
+        gap: 3px;
+        padding: 4px 6px 5px;
+        min-width: 0;
+    }
+
+    .pb-hp-name {
+        font-size: 0.72rem;
+    }
+
+    .pb-clock {
+        font-size: 1.05rem;
+    }
+}

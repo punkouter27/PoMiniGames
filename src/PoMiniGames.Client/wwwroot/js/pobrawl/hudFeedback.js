@@ -5,6 +5,7 @@
 import * as THREE from 'three-eco/webgpu';
 import { REGIONS } from './combat.js';
 import { HEAVY_HIT_DMG, TIME_LIMIT, COMBO_MIN_SHOWN } from './constants.js';
+import { KNOCKDOWN } from './knockdown.js';
 
 // ── Hit feedback (damage numbers + combo readout) ────────────────────────
 // A combo is a run of landed hits with no more than COMBO_WINDOW between
@@ -180,6 +181,8 @@ class HudFeedbackMethods {
   _clearFx() {
     for (const el of this._dmgNodes || []) el.remove();
     if (this._dmgNodes) this._dmgNodes.length = 0;
+    this._lastP1Daze = 0;
+    this._lastP2Daze = 0;
     for (const f of this.fighters || []) { f.comboN = 0; f.comboT = -99; }
     for (const el of this._comboEls || []) el?.classList.remove('pb-combo--on');
   }
@@ -210,6 +213,13 @@ class HudFeedbackMethods {
         regions(this.fighters[0]), regions(this.fighters[1]),
         Math.round(this.fighters[0].energy * 100), Math.round(this.fighters[1].energy * 100))
         .catch(() => {});
+      const p1Daze = Math.min(100, Math.round(((this.fighters[0].daze || 0) / KNOCKDOWN.dazeAt) * 100));
+      const p2Daze = Math.min(100, Math.round(((this.fighters[1].daze || 0) / KNOCKDOWN.dazeAt) * 100));
+      if (p1Daze !== this._lastP1Daze || p2Daze !== this._lastP2Daze) {
+        this._lastP1Daze = p1Daze;
+        this._lastP2Daze = p2Daze;
+        this.dotnet.invokeMethodAsync('OnDaze', p1Daze, p2Daze).catch(() => {});
+      }
     }
   }
 

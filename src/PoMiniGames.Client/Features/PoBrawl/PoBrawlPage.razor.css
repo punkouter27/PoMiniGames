@@ -6,52 +6,52 @@
 .pb-intro,
 .pb-lobby {
     --pb-display: 'Bungee', 'Russo One', 'Impact', sans-serif;
-    --pb-arena: #0d0f1a;
+    --pb-arena: rgb(13, 15, 26);
     --pb-white: var(--po-white);
     --pb-ink: var(--po-lavender-ice);
-    --pb-ink-soft: #dfe6ff;
+    --pb-ink-soft: rgb(223, 230, 255);
     --pb-ink-muted: var(--po-lavender-muted);
-    --pb-ink-dim: #9aa6c8;
-    --pb-ink-faint: #8f96b8;
+    --pb-ink-dim: rgb(154, 166, 200);
+    --pb-ink-faint: rgb(143, 150, 184);
     --pb-gold: var(--po-gold);
-    --pb-gold-bright: #ffd257;
-    --pb-p1: #22c55e;
-    --pb-p1-deep: #16a34a;
+    --pb-gold-bright: rgb(255, 210, 87);
+    --pb-p1: rgb(34, 197, 94);
+    --pb-p1-deep: rgb(22, 163, 74);
     --pb-p1-light: var(--po-green-soft);
     --pb-p2: var(--po-red);
     --pb-p2-light: var(--po-red-soft);
-    --pb-go: #34d17c;
-    --pb-go-ink: #7ee2a8;
-    --pb-seg-ink: #e8eeff;
-    --pb-touch-ink: #e8ecff;
+    --pb-go: rgb(52, 209, 124);
+    --pb-go-ink: rgb(126, 226, 168);
+    --pb-seg-ink: rgb(232, 238, 255);
+    --pb-touch-ink: rgb(232, 236, 255);
     --pb-pill-ink: var(--po-slate-300);
-    --pb-pill-warn-ink: #fff7ed;
+    --pb-pill-warn-ink: rgb(255, 247, 237);
     --pb-card-ink: var(--po-slate-light);
     --pb-card-muted: var(--po-slate-muted);
     --pb-btn: var(--po-indigo);
-    --pb-btn-ring: #c7d2fe;
-    --pb-dmg: #ffe9b0;
-    --pb-dmg-head: #ff8a7a;
-    --pb-dmg-heavy: #ff5530;
-    --pb-versus-ink: #2a1c04;
-    --pb-splash-ink: #e8eaf6;
-    --pb-foil-pink: #ff6b8b;
-    --pb-foil-blue: #7aa2ff;
-    --pb-foil-mint: #7dffd0;
-    --pb-seal-hi: #fff3c4;
-    --pb-seal-lo: #b8862a;
-    --pb-seal-rim-dark: #8a5f12;
-    --pb-seal-rim-light: #ffe08a;
-    --pb-chip-hi: #fff4dc;
-    --pb-chip-lo: #ffb08a;
-    --pb-energy: #5b7cfa;
-    --pb-energy-light: #8aa4ff;
-    --pb-energy-hot: #ffb020;
-    --pb-energy-spent: #c2354a;
-    --pb-energy-spent-light: #f2637a;
-    --pb-region-crit: #e03131;
-    --pb-region-mid: #fab005;
-    --pb-region-ok: #4adeb2;
+    --pb-btn-ring: rgb(199, 210, 254);
+    --pb-dmg: rgb(255, 233, 176);
+    --pb-dmg-head: rgb(255, 138, 122);
+    --pb-dmg-heavy: rgb(255, 85, 48);
+    --pb-versus-ink: rgb(42, 28, 4);
+    --pb-splash-ink: rgb(232, 234, 246);
+    --pb-foil-pink: rgb(255, 107, 139);
+    --pb-foil-blue: rgb(122, 162, 255);
+    --pb-foil-mint: rgb(125, 255, 208);
+    --pb-seal-hi: rgb(255, 243, 196);
+    --pb-seal-lo: rgb(184, 134, 42);
+    --pb-seal-rim-dark: rgb(138, 95, 18);
+    --pb-seal-rim-light: rgb(255, 224, 138);
+    --pb-chip-hi: rgb(255, 244, 220);
+    --pb-chip-lo: rgb(255, 176, 138);
+    --pb-energy: rgb(91, 124, 250);
+    --pb-energy-light: rgb(138, 164, 255);
+    --pb-energy-hot: rgb(255, 176, 32);
+    --pb-energy-spent: rgb(194, 53, 74);
+    --pb-energy-spent-light: rgb(242, 99, 122);
+    --pb-region-crit: rgb(224, 49, 49);
+    --pb-region-mid: rgb(250, 176, 5);
+    --pb-region-ok: rgb(74, 222, 178);
 }
 
 .pb-wrap {
@@ -708,102 +708,6 @@
     border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
-/* ── Pause: the touch button under the HUD, and the card over the frozen arena ── */
-::deep .pb-pause-btn {
-    align-self: flex-end;
-    width: 40px;
-    height: 40px;
-    display: grid;
-    place-items: center;
-    pointer-events: auto;
-    font: inherit;
-    font-size: 1.05rem;
-    line-height: 1;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(8, 12, 28, 0.72);
-    color: var(--pb-seg-ink);
-    cursor: pointer;
-    touch-action: manipulation;
-}
-
-::deep .pb-pause-btn:focus-visible {
-    outline: 2px solid var(--pb-gold);
-    outline-offset: 2px;
-}
-
-/* A mouse and keyboard have Escape and P. */
-@media (hover: hover) and (pointer: fine) {
-    ::deep .pb-pause-btn {
-        display: none;
-    }
-}
-
-.pb-wrap ::deep .pb-pause {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 9;
-    width: min(20rem, calc(100% - 2 * var(--pb-gutter) - 24px));
-    display: grid;
-    gap: 10px;
-    padding: 16px 18px 12px;
-    border-radius: 14px;
-    border: 1px solid rgba(255, 209, 102, 0.35);
-    background: rgba(11, 19, 48, 0.94);
-    color: var(--pb-card-ink);
-    text-align: center;
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
-}
-
-.pb-pause-title {
-    margin: 0;
-    font-family: var(--pb-display);
-    font-size: 1.4rem;
-    font-weight: 400;
-    letter-spacing: 0.08em;
-    color: var(--pb-gold);
-}
-
-.pb-pause-actions {
-    display: grid;
-    gap: 6px;
-}
-
-::deep .pb-pause-act {
-    min-height: 42px;
-    font: inherit;
-    font-size: 0.95rem;
-    font-weight: 600;
-    border-radius: var(--radius-pill);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--pb-ink);
-    cursor: pointer;
-}
-
-::deep .pb-pause-act:hover {
-    border-color: rgba(255, 209, 102, 0.6);
-}
-
-::deep .pb-pause-act:focus-visible {
-    outline: 2px solid var(--pb-gold);
-    outline-offset: 2px;
-}
-
-::deep .pb-pause-act--go {
-    border-color: var(--pb-gold);
-    background: var(--pb-gold);
-    color: var(--pb-versus-ink);
-}
-
-.pb-pause-hint {
-    margin: 0;
-    font-size: 0.75rem;
-    color: var(--pb-card-muted);
-}
-
 /* ── The ladder's ending card (full clear) — result modal, tokens. ── */
 .pb-ending {
     margin: 12px auto 0;
@@ -1345,7 +1249,7 @@
 /* The modal is outside .pb-wrap, so no --pb-* tokens here: the corner colours, darkened in
    the light scheme to hold 4.5:1 on the card. */
 .pb-rc-p1 {
-    color: light-dark(#15803d, var(--po-green-soft));
+    color: light-dark(var(--po-success), var(--po-green-soft));
 }
 
 .pb-rc-p2 {
@@ -1400,7 +1304,7 @@
     grid-area: track;
     height: 8px;
     border-radius: 4px;
-    background: linear-gradient(90deg, #22c55e var(--left, 50%), var(--po-red) var(--left, 50%));
+    background: linear-gradient(90deg, var(--pb-p1) var(--left, 50%), var(--po-red) var(--left, 50%));
 }
 
 /* ── Intro card (1P + 2P) ──────────────────────────────────────────────
@@ -1878,9 +1782,9 @@
     font-size: clamp(4rem, 20vw, 9rem);
     line-height: 1;
     color: var(--pb-gold);
-    -webkit-text-stroke: 3px #1a1206;
+    -webkit-text-stroke: 3px rgb(26, 18, 6);
     paint-order: stroke fill;
-    text-shadow: 0 6px 0 #1a1206, 0 0 30px rgba(255, 209, 102, 0.7);
+    text-shadow: 0 6px 0 rgb(26, 18, 6), 0 0 30px rgba(255, 209, 102, 0.7);
     animation: pb-vs-word 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
@@ -1947,9 +1851,9 @@
     padding: 6px 16px 6px 6px;
     border-radius: 999px;
     background: linear-gradient(180deg, rgba(14, 28, 66, 0.92), rgba(8, 15, 38, 0.92));
-    border: 2px solid #d4a937;
+    border: 2px solid var(--po-brass-light);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-    color: #f4e3b0;
+    color: var(--pb-seal-hi);
     font-family: Impact, 'Arial Black', var(--pb-display, sans-serif);
     letter-spacing: 0.08em;
     animation: pb-rp-bug-in 0.4s cubic-bezier(.2, .9, .2, 1) both;
@@ -1981,7 +1885,7 @@
 
 .pb-canvas-host ::deep .pb-rp__speed {
     font-size: 0.72rem;
-    color: #ffd23f;
+    color: var(--pb-gold-bright);
     visibility: hidden;
 }
 
@@ -2029,7 +1933,7 @@
 }
 
 .pb-canvas-host ::deep .pb-rp__pen {
-    stroke: #ffd23f;
+    stroke: var(--pb-gold-bright);
     stroke-width: 5px;
 }
 

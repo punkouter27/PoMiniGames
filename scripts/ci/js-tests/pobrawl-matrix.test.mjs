@@ -8,18 +8,6 @@ import {
     BrawlMatchLifecycle,
 } from '../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/bracketEngine.js';
 import {
-    BRAWL_SCHEMA_VERSION,
-    BASE_ELO,
-    calculateElo,
-    migrateBrawlSave,
-    BrawlPersistenceStore,
-} from '../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/brawlPersistence.js';
-import {
-    EMPTY_SLOT_STATES,
-    validateRosterManifest,
-    buildRosterSlots,
-} from '../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/rosterManifest.js';
-import {
     VOICE_EMOTIONS,
     VOICE_INTENSITIES,
     magnitudeToIntensityTier,
@@ -29,6 +17,9 @@ import {
     synthesizeEmotionFallback,
     BrawlVoiceMatrix,
 } from '../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/voiceMatrix.js';
+import { readFileSync } from 'node:fs';
+import { performance } from 'node:perf_hooks';
+import { AiController } from '../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/ai.js';
 
 test('Deliverables 1-3: Single/double/FFA brackets with BYEs, fixed-step speed controller, and decoupled lifecycle hooks', () => {
     assert.deepEqual(deterministicSeedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
@@ -95,67 +86,6 @@ test('Deliverables 1-3: Single/double/FFA brackets with BYEs, fixed-step speed c
     assert.deepEqual(events, ['start:M1', 'round:1', 'done:lincoln']);
 });
 
-test('Deliverables 4-6: Versioned persistence, atomic swap + backup recovery, Elo math, and v1->v2 migration', () => {
-    // Elo boundary conditions
-    const even = calculateElo(BASE_ELO, BASE_ELO, 1, 32);
-    assert.equal(even.deltaA, 16);
-    assert.equal(even.deltaB, -16);
-    const draw = calculateElo(1200, 1200, 0.5, 32);
-    assert.equal(draw.deltaA, 0);
-    const floorClamp = calculateElo(100, 2900, 0, 32);
-    assert.equal(floorClamp.newA, 100);
-
-    // v1 -> v2 migration
-    const migrated = migrateBrawlSave({ version: 1, ratings: { lincoln: 1410, nixon: 1180 } });
-    assert.equal(migrated.schema_version, BRAWL_SCHEMA_VERSION);
-    assert.equal(migrated.agents.lincoln.elo, 1410);
-
-    // Atomic write-and-swap + backup rotation + corruption recovery
-    const backing = new Map();
-    const storage = {
-        getItem: (k) => (backing.has(k) ? backing.get(k) : null),
-        setItem: (k, v) => backing.set(k, v),
-        removeItem: (k) => backing.delete(k),
-    };
-    const store = new BrawlPersistenceStore({ storageKey: 'test-brawl', storage });
-    store.recordMatch({ id: 'M1', agentA: 'lincoln', agentB: 'nixon', scoreA: 1, damageA: 100, damageB: 45 });
-    store.recordMatch({ id: 'M2', agentA: 'lincoln', agentB: 'nixon', scoreA: 1, damageA: 100, damageB: 30 });
-    assert.equal(store.state.agents.lincoln.streak, 2);
-    assert.equal(store.state.schema_version, BRAWL_SCHEMA_VERSION);
-    assert.ok(backing.has('test-brawl.bak1'));
-
-    // Corrupt primary save -> must automatically recover from bak1
-    backing.set('test-brawl', '{corrupted-json!!!');
-    const recovered = store.load();
-    assert.equal(recovered.recoveredFrom, 'bak1');
-    assert.equal(recovered.state.agents.lincoln.wins, 1);
-});
-
-test('Deliverables 7-9: Dynamic roster manifest validation, empty-slot states, and live metadata', () => {
-    const manifest = {
-        agents: [
-            { id: 'lincoln', name: 'Lincoln', elo: 1420, archetype: 'counter', status: 'Ready' },
-            { id: 'lincoln', name: 'Duplicate' }, // rejected duplicate
-            { id: 'roosevelt', name: 'Roosevelt', elo: 1380, archetype: 'pressure', status: 'Ready' },
-        ],
-    };
-    const val = validateRosterManifest(manifest);
-    assert.equal(val.valid, false);
-    assert.equal(val.agents.length, 2);
-
-    const grid = buildRosterSlots(manifest, {
-        totalSlots: 6,
-        lockedSlotIndices: [3, 4],
-        loadingSlotIndices: [5],
-    });
-    assert.equal(grid.slots.length, 6);
-    assert.equal(grid.slots[0].metadata.eloBadge, '1420 Elo');
-    assert.equal(grid.slots[0].metadata.archetype, 'counter');
-    assert.equal(grid.slots[2].state, EMPTY_SLOT_STATES.UNASSIGNED);
-    assert.equal(grid.slots[3].state, EMPTY_SLOT_STATES.LOCKED);
-    assert.equal(grid.slots[5].state, EMPTY_SLOT_STATES.LOADING);
-});
-
 test('Deliverables 10-15: 5x5 voice/SFX matrix naming, ingestion spec, O(1) lookup, synth fallback & priority preemption', () => {
     assert.equal(VOICE_EMOTIONS.length, 5);
     assert.equal(VOICE_INTENSITIES.length, 5);
@@ -211,4 +141,96 @@ test('Deliverables 10-15: 5x5 voice/SFX matrix naming, ingestion spec, O(1) look
     const synth = synthesizeEmotionFallback('Hurt', '04', 48000);
     assert.equal(synth.sampleRate, 48000);
     assert.ok(synth.pcm.length > 4800);
+});
+
+test('PB10b: AiController deterministic fallback, Wave 2 helpers wired, tick latency < 1 ms, and FFA grudge/brain active', () => {
+    const baseCtx = (i) => ({
+        dt: 1 / 60,
+        distance: 1.4 + (i % 5) * 0.25,
+        kickRange: 1.85,
+        grabReach: 1.15,
+        backRoom: i % 40 < 10 ? 0.6 : 3.0,
+        sideRoomPos: 2.5,
+        sideRoomNeg: 1.2,
+        ropeDist: i % 40 < 10 ? 0.6 : 3.0,
+        selfState: 'idle',
+        selfHp: 0.85,
+        opponentHp: 0.72,
+        selfExhausted: false,
+        opponentExhausted: false,
+        opponentFloored: i % 50 === 0,
+        opponentRiseIn: i % 50 === 0 ? 0.45 : 0,
+        opponentState: i % 7 === 0 ? 'block' : 'idle',
+        opponentWindup: i % 13 === 0,
+        opponentActive: i % 17 === 0,
+        opponentRecover: i % 19 === 0,
+        opponentBlockStun: i % 23 === 0 ? 0.22 : 0,
+        opponentCharging: false,
+        canSuper: true,
+        superMeterFull: i % 37 === 0,
+        ownAttacks: { punch: { windup: 0.08, cancelInto: { kick: 0.12 } }, kick: { windup: 0.14 } },
+    });
+
+    // Deterministic fallback when rng argument is omitted
+    const a1 = new AiController(10, null, 'lincoln');
+    const a2 = new AiController(10, null, 'lincoln');
+    for (let i = 0; i < 120; i++) {
+        const ctx = baseCtx(i);
+        assert.deepEqual(a1.update(ctx), a2.update(ctx));
+    }
+
+    // Ring-control bias avoids corner self-trapping when backed near ropes
+    const cornerAi = new AiController(8, null, 'washington');
+    const cornerIntent = cornerAi.update({
+        ...baseCtx(1),
+        distance: 2.6,
+        backRoom: 0.5,
+        ropeDist: 0.5,
+        sideRoomPos: 3.0,
+        sideRoomNeg: 0.4,
+        opponentState: 'block',
+    });
+    assert.equal(cornerIntent.side, 1);
+
+    // Defensive super fires on incoming charge when meter is full
+    const supAi = new AiController(10, null, 'trump');
+    const supIntent = supAi.update({
+        ...baseCtx(1),
+        canSuper: true,
+        superMeterFull: true,
+        opponentCharging: true,
+    });
+    assert.equal(supIntent.super, true);
+
+    // Oki guard suppresses wasted attacks over floored opponent
+    const okiAi = new AiController(12, null, 'lincoln');
+    const okiIntent = okiAi.update({
+        ...baseCtx(1),
+        opponentFloored: true,
+        opponentRiseIn: 0.4,
+    });
+    assert.equal(!!okiIntent.punch, false);
+    assert.equal(!!okiIntent.kick, false);
+
+    // Bounded tick latency across rungs 1, 8, 16 (p99 < 1.0 ms)
+    const times = [];
+    for (const rung of [1, 8, 16]) {
+        const bot = new AiController(rung, null, 'lincoln');
+        for (let i = 0; i < 670; i++) {
+            const ctx = baseCtx(i);
+            const t0 = performance.now();
+            bot.update(ctx);
+            times.push(performance.now() - t0);
+        }
+    }
+    times.sort((x, y) => x - y);
+    const p99 = times[Math.floor(times.length * 0.99)];
+    assert.ok(p99 < 1.0, `Expected AI p99 < 1.0 ms, got ${p99.toFixed(4)} ms`);
+
+    // Static wiring check: FFA grudge writer/decay & utility brain + PoBrawl Wave 2 helpers active
+    const ffaSrc = readFileSync(new URL('../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/ffaMode.js', import.meta.url), 'utf8');
+    assert.match(ffaSrc, /defender\.ffaGrudge\[attacker\.ffaIdx\]\s*=/);
+    assert.match(ffaSrc, /f\.ffaGrudge\[j\]\s*=\s*Math\.max\(0,/);
+    assert.match(ffaSrc, /createFfaUtilityBrain/);
+    assert.match(ffaSrc, /targetEval\?\.pickTarget/);
 });

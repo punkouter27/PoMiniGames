@@ -2,8 +2,8 @@
 @using PoMiniGames.Client.Features.PoBrawl
 
 @* Isolated live FFA HUD so high-frequency OnFfaHit / OnFfaBroadcast callbacks don't re-render
-   GameShell or StudioPanel on every hit. *@
-@* Symmetrical compact top strip on portrait phones (<= 640px) so the ring stays clear. *@
+   GameShell or StudioPanel on every hit. Desktop stays unobstructed; portrait phones (<= 640px)
+   keep the compact top pill bar and errors always surface cleanly. *@
 <div class="pffa-mobile-bar" role="status" aria-label="Free-for-all status">
     <span class="pffa-mb-cell"><strong>@Remaining</strong>/@Roster.Count ALIVE</span>
     @if (IsHuman)
@@ -34,96 +34,22 @@
     </span>
 </div>
 
-<aside class="pffa-board @(EngineError is not null ? "pffa-board--error" : "")" aria-label="Free-for-all standings">
-    <header class="pffa-board-head">
-        <span class="pffa-kicker">PRESIDENTIAL RUMBLE</span>
-        <strong>@(Champion is null ? $"{Remaining} / {Roster.Count} ALIVE" : "CHAMPION")</strong>
-    </header>
-    @if (Champion is not null)
-    {
-        <p class="pffa-winner">@NameOf(Champion) wins Round @Round</p>
-    }
-    @if (EngineError is not null)
-    {
-        <p class="pffa-error" role="alert">@EngineError</p>
-    }
-    <ol class="pffa-roster">
-        @foreach (var fighter in OrderedStandings)
-        {
-            var hp = Health.GetValueOrDefault(fighter.Id);
-            var isWinner = fighter.Id == Champion;
-            <li @key="fighter.Id" class="pffa-fighter @(hp > 0 ? "pffa-fighter--alive" : "pffa-fighter--out") @(isWinner ? "pffa-fighter--winner" : "") @(Broadcast.Focus == fighter.Id ? "pffa-fighter--featured" : "")">
-                <span class="pffa-fighter-name">@if (Broadcast.Focus == fighter.Id && hp > 0) { <span aria-hidden="true">👑 </span> }@fighter.Name</span>
-                @if (!Places.ContainsKey(fighter.Id) || isWinner)
-                {
-                    <span class="pffa-health" aria-label="@($"{hp} health")">
-                        <span style="@($"--hp-r:{(hp / 100.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}")"></span>
-                    </span>
-                }
-                else
-                {
-                    <span class="pffa-place">#@Places[fighter.Id]</span>
-                }
-            </li>
-        }
-    </ol>
-    <p class="pffa-foot">Season @Season · @Completed / @SeasonRounds rounds<br />@(IsHuman ? "8-player local ratings · separate from CPU seasons" : "Local FFA ratings · separate from 1v1 Elo")</p>
-</aside>
-
-<aside class="pffa-broadcast" aria-label="Broadcast coverage">
-    <strong>@(Replaying ? "FINAL KO REPLAY" : Broadcast.FinalDuel ? "FINAL DUEL" : Champion is not null ? "CHAMPION" : IsHuman ? "BOB · YOU" : "DANGER CAM")</strong>
-    <span>@(Broadcast.Focus.Length > 0 ? $"{NameOf(Broadcast.Focus)} · {Broadcast.Health} HP · {Broadcast.Shot}" : IsHuman ? "Bob follow camera · 7 CPU opponents" : "Eight presidents · arena overview")</span>
-    @if (IsHuman)
-    {
-        <small>@(Health.GetValueOrDefault("bob") > 0 ? "WASD move · F punch · G kick · T grab · R guard." : "Bob is knocked out. Watch the finish.")</small>
-    }
-    @if (Broadcast.Attacker.Length > 0)
-    {
-        <small>Last attacked by @NameOf(Broadcast.Attacker)</small>
-    }
-    @if (Broadcast.Overtime && Champion is null)
-    {
-        <small>OVERTIME · guards exhausted · stronger hits</small>
-    }
-    @foreach (var knockout in Broadcast.Feed.Take(3))
-    {
-        <small class="pffa-feed-item">#@knockout.Place @NameOf(knockout.Id) out @(knockout.Attacker.Length > 0 ? $"— KO by {NameOf(knockout.Attacker)}" : "")</small>
-    }
-    @if (FactsEnabled && Champion is not null)
-    {
-        <p class="pffa-fact">@(!string.IsNullOrEmpty(FactText) ? FactText : FactStatus)</p>
-        @if (FactSourceUrl is { } sourceUrl && sourceUrl.StartsWith("https://www.wikidata.org/", StringComparison.Ordinal))
-        {
-            <a href="@sourceUrl" target="_blank" rel="noopener noreferrer">Wikidata · CC0 facts</a>
-        }
-    }
-</aside>
+@if (EngineError is not null)
+{
+    <p class="pffa-error-banner" role="alert">@EngineError</p>
+}
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<PoBrawlFighter> Roster { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyDictionary<string, int> Health { get; set; } = new Dictionary<string, int>();
-    [Parameter, EditorRequired] public IReadOnlyDictionary<string, int> Places { get; set; } = new Dictionary<string, int>();
     [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Names { get; set; } = new Dictionary<string, string>();
     [Parameter] public bool IsHuman { get; set; }
-    [Parameter] public bool Replaying { get; set; }
     [Parameter] public string? Champion { get; set; }
     [Parameter] public string? EngineError { get; set; }
     [Parameter] public int Round { get; set; }
-    [Parameter] public int Season { get; set; }
-    [Parameter] public int Completed { get; set; }
-    [Parameter] public int SeasonRounds { get; set; }
     [Parameter] public FfaBroadcast Broadcast { get; set; } = new();
-    [Parameter] public bool FactsEnabled { get; set; }
-    [Parameter] public string FactText { get; set; } = "";
-    [Parameter] public string FactStatus { get; set; } = "";
-    [Parameter] public string? FactSourceUrl { get; set; }
 
     private int Remaining => Health.Values.Count(h => h > 0);
-
-    private IEnumerable<PoBrawlFighter> OrderedStandings =>
-        Roster.OrderByDescending(f => IsHuman && f.Id == "bob")
-            .ThenByDescending(f => Health.GetValueOrDefault(f.Id) > 0)
-            .ThenBy(f => Places.TryGetValue(f.Id, out var place) ? place : int.MaxValue);
 
     private string NameOf(string id) => Names.TryGetValue(id, out var n) ? n : id;
 

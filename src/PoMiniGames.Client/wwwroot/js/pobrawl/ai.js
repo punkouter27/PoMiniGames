@@ -6,6 +6,7 @@ import { PlayerProfile, defaultStorage } from './playerProfile.js';
 import { NGramPredictor, ActionReader, SWING } from './predictor.js';
 import { pollIntentOnnx } from './onnxPredictor.js';
 import { archetypeFor, chooseStance, facts as tacticFacts, scoreTactics, pickWeighted } from './tactics.js';
+import { RandomGenerator } from './rng.js';
 //
 // Three layers decide what the CPU does on a tick, in priority order:
 //   1. the signature PHRASE (personalities.js `aiPatterns`) — a fixed script
@@ -218,7 +219,7 @@ export class AiController {
       this.punishP = Math.min(0.98, this.punishP + (b.punishP || 0) * (0.3 + 0.7 * k));
     }
 
-    this.rng = rng || { random: Math.random };
+    this.rng = rng || new RandomGenerator(opts.seed ?? 0x9e3779b9);
     this.sinceDecision = 1e9;
     this.current = { ...NEUTRAL };
     this.retreatUntil = 0;
@@ -820,6 +821,11 @@ export class AiController {
     if (out.side && room(out.side) < SIDE_MIN) {
       out.side = room(-out.side) > room(out.side) ? -out.side : 0;
     }
+    // Ring-control bias: near ropes with no chosen orbit, prefer the open side via _ringFieldBias.
+    if (!out.side && !out.punch && !out.kick && !out.punchHeld && !out.kickHeld) {
+      const bias = this._ringFieldBias(ctx);
+      if (bias && room(bias) >= SIDE_MIN) out.side = bias;
+    }
     return out;
   }
 
@@ -870,7 +876,15 @@ export class AiController {
     // After the gas check (a gassed CPU guards either way) and not while a coil
     // is already loading for their rise.
     if (ctx.opponentFloored) {
-      if (!this.holdName) return this._overFloored(ctx);
+      if (!this.holdName) {
+        if (this._okiGuard(ctx)) {
+          const far = ctx.distance > ctx.kickRange * 0.95;
+          const move = far ? 1 : ctx.distance < ctx.kickRange * 0.6 ? -1 : 0;
+          this.current = { ...NEUTRAL, move, block: true };
+          return { ...this.current, super: false };
+        }
+        return this._overFloored(ctx);
+      }
     } else {
       this._meatyRolled = false;
       this._meaty = false;
@@ -961,8 +975,9 @@ export class AiController {
     // request the guard swallowed. The follow-up swing is queued with it —
     // most supers load the NEXT swing (Biden's arrives fully charged).
     const superReady = ctx.canSuper ?? ctx.superMeterFull;
+    const superWindow = this._shouldFireSuper(ctx);
     if (superReady && this.t >= this.superCooldownUntil && ctx.distance < ctx.kickRange * 1.6
-        && this.rng.random() < 1 - Math.exp(-this.superRate * ctx.dt)) {
+        && (superWindow || this.rng.random() < 1 - Math.exp(-this.superRate * ctx.dt))) {
       this.superCooldownUntil = this.t + 4.0;
       this.current = { ...NEUTRAL };
       this._queued = { name: this.rng.random() < 0.5 ? 'punch' : 'kick', until: this.t + 0.6, combo: false, notBefore: this.t + 0.05 };
@@ -1012,7 +1027,7 @@ export class AiController {
     // bounces off it leaves the attacker in block stun: drop the guard and
     // punish with the fast string, which lands inside the 0.5 s freeze.
     if (this._guardSince >= 0) {
-      if (ctx.opponentBlockStun > 0.12 && ctx.distance < ctx.kickRange * 1.1) {
+      if (ctx.opponentBlockStun > 0.12 && ctx.distance < ctx.kickRange * 1.1 && this._isLegalPunishWindow(ctx)) {
         if (!this._stunRolled) {
           this._stunRolled = true;
           if (this.rng.random() < effPunishP) {
@@ -1156,10 +1171,26 @@ export class AiController {
       return { ...this.current };
     }
 
-    if ((ctx.opponentActive || ctx.opponentRecover) && this.rng.random() < effPunishP) {
+    if ((ctx.opponentActive || ctx.opponentRecover) && this._isLegalPunishWindow(ctx) && this.rng.random() < effPunishP) {
       // Punch is the fastest move — best for punishing recovery.
       this._remember('punch');
       return this._press(ctx, 'punch', this.rng.random() < this.comboP);
+    }
+
+    // 2-ply exchange EV tie-breaker on top rungs (>= 12) when squared up inside strike reach.
+    if (this.level >= 12 && ctx.distance < ctx.kickRange * 1.15) {
+      const ply = this._evalExchange2Ply(ctx);
+      if (ply === 'grab' && ctx.grabReach !== undefined) { this._remember('grab'); return this._grab(ctx); }
+      if (ply === 'guard' && (ctx.opponentWindup || ctx.opponentActive)) {
+        this._footLive = false;
+        this._guardSince = this.t;
+        this._guardSloppy = false;
+        this._guardUntil = this.t + 0.28;
+        this._stunRolled = false;
+        this.current = { ...NEUTRAL, block: true };
+        return { ...this.current };
+      }
+      if (ply === 'kick' && ctx.opponentRecover) { this._remember('kick'); return this._press(ctx, 'kick'); }
     }
 
     // ── Utility pick ────────────────────────────────────────────────────

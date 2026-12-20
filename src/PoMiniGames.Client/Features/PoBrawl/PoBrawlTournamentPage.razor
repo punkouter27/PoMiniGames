@@ -115,6 +115,8 @@
     private int _freshIndex = -1;
     private string _announcement = "";
     private PoBrawlHud? _hud;
+    private int _liveP1Hp = 100, _liveP2Hp = 100;
+    private int _lastMomPct = -1;
     private DotNetObjectReference<PoBrawlTournamentPage>? _ref;
     // Bumped on dispose and on every new bout, so a pending between-bouts roll can tell it is stale.
     private int _generation;
@@ -193,7 +195,7 @@
         <div class="pt-tabpanel" id="pt-tabpanel" role="tabpanel" aria-labelledby="pt-tab-@_drawerTab">
             @if (_cup?.Current is { } live && live.P1Id is not null && live.P2Id is not null)
             {
-                var mom = _cup.ExpectedP1(live);
+                var mom = LiveMomentum(live);
                 <div class="pt-momentum" aria-label="Live bout odds">
                     <span class="pt-mom-fill" style="--mom-r:@mom.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"></span>
                 </div>
@@ -703,16 +705,47 @@
 
     // ── Engine callbacks (the same contract PoBrawlPage implements) ─────────
 
+    private double LiveMomentum(PoBrawlTournament.Bout live)
+    {
+        var prior = _cup!.ExpectedP1(live);
+        var hpDelta = (_liveP1Hp - _liveP2Hp) / 100.0;
+        var dmgProgress = Math.Clamp((200 - (_liveP1Hp + _liveP2Hp)) / 140.0, 0.0, 1.0);
+        var liveProb = 1.0 / (1.0 + Math.Exp(-4.0 * hpDelta));
+        return Math.Clamp(prior * (1.0 - 0.75 * dmgProgress) + liveProb * (0.75 * dmgProgress), 0.04, 0.96);
+    }
+
     /// <summary>HUD pump — exact arity contract with game.js _pushHud (see PoBrawlPage.OnHud).</summary>
     [JSInvokable]
-    public void OnHud(int p1Hp, int p2Hp, double elapsed, int[]? p1Regions, int[]? p2Regions, int p1Energy, int p2Energy) =>
+    public void OnHud(int p1Hp, int p2Hp, double elapsed, int[]? p1Regions, int[]? p2Regions, int p1Energy, int p2Energy)
+    {
+        _liveP1Hp = p1Hp;
+        _liveP2Hp = p2Hp;
         _hud?.Update(p1Hp, p2Hp, elapsed, p1Regions, p2Regions, p1Energy, p2Energy);
+        if (_cup?.Current is { } live && live.P1Id is not null && live.P2Id is not null)
+        {
+            var pct = (int)Math.Round(LiveMomentum(live) * 100);
+            if (_lastMomPct < 0 || Math.Abs(pct - _lastMomPct) >= 2)
+            {
+                _lastMomPct = pct;
+                InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    [JSInvokable]
+    public void OnDaze(int p1Daze, int p2Daze) => _hud?.UpdateDaze(p1Daze, p2Daze);
+
+    [JSInvokable]
+    public void OnKoPhase(bool active) { }
 
     [JSInvokable]
     public void OnMatchStart(string p1Char, string p2Char)
     {
         if (!string.IsNullOrEmpty(p1Char)) _p1Char = p1Char;
         if (!string.IsNullOrEmpty(p2Char)) _p2Char = p2Char;
+        _liveP1Hp = 100;
+        _liveP2Hp = 100;
+        _lastMomPct = -1;
         InvokeAsync(StateHasChanged);
     }
 

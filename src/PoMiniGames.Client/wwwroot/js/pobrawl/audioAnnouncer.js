@@ -185,14 +185,8 @@ class AudioAnnouncerMethods {
     thump(now + 0.17, 0.2 * s);
   }
 
-  /** 0..1 — how close the nearer fighter is to a KO. Sinks the music under a lowpass. */
-  setDanger(level) {
-    if (!this.musicLP || !this.ctx) return;
-    const d = clamp(level, 0, 1);
-    // Exponential sweep, 20 kHz → ~700 Hz.
-    const hz = d < 0.01 ? SFX_FILTER_OPEN : 700 * Math.pow(SFX_FILTER_OPEN / 700, 1 - d);
-    this.musicLP.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.25);
-  }
+  /** No-op: background music is permanently disabled across PoMiniGames. */
+  setDanger() {}
 
   // VS splash: riser into a sub boom + clang at 0.45 s, when the splash CSS slams
   // the name cards together.

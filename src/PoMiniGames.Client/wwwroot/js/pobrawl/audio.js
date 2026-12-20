@@ -9,9 +9,8 @@
 //     │     └── sfxFilter ─┬─> master
 //     │                    └─> perspSend -> convolver -> reverbGain -> master
 //     ├── crowdGain -> crowdDuck -> crowdPersp   (bed; rhythmGain joins at crowdDuck)
-//     ├── stingGain     (leitmotifs, fanfares, brass stabs: non-diegetic, no perspective)
-//     ├── musicGain     (round-start loop stem + low-HP tension)
-//     └── introGain     (round-start chiptune riff)
+//     └── stingGain     (leitmotifs, fanfares, brass stabs: non-diegetic, no perspective)
+// (Background music and chiptune intro buses were permanently removed.)
 //
 // The showtime half (audioShow.js) drives the methods in audioShowtime.js, mixed into this
 // class: the conductor grid, the per-president leitmotifs, the charge risers, the camera
@@ -42,21 +41,14 @@ class AudioBus {
     this.muted = false;
     this.master = null;
     this.sfxGain = null;
-    this.musicGain = null;
     this.reverbGain = null; // wet level for the convolver send
     this.noiseBuf = null;
-    this.musicNodes = null;
-    this.introGain = null;  // dedicated bus for round-start chiptune intros
-    this.introNodes = null; // active intro oscillators/gains, for cleanup
-    this._introRestoreVol = 0.35; // remembered musicGain value to restore after ducking
-    this.lowMusicCrossfade = 0; // 0 = normal stem, 1 = low-HP stem
     this._ensureFailed = false; // latched so a broken graph can't report success
     // Audio-reactive envelope for the bloom pulse (getEnvelope); SFX nudge it, tick(dt)
     // decays it. Both must start at 0 or tick chases a ceiling and pins the bloom on.
     this._env = 0;
     this._envPeak = 0; // ceiling for the latest hit; decays in tick()
     this.sfxFilter = null;   // concussion lowpass, in-line on the SFX bus
-    this.musicDuck = null;   // sidechain VCA between musicGain and master
     this.crowdGain = null;   // crowd bed level (owned by setCrowdIntensity)
     this.crowdDuck = null;   // crowd duck VCA (owned by the announcer)
     this._crowdBase = 0;     // level setCrowdIntensity last asked for
@@ -149,20 +141,7 @@ class AudioBus {
       this.reverbGain.gain.value = 0.18;
       this.sfxFilter.connect(this.perspSend).connect(convolver).connect(this.reverbGain).connect(this.master);
 
-      this.musicGain = ctx.createGain();
-      this.musicGain.gain.value = 0.35;
-      // Sidechain VCA: a separate gain because setMusicTension/playIntroTheme own (and
-      // cancelScheduledValues on) musicGain. One owner per automation stage.
-      this.musicDuck = ctx.createGain();
-      this.musicDuck.gain.value = 1.0;
-      // Danger lowpass, owned by setDanger(); wide open unless a fighter nears KO.
-      this.musicLP = ctx.createBiquadFilter();
-      this.musicLP.type = 'lowpass';
-      this.musicLP.frequency.value = SFX_FILTER_OPEN;
-      this.musicLP.Q.value = 0.0001;
-      this.musicGain.connect(this.musicLP).connect(this.musicDuck).connect(this.master);
-
-      // Crowd bed bus, outside sfx/music. Two stages, two owners: crowdGain
+      // Crowd bed bus, outside sfx. Two stages, two owners: crowdGain
       // (setCrowdIntensity) and crowdDuck (the announcer).
       this.crowdGain = ctx.createGain();
       this.crowdGain.gain.value = 0;
@@ -190,11 +169,6 @@ class AudioBus {
       const stingSend = ctx.createGain();
       stingSend.gain.value = 0.35;
       this.stingGain.connect(stingSend).connect(convolver);
-
-      // Round-start chiptune bus, separate so ducking the loop leaves the intro alone.
-      this.introGain = ctx.createGain();
-      this.introGain.gain.value = 0.15;
-      this.introGain.connect(this.master);
 
       this.noiseBuf = makeNoiseBuffer(ctx);
       if (this._modalBank?.synth) this._modalBank.synth.ctx = ctx;
@@ -978,10 +952,7 @@ class AudioBus {
    * Sidechain the music under a landed hit (power 0..1). Depth 0.18 + 0.42·power:
    * a jab barely moves it, so normal exchanges don't stutter.
    */
-  duckMusic(power = 1) {
-    if (!this._ensure() || this.muted || !this.musicDuck) return;
-    this._duckParam(this.musicDuck.gain, 1.0, 0.18 + 0.42 * clamp(power, 0, 1));
-  }
+  duckMusic() {}
 
   /**
    * "Ears ringing" after a heavy head hit or KO: muffle the SFX bus, hold, reopen,
@@ -1003,8 +974,6 @@ class AudioBus {
     f.exponentialRampToValueAtTime(Math.max(120, corner), now + 0.05);
     f.setValueAtTime(Math.max(120, corner), now + 0.05 + hold);
     f.exponentialRampToValueAtTime(SFX_FILTER_OPEN, now + 0.05 + hold + 0.55 + 0.5 * s);
-
-    if (this.musicDuck) this._duckParam(this.musicDuck.gain, 1.0, 0.7 * s, hold, 0.6);
 
     // Tinnitus sine, randomized per call.
     const tone = ctx.createOscillator();

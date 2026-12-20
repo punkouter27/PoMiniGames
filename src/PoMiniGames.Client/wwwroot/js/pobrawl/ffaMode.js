@@ -18,7 +18,7 @@ import { MAX_HP, TIME_LIMIT } from './constants.js';
 import { CHARACTERS } from './fighters.js';
 import { createRetiredBody } from './physics.js';
 import { FfaSeason, FFA_PROFILES } from './ffaSeason.js';
-import { getFfaAgentStrategy, getFfaAgentPresets, FfaAttackTokens } from './ffaAgents.js';
+import { getFfaAgentStrategy, getFfaAgentPresets, FfaAttackTokens, createFfaUtilityBrain } from './ffaAgents.js';
 import { createWikimediaFacts } from './ffaFacts.js';
 import { FfaSim } from './ffaSim.js';
 
@@ -139,6 +139,7 @@ class FfaModeMethods {
     f.rearHitsTaken = 0;
     f.lastAttacker = null;
     f.ffaGrudge = new Float32Array(FFA_FIELD);
+    f.ffaBrain = createFfaUtilityBrain(1);
     f.ffaKoAt = 0;
     f.ffaRetired = false;
     f.ffaBody = null;
@@ -210,6 +211,13 @@ class FfaModeMethods {
       if (tk && tk.full(o.ffaIdx) && tk.holds[f.ffaIdx] !== o.ffaIdx) s *= 1.4;
       // Switch hysteresis: keep current living rival unless another is clearly better.
       if (o === f.target) s *= 0.88;
+      // Utility brain score (proximity, hurt, rear angle, ring-edge danger, grudge decay).
+      const util = f.ffaBrain?.targetEval?.pickTarget(
+        { id: f.id, x: p.x, z: p.z },
+        [{ id: o.id, x: q.x, z: q.z, hpRatio: this._hp(o) / MAX_HP, eliminated: false, facingAway: false }],
+        { nowSec: this.clock || 0, ringRadius: RING_HALF },
+      );
+      if (util) s /= Math.max(0.55, 0.75 + util.score);
       // Fixed 8-slot grudge memory: prioritize rivals who recently hit us.
       if (f.ffaGrudge && o.ffaIdx < f.ffaGrudge.length && f.ffaGrudge[o.ffaIdx] > 0.05) {
         s *= Math.max(0.65, 1.0 - f.ffaGrudge[o.ffaIdx] * 0.25);
@@ -243,6 +251,11 @@ class FfaModeMethods {
   _ffaRetarget(dt) {
     for (const f of this.fighters) {
       if (!f.alive) continue;
+      if (f.ffaGrudge) {
+        for (let j = 0; j < f.ffaGrudge.length; j++) {
+          if (f.ffaGrudge[j] > 0) f.ffaGrudge[j] = Math.max(0, f.ffaGrudge[j] - dt * 0.14);
+        }
+      }
       f.retargetIn -= dt;
       if (f.target?.alive && f.retargetIn > 0) continue;
       // Whoever just hit you is a strong candidate: a free-for-all is full of grudges.
@@ -289,6 +302,10 @@ class FfaModeMethods {
     if (!this.ffa || !(dmg > 0)) return;
     attacker.dealt += Math.min(dmg, this._hp(defender) + dmg);
     defender.lastAttacker = attacker.id;
+    if (defender.ffaGrudge && attacker.ffaIdx < defender.ffaGrudge.length) {
+      defender.ffaGrudge[attacker.ffaIdx] = Math.min(1.5, defender.ffaGrudge[attacker.ffaIdx] + Math.min(0.65, dmg / 40));
+    }
+    defender.ffaBrain?.targetEval?.recordHitFrom(attacker.id, dmg, this.clock || 0);
     // Hit from behind (outside the defender's facing): the agent lab scores these.
     const yaw = defender.rig.root.rotation.y;
     const a = attacker.rig.root.position, d = defender.rig.root.position;

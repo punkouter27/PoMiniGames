@@ -29,7 +29,7 @@
            RequiresWebGl="true"
            Loading="@_engineLoading"
            LoadingLabel="Loading the arena…"
-           EnableQuickPause="@(_mode == "1p" && _phase == "fighting")"
+           EnableQuickPause="@(_mode != "online" && _phase == "fighting")"
            OnPauseChanged="OnShellPauseChanged"
            GameSummary="@GameSummaryContent"
            Announcement="@_announcement">

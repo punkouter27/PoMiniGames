@@ -22,8 +22,10 @@
                 🥊 @(_ladder == 0 && _rating.Wins == 0 ? "Start the ladder" : $"Continue the ladder · rung {_ladder + 1}")
             </a>
             <div class="hq-mode-links">
+                <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/2player">👥 2P Local</a>
                 <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/multi">🌐 Online 1v1</a>
                 <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/ffa-play">💥 1P FFA</a>
+                <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/ffa">👀 Watch FFA</a>
                 <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/training">🥋 Training</a>
                 <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/demo">🏆 Watch the Cup</a>
             </div>
@@ -135,7 +137,7 @@
                                 {
                                     @* The fighter board ranks presidents, not players: a chart reads it better. *@
                                     <RadzenChart class="hq-chart" Style="@($"height: {Math.Max(220, Rows.Count * 26 + 40)}px")">
-                                        <RadzenBarSeries Data="@Rows" CategoryProperty="Name" ValueProperty="Value" Title="Elo" Fill="#6366f1">
+                                        <RadzenBarSeries Data="@Rows" CategoryProperty="Name" ValueProperty="Value" Title="Elo" Fill="var(--color-accent)">
                                             <RadzenSeriesDataLabels Visible="true" />
                                         </RadzenBarSeries>
                                         <RadzenValueAxis Min="@AxisMin">

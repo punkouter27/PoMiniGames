@@ -743,8 +743,8 @@ class AudioShowtimeMethods {
       }
       this.ctx = null;
     }
-    this.master = this.sfxGain = this.musicGain = this.reverbGain = this.introGain = null;
-    this.sfxFilter = this.musicDuck = this.musicLP = this.crowdGain = this.crowdDuck = null;
+    this.master = this.sfxGain = this.reverbGain = null;
+    this.sfxFilter = this.crowdGain = this.crowdDuck = null;
     this.stingGain = this.rhythmGain = this.crowdPersp = null;
     this.perspEq = this.perspHc = this.perspSend = this._convolver = null;
     this.out = null;

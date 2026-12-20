@@ -23,7 +23,7 @@
 import * as CANNON from '../platform/physics/cannonCompat.js';
 import * as THREE from 'three-eco/webgpu';
 import { G_ROOT, G_RAGDOLL, G_ARENA, G_PROP } from './physics.js';
-import { createSettler } from './ragdollBlend.js';
+import { createSettler, blendHitImpulse } from './ragdollBlend.js';
 
 // Body parts: box half-extent source sizes (full w/h/d, scaled by the
 // fighter's heightScale), the rig joint that anchors them, the offset from
@@ -140,6 +140,12 @@ export class CannonRagdoll {
   activate(knockDir, opts = {}) {
     if (this.bodies) this.dispose();
     this.settler.reset();
+    this._blendElapsed = 0;
+    this._animQuats = {};
+    for (const name of JOINT_ORDER) {
+      const joint = this.rig.joints[name];
+      if (joint) this._animQuats[name] = { x: joint.quaternion.x, y: joint.quaternion.y, z: joint.quaternion.z, w: joint.quaternion.w };
+    }
     this.rig.root.updateMatrixWorld(true);
     const s = this.rig.root.getWorldScale(_scale).x;
     const vel = opts.velocity || { x: 0, z: 0 };
@@ -273,6 +279,7 @@ export class CannonRagdoll {
     // Joint rotations, walking the hierarchy so each parent's world quat is
     // already known when its children convert.
     const worldQuats = this._worldQuats || (this._worldQuats = {});
+    this._blendElapsed = (this._blendElapsed ?? 0) + (1 / 60);
     for (const name of JOINT_ORDER) {
       const body = this.bodies[PART_FOR_JOINT[name]];
       const joint = joints[name];
@@ -281,7 +288,11 @@ export class CannonRagdoll {
       // The hips place the root and torso: they always follow physics exactly.
       if (name !== 'hips') {
         const v = body.velocity, w = body.angularVelocity;
-        this.settler.apply(name, _q, Math.hypot(v.x, v.y, v.z) + 0.25 * Math.hypot(w.x, w.y, w.z));
+        const speed = Math.hypot(v.x, v.y, v.z) + 0.25 * Math.hypot(w.x, w.y, w.z);
+        if (this._blendElapsed < 0.16 && this._animQuats?.[name]) {
+          blendHitImpulse(this._animQuats[name], _q, this._blendElapsed, speed, _q);
+        }
+        this.settler.apply(name, _q, speed);
       }
       const parentName = JOINT_PARENT[name];
       const parentQuat = parentName ? worldQuats[parentName] : root.quaternion;

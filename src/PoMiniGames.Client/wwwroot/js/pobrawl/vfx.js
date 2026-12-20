@@ -12,6 +12,7 @@ import { MAT_HALF } from './constants.js';
 import { SeveredArm } from './ragdollPhysics.js';
 import { stepWorld } from './physics.js';
 import { createGpuParticles } from '../platform/3d/gpuParticles.js';
+import { allocateDynamicLight } from './lighting.js';
 
 // Scratch objects so the trail sampler and particle spawns allocate nothing.
 const _trailPos = new THREE.Vector3();
@@ -138,13 +139,12 @@ class VfxMethods {
     // Calm mode (app-wide reduced motion): a third of the peak. These relight real geometry, so
     // at full strength a flurry makes the whole arena pulse.
     if (this._calm()) peak *= 0.35;
-    const slot = this._impactLights[this._impactCursor++ % this._impactLights.length];
-    slot.light.color.setHex(color);
-    slot.light.position.set(point.x, point.y + 0.2, point.z);
+    _trailPos.set(point.x, point.y + 0.2, point.z);
+    const slot = allocateDynamicLight(this._impactLights, peak, _trailPos, color, peak);
+    if (!slot) return;
     slot.peak = peak;
     slot.dur = dur;
     slot.life = dur;
-    slot.light.intensity = peak;
   }
 
   // ── Strike trails ────────────────────────────────────────────────────

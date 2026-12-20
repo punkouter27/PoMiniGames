@@ -218,10 +218,11 @@ function restack(e, t) {
 // they fell.
 export function resetProps(props, opts = {}) {
   if (!props) return;
+  const layout = pcgPropLayout(opts.rung ?? 0);
   const targets = [];
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      for (const s of STACK) {
+      for (const s of layout) {
         targets.push({ x: sx * CORNER + s.x, y: MAT_Y + s.y, z: sz * CORNER + s.z });
       }
     }

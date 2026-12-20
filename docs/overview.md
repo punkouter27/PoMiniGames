@@ -32,14 +32,13 @@ sign-in: a player is a random browser id plus three initials.
     in place of "Players · n/m"), `QuietWhenConnected` (no "connected" pill while the hub is
     healthy), `ShowInvite="false"` and `UnreadyLabel`. A browser with no seat gets no Ready
     button in any lobby. The seat count is also on the card as `data-lobby-seats="n/m"`.
-- **PoBrawl's online lobby (`/pobrawl/multi`) asks for one thing: Ready (2026-11-20).**
-  - The fighter is picked on the start card, by face (the Setup tab on a phone), from the same
-    `PoBrawlFighterGrid` as 2P with a portrait on each tile (the dossier's Wikipedia thumbnail; a
-    lettered disc when there is none). The pick is remembered
+- **PoBrawl's online lobby (`/pobrawl/multi`) asks for one thing: Ready.**
+  - The fighter is picked directly inside the lobby using the portrait `PoBrawlFighterGrid` with
+    archetype filter chips (`All / Aggressor / Counter / Turtle`), a collapsible compact dossier
+    peek, a pre-match RTT ping badge, and an SVG countdown ring. The pick is remembered
     (`pominigames:pobrawl-online-fighter`) and sent once the browser holds a seat.
   - The lobby card is one sentence that says what the room is waiting on and what to press, the
-    two seats, and **Ready** / **Leave**. The empty seat holds **Invite a friend**. A fighter's
-    name opens its dossier; **Change fighter** opens the grid again.
+    two seats, and **Ready** / **Leave**. The empty seat holds **Invite a friend**.
   - Both seats ready counts down from three in each browser and the host's starts the fight;
     **Cancel Ready** calls it off.
   - The same player in a second tab still takes the seat over, and the older tab is now told so

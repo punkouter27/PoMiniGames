@@ -943,6 +943,24 @@ public partial class PoBrawlPage
     }
 
     [JSInvokable]
+    public void OnDaze(int p1Daze, int p2Daze) => _hud?.UpdateDaze(p1Daze, p2Daze);
+
+    [JSInvokable]
+    public void OnKoPhase(bool active)
+    {
+        if (active)
+        {
+            _phase = "ko";
+            _replaySpeed = 1.0;
+        }
+        else if (_phase == "ko")
+        {
+            _phase = "fighting";
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
     public void OnCornerTip(string? tip)
     {
         _cornerTip = string.IsNullOrWhiteSpace(tip) ? null : tip.Trim();

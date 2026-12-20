@@ -22,6 +22,8 @@
            GameOver="@_showEnd"
            GameOverDelayMs="@EndHoldMs"
            Outcome="@_outcome"
+           EnableQuickPause="@IsHuman"
+           OnPauseChanged="OnShellPauseChanged"
            GameSummary="@EndSummary"
            DiagnosticsContent="@StudioPanel"
            Announcement="@_announcement">
@@ -31,6 +33,7 @@
             <GameIntro CueScope="pobrawl-ffa"
                        Title="@TitleContent"
                        Objective="@(IsHuman ? "Play Bob against seven presidents. Last fighter standing wins." : "Eight presidents enter the ring at once. The last fighter standing wins.")"
+                       Controls="@(IsHuman ? IntroControls : null)"
                        HowToPlay="@HowItWorks"
                        Mode="@(IsHuman ? GameIntro.IntroMode.OnePlayer : GameIntro.IntroMode.Demo)"
                        DemoDelayMs="4000"
@@ -50,24 +53,12 @@
             <PoBrawlFfaHud @ref="_ffaHud"
                            Roster="@Roster"
                            Health="@_health"
-                           Places="@_places"
                            Names="@Names"
                            IsHuman="@IsHuman"
-                           Replaying="@_replaying"
                            Champion="@_champion"
                            EngineError="@_engineError"
                            Round="@_round"
-                           Season="@_dashboard.Season"
-                           Completed="@_dashboard.Completed"
-                           SeasonRounds="@_dashboard.SeasonRounds"
-                           Broadcast="@_broadcast"
-                           FactsEnabled="@_factsEnabled"
-                           FactText="@_presentation.Fact.Text"
-                           FactStatus="@_presentation.Fact.Status"
-                           FactSourceUrl="@_presentation.Fact.SourceUrl" />
-            <div class="pffa-tools">
-                <PoButton Click="ToggleMuteAsync" aria-pressed="@Settings.Muted" aria-label="@(Settings.Muted ? "Unmute FFA audio" : "Mute FFA audio")">@(Settings.Muted ? "Sound off" : "Sound on")</PoButton>
-            </div>
+                           Broadcast="@_broadcast" />
         }
     </div>
 </GameShell>
@@ -146,9 +137,16 @@
     private static readonly Dictionary<string, string> Names =
         PoBrawlRoster.Fighters.Append(PoBrawlRoster.Bob).ToDictionary(fighter => fighter.Id, fighter => fighter.Name, StringComparer.OrdinalIgnoreCase);
     private static RenderFragment TitleContent => @<span><span aria-hidden="true">🥊</span> Brawl FFA</span>;
+    private static RenderFragment IntroControls => @<div class="pffa-controls">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>F</kbd> Punch</span>
+        <span><kbd>G</kbd> Kick (hold to charge)</span>
+        <span><kbd>T</kbd> Grab</span>
+        <span><kbd>R</kbd> Guard</span>
+    </div>;
+
     private RenderFragment HowItWorks => @<ul>
         <li>@(IsHuman ? "You are Bob, fighting seven CPU presidents from a player-follow camera." : "Eight presidents fight in the ring together — no bracket and no player controls.")</li>
-        @if (IsHuman) { <li>WASD move, F punch, G kick (hold to charge), R guard. Touch and controller controls are available.</li> }
         <li>Every fighter chooses a nearby rival, and a swing lands on whoever it touches.</li>
         <li>Go down and you are out: no count in the free-for-all. The last one standing takes the round.</li>
         <li>After 60 seconds it is overtime: blows hit harder and the ring closes in.</li>
@@ -325,11 +323,10 @@
         Names.TryGetValue(fighterId, out var name) ? name : fighterId;
 
 
-    private async Task ToggleMuteAsync()
+    private async Task OnShellPauseChanged(bool paused)
     {
-        await Settings.SetMutedAsync(!Settings.Muted);
-        await CommandAsync("PoBrawl.setMuted", Settings.Muted);
-        if (!Settings.Muted) await CommandAsync("PoBrawl.ffaClick", "toggle");
+        if (!_engineLoaded || !IsHuman) return;
+        await CommandAsync("PoBrawl.ffaPause", paused);
     }
 
     [JSInvokable]

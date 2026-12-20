@@ -1,70 +1,7 @@
 /* Brawl tournament. Shares PoBrawlPage's CSS scope (CssScope in PoMiniGames.Client.csproj), so
    .pb-wrap, .pb-canvas-host, .pb-top, .pb-seg, .pb-recap, .pb-ending and every --pb-* token come
-   from PoBrawlPage.razor.css. Only the tournament's own pieces live here: the controls in the
-   shell's options drawer, the bracket hub inside the Tab diagnostics panel, and the draw preview
-   / standings (theme surfaces — app tokens). */
-
-/* ── Controls: the shell's options drawer (the gear beside the title) ── */
-.pt-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-}
-
-.pt-controls-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-}
-
-.pt-controls-label {
-    font-size: 0.78rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--color-text-secondary);
-}
-
-/* The three speeds as one segmented pill. */
-.pt-speed {
-    display: inline-flex;
-    padding: 3px;
-    gap: 2px;
-    border-radius: var(--radius-pill);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(8, 12, 28, 0.72);
-    backdrop-filter: blur(var(--gfx-blur, 6px));
-}
-
-::deep .pt-speed-btn {
-    min-width: 40px;
-    min-height: 34px;
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 700;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: none;
-    color: var(--pb-seg-ink);
-    cursor: pointer;
-}
-
-::deep .pt-speed-btn[aria-pressed="true"] {
-    background: var(--pb-gold);
-    color: var(--pb-versus-ink);
-}
-
-::deep .pt-speed-btn:focus-visible {
-    outline: 2px solid var(--pb-gold);
-    outline-offset: 2px;
-}
-
-/* The camera button: the shared .pb-seg glass, at a 40px target. */
-::deep .pt-btn {
-    min-height: 40px;
-    padding: 0 14px;
-    font-size: 0.85rem;
-}
+   from PoBrawlPage.razor.css. Only the tournament's own pieces live here: the bracket hub inside
+   the Tab diagnostics panel, and the draw preview / standings (theme surfaces — app tokens). */
 
 /* ── Bracket hub: the tournament views inside the Tab diagnostics panel. The panel is a narrow
    dock, so the board keeps its own geometry and scrolls sideways instead of collapsing. ── */
@@ -149,8 +86,8 @@
     margin-right: 6px;
     padding: 1px 8px;
     border-radius: 6px;
-    border: 2px solid #ff8a7a;
-    background: #b3262c;
+    border: 2px solid var(--pb-dmg-head);
+    background: var(--po-red-deep);
     color: var(--po-white);
     font-family: var(--pb-display);
     font-size: 0.85rem;
@@ -253,8 +190,8 @@
 }
 
 .pt-spark {
-    fill: #fffbe8;
-    filter: drop-shadow(0 0 3px #ffb02e) drop-shadow(0 0 6px rgba(255, 140, 40, 0.8));
+    fill: var(--pb-seal-hi);
+    filter: drop-shadow(0 0 3px var(--pb-energy-hot)) drop-shadow(0 0 6px rgba(255, 140, 40, 0.8));
 }
 
 /* The loser's card cracks like the result screen's glass, shakes, and fades back. The crack
@@ -696,17 +633,11 @@
     .pt-draw-note { display: none; }
 }
 
-/* Touch: the speed chips, tabs and the HQ link reach the 44px target on a coarse pointer
+/* Touch: the tabs and the HQ link reach the 44px target on a coarse pointer
    (GAME-CONSISTENCY rule 8); a mouse keeps the slimmer controls. */
 @media (pointer: coarse) {
-    ::deep .pt-speed-btn,
-    ::deep .pt-btn,
     ::deep .pt-tab,
     .pt-hq-link {
         min-height: 44px;
-    }
-
-    ::deep .pt-speed-btn {
-        min-width: 44px;
     }
 }

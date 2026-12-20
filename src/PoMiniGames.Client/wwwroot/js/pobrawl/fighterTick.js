@@ -896,6 +896,8 @@ class FighterTickMethods {
     };
     this.winner = winner;
     this.phase = 'ko';
+    this._notifyKoPhase?.(true);
+    this.audio?.bell?.(1.0);
     this.phaseT = 0;
     this.timeScale = 0.35;
     this.koShot = this.rng.random() < 0.4 ? 'overhead' : 'side';

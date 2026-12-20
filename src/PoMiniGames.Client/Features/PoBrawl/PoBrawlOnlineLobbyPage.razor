@@ -27,6 +27,7 @@
                Objective="Real-time 1v1 in the arena — one 60-second round."
                Controls="@IntroKeys"
                HowToPlay="@IntroTips"
+               Options="@IntroSelectionNote"
                OnStart="OnIntroStartAsync" />
 }
 else if (_failed is { } why)
@@ -127,6 +128,8 @@ else
     private LobbyClient<PoBrawlLobbyPlayer>? _lobby;   // handed out by OnlineLobby
     private string? _failed;   // why the server could not be reached; the retry card shows it
     private int? _pingMs;
+
+    private RenderFragment IntroSelectionNote => @<p class="pbl-intro-pick">Selected fighter: <strong>@FighterName(_pick)</strong> — change anytime in the lobby.</p>;
 
     private bool _introDone;
 

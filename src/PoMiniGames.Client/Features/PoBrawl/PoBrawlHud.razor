@@ -23,9 +23,9 @@
             <div class="pb-en-fill @EnergyClass(_p1Energy)" style="--en: @(_p1Energy)%; --en-r: @Ratio(_p1Energy);"></div>
             @if (_p1Energy < EnergySpentPct) { <span class="pb-en-tag" aria-hidden="true">GASSED</span> }
         </div>
-        @if (P1Daze > 0)
+        @if (EffectiveP1Daze > 0)
         {
-            <div class="pb-daze-track" aria-hidden="true"><div class="pb-daze-fill @(P1Daze >= 75 ? "pb-daze-fill--crit" : "")" style="--daze-r: @Ratio(P1Daze);"></div></div>
+            <div class="pb-daze-track" aria-hidden="true"><div class="pb-daze-fill @(EffectiveP1Daze >= 75 ? "pb-daze-fill--crit" : "")" style="--daze-r: @Ratio(EffectiveP1Daze);"></div></div>
         }
     </div>
     @BodyDiagram(_p1Regions)
@@ -47,9 +47,9 @@
             <div class="pb-en-fill @EnergyClass(_p2Energy)" style="--en: @(_p2Energy)%; --en-r: @Ratio(_p2Energy);"></div>
             @if (_p2Energy < EnergySpentPct) { <span class="pb-en-tag" aria-hidden="true">GASSED</span> }
         </div>
-        @if (P2Daze > 0)
+        @if (EffectiveP2Daze > 0)
         {
-            <div class="pb-daze-track" aria-hidden="true"><div class="pb-daze-fill @(P2Daze >= 75 ? "pb-daze-fill--crit" : "")" style="--daze-r: @Ratio(P2Daze);"></div></div>
+            <div class="pb-daze-track" aria-hidden="true"><div class="pb-daze-fill @(EffectiveP2Daze >= 75 ? "pb-daze-fill--crit" : "")" style="--daze-r: @Ratio(EffectiveP2Daze);"></div></div>
         }
     </div>
     @* Decoration over the tracks; the meters above stay the accessible truth. *@
@@ -96,6 +96,9 @@
     // seeded at the limit so the clock never reads 0 before the engine's first pump.
     private int _p1Hp = 100, _p2Hp = 100;
     private int _p1Energy = 100, _p2Energy = 100;
+    private int _p1Daze, _p2Daze;
+    private int EffectiveP1Daze => Math.Max(P1Daze, _p1Daze);
+    private int EffectiveP2Daze => Math.Max(P2Daze, _p2Daze);
     private double _elapsed = 60;
     // Per-region damage (0-100): [head, torso, arms, legs].
     private int[] _p1Regions = new int[4];
@@ -106,9 +109,21 @@
     {
         _p1Hp = _p2Hp = 100;
         _p1Energy = _p2Energy = 100;
+        _p1Daze = _p2Daze = 0;
         _elapsed = 60;
         _p1Regions = new int[4];
         _p2Regions = new int[4];
+        InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>Updates knockdown/daze percentage bars (0..100) via separate OnDaze callback without changing OnHud arity.</summary>
+    public void UpdateDaze(int p1Daze, int p2Daze)
+    {
+        p1Daze = Math.Clamp(p1Daze, 0, 100);
+        p2Daze = Math.Clamp(p2Daze, 0, 100);
+        if (_p1Daze == p1Daze && _p2Daze == p2Daze) return;
+        _p1Daze = p1Daze;
+        _p2Daze = p2Daze;
         InvokeAsync(StateHasChanged);
     }
 

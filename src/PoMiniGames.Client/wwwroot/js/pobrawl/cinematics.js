@@ -129,6 +129,8 @@ class CinematicsMethods {
   _endMatch(winner, bannerText) {
     this.winner = winner;
     this.phase = 'result';
+    this._notifyKoPhase?.(false);
+    this.audio?.bell?.(1.0);
     this.phaseT = 0;
     const wf = winner ? this.fighters[winner - 1] : null;
     if (wf) { setExpression(wf.rig, 'grin'); wf.expressionT = 0; }
@@ -142,6 +144,7 @@ class CinematicsMethods {
   _koResult() {
     this.timeScale = 1;
     this.phase = 'result';
+    this._notifyKoPhase?.(false);
     this.phaseT = 0;
     this._startCelebration(this.pendingCelebration);
     if (this._roundOver(this.winner)) return;

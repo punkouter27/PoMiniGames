@@ -994,6 +994,8 @@ class HitResolutionMethods {
         }
       } else if (ev.type === COMBAT_EVENTS.COMBAT_FINISHED) {
         this.phase = 'ko';
+        this._notifyKoPhase?.(true);
+        this.audio?.bell?.(1.0);
         this.phaseT = 0;
         this.timeScale = 0.35;
         this._show('ko', { winner: ev.winnerTeamId ? Number(ev.winnerTeamId) : 0 });

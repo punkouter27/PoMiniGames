@@ -31,7 +31,7 @@ Identity, deployment, the F1 budget and other operating notes. Moved out of READ
   PoBrawl uses the same r186 build (`?brawlBackend=webgl2` forces its fallback; its GPU blood,
   crowd and confetti simulations need WebGPU and switch off without it). PoCabinet's post chain
   (`pocabinet/postfx.js`) is a r186 `RenderPipeline` on top of `postStack.js`, with SSR on the wet road in the rain.
-  `three` (r165, no engine left on it), `rapier` (`@dimforge/rapier3d-compat` `0.21.0`, the engine behind
+  `rapier` (`@dimforge/rapier3d-compat` `0.21.0`, the engine behind
   `platform/physics/`; PoMarbleRace's node harness in `scripts/pomarblerace` loads the same version) and the r186 files are pinned with SRI in the import map in `wwwroot/index.html`, while `cannon-es` (`0.20.0`, now only PoEcosystem's fallback)
   and `yuka` (`0.7.8`) resolve to their local copies under `wwwroot/lib/` so browsers, Web
   Workers, and Node tests load the same artifact. `wwwroot/lib/basis/` is Basis Universal's
@@ -40,8 +40,7 @@ Identity, deployment, the F1 budget and other operating notes. Moved out of READ
   PoCabinet's court mesh is the one thing that uses it. PoEcosystem's sim worker also steps its
   ragdolls, logs and rocks with Rapier (`sim/physics/rapierWorld.js`), imported by the same CDN
   URL (`RAPIER_CDN_URL` in `sim/core/config.js`; workers have no import map); if it does not
-  arrive within four seconds the island runs on the local `cannon-es` instead. See the
-  [visual architecture dashboard](docs/2026-11-12/VISUAL_ARCHITECTURE_DASHBOARD.html).
+  arrive within four seconds the island runs on the local `cannon-es` instead.
 - Offline-friendly PWA: finished scores park locally and sync on reconnect.
 - Deploy: push to `master` (App Service `app-5ln5hfdrvof5u-f1win2` (the repo variable `AZURE_WEBAPP_NAME`), F1, resource group `PoMiniGames`).
 
@@ -69,7 +68,7 @@ the same boards as dry ones and are slower; the medal times are dry-track times.
 checks formatting, builds, runs the Unit and Integration tiers,
 publishes the API, prepares the live
 site (`scripts/pre-deploy.ps1`), deploys to `vars.AZURE_WEBAPP_NAME` (`app-5ln5hfdrvof5u-f1win2`), and waits until `/health/live`
-answers with this commit's `X-Commit`. E2E tiers, Bicep, CSS and JS lint run locally
+answers with this commit's `X-Commit`. CSS/JS lint and JS unit/audit tests also run in CI; E2E tiers and Bicep run locally
 (`pwsh scripts/verify.ps1`, `-Full` for the E2E tiers). Provision or update Azure resources locally with
 `az deployment sub create -l westus2 -f infra/main.bicep -p infra/main.bicepparam`.
 
