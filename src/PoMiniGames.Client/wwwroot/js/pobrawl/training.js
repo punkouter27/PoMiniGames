@@ -72,14 +72,49 @@ class TrainingMethods {
       <div class="pb-train__title">TRAINING</div>
       <div class="pb-train__row pb-train__hit"></div>
       <div class="pb-train__row pb-train__combo"></div>
+      <div class="pb-train__framebar" aria-hidden="true">
+        <span class="pb-fb-seg pb-fb-start"></span>
+        <span class="pb-fb-seg pb-fb-active"></span>
+        <span class="pb-fb-seg pb-fb-rec"></span>
+      </div>
+      <div class="pb-train__tape" aria-label="Recent inputs"></div>
       <div class="pb-train__frames"></div>`;
     this.container.appendChild(hud);
     this._trainHud = hud;
-    const P = ATTACKS.punch, K = ATTACKS.kick;
-    hud.querySelector('.pb-train__frames').textContent =
-      `Frames (startup / active / recovery) · Punch ${frames(P.windup)}/${frames(P.active)}/${frames(P.recover)}`
-      + ` · Kick ${frames(K.windup)}/${frames(K.active)}/${frames(K.recover)}`;
+    this.training.tape = [];
+    this.training.lastAtk = 'punch';
+    this._renderFrameBar('punch');
     this._renderTrainingHud();
+  }
+
+  _renderFrameBar(attackName) {
+    const hud = this._trainHud;
+    if (!hud) return;
+    const A = ATTACKS[attackName] || ATTACKS.punch;
+    const total = A.windup + A.active + A.recover;
+    const s = hud.querySelector('.pb-fb-start');
+    const a = hud.querySelector('.pb-fb-active');
+    const r = hud.querySelector('.pb-fb-rec');
+    if (s) s.style.transform = `scaleX(${(A.windup / total).toFixed(3)})`;
+    if (a) a.style.transform = `scaleX(${(A.active / total).toFixed(3)})`;
+    if (r) r.style.transform = `scaleX(${(A.recover / total).toFixed(3)})`;
+    const label = hud.querySelector('.pb-train__frames');
+    if (label) {
+      const P = ATTACKS.punch, K = ATTACKS.kick;
+      label.textContent =
+        `Frames (start / active / rec) · Punch ${frames(P.windup)}/${frames(P.active)}/${frames(P.recover)}`
+        + ` · Kick ${frames(K.windup)}/${frames(K.active)}/${frames(K.recover)}`;
+    }
+  }
+
+  _pushTrainingTape(icon) {
+    const tr = this.training;
+    if (!tr || !this._trainHud) return;
+    tr.tape = tr.tape || [];
+    tr.tape.push(icon);
+    if (tr.tape.length > 8) tr.tape.shift();
+    const el = this._trainHud.querySelector('.pb-train__tape');
+    if (el) el.textContent = tr.tape.join(' ');
   }
 
   _renderTrainingHud() {
@@ -131,6 +166,8 @@ class TrainingMethods {
       tr._comboDmg = dmg;
       tr._comboAttacker = attacker;
     }
+    this._renderFrameBar(attack.name);
+    this._pushTrainingTape(attack.name === 'kick' ? '🦵' : attack.name === 'grab' ? '🤼' : '👊');
     this._renderTrainingHud();
   }
 

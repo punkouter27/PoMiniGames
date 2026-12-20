@@ -8,6 +8,7 @@
 //   - platform/inferQueue.js keeps it off the 60 Hz critical path: one request in flight, a 150 ms
 //     cache, and the caller gets the last distribution (or null -> predictor.js n-gram) at once.
 import { createInferQueue } from '../platform/inferQueue.js';
+import { DoubleBufferedInferenceQueue, ConstraintActionShield } from '../platform/ai/asyncInferenceAndRl.js';
 
 export const ACTIONS = ['jab', 'cross', 'kick', 'grab', 'guard', 'taunt'];
 const DEFAULT_MODEL_URL = '/models/pobrawl/intent-v1.onnx';
@@ -103,12 +104,37 @@ const _queue = createInferQueue({
   fallback: null,
 });
 
+// Zero-alloc double-buffered state queue + NaN/bounds action shield (asyncInferenceAndRl.js).
+const _dblQueue = new DoubleBufferedInferenceQueue({ obsDim: 8, actionDim: ACTIONS.length, maxStaleTicks: 4 });
+const _shield = new ConstraintActionShield();
+let _tickSeq = 0;
+
+function sanitizeProbs(probs) {
+  if (!probs) return null;
+  let sum = 0;
+  const out = {};
+  for (const a of ACTIONS) {
+    const v = Number.isFinite(probs[a]) && probs[a] > 0 ? probs[a] : 0;
+    out[a] = v;
+    sum += v;
+  }
+  if (sum <= 1e-6) return null;
+  const safe = _shield.project({ steer: 0, throttle: sum }, { maxSteer: 1, surfaceGrip: 1 });
+  if (!Number.isFinite(safe.throttle)) return null;
+  for (const a of ACTIONS) out[a] /= sum;
+  return out;
+}
+
 /**
  * Non-blocking cached read for the 60 Hz loop: returns the freshest cached distribution
  * within two cache lifetimes and kicks off a background inference if idle. Never awaits.
  */
 export function pollIntentOnnx(ctx, key = 'intent', modelUrl = DEFAULT_MODEL_URL) {
-  return _queue.poll(key, { ctx, modelUrl });
+  const res = sanitizeProbs(_queue.poll(key, { ctx, modelUrl }));
+  if (res) {
+    _dblQueue.ingest(++_tickSeq, ACTIONS.map((a) => res[a]));
+  }
+  return res;
 }
 
 /**

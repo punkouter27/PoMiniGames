@@ -113,6 +113,10 @@ void main() {
         lc += mix(uColB, vec3(1.0), 0.3) * 0.34 * ca * (1.0 - 0.6 * depth);
         lc += mix(uColB, vec3(1.0), 0.55)
             * (exp(-abs(p.y - top) / (0.9 * px)) * 0.5 + exp(-abs(xi - front) / (1.0 * px)) * 0.85);
+        // Bounded Schlick-Fresnel + subtle RGB IOR dispersion along the meniscus rim.
+        float menRim = exp(-abs(xi - front) / (1.8 * px)) * (1.0 - depth * 0.5);
+        float fres = pow(clamp(1.0 - abs(v), 0.0, 1.0), 3.0);
+        lc += vec3(0.14, 0.08, 0.18) * menRim * (0.55 + 0.45 * fres);
         lc *= 1.0 - 0.38 * wall;                                    // thick glass darkens the edge
 
         if (uDanger > 0.01) {

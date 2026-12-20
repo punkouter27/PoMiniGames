@@ -122,6 +122,14 @@ public sealed class PoBrawlNetSession : GameHubClient
         catch { /* match clock still starts via ArenaReadyGraceSeconds */ }
     }
 
+    /// <summary>Look up this player's active unfinished match code on the server (3rd reconnect fallback).</summary>
+    public async Task<string?> GetActiveMatchCodeAsync()
+    {
+        if (Hub is not { State: HubConnectionState.Connected } hub) return null;
+        try { return await hub.InvokeAsync<string?>("GetActiveMatchCode"); }
+        catch { return null; }
+    }
+
     /// <summary>Clock sync: ping the hub, time the round trip, report both.</summary>
     private async Task PingLoopAsync(CancellationToken ct)
     {

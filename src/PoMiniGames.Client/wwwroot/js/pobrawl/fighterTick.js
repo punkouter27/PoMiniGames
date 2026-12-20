@@ -710,6 +710,10 @@ class FighterTickMethods {
     f.animator.setCharge(null, 0);
     f.animator.play(f.entranceKey);
     this.audio.crowdSwell(0.35);
+    const tauntSpecies = f.charId === 'lbj' || f.charId === 'trump' || f.charId === 'taft' ? 'elephant'
+      : f.charId === 'teddy' || f.charId === 'jackson' || f.charId === 'nixon' ? 'bull' : 'mule';
+    const tauntCall = tauntSpecies === 'elephant' ? 'trumpet' : tauntSpecies === 'bull' ? 'snort' : 'bray';
+    this.audio.animalCall?.(tauntSpecies, tauntCall, { arousal: 0.72, worldPos: f.rig.root.position });
     this._show('taunt', { f });
   }
 

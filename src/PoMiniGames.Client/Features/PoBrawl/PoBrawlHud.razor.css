@@ -6,9 +6,11 @@
    'high' tier, so every use carries its own fallback. --audio-bass is 0 when muted and
    unset when the pump is off, so it only ever ADDS glow to a value that stands alone. */
 .pb-hud {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
     align-items: center;
     gap: 10px;
+    padding-top: env(safe-area-inset-top, 0px);
     pointer-events: none;
     position: relative; /* the liquid canvas below covers it */
 }
@@ -289,6 +291,24 @@
 .pb-en-hot {
     background: linear-gradient(90deg, var(--pb-energy-hot), var(--pb-gold-bright));
     box-shadow: 0 0 6px rgba(255, 210, 87, 0.75);
+}
+
+.pb-en-ready {
+    box-shadow: 0 0 10px rgba(255, 210, 87, 0.95);
+}
+
+.pb-en-tag {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--pb-ink);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    pointer-events: none;
 }
 
 /* Gassed out: under ~40% the engine refuses to start a punch or a kick (game.js

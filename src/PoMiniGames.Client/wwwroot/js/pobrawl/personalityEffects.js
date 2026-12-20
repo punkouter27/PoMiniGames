@@ -167,6 +167,7 @@ class PersonalityEffectsMethods {
     if (!per || !cfg || per.superMeter < 1.0) return;
     per.superMeter = 0;
     this._show('super', { f });
+    this.audio?.animalCall?.('eagle', 'screech', { arousal: 0.85, worldPos: f.rig.root.position });
     per.superActiveMode = cfg.mode;
     per.superFiredAt = this.t;
     this._applySuperEffect(f, cfg);

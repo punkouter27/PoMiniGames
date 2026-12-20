@@ -102,14 +102,25 @@
                     <RadzenTabsItem Text="Boards">
                         <div class="hq-panel" tabindex="0" role="region" aria-label="Boards">
                             <section class="hq-boards" aria-label="Boards">
-                                <RadzenSelectBar TValue="string" @bind-Value="_board" Size="ButtonSize.Medium" class="hq-select" aria-label="Board">
-                                    <Items>
-                                        <RadzenSelectBarItem Text="Ladder" Value="@("pobrawl")" />
-                                        <RadzenSelectBarItem Text="Fastest KO" Value="@("pobrawlko")" />
-                                        <RadzenSelectBarItem Text="Online 1v1" Value="@("online-mmr")" />
-                                        <RadzenSelectBarItem Text="Fighters" Value="@("pobrawldemo")" />
-                                    </Items>
-                                </RadzenSelectBar>
+                                <div class="hq-board-bar">
+                                    <RadzenSelectBar TValue="string" @bind-Value="_board" Size="ButtonSize.Medium" class="hq-select" aria-label="Board">
+                                        <Items>
+                                            <RadzenSelectBarItem Text="Ladder" Value="@("pobrawl")" />
+                                            <RadzenSelectBarItem Text="Fastest KO" Value="@("pobrawlko")" />
+                                            <RadzenSelectBarItem Text="Online 1v1" Value="@("online-mmr")" />
+                                            <RadzenSelectBarItem Text="Fighters" Value="@("pobrawldemo")" />
+                                        </Items>
+                                    </RadzenSelectBar>
+                                    @if (_board is "pobrawl" or "pobrawlko")
+                                    {
+                                        <RadzenSelectBar TValue="bool" Value="@_weekly" ValueChanged="OnPeriodChangedAsync" Size="ButtonSize.Small" class="hq-select" aria-label="Period">
+                                            <Items>
+                                                <RadzenSelectBarItem Text="All time" Value="false" />
+                                                <RadzenSelectBarItem Text="This week" Value="true" />
+                                            </Items>
+                                        </RadzenSelectBar>
+                                    }
+                                </div>
                                 <p class="hq-board-note">@BoardNote</p>
 
                                 @if (!_boardsLoaded)
@@ -150,6 +161,12 @@
                                             </RadzenDataGridColumn>
                                         </Columns>
                                     </RadzenDataGrid>
+                                    @if (!Rows.Any(r => r.Me) && (_board == "pobrawl" && _ladder > 0 || _board == "pobrawlko" && _bestKo > 0))
+                                    {
+                                        <p class="hq-my-best" role="status">
+                                            Your best: <strong>@(_board == "pobrawl" ? $"{_ladder} / {PoBrawlRoster.Count} beaten" : $"{_bestKo:0.00}s KO")</strong> (outside Top 10)
+                                        </p>
+                                    }
                                 }
                             </section>
                         </div>
@@ -239,9 +256,23 @@
     private string? _keepStatus;
 
     private string _board = "pobrawl";
+    private bool _weekly;
     private int _tab;
     private readonly Dictionary<string, GameLeaderboardDto?> _boards = [];
     private bool _boardsLoaded;
+
+    private async Task OnPeriodChangedAsync(bool weekly)
+    {
+        if (_weekly == weekly) return;
+        _weekly = weekly;
+        _boardsLoaded = false;
+        StateHasChanged();
+        var keys = new[] { "pobrawl", "pobrawlko", "online-mmr", "pobrawldemo" };
+        var boardTasks = keys.Select(k => ApiService.GetGameLeaderboardAsync(k, k == "pobrawldemo" ? PoBrawlRoster.Count : 10, weekly: _weekly && k is "pobrawl" or "pobrawlko")).ToArray();
+        var boards = await Task.WhenAll(boardTasks);
+        for (var i = 0; i < keys.Length; i++) _boards[keys[i]] = boards[i];
+        _boardsLoaded = true;
+    }
 
     private GameLeaderboardDto? Current => _boards.GetValueOrDefault(_board);
 

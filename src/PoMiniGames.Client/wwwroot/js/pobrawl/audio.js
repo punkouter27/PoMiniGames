@@ -32,6 +32,8 @@ import {
   CROWD_BASE_GAIN, CROWD_PEAK_GAIN, rand, clamp, makeNoiseBuffer, makeImpulseResponse,
   autoDisconnect, VOICES, DEFAULT_VOICE,
 } from './audioCore.js';
+import { computeAnimalVoiceParams } from '../platform/animalAudio.js';
+import { EnergyModalImpactBank, SpatialZoneMorpher } from '../platform/polish/reactiveAudioSuite.js';
 
 // Lazy AudioContext + master bus, built on first call.
 class AudioBus {
@@ -71,6 +73,9 @@ class AudioBus {
     this._risers = new Set();  // live charge-riser handles
     this._popVoices = 0;
     this._superAt = -1;
+    this._animalVoices = 0;
+    this._modalBank = new EnergyModalImpactBank(8, null);
+    this._spatialMorpher = new SpatialZoneMorpher(null);
   }
 
   _ensure() {
@@ -192,6 +197,9 @@ class AudioBus {
       this.introGain.connect(this.master);
 
       this.noiseBuf = makeNoiseBuffer(ctx);
+      if (this._modalBank?.synth) this._modalBank.synth.ctx = ctx;
+      if (this._spatialMorpher?.hrtf) this._spatialMorpher.hrtf.ctx = ctx;
+      if (this._spatialMorpher?.zones) this._spatialMorpher.zones.ctx = ctx;
       return true;
     } catch (e) {
       // Latch the failure so a half-built graph never reports success.
@@ -391,6 +399,12 @@ class AudioBus {
     tail.start(now, tail._offset); tail.stop(now + tailDur);
     // Last layer to finish, so it owns tearing down the shared spatializer.
     autoDisconnect(tail, [tail, hp, tailGain, spat, spat.output].filter(Boolean));
+    // Energy- & mass-scaled modal micro-accent (E = 0.5 * m * v^2), capped at 8 voices.
+    if (!blocked && this._modalBank) {
+      const speed = Math.min(18, 3.2 + power * 4.5);
+      const pan = worldPos ? clamp(worldPos.x / ARENA_HALF_WIDTH, -1, 1) * 0.75 : 0;
+      this._modalBank.trigger({ mass: heavy ? 1.8 : 1.0, impactSpeed: speed, material: heavy ? 'wood' : 'glass', pan, nowMs: now * 1000 });
+    }
   }
 
   block(worldPos = null) {
@@ -747,25 +761,122 @@ class AudioBus {
     }
   }
 
-  whoosh() {
+  /**
+   * Granular rope-creak micro-bursts scaled by rope tension (0..1).
+   * @param {number} tension
+   * @param {object|null} worldPos
+   */
+  ropeCreak(tension = 0.6, worldPos = null) {
+    if (!this._ensure() || this.muted) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const k = clamp(tension, 0.1, 1.0);
+    const spat = this._connectSpat(this._spatializer(worldPos));
+    const grains = 3 + Math.round(k * 4);
+    let end = now;
+    for (let i = 0; i < grains; i++) {
+      const t0 = now + i * rand(0.022, 0.048);
+      const dur = rand(0.028, 0.055);
+      const src = this._noiseSource(dur + 0.01);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = (420 + k * 680) * rand(0.85, 1.18);
+      bp.Q.value = rand(5, 9);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.028 * k, t0 + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
+      src.connect(bp).connect(g).connect(spat);
+      src.start(t0, src._offset); src.stop(t0 + dur + 0.01);
+      autoDisconnect(src, i === grains - 1 ? [src, bp, g, spat, spat.output].filter(Boolean) : [src, bp, g]);
+      end = Math.max(end, t0 + dur + 0.01);
+    }
+    return end - now;
+  }
+
+  /**
+   * Bio-acoustic procedural animal cue (eagle, wolf, elephant, bull, hawk, mule, ...).
+   * Formant + glottal Web Audio synth driven by computeAnimalVoiceParams(), 8-voice capped.
+   */
+  animalCall(species = 'eagle', callKind = null, state = {}) {
+    if (!this._ensure() || this.muted || this._animalVoices >= 8) return;
+    const params = computeAnimalVoiceParams(species, callKind, state);
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const dur = Math.max(0.12, Math.min(1.8, params.durSec));
+    this._animalVoices++;
+
+    const spat = this._connectSpat(this._spatializer(state.worldPos || (params.pan ? { x: params.pan * ARENA_HALF_WIDTH, y: 1.4, z: 0 } : null)));
+    const osc = ctx.createOscillator();
+    osc.type = params.roughness > 0.45 ? 'sawtooth' : 'triangle';
+    const tPeak = now + dur * clamp(params.peakAt, 0.1, 0.85);
+    osc.frequency.setValueAtTime(Math.max(40, params.f0Start), now);
+    osc.frequency.linearRampToValueAtTime(Math.max(40, params.f0Peak), tPeak);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, params.f0End), now + dur);
+
+    // Subtle vibrato / vocal fry
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = Math.max(1, params.vibRateHz);
+    lfoGain.gain.value = Math.max(0, params.f0Peak * params.vibDepth);
+    lfo.connect(lfoGain).connect(osc.frequency);
+
+    const out = ctx.createGain();
+    const peakGain = Math.min(0.16, params.gain * 0.48);
+    out.gain.setValueAtTime(0.0001, now);
+    out.gain.linearRampToValueAtTime(peakGain, now + Math.min(0.04, dur * 0.15));
+    out.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass'; f1.frequency.value = Math.min(8000, params.f1Hz); f1.Q.value = params.f1Q;
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass'; f2.frequency.value = Math.min(10000, params.f2Hz); f2.Q.value = params.f2Q;
+    const f2g = ctx.createGain();
+    f2g.gain.value = 0.55;
+
+    osc.connect(f1).connect(out);
+    osc.connect(f2).connect(f2g).connect(out);
+    out.connect(spat);
+
+    if (params.noiseMix > 0.06) {
+      const n = this._noiseSource(dur + 0.04);
+      const ng = ctx.createGain();
+      ng.gain.value = Math.min(0.8, params.noiseMix * 0.65);
+      n.connect(ng).connect(f2);
+      n.start(now, n._offset); n.stop(now + dur + 0.02);
+      autoDisconnect(n, [n, ng]);
+    }
+
+    osc.onended = () => { this._animalVoices = Math.max(0, this._animalVoices - 1); };
+    lfo.start(now); lfo.stop(now + dur + 0.03);
+    osc.start(now); osc.stop(now + dur + 0.03);
+    autoDisconnect(lfo, [lfo, lfoGain]);
+    autoDisconnect(osc, [osc, f1, f2, f2g, out, spat, spat.output].filter(Boolean));
+  }
+
+  whoosh(worldPos = null, radialVel = 0) {
     if (!this._ensure() || this.muted) return;
     this._pulse(0.22);
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const dur = 0.25;
+    const spat = this._connectSpat(this._spatializer(worldPos));
+    const doppler = this._spatialMorpher
+      ? this._spatialMorpher.evaluateSource('whoosh', worldPos || { x: 0, y: 1.2, z: 0 }, radialVel).dopplerRatio
+      : 1.0;
     const src = this._noiseSource(dur);
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    const sweepFrom = rand(650, 950);
+    const sweepFrom = rand(650, 950) * doppler;
     bp.frequency.setValueAtTime(sweepFrom, now);
     bp.frequency.linearRampToValueAtTime(sweepFrom * rand(2.4, 3.0), now + rand(0.14, 0.22));
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, now);
     g.gain.linearRampToValueAtTime(rand(0.05, 0.075), now + 0.02);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    src.connect(bp).connect(g).connect(this.sfxGain);
+    src.connect(bp).connect(g).connect(spat);
     src.start(now, src._offset); src.stop(now + dur);
-    autoDisconnect(src, [src, bp, g]);
+    autoDisconnect(src, [src, bp, g, spat, spat.output].filter(Boolean));
   }
 
   // ══ Dynamic mix ══════════════════════════════════════════════════════

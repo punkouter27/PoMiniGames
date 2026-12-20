@@ -229,9 +229,18 @@
     private RenderFragment NextBout => @<div class="pt-next">
         @if (_cup?.Current is { } next)
         {
+            var p1Pct = next.P1Id is not null && next.P2Id is not null ? (int)Math.Round(_cup.ExpectedP1(next) * 100) : 50;
+            var p2Pct = 100 - p1Pct;
             <p class="pt-panel-next"><b>@Name(next.P1Id)</b> vs <b>@Name(next.P2Id)</b> — @next.Label</p>
             @if (next.P1Id is not null && next.P2Id is not null)
             {
+                <div class="pt-odds" aria-label="Win probability: @Name(next.P1Id) @p1Pct%, @Name(next.P2Id) @p2Pct%">
+                    <span class="pt-odds-lbl"><b>@Name(next.P1Id)</b> @p1Pct%</span>
+                    <span class="pt-odds-track" aria-hidden="true">
+                        <span class="pt-odds-fill" style="--odds: @((p1Pct / 100.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))"></span>
+                    </span>
+                    <span class="pt-odds-lbl pt-odds-lbl--r">@p2Pct% <b>@Name(next.P2Id)</b></span>
+                </div>
                 <div class="pt-dossiers">
                     <PoBrawlDossierCard FighterId="@next.P1Id" Compact="true" />
                     <PoBrawlDossierCard FighterId="@next.P2Id" Compact="true" />

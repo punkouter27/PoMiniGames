@@ -207,6 +207,8 @@ class FfaModeMethods {
       // A rival already facing its quota of attackers is a worse pick (ffaAgents.js attack tokens).
       const tk = this.ffaTokens;
       if (tk && tk.full(o.ffaIdx) && tk.holds[f.ffaIdx] !== o.ffaIdx) s *= 1.4;
+      // Switch hysteresis: keep current living rival unless another is clearly better.
+      if (o === f.target) s *= 0.88;
       if (s < score) { score = s; best = o; }
     }
     return best;

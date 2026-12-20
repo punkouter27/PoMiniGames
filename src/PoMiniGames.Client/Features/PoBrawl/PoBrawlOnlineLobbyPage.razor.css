@@ -214,6 +214,22 @@
     margin-top: 0;
 }
 
+.pbl-picker-wrap {
+    display: grid;
+    gap: 8px;
+}
+
+.pbl-dossier-peek {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+}
+
+.pbl-dossier-peek summary {
+    cursor: pointer;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
 /* ── The fighter grid (start card and "Change fighter") and the open dossier ── */
 .pbl-pick {
     display: grid;

@@ -5,7 +5,7 @@
 // state machine — is fighterTick.js; the rules it applies are energy.js, knockdown.js
 // and combat.js; best-of-three is rounds.js.
 import * as THREE from 'three-eco/webgpu';
-import { buildArena, animateCrowd, updateAtmosphere, updateRopes, updateBanners, twangRope, damagePost, disposeArenaReflector, RING_HALF } from './arena.js';
+import { buildArena, animateCrowd, updateAtmosphere, updateRopes, updateBanners, twangRope, damagePost, disposeArenaReflector, applyRungTheme, RING_HALF } from './arena.js';
 import { buildProps, resetProps, updateProps, disposeProps } from './props.js';
 import { buildFighter, updateJiggles, setExpression, CHARACTERS, CHARACTER_IDS } from './fighters.js';
 import { Animator } from './animation.js';
@@ -934,6 +934,10 @@ export class BrawlGame {
       };
     });
     if (this.ffa) this.fighters.forEach((f, i) => this._ffaDecorate(f, this.ffaRoster[i]));
+    if (!this.ffa && this.arena) {
+      const rungIdx = Math.max(0, CHARACTER_IDS.indexOf(this.fighters[1]?.charId));
+      applyRungTheme(this.arena, rungIdx);
+    }
     this.hudDirty = true;
     this.hudTimer = 0;
     // Tell the HUD which characters actually spawned so the left/right names
@@ -1475,6 +1479,7 @@ export class BrawlGame {
         f.animator.applyReaction('torso', -3, 0, 0);
         twangRope(this.arena, 'x', rawX > 0 ? 1 : -1, power);
         this.audio.prop({ material: 'rope', power, worldPos: pos });
+        this.audio.ropeCreak?.(Math.min(1, power / 2.2), pos);
         if (power > 1.8) this._kickRig(0.25, pos.x, pos.z);
       }
       if (pos.z !== rawZ && Math.abs(f.knockback.z) > 1.2) {
@@ -1486,6 +1491,7 @@ export class BrawlGame {
         f.animator.applyReaction('torso', -3, 0, 0);
         twangRope(this.arena, 'z', rawZ > 0 ? 1 : -1, power);
         this.audio.prop({ material: 'rope', power, worldPos: pos });
+        this.audio.ropeCreak?.(Math.min(1, power / 2.2), pos);
         if (power > 1.8) this._kickRig(0.25, pos.x, pos.z);
       }
 

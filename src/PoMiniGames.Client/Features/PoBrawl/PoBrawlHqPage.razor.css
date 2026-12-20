@@ -64,6 +64,24 @@
     gap: 6px;
 }
 
+.hq-board-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.hq-my-best {
+    margin: 8px 0 0;
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+    background: var(--surface-2);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+}
+
 .hq-roster {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));

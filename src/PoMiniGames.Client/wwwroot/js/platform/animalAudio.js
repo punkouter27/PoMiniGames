@@ -1,7 +1,7 @@
 // animalAudio.js — Bio-Acoustic Procedural Animal Synthesizer API (Item 17).
 // Pure-math vocal-tract & grain parameter mapper + lazy AudioWorklet bridge
 // (js/worklets/animalVoiceProcessor.js) with graceful WebAudio fallback.
-// Supports: wolf, deer, rabbit, bird, flock, mule, wampus.
+// Supports: wolf, deer, rabbit, bird, flock, mule, wampus, eagle, elephant, bull, hawk.
 
 export const ANIMAL_SPECIES_PROFILES = Object.freeze({
     wolf: Object.freeze({
@@ -49,6 +49,30 @@ export const ANIMAL_SPECIES_PROFILES = Object.freeze({
         bodyMassKg: 95, f0Base: 160, f1: 360, f2: 880, f3: 1900,
         calls: {
             warble: { durSec: 0.95, f0Mul: [0.75, 1.85, 0.55], peakAt: 0.52, vibRateHz: 9.5, vibDepth: 0.12, roughness: 0.42, noiseMix: 0.18, grainRateHz: 11, grainMix: 0.48 },
+        },
+    }),
+    eagle: Object.freeze({
+        bodyMassKg: 5.5, f0Base: 1650, f1: 2200, f2: 3900, f3: 5600,
+        calls: {
+            screech: { durSec: 0.62, f0Mul: [1.35, 1.05, 0.72], peakAt: 0.22, vibRateHz: 28, vibDepth: 0.04, roughness: 0.28, noiseMix: 0.16, grainRateHz: 24, grainMix: 0.3 },
+        },
+    }),
+    elephant: Object.freeze({
+        bodyMassKg: 4800, f0Base: 145, f1: 380, f2: 1120, f3: 2450,
+        calls: {
+            trumpet: { durSec: 0.85, f0Mul: [0.92, 1.62, 1.25], peakAt: 0.38, vibRateHz: 14, vibDepth: 0.055, roughness: 0.52, noiseMix: 0.24, grainRateHz: 20, grainMix: 0.35 },
+        },
+    }),
+    bull: Object.freeze({
+        bodyMassKg: 820, f0Base: 115, f1: 310, f2: 820, f3: 1850,
+        calls: {
+            snort: { durSec: 0.38, f0Mul: [0.95, 0.72, 0.48], peakAt: 0.18, vibRateHz: 18, vibDepth: 0.05, roughness: 0.72, noiseMix: 0.68, grainRateHz: 26, grainMix: 0.55 },
+        },
+    }),
+    hawk: Object.freeze({
+        bodyMassKg: 1.4, f0Base: 2150, f1: 2600, f2: 4300, f3: 6000,
+        calls: {
+            swoop: { durSec: 0.48, f0Mul: [1.45, 0.92, 0.62], peakAt: 0.2, vibRateHz: 18, vibDepth: 0.035, roughness: 0.18, noiseMix: 0.22, grainRateHz: 16, grainMix: 0.25 },
         },
     }),
 });

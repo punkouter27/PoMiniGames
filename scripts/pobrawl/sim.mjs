@@ -11,8 +11,9 @@ const js = (name) => new URL(`../../src/PoMiniGames.Client/wwwroot/js/pobrawl/${
 export const jsPath = (name) => fileURLToPath(js(name));
 export const { AiController, applyRungTuning, rungParams } = await import(js('ai.js'));
 export const { RandomGenerator } = await import(js('rng.js'));
-const { ATTACKS, MAX_HP, HITSTUN, TIME_LIMIT, SIM_DT } = await import(js('constants.js'));
+const { ATTACKS, GRAB, MAX_HP, HITSTUN, TIME_LIMIT, SIM_DT } = await import(js('constants.js'));
 const { tickEnergy, drainCharge, paySwing, canAttack, chargeMultiplier } = await import(js('energy.js'));
+const { KNOCKDOWN, addDaze, decayDaze, isKnockdown, isFloored, shouldRise } = await import(js('knockdown.js'));
 export { MAX_HP, TIME_LIMIT, SIM_DT };
 
 const HALF = 5.2;
@@ -22,9 +23,10 @@ const WALK = 2.4, BACK = 1.9, KNOCK = 0.3, BLOCK_STUN = 0.5;
 
 function makeFighter(x, ctrl) {
   return { x, ctrl, hp: MAX_HP, state: 'idle', stateT: 0, energy: 1, gassed: false, chargeAmt: 0,
-    chargeName: null, atk: null, mul: 1, hit: false, blockStunT: 0, dealt: 0 };
+    chargeName: null, atk: null, mul: 1, hit: false, blockStunT: 0, dealt: 0,
+    daze: 0, dazeImmuneUntil: -99, armWear: 0, downT: 0 };
 }
-const swinging = (f) => f.state === 'punch' || f.state === 'kick';
+const swinging = (f) => f.state === 'punch' || f.state === 'kick' || f.state === 'grab';
 
 export function makeCtx(f, o, clock, dt) {
   const dir = Math.sign(o.x - f.x) || 1;
@@ -45,7 +47,8 @@ export function makeCtx(f, o, clock, dt) {
     opponentRecover: !!a && o.stateT > a.windup + a.active,
     opponentState: o.state, ownAttacks: ATTACKS,
     selfExhausted: f.gassed, selfEnergy: f.energy, opponentExhausted: o.gassed,
-    opponentFloored: false, opponentRiseIn: 0, selfDownT: 0,
+    opponentFloored: isFloored(o.state), opponentRiseIn: o.state === 'down' ? Math.max(0, KNOCKDOWN.downMin - o.downT) : 0,
+    selfDownT: f.state === 'down' ? f.downT : 0, grabReach: GRAB.reach,
   };
 }
 
@@ -54,12 +57,29 @@ function startSwing(f, name, mul) {
   paySwing(f, f.atk.energyMul);
 }
 
-function applyIntent(f, o, intent, dt) {
+function applyIntent(f, o, intent, dt, clock) {
   f.stateT += dt;
   if (f.blockStunT > 0) f.blockStunT = Math.max(0, f.blockStunT - dt);
+  if (f.daze > 0 && f.state !== 'down') f.daze = decayDaze(f.daze, dt);
   const movable = f.state === 'idle' || f.state === 'block';
+  if (f.state === 'down') {
+    f.downT += dt;
+    const wants = !!(intent.move || intent.side || intent.punch || intent.kick || intent.block);
+    if (shouldRise(f.downT, wants)) { f.state = 'getup'; f.stateT = 0; }
+    return;
+  }
+  if (f.state === 'getup') {
+    if (f.stateT >= KNOCKDOWN.getup) {
+      f.state = 'idle'; f.stateT = 0; f.downT = 0; f.daze = 0;
+      f.dazeImmuneUntil = clock + KNOCKDOWN.immunity;
+    }
+    return;
+  }
   if (f.state === 'hitstun') {
     if (f.stateT >= HITSTUN) { f.state = 'idle'; f.stateT = 0; }
+  } else if (f.state === 'grab') {
+    const end = GRAB.windup + GRAB.active + (f.hit ? GRAB.recover : GRAB.whiff);
+    if (f.stateT >= end && f.blockStunT <= 0) { f.state = 'idle'; f.stateT = 0; }
   } else if (swinging(f)) {
     const a = f.atk, end = a.windup + a.active + a.recover, t = f.stateT;
     if (f.state === 'punch' && intent.kick && canAttack(f) && t >= a.cancelInto.kick) startSwing(f, 'kick', 1);
@@ -73,7 +93,10 @@ function applyIntent(f, o, intent, dt) {
       startSwing(f, name, mul);
     }
   } else if (f.blockStunT <= 0) {
-    if ((intent.punch || intent.kick) && canAttack(f)) {
+    if (intent.grab && canAttack(f)) {
+      f.state = 'grab'; f.stateT = 0; f.atk = GRAB; f.mul = 1; f.hit = false;
+      paySwing(f, GRAB.energyMul);
+    } else if ((intent.punch || intent.kick) && canAttack(f)) {
       const name = intent.punch ? 'punch' : 'kick';
       if (intent[name + 'Held']) { f.state = 'charge'; f.stateT = 0; f.chargeName = name; f.chargeAmt = 0; }
       else startSwing(f, name, 1);
@@ -91,17 +114,41 @@ function applyIntent(f, o, intent, dt) {
   tickEnergy(f, dt);
 }
 
-function resolveHit(f, o) {
-  if (!swinging(f) || f.hit) return;
+function resolveHit(f, o, clock) {
+  if (!swinging(f) || f.hit || isFloored(o.state)) return;
   const a = f.atk;
   if (f.stateT < a.windup || f.stateT > a.windup + a.active) return;
   if (Math.abs(o.x - f.x) > a.reach + LUNGE) return;
+  if (f.state === 'grab') {
+    if (o.state !== 'idle' && o.state !== 'block' && o.state !== 'taunt') return;
+    f.hit = true;
+    const dmg = Math.min(GRAB.dmg, Math.max(0, o.hp - 1));
+    o.hp = Math.max(1, o.hp - dmg);
+    f.dealt += dmg;
+    if (clock >= o.dazeImmuneUntil) o.daze = addDaze(o.daze, GRAB.daze, 1);
+    o.state = isKnockdown(o.daze, clock, o.dazeImmuneUntil) ? 'down' : 'hitstun';
+    o.stateT = 0; o.downT = 0; o.chargeAmt = 0; o.chargeName = null;
+    o.x = Math.max(-HALF, Math.min(HALF, o.x + Math.sign(o.x - f.x || 1) * KNOCK * 2));
+    o.ctrl.notifyHit?.();
+    return;
+  }
   f.hit = true;
-  if (o.state === 'block') { f.blockStunT = BLOCK_STUN; return; }
+  if (o.state === 'block') {
+    f.blockStunT = BLOCK_STUN;
+    o.armWear = Math.min(100, o.armWear + a.dmg * f.mul * 0.3);
+    if (o.armWear >= 70) { o.hp = Math.max(0, o.hp - a.dmg * f.mul * 0.12); } // guard wear leak
+    return;
+  }
   const dmg = a.dmg * f.mul;
   o.hp = Math.max(0, o.hp - dmg);
   f.dealt += dmg;
-  o.state = 'hitstun'; o.stateT = 0; o.chargeAmt = 0; o.chargeName = null;
+  if (clock >= o.dazeImmuneUntil) o.daze = addDaze(o.daze, dmg, 1);
+  if (o.hp > 0 && isKnockdown(o.daze, clock, o.dazeImmuneUntil)) {
+    o.state = 'down'; o.downT = 0;
+  } else {
+    o.state = 'hitstun';
+  }
+  o.stateT = 0; o.chargeAmt = 0; o.chargeName = null;
   o.x += Math.sign(o.x - f.x || 1) * KNOCK;
   o.x = Math.max(-HALF, Math.min(HALF, o.x));
   o.ctrl.notifyHit?.();
@@ -139,10 +186,10 @@ export function fight(ca, cb, flip, hooks = {}) {
     hooks.onTick?.(A, B, clock, xa, xb);
     const ia = A.ctrl.update(xa);
     const ib = B.ctrl.update(xb);
-    applyIntent(A, B, ia, dt);
-    applyIntent(B, A, ib, dt);
-    resolveHit(A, B);
-    resolveHit(B, A);
+    applyIntent(A, B, ia, dt, clock);
+    applyIntent(B, A, ib, dt, clock);
+    resolveHit(A, B, clock);
+    resolveHit(B, A, clock);
     watch(A, B, ia); watch(B, A, ib);
     clock += dt;
   }

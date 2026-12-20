@@ -234,6 +234,9 @@ class NetplayMethods {
   /** Online setup, from start(): the rollback session, who is local, the input bridge, the present loop. */
   _initNet() {
     const o = this.options;
+    if (o.expectedWireVersion != null && o.expectedWireVersion !== WIRE_VERSION) {
+      console.error(`[PoBrawl netplay] WIRE_VERSION mismatch: JS=${WIRE_VERSION}, server=${o.expectedWireVersion}. Reload to update.`);
+    }
     const localSide = o.localSide || 0;
     const session = new RollbackSession({
       localSide,
@@ -422,7 +425,7 @@ class NetplayMethods {
     sg.at = now;
     sg.count = count;
     if (!this.dotnet || o.session.clockSource === 'none') return;
-    this.dotnet.invokeMethodAsync('OnNetSignal', Math.round(o.session.rtt), Math.round(sg.rate * 10) / 10, st.maxDepth | 0)
+    this.dotnet.invokeMethodAsync('OnNetSignal', Math.round(o.session.rtt), Math.round(sg.rate * 10) / 10, st.maxDepth | 0, st.corrections | 0)
       .catch(() => {});
   }
 

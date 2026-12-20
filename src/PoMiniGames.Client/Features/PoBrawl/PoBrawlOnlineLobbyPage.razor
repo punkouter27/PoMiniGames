@@ -76,10 +76,20 @@ else
                     </div>
                     @if (me is not null)
                     {
-                        <label class="lobby-inline-opt">
-                            <span>Fighter</span>
-                            <PoSelect AriaLabel="Fighter" Options="@FighterOptions" Value="@_pick" ValueChanged="OnFighterChangedAsync" />
-                        </label>
+                        var selectedIdx = RosterForPicker.ToList().FindIndex(f => string.Equals(f.Id, _pick, StringComparison.OrdinalIgnoreCase));
+                        <div class="pbl-picker-wrap">
+                            <PoBrawlFighterGrid Fighters="@RosterForPicker"
+                                                P1Index="@selectedIdx"
+                                                P2Index="-1"
+                                                P1Name="You"
+                                                P1Label="YOU"
+                                                Face="@FaceOf"
+                                                OnPick="OnFighterGridPickAsync" />
+                            <details class="pbl-dossier-peek">
+                                <summary>Fighter dossier: @FighterName(_pick)</summary>
+                                <PoBrawlDossierCard FighterId="@_pick" Compact="true" />
+                            </details>
+                        </div>
                     }
                 }
             </div>
@@ -268,8 +278,11 @@ else
     }
 
     // ── The pick ─────────────────────────────────────────────────────────────────
-    private static readonly IReadOnlyList<(string Value, string Text)> FighterOptions =
-        [.. RosterForPicker.Select(f => (f.Id, f.Name))];
+    private Task OnFighterGridPickAsync(int index)
+    {
+        if (index < 0 || index >= RosterForPicker.Count) return Task.CompletedTask;
+        return OnFighterChangedAsync(RosterForPicker[index].Id);
+    }
 
     private async Task OnFighterChangedAsync(string id)
     {

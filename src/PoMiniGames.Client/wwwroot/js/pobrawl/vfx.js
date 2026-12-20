@@ -101,7 +101,9 @@ class VfxMethods {
     if (!this._gpuSparks && this.renderer && this.scene && this.camera) {
       this._gpuSparks = createGpuParticles(this.renderer, this.scene, { camera: this.camera, collide: false });
     }
-    this._gpuSparks?.emit(point, { x: 0, y: 2.5 + p * 3, z: 0 }, Math.round(14 + p * 28), 'sparks', { spread: 4.2 });
+    const gfxTier = (typeof document !== 'undefined' && document.documentElement.getAttribute('data-gfx')) || 'high';
+    const sparkScale = gfxTier === 'low' ? 0.3 : gfxTier === 'medium' ? 0.65 : 1.0;
+    this._gpuSparks?.emit(point, { x: 0, y: 2.5 + p * 3, z: 0 }, Math.max(4, Math.round((14 + p * 28) * sparkScale)), 'sparks', { spread: 4.2 });
     this.scene?.userData?.xpbdBanner?.blast?.(point.x, point.y, point.z, 8 + p * 12, 6);
     this.scene?.userData?.softBag?.push?.(point.x * 80 * p, 60 * p, point.z * 80 * p);
   }

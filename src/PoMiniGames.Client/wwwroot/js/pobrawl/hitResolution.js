@@ -808,6 +808,9 @@ class HitResolutionMethods {
     this._registerLandedHit(attacker, defender, baseDmg, hit.point, region);
     this._noteDamage(attacker, defender, region, baseDmg);
     if (this.training) this._onTrainingHit(attacker, defender, baseDmg, region, chargeMul, attack);
+    if (baseDmg >= HEAVY_HIT_DMG * 0.85) {
+      this.matWear?.splash(dpos.x, dpos.z, knockDir.x * 3, knockDir.z * 3, Math.min(1.2, baseDmg / 12));
+    }
     // A hit interrupts a wind-up (state → hitstun below) but does not drain
     // the energy bar — only winding up or attacking moves it.
     defender.state = 'hitstun';
@@ -1009,6 +1012,7 @@ class HitResolutionMethods {
         if (this.audio) {
           this.audio.concussion(1.0);
           this.audio.crowdSwell(1.0);
+          this.audio.animalCall?.('eagle', 'screech', { arousal: 0.9, worldPos: dpos });
         }
         this._caption('K O!');
         this._jumboCaption('K.O.', 2.4);
@@ -1099,6 +1103,7 @@ class HitResolutionMethods {
       // its own. Reads as a momentary loss of control without a knockdown.
       if (baseDmg >= HEAVY_HIT_DMG * 1.35) {
         this._staggerFlail(defender, knockDir);
+        this.audio?.animalCall?.('hawk', 'swoop', { arousal: 0.7, worldPos: defender.rig.root.position });
       }
     }
   }

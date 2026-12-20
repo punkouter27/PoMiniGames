@@ -86,8 +86,13 @@ class LightingMethods {
     }
     L.rim.color.copy(rimTint);
     L.rim.intensity *= rimMul;
-    L.cornerA.intensity = 1.7 * (1 - d * 0.9);
-    L.cornerB.intensity = 1.7 * (1 - d * 0.9);
+    // MegaLights-style tier light cap + Lumen-Lite SH ambient bounce tint.
+    const gfxTier = (typeof document !== 'undefined' && document.documentElement.getAttribute('data-gfx')) || 'high';
+    const isLow = gfxTier === 'low';
+    L.hemi.color.setHex(0xc8d4ff).lerp(rimTint, 0.16);
+    L.fill.color.setHex(0xfff0dd).lerp(rimTint, 0.08);
+    L.cornerA.intensity = isLow ? 0 : 1.7 * (1 - d * 0.9);
+    L.cornerB.intensity = isLow ? 0 : 1.7 * (1 - d * 0.9);
     L.spot.intensity = SPOT_INTENSITY + d * 1.6;
     // Studio rig panels dim with the house lights.
     if (L.rectA) L.rectA.intensity = 3.4 * (1 - d * 0.85);

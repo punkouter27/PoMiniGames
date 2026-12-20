@@ -390,18 +390,39 @@
         _ => "📊 Recap",
     };
 
-    private RenderFragment DamageBars(PoBrawlMatchRecap r) => @<div class="pb-rc">
-        <div class="pb-rc-names" aria-hidden="true">
-            <span class="pb-rc-p1">@HudName(1) taken</span>
-            <span class="pb-rc-p2">@(_mode == "1p" ? "Presidents" : HudName(2)) taken</span>
-        </div>
-        <ul class="pb-rc-rows">
-            @RecapRow("Head", r.P1Taken is { Length: 4 } p1h ? p1h[0] : 0, r.P2Taken is { Length: 4 } p2h ? p2h[0] : 0)
-            @RecapRow("Torso", r.P1Taken is { Length: 4 } p1t ? p1t[1] : 0, r.P2Taken is { Length: 4 } p2t ? p2t[1] : 0)
-            @RecapRow("Arms", r.P1Taken is { Length: 4 } p1a ? p1a[2] : 0, r.P2Taken is { Length: 4 } p2a ? p2a[2] : 0)
-            @RecapRow("Legs", r.P1Taken is { Length: 4 } p1l ? p1l[3] : 0, r.P2Taken is { Length: 4 } p2l ? p2l[3] : 0)
-        </ul>
-    </div>;
+    private RenderFragment DamageBars(PoBrawlMatchRecap r)
+    {
+        var p1 = r.P1Taken is { Length: 4 } a ? a : [0, 0, 0, 0];
+        var p2 = r.P2Taken is { Length: 4 } b ? b : [0, 0, 0, 0];
+        return @<div class="pb-rc">
+            <div class="pb-dmg-silhouettes" aria-hidden="true">
+                @DamageSilhouette(p1, HudName(1))
+                @DamageSilhouette(p2, _mode == "1p" ? "Presidents" : HudName(2))
+            </div>
+            <div class="pb-rc-names" aria-hidden="true">
+                <span class="pb-rc-p1">@HudName(1) taken</span>
+                <span class="pb-rc-p2">@(_mode == "1p" ? "Presidents" : HudName(2)) taken</span>
+            </div>
+            <ul class="pb-rc-rows">
+                @RecapRow("Head", p1[0], p2[0])
+                @RecapRow("Torso", p1[1], p2[1])
+                @RecapRow("Arms", p1[2], p2[2])
+                @RecapRow("Legs", p1[3], p2[3])
+            </ul>
+        </div>;
+    }
+
+    private static RenderFragment DamageSilhouette(int[] taken, string label) => @<figure class="pb-dmg-fig">
+        <svg viewBox="0 0 40 64" class="pb-dmg-svg">
+            <circle cx="20" cy="8" r="7" style="@($"--dmg:{Math.Clamp(taken[0], 0, 100)}")" />
+            <rect x="12" y="17" width="16" height="20" rx="3" style="@($"--dmg:{Math.Clamp(taken[1], 0, 100)}")" />
+            <rect x="4" y="17" width="6" height="18" rx="3" style="@($"--dmg:{Math.Clamp(taken[2], 0, 100)}")" />
+            <rect x="30" y="17" width="6" height="18" rx="3" style="@($"--dmg:{Math.Clamp(taken[2], 0, 100)}")" />
+            <rect x="13" y="39" width="6" height="22" rx="3" style="@($"--dmg:{Math.Clamp(taken[3], 0, 100)}")" />
+            <rect x="21" y="39" width="6" height="22" rx="3" style="@($"--dmg:{Math.Clamp(taken[3], 0, 100)}")" />
+        </svg>
+        <figcaption>@label</figcaption>
+    </figure>;
 
     // The scorecard as mirrored bars: each stat's two values share one track, so who won the
     // exchange reads at a glance. In 1P the right column is every president the run faced.

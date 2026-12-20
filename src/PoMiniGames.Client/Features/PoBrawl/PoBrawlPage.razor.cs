@@ -647,6 +647,7 @@ public partial class PoBrawlPage
                     training = _training,
                     localSide,
                     introLine,
+                    expectedWireVersion = PoMiniGames.Shared.Games.PoBrawlRollbackSim.WireVersion,
                 });
             if (_disposed || generation != _ladderRollGeneration)
             {
@@ -694,10 +695,19 @@ public partial class PoBrawlPage
     {
         if (string.IsNullOrEmpty(_code))
         {
-            Nav.NavigateTo("/pobrawl/multi");
-            return;
+            _net ??= new PoBrawlNetSession(Endpoints);
+            var active = await _net.GetActiveMatchCodeAsync();
+            if (!string.IsNullOrWhiteSpace(active))
+            {
+                _code = active.Trim().ToUpperInvariant();
+            }
+            else
+            {
+                Nav.NavigateTo("/pobrawl/multi");
+                return;
+            }
         }
-        _net = new PoBrawlNetSession(Endpoints);
+        _net ??= new PoBrawlNetSession(Endpoints);
         _net.Joined += snap => InvokeAsync(() => OnNetJoinedAsync(snap));
         _net.StateReceived += OnNetState;
         _net.InputReceived += OnNetInputEvent;
@@ -863,8 +873,8 @@ public partial class PoBrawlPage
     /// corrections per second, and the deepest rollback so far (frames). Only the meter re-renders.
     /// </summary>
     [JSInvokable]
-    public void OnNetSignal(int rttMs, double rollbacksPerSecond, int maxDepth) =>
-        _netMeter?.Update(rttMs, rollbacksPerSecond, maxDepth);
+    public void OnNetSignal(int rttMs, double rollbacksPerSecond, int maxDepth, int corrections = 0) =>
+        _netMeter?.Update(rttMs, rollbacksPerSecond, maxDepth, corrections);
 
     // The LOCAL side is cached at join (see the field note on _localSide): the Snapshot can
     // be gone while the result screen is still up, and "who is my opponent" must survive it.
@@ -1052,6 +1062,11 @@ public partial class PoBrawlPage
             {
                 Toasts.Show($"Feat unlocked: {feat.Icon} {feat.Title}", ToastType.Success);
             }
+        }
+        // Sync newly unlocked feats to server even when the player lost the bout.
+        if (_freshFeats.Count > 0)
+        {
+            _ = ApiService.SavePoBrawlProgressAsync(PoBrawlProgressBook.Load(_playerName));
         }
 
         // A new fastest KO is submitted to the global board (session-debounced by _bestKo).

@@ -1255,6 +1255,78 @@
 
 ::deep .pb-tabpanel {
     text-align: left;
+    animation: pb-panel-in 180ms ease-out both;
+}
+
+@keyframes pb-panel-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::deep .pb-tabpanel { animation: none; }
+}
+
+:root[data-motion="reduce"] ::deep .pb-tabpanel { animation: none; }
+
+.pb-dmg-silhouettes {
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    margin: 6px 0 10px;
+}
+
+.pb-dmg-fig {
+    margin: 0;
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    font-size: 0.72rem;
+    color: var(--color-text-secondary);
+}
+
+.pb-dmg-svg {
+    width: 44px;
+    height: 70px;
+}
+
+.pb-dmg-svg circle,
+.pb-dmg-svg rect {
+    fill: color-mix(in srgb, var(--po-red) calc(var(--dmg, 0) * 1%), rgba(255, 255, 255, 0.22));
+    stroke: rgba(255, 255, 255, 0.3);
+    stroke-width: 1;
+}
+
+.pb-canvas-host ::deep .pb-touch-held {
+    transform: scale(0.93);
+    opacity: 0.92;
+}
+
+.pb-canvas-host ::deep .pb-train__framebar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    height: 6px;
+    margin: 5px 0 3px;
+}
+
+.pb-canvas-host ::deep .pb-fb-seg {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    transform-origin: left center;
+    transition: transform 140ms ease-out;
+}
+
+.pb-canvas-host ::deep .pb-fb-start { background: var(--po-green-bright); }
+.pb-canvas-host ::deep .pb-fb-active { background: var(--po-gold); }
+.pb-canvas-host ::deep .pb-fb-rec { background: var(--po-red-soft); }
+
+.pb-canvas-host ::deep .pb-train__tape {
+    font-size: 0.85rem;
+    letter-spacing: 0.14em;
+    min-height: 1.1em;
+    margin-bottom: 2px;
 }
 
 /* Recap: mirrored bars, P1 green from the left, the other corner red from the right. */

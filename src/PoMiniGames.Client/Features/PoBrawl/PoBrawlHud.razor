@@ -21,6 +21,7 @@
         <div class="pb-en-track" role="meter" aria-valuemin="0" aria-valuemax="100"
              aria-valuenow="@_p1Energy" aria-label="@P1Fighter — energy" title="@EnergyTip">
             <div class="pb-en-fill @EnergyClass(_p1Energy)" style="--en: @(_p1Energy)%; --en-r: @Ratio(_p1Energy);"></div>
+            @if (_p1Energy < EnergySpentPct) { <span class="pb-en-tag" aria-hidden="true">GASSED</span> }
         </div>
     </div>
     @BodyDiagram(_p1Regions)
@@ -40,6 +41,7 @@
         <div class="pb-en-track" role="meter" aria-valuemin="0" aria-valuemax="100"
              aria-valuenow="@_p2Energy" aria-label="@P2Fighter — energy" title="@EnergyTip">
             <div class="pb-en-fill @EnergyClass(_p2Energy)" style="--en: @(_p2Energy)%; --en-r: @Ratio(_p2Energy);"></div>
+            @if (_p2Energy < EnergySpentPct) { <span class="pb-en-tag" aria-hidden="true">GASSED</span> }
         </div>
     </div>
     @* Decoration over the tracks; the meters above stay the accessible truth. *@
@@ -125,6 +127,7 @@
 
     private static string EnergyClass(int pct) =>
         pct < EnergySpentPct ? "pb-en-spent"
+        : pct >= 95 ? "pb-en-hot pb-en-ready"
         : pct > EnergyHotPct ? "pb-en-hot"
         : "";
 

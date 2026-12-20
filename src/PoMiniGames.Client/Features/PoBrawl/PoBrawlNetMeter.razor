@@ -1,48 +1,92 @@
-@* The online signal meter: a broadcast-style four-bar readout of the connection, beside the
-   corner pill. Fed at 2 Hz by the engine (netplay.js _netSignal → PoBrawlPage.OnNetSignal →
-   Update) — its own component so that pump re-renders this pill alone. The bars fold the round
-   trip and the rollback rate into one level; the tooltip and the accessible name carry the
-   numbers. *@
-
-<span class="pb-net-meter pb-net-meter--@Tone(_level)" role="meter" tabindex="0"
-      aria-valuemin="0" aria-valuemax="4" aria-valuenow="@_level"
-      aria-label="@Label" title="@Label" data-level="@_level">
-    <span class="pb-net-bars" aria-hidden="true">
-        @for (var i = 1; i <= 4; i++)
-        {
-            <span class="pb-net-bar pb-net-bar--@i @(i <= _level ? "pb-net-bar--on" : null)"></span>
-        }
-    </span>
-    <span class="pb-net-ms">@(_rtt is { } ms ? $"{ms} ms" : "— ms")</span>
+@* The online signal meter: a broadcast-style four-bar readout of the connection with a
+   tap/click telemetry popover and pre-allocated 16-point SVG RTT sparkline. *@
+<span class="pb-net-wrap">
+    <button type="button" class="pb-net-meter pb-net-meter--@Tone(_level)" role="meter"
+            aria-valuemin="0" aria-valuemax="4" aria-valuenow="@_level"
+            aria-expanded="@(_open ? "true" : "false")"
+            aria-label="@Label" title="@Label" data-level="@_level"
+            @onclick="() => _open = !_open">
+        <span class="pb-net-bars" aria-hidden="true">
+            @for (var i = 1; i <= 4; i++)
+            {
+                <span class="pb-net-bar pb-net-bar--@i @(i <= _level ? "pb-net-bar--on" : null)"></span>
+            }
+        </span>
+        <span class="pb-net-ms">@(_rtt is { } ms ? $"{ms} ms" : "— ms")</span>
+    </button>
+    @if (_open)
+    {
+        <div class="pb-net-pop" role="region" aria-label="Connection telemetry">
+            <svg class="pb-net-spark" viewBox="0 0 96 24" aria-hidden="true">
+                <polyline points="@SparkPoints" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+            </svg>
+            <dl class="pb-net-grid">
+                <div><dt>RTT</dt><dd>@(_rtt is { } r ? $"{r} ms" : "—")</dd></div>
+                <div><dt>RB/s</dt><dd>@_rate.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
+                <div><dt>Max depth</dt><dd>@_depth f</dd></div>
+                <div><dt>Desyncs</dt><dd class="@(_corrections > 0 ? "pb-net-warn" : null)">@_corrections</dd></div>
+            </dl>
+        </div>
+    }
 </span>
 
 @code {
+    private const int SparkCap = 16;
+    private readonly int[] _rttHist = new int[SparkCap];
+    private int _rttCount;
+    private int _rttHead;
+
     private int? _rtt;
     private double _rate;
     private int _depth;
+    private int _corrections;
     private int _level;
+    private bool _open;
 
-    /// <summary>
-    /// One sample from the engine: the round trip (ms), rollbacks plus hard corrections per second
-    /// (smoothed), and the deepest rollback so far (frames). Re-renders only when it shows something new.
-    /// </summary>
-    public void Update(int rttMs, double rollbacksPerSecond, int maxDepth)
+    public void Update(int rttMs, double rollbacksPerSecond, int maxDepth, int corrections = 0)
     {
+        _rttHist[_rttHead] = Math.Clamp(rttMs, 0, 500);
+        _rttHead = (_rttHead + 1) % SparkCap;
+        if (_rttCount < SparkCap) _rttCount++;
+
         var level = Level(rttMs, rollbacksPerSecond);
         var rate = Math.Round(rollbacksPerSecond, 1);
-        if (_rtt == rttMs && _rate == rate && _depth == maxDepth && _level == level) return;
+        if (_rtt == rttMs && _rate == rate && _depth == maxDepth && _corrections == corrections && _level == level && !_open) return;
         _rtt = rttMs;
         _rate = rate;
         _depth = maxDepth;
+        _corrections = corrections;
         _level = level;
         _ = InvokeAsync(StateHasChanged);
     }
 
-    /// <summary>
-    /// Bars, 1–4. The round trip sets the ceiling (under 60 ms is four bars, under 110 three, under
-    /// 180 two); a fight that keeps rolling back loses one bar past 3 a second and two past 8,
-    /// because that is what the player actually sees. Never below one bar: it is still connected.
-    /// </summary>
+    private string SparkPoints
+    {
+        get
+        {
+            if (_rttCount == 0) return "0,12 96,12";
+            var max = 60;
+            for (var i = 0; i < _rttCount; i++)
+            {
+                var idx = (_rttHead - _rttCount + i + SparkCap) % SparkCap;
+                if (_rttHist[idx] > max) max = _rttHist[idx];
+            }
+            var sb = new System.Text.StringBuilder(SparkCap * 8);
+            var span = Math.Max(1, _rttCount - 1);
+            for (var i = 0; i < _rttCount; i++)
+            {
+                var idx = (_rttHead - _rttCount + i + SparkCap) % SparkCap;
+                var x = (i * 96.0) / span;
+                var y = 22.0 - (_rttHist[idx] * 20.0 / max);
+                if (i > 0) sb.Append(' ');
+                sb.Append(x.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(',');
+                sb.Append(y.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
+        }
+    }
+
     public static int Level(int rttMs, double rollbacksPerSecond)
     {
         var bars = rttMs < 60 ? 4 : rttMs < 110 ? 3 : rttMs < 180 ? 2 : 1;
@@ -54,6 +98,6 @@
     private static string Tone(int level) => level >= 3 ? "good" : level == 2 ? "fair" : level == 1 ? "poor" : "none";
 
     private string Label => _rtt is { } ms
-        ? $"Signal {_level} of 4 — round trip {ms} ms, {_rate.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} rollbacks a second, deepest rollback {_depth} frames"
+        ? $"Signal {_level} of 4 — RTT {ms} ms, {_rate.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} rollbacks/s, depth {_depth}f, {_corrections} desync corrections"
         : "Signal — measuring the connection";
 }

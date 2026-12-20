@@ -568,8 +568,10 @@ export function updateBanners(backdrop, t, dt = 1 / 60, kick = 0) {
     const base = o.userData.base;
     const ph = o.userData.phase || 0;
     let soft = o.userData.soft;
-    if (!soft && pos.count === 65) {
-      soft = o.userData.soft = createSoftGrid({ cols: 5, rows: 13, width: 2.2, height: 4, pin: 'top', memory: 0.04 });
+    const tier = typeof document !== 'undefined' ? document.documentElement.getAttribute('data-gfx') : 'high';
+    const substeps = tier === 'low' ? 0 : tier === 'medium' ? 2 : 4;
+    if (!soft && pos.count === 65 && substeps > 0) {
+      soft = o.userData.soft = createSoftGrid({ cols: 5, rows: 13, width: 2.2, height: 4, pin: 'top', memory: 0.04, iterations: substeps });
     }
     if (soft) {
       // Alternate the push so the four banners read as blown OUT from the ring.
@@ -687,7 +689,30 @@ function buildTruss(scene, shafts = true) {
 // tier), every step also asks its shadow map whether the lamp can see that point, so a
 // fighter in the beam throws a dark shaft down through the haze below them.
 // Elsewhere it is the painted cone below.
-const BEAM_STEPS = 28;
+// Tier-bounded volumetric beam raymarch steps (high: 12, medium: 6, low: 0 disabled).
+function beamStepsForTier() {
+  try {
+    const t = document.documentElement.getAttribute('data-gfx');
+    if (t === 'low') return 0;
+    if (t === 'medium') return 6;
+  } catch { /* SSR/Node fallback */ }
+  return 12;
+}
+const BEAM_STEPS = beamStepsForTier();
+
+/** PCG rung-themed arena accent tint (deterministic across the 16 presidential rungs). */
+export function applyRungTheme(arena, rungIndex = 0) {
+  if (!arena?.backdrop) return;
+  const palettes = [0xfff2d0, 0xbcd0ff, 0xffd0a0, 0xa8f0d8, 0xffc0c8, 0xd8c8ff];
+  const primary = palettes[Math.abs(rungIndex) % palettes.length];
+  const secondary = palettes[(Math.abs(rungIndex) + 2) % palettes.length];
+  let idx = 0;
+  arena.backdrop.traverse((o) => {
+    if (o.userData?.rigLens && o.material?.emissive) {
+      o.material.emissive.setHex(idx++ % 2 === 0 ? primary : secondary);
+    }
+  });
+}
 const BEAM_TOP = 0.35, BEAM_BOTTOM = 4.2, BEAM_HALF = 5;      // the cone's own shape (see geometry)
 const BEAM_GAIN = 0.62;
 
@@ -706,6 +731,7 @@ function beamMaterial(spot) {
     side: THREE.BackSide, depthTest: false, fog: false,
   });
   material.colorNode = Fn(() => {
+    if (BEAM_STEPS <= 0) return vec3(0, 0, 0);
     // In the cone's own space, where it is an upright frustum whatever way the lamp points.
     const from = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
     const span = positionLocal.sub(from);

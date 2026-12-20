@@ -3,6 +3,37 @@
 
 @* Isolated live FFA HUD so high-frequency OnFfaHit / OnFfaBroadcast callbacks don't re-render
    GameShell or StudioPanel on every hit. *@
+@* Symmetrical compact top strip on portrait phones (<= 640px) so the ring stays clear. *@
+<div class="pffa-mobile-bar" role="status" aria-label="Free-for-all status">
+    <span class="pffa-mb-cell"><strong>@Remaining</strong>/@Roster.Count ALIVE</span>
+    @if (IsHuman)
+    {
+        <span class="pffa-mb-cell pffa-mb-mid">BOB <strong>@Health.GetValueOrDefault("bob")%</strong></span>
+    }
+    else if (Champion is not null)
+    {
+        <span class="pffa-mb-cell pffa-mb-mid">🏆 @NameOf(Champion)</span>
+    }
+    else
+    {
+        <span class="pffa-mb-cell pffa-mb-mid">R@(Round)</span>
+    }
+    <span class="pffa-mb-cell pffa-mb-end">
+        @if (Broadcast.Feed.Count > 0)
+        {
+            <span>OUT: @NameOf(Broadcast.Feed[0].Id)</span>
+        }
+        else if (Broadcast.Overtime)
+        {
+            <span>OT</span>
+        }
+        else
+        {
+            <span>@(Broadcast.FinalDuel ? "DUEL" : "LIVE")</span>
+        }
+    </span>
+</div>
+
 <aside class="pffa-board @(EngineError is not null ? "pffa-board--error" : "")" aria-label="Free-for-all standings">
     <header class="pffa-board-head">
         <span class="pffa-kicker">PRESIDENTIAL RUMBLE</span>

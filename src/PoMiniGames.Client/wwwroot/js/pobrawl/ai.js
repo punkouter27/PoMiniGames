@@ -316,6 +316,8 @@ export class AiController {
     // A lure in progress ({ until, recoverAt, rolled }), and a held step out.
     this._lure = null;
     this._stepOutUntil = 0;
+    // Zero-alloc rolling opponent habit buffer (jab, cross, kick, grab, guard, taunt).
+    this._habitBins = new Float32Array(6);
   }
 
   /**
@@ -484,8 +486,25 @@ export class AiController {
       this.predictor.push(sym);
       this._lastSym = sym;
       this._lastSymT = this.t;
+      const idx = sym === 'jab' ? 0 : sym === 'cross' ? 1 : sym === 'kick' ? 2
+        : sym === 'grab' ? 3 : sym === 'guard' ? 4 : sym === 'taunt' ? 5 : -1;
+      if (idx >= 0) {
+        for (let i = 0; i < 6; i++) this._habitBins[i] *= 0.9;
+        this._habitBins[idx] += 1;
+      }
     }
     this.profile?.record(ctx);
+  }
+
+  /** Normalized rolling habit distribution [jab, cross, kick, grab, guard, taunt]. */
+  habitStats() {
+    let sum = 0;
+    for (let i = 0; i < 6; i++) sum += this._habitBins[i];
+    if (sum <= 1e-6) return null;
+    return [
+      this._habitBins[0] / sum, this._habitBins[1] / sum, this._habitBins[2] / sum,
+      this._habitBins[3] / sum, this._habitBins[4] / sum, this._habitBins[5] / sum,
+    ];
   }
 
   // The predictor's read while it is still fresh, scaled by rung (0 at rungs 1-3).

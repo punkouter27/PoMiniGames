@@ -25,6 +25,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Bot, makeCpu, fight, RandomGenerator, applyRungTuning, rungParams } from './sim.mjs';
+import { runParallelSeedSweep } from '../ml/parallelSweep.mjs';
 
 const args = process.argv.slice(2);
 const flag = (k) => args.includes(`--${k}`);
@@ -33,6 +34,8 @@ const SMOKE = flag('smoke');
 const BUDGET = SMOKE ? 4 : opt('budget', 40);
 const INIT = SMOKE ? 3 : opt('init', 8);
 const SEEDS = SMOKE ? 24 : opt('seeds', 120);
+const WORKERS = opt('workers', 1);
+const WORKER_URL = new URL('./tune-rungs-worker.mjs', import.meta.url);
 const TOP = opt('top', 0.35), HIGH = 0.85;
 const RUNGS = [1, 2, 3, 5, 7, 9, 11, 13, 14, 15, 16];   // rungs scored each evaluation
 const target = (n) => HIGH + (TOP - HIGH) * (n - 1) / 15;
@@ -107,7 +110,16 @@ const tuningFor = (theta) => {
 
 // ── scoring ───────────────────────────────────────────────────────────────────
 /** Human (clone) win rate against each of RUNGS, `seeds` fights each, sides alternating. */
-function curve(tuning, seeds, seedBase) {
+async function curve(tuning, seeds, seedBase) {
+  if (WORKERS > 1) {
+    const idx = Array.from({ length: seeds }, (_, s) => s);
+    const wins = [];
+    for (const rung of RUNGS) {
+      const parts = await runParallelSeedSweep(WORKER_URL, idx, { workers: WORKERS, payload: { rung, tuning, seedBase } });
+      wins.push(parts.reduce((a, b) => a + b, 0) / seeds);
+    }
+    return wins;
+  }
   applyRungTuning(tuning);
   const wins = [];
   for (const rung of RUNGS) {
@@ -186,20 +198,20 @@ function nextPoint(U, y, rng) {
 const fmt = (w) => w.map((v, i) => `${RUNGS[i]}:${(v * 100).toFixed(0)}`).join('  ');
 const t0 = Date.now();
 console.log(`target: ${(HIGH * 100).toFixed(0)}% at rung 1 falling to ${(TOP * 100).toFixed(0)}% at rung 16; scoring rungs ${RUNGS.join(',')}; ${SEEDS} fights per rung`);
-const shipped = curve({}, SEEDS, 1000);
+const shipped = await curve({}, SEEDS, 1000);
 console.log(`shipped table      rms ${rms(shipped).toFixed(3)}   ${fmt(shipped)}`);
 
 const rng = new RandomGenerator(12345);
 const shippedTheta = CONTROL.map((r, i) => (i === 0 ? 1 : r - CONTROL[i - 1]));   // x(n) = n
 const U = [norm(shippedTheta)], Y = [loss(shipped)];
 let evals = 1;
-const evalTheta = (theta) => { const w = curve(tuningFor(theta), SEEDS, 1000); evals++; return w; };
+const evalTheta = async (theta) => { const w = await curve(tuningFor(theta), SEEDS, 1000); evals++; return w; };
 for (let i = 0; i < INIT + BUDGET; i++) {
   const u = i < INIT
     ? Array.from({ length: DIM }, (_, d) => Math.min(1, Math.max(0, (shippedTheta[d] * (0.2 + rng.random() * 1.8) - LO) / (HI - LO))))
     : nextPoint(U, Y, rng);
   const theta = denorm(u);
-  const w = evalTheta(theta);
+  const w = await evalTheta(theta);
   U.push(u); Y.push(loss(w));
   if (i % 5 === 0 || i === INIT + BUDGET - 1) console.log(`eval ${String(i + 1).padStart(3)}  rms ${Math.sqrt(loss(w)).toFixed(3)}  best ${Math.sqrt(Math.min(...Y)).toFixed(3)}  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 }
@@ -211,8 +223,8 @@ console.log('best dial per rung', bestDials.slice(1).map((x) => +x.toFixed(2)).j
 // validation on fresh seeds, both tables
 const VAL_SEEDS = SMOKE ? 24 : Math.max(200, SEEDS);
 const tuned = tuningFor(bestTheta);
-const vShipped = curve({}, VAL_SEEDS, 50000);
-const vTuned = curve(tuned, VAL_SEEDS, 50000);
+const vShipped = await curve({}, VAL_SEEDS, 50000);
+const vTuned = await curve(tuned, VAL_SEEDS, 50000);
 console.log(`\nvalidation, ${VAL_SEEDS} fresh fights per rung (human win %)`);
 console.log(`target             ${RUNGS.map((r) => `${r}:${(target(r) * 100).toFixed(0)}`).join('  ')}`);
 console.log(`shipped  rms ${rms(vShipped).toFixed(3)}   ${fmt(vShipped)}`);

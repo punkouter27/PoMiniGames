@@ -103,6 +103,31 @@ export class MatWear {
     this.sweat(x, z, 0.5, 6);
   }
 
+  /** Velocity-coupled fluid splash: advocates glossy streak droplets along (vx, vz). */
+  splash(x, z, vx = 0, vz = 0, strength = 1) {
+    const tier = typeof document !== 'undefined' ? document.documentElement.getAttribute('data-gfx') : 'high';
+    if (tier === 'low') return this.sweat(x, z, 0.35, 3);
+    const steps = tier === 'medium' ? 4 : 7;
+    const g = this.wet.g;
+    const spd = Math.hypot(vx, vz) || 1;
+    const dx = (vx / spd) * Math.min(0.9, 0.25 + spd * 0.08);
+    const dz = (vz / spd) * Math.min(0.9, 0.25 + spd * 0.08);
+    for (let i = 0; i < steps; i++) {
+      const f = i / steps;
+      const sx = x + dx * f + (Math.random() - 0.5) * 0.28 * (0.4 + f);
+      const sz = z + dz * f + (Math.random() - 0.5) * 0.28 * (0.4 + f);
+      const [px, py] = this._px(sx, sz);
+      const r = this._m((0.02 + 0.05 * (1 - f)) * Math.min(1.5, strength));
+      g.fillStyle = `rgba(255, 255, 255, ${(0.45 - 0.28 * f) * Math.min(1, strength)})`;
+      g.beginPath();
+      g.arc(px, py, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    this.wet.dirty = true;
+    this._wetLive = true;
+    this._wetIdle = 0;
+  }
+
   /** Sweat spray landing around (x, z). */
   sweat(x, z, spread = 0.45, drops = 7) {
     const g = this.wet.g;
