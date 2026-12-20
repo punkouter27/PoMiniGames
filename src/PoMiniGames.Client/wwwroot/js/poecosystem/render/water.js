@@ -151,8 +151,8 @@ function buildMaterial(u, depthTex, size, ripples = null, mirror = null) {
     // closest to the surface, and by day only.
     const c1 = vnoise(P.xz.mul(2.4).add(vec2(u.uTime.mul(0.31), u.uTime.mul(0.17))));
     const c2 = vnoise(P.xz.mul(2.1).sub(vec2(u.uTime.mul(0.23), u.uTime.mul(-0.29))));
-    const caustic = pow(c1.mul(c2), 1.6).mul(float(1).sub(smoothstep(0, 0.3, depth))).mul(inside).mul(open);
-    body.addAssign(u.uSunColor.mul(caustic).mul(0.9).mul(float(1).sub(u.uNight)));
+    const caustic = pow(c1.mul(c2), 1.45).mul(float(1).sub(smoothstep(0, 0.38, depth))).mul(inside).mul(open);
+    body.addAssign(u.uSunColor.mul(vec3(0.75, 1.0, 1.05)).mul(caustic).mul(1.15).mul(float(1).sub(u.uNight)));
 
     // The reflection is the sky along the reflected ray: horizon colour low, zenith high.
     const refl = reflect(view.negate(), n);

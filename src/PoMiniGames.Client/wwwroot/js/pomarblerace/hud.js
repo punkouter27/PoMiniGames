@@ -12,6 +12,8 @@
 //
 // Text goes in by textContent only. Everything respects prefers-reduced-motion.
 
+import { HudAutoRecedeController, updateTelemetryCounter, StandingsTowerAnimator } from '../platform/polish/uiPolish.js';
+
 const STYLE_ID = 'mr-hud-style';
 const CSS = `
 @property --mr-iris { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -98,8 +100,10 @@ export function createHud(container) {
   ensureStyle();
 
   // ── #7 tower ──
-  const tower = el('div', 'mr-tower is-off', container);
+  const tower = el('div', 'mr-tower is-off po-hud-rail', container);
   tower.setAttribute('aria-hidden', 'true');
+  const towerHudCtrl = new HudAutoRecedeController(tower, 2500);
+  const towerAnimator = new StandingsTowerAnimator(ROW_H);
   const rowsBox = el('div', 'mr-tower-rows', tower);
   const sep = el('div', 'mr-tower-sep', rowsBox);
   const rows = new Map();   // marble index -> { root, pos, dot, name, gap, slot }
@@ -122,16 +126,19 @@ export function createHud(container) {
    */
   function showTower(list) {
     tower.classList.remove('is-off');
+    towerHudCtrl.noteActivity(typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const orderedForFlip = [];
     const keep = new Set();
     let slot = 0;
     let pinned = false;
     for (const it of list) {
       const r = rowFor(it.index);
       keep.add(it.index);
+      orderedForFlip.push({ id: it.index, element: r.root });
       if (it.me && it.place > TOP_N) { pinned = true; slot = TOP_N; }
       const y = (slot + (pinned && it.me ? 0.35 : 0)) * ROW_H;
       if (r.slot !== slot) {
-        r.root.style.transform = `translateY(${y}px)`;
+        r.root.style.transform = `translate3d(0, ${y}px, 0)`;
         // a row that climbs flashes as it lands
         if (r.slot > slot && r.slot >= 0) {
           r.root.classList.add('is-flash');
@@ -142,19 +149,21 @@ export function createHud(container) {
       r.root.classList.remove('is-gone');
       r.root.classList.toggle('is-me', !!it.me);
       if (r.place !== it.place) {
+        const climbed = r.place > 0 && it.place < r.place;
         r.place = it.place;
-        r.pos.textContent = String(it.place);
+        updateTelemetryCounter(r.pos, String(it.place), climbed);
         r.pos.classList.toggle('is-p1', it.place === 1);
       }
       const nm = it.name;
       if (r.name.textContent !== nm) r.name.textContent = nm;
       r.dot.style.setProperty('--dot', hexCss(it.color));
       const g = it.place === 1 ? (it.win >= 0 ? `LEAD ${it.win}%` : 'LEAD') : it.finished ? 'FIN' : `+${it.gap.toFixed(1)}`;
-      if (r.text !== g) { r.text = g; r.gap.textContent = g; }
+      if (r.text !== g) { r.text = g; updateTelemetryCounter(r.gap, g, false); }
       slot++;
     }
+    towerAnimator.update(orderedForFlip);
     sep.style.opacity = pinned ? '1' : '0';
-    sep.style.transform = `translateY(${TOP_N * ROW_H + 4}px)`;
+    sep.style.transform = `translate3d(0, ${TOP_N * ROW_H + 4}px, 0)`;
     rowsBox.style.height = `${(pinned ? TOP_N + 1.35 : Math.min(TOP_N, list.length)) * ROW_H}px`;
     for (const [idx, r] of rows) {
       if (keep.has(idx)) continue;

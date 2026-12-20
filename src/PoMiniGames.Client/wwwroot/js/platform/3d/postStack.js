@@ -45,6 +45,9 @@
 // stage goes through convertToTexture; THREE and TSL are passed in, never imported.
 import { RenderBudget } from '../renderBudget.js';
 import { motionReduced } from '../prefs.js';
+import { FILMIC_PALETTES, createFilmicGradeNode, createTiltShiftDofNode, createImpactInkAndSpeedNode } from './tslEffects.js';
+
+export { FILMIC_PALETTES, createFilmicGradeNode, createTiltShiftDofNode, createImpactInkAndSpeedNode };
 
 const NONE = Object.freeze({ traa: false, exposure: false, flare: false, streak: false, ssgi: false, ssr: false, dynres: false });
 const BY_TIER = {

@@ -80,7 +80,7 @@
 
             @if (Controls != null || HowToPlay != null || Options != null || Lobby != null)
             {
-                <div class="gps-intro-body" data-view="@ViewName">
+                <div class="gps-intro-body po-intro-tab-viewport" data-view="@ViewName">
                     @if (Controls != null || HowToPlay != null)
                     {
                         var bothViews = Controls != null && HowToPlay != null;
@@ -112,7 +112,7 @@
                             {
                                 <div class="gps-intro-section-label @(Options != null ? "gps-intro-section-label--setup-only" : null)">@(Controls != null ? "Controls" : "How to play")</div>
                             }
-                            <div class="gps-intro-panel">@(ShowingRules ? HowToPlay : Controls)</div>
+                            <div class="gps-intro-panel po-intro-tab-pane" data-active="true">@(ShowingRules ? HowToPlay : Controls)</div>
                         </section>
                     }
 

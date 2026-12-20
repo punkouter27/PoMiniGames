@@ -18,7 +18,7 @@
 //
 // Nothing here is read by the simulation: where a creature may walk is ground.js's
 // footprint, and the trunks stay inside it (flora.mjs checks).
-import { BoxGeometry, InstancedBufferAttribute, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, Object3D } from 'three-eco/webgpu';
+import { BoxGeometry, BufferAttribute, BufferGeometry, InstancedBufferAttribute, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, Object3D } from 'three-eco/webgpu';
 import { TILE, TILE_STATE, tileX, tileZ } from '../sim/terrain/tiles.js';
 import { TREE_STATE } from '../sim/flora/trees.js';
 import { FLORA } from '../sim/core/config.js';
@@ -70,6 +70,44 @@ const jitterColour = (() => {
   };
 })();
 
+function mergeBasicGeos(geos) {
+  const expanded = geos.map((g) => g.index ? g.toNonIndexed() : g);
+  let totalVerts = 0;
+  for (const g of expanded) totalVerts += g.attributes.position.count;
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  let off = 0;
+  for (const g of expanded) {
+    const p = g.attributes.position.array;
+    pos.set(p, off);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    norm.set(g.attributes.normal.array, off);
+    off += p.length;
+    if (g !== geos[0]) g.dispose();
+  }
+  for (const g of geos) g.dispose();
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(pos, 3));
+  out.setAttribute('normal', new BufferAttribute(norm, 3));
+  return out;
+}
+
+/** #6 Stylized 3-tier layered conifer crown (replaces single bare cone fallback). */
+function buildLayeredCrownGeometry() {
+  const b = new ConeGeometry(1.55, 1.55, 7); b.translate(0, -0.55, 0);
+  const m = new ConeGeometry(1.18, 1.45, 7); m.rotateY(0.45); m.translate(0, 0.35, 0);
+  const t = new ConeGeometry(0.76, 1.25, 6); t.rotateY(0.9); t.translate(0, 1.15, 0);
+  return mergeBasicGeos([b, m, t]);
+}
+
+/** #6 Stylized 3-lobe cluster bush geometry. */
+function buildClusterBushGeometry() {
+  const a = new IcosahedronGeometry(0.46, 0); a.translate(0, 0.05, 0);
+  const b = new IcosahedronGeometry(0.36, 0); b.translate(0.32, -0.05, 0.14);
+  const c = new IcosahedronGeometry(0.34, 0); c.translate(-0.28, -0.08, -0.16);
+  return mergeBasicGeos([a, b, c]);
+}
+
 function instanced(scene, geo, colour, cap, name, { emissive = 0, vertexColors = false, enhance = { rim: 0.22, mottle: 0.12, mottleScale: 1.0 } } = {}) {
   const material = ecoLambert({ color: colour, flatShading: true, emissive, vertexColors }, enhance);
   const mesh = new InstancedMesh(geo, material, Math.max(1, cap));
@@ -116,10 +154,10 @@ export function createFloraMeshes(scene, terrain, { trees = [], bushes = [], tie
   // Crowns sway (materials.js), trunks carry bark grain, bushes rustle a little. Crowns
   // and bushes are white so the per-instance tint below is the whole colour.
   const trunk = instanced(scene, new CylinderGeometry(0.18, 0.24, 2.6, 5), 0x6b4423, treeCap, 'tree-trunk', { enhance: { rim: 0.18, mottle: 0.3, mottleScale: 0.45 } });
-  const crown = instanced(scene, new ConeGeometry(1.5, 3.2, 6), 0xffffff, treeCap, 'tree-crown', { enhance: { rim: 0.3, mottle: 0.22, mottleScale: 1.3, sway: 0.16, swayHeight: 3.2 } });
+  const crown = instanced(scene, buildLayeredCrownGeometry(), 0xffffff, treeCap, 'tree-crown', { enhance: { rim: 0.32, sss: 0.28, mottle: 0.24, mottleScale: 1.2, sway: 0.16, swayHeight: 3.2 } });
   const stump = instanced(scene, new CylinderGeometry(0.26, 0.3, 0.5, 5), 0x4a3520, treeCap, 'tree-stump');
-  const bush = instanced(scene, new IcosahedronGeometry(0.55, 0), 0xffffff, bushCap, 'bush', { enhance: { rim: 0.3, mottle: 0.2, mottleScale: 0.7, sway: 0.05, swayHeight: 1.1 } });
-  const berry = instanced(scene, new IcosahedronGeometry(0.6, 0), 0x9f1239, bushCap, 'bush-ripe', { enhance: { rim: 0.3, mottle: 0.2, mottleScale: 0.7, sway: 0.05, swayHeight: 1.1 } });
+  const bush = instanced(scene, buildClusterBushGeometry(), 0xffffff, bushCap, 'bush', { enhance: { rim: 0.3, sss: 0.24, mottle: 0.2, mottleScale: 0.7, sway: 0.05, swayHeight: 1.1 } });
+  const berry = instanced(scene, buildClusterBushGeometry(), 0x9f1239, bushCap, 'bush-ripe', { enhance: { rim: 0.32, sss: 0.2, mottle: 0.2, mottleScale: 0.7, sway: 0.05, swayHeight: 1.1 } });
   const hutBase = instanced(scene, new BoxGeometry(2.2, 1.6, 2.2), 0xa8a29e, 32, 'hut');
   const hutRoof = instanced(scene, new ConeGeometry(1.9, 1.4, 4), 0x7c2d12, 32, 'hut-roof');
   const flame = instanced(scene, new ConeGeometry(0.5, 1.4, 5), 0xf97316, 4096, 'fire', { emissive: 0xf97316 });

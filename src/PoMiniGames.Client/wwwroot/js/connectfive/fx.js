@@ -28,6 +28,7 @@
 import * as Dsp from '../platform/dsp.js';
 import { liveTier, motionReduced } from '../platform/prefs.js';
 import { Box2DSim } from '../platform/physics/box2dSim.js';
+import { setGpuProgressBar } from '../platform/polish/uiPolish.js';
 
 /** Computes physical landing bounce impulse from drop rows using deterministic 2D rigid-body sim. */
 export function simulateDiscImpact(dropRows = 6) {
@@ -618,4 +619,4 @@ export function debug() {
     return { started: _started, board: !!_board, threeD: !!_b3d, lastLandAt: _lastLandAt, wants3d: wanted3d() };
 }
 
-window.PoConnectFiveFx = { start, stop, refresh, setBoardMode, landed, debug, sound: celebrationSound };
+window.PoConnectFiveFx = { start, stop, refresh, setBoardMode, landed, debug, sound: celebrationSound, setClockProgress: setGpuProgressBar };

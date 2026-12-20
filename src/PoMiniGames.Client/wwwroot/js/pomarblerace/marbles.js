@@ -234,12 +234,18 @@ function marbleAtlas() {
     g.rect(ox, oy, S, S);
     g.clip();
 
-    // Base: bright, faintly graded glass body.
+    // Base: bright, faintly graded glass body with crisp internal specular highlight (#10).
     const base = g.createLinearGradient(ox, oy, ox, oy + S);
     base.addColorStop(0, '#ffffff');
     base.addColorStop(0.5, '#e8ecf2');
     base.addColorStop(1, '#cdd5e0');
     g.fillStyle = base;
+    g.fillRect(ox, oy, S, S);
+    const core = g.createRadialGradient(ox + S * 0.36, oy + S * 0.32, S * 0.04, ox + S * 0.5, oy + S * 0.5, S * 0.48);
+    core.addColorStop(0, 'rgba(255,255,255,0.72)');
+    core.addColorStop(0.55, 'rgba(210,232,255,0.18)');
+    core.addColorStop(1, 'rgba(120,145,180,0.0)');
+    g.fillStyle = core;
     g.fillRect(ox, oy, S, S);
 
     const kind = cell % 4;

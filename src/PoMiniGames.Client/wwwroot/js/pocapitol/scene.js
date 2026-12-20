@@ -31,9 +31,10 @@ import { createRenderer, attachRenderer, webgpuAvailable } from '../platform/3d/
 const CHAMBER_Z = -66;
 // Sky, sun and fill light across the day, keyed by the share of 12:50 pm to 6:00 pm elapsed.
 // Overcast and flat until the light goes at about five.
-const SKY = [[0, '#aab3bd'], [0.6, '#a2a9b2'], [0.8, '#b09a8b'], [0.92, '#6a6877'], [1, '#2c3344']];
-const SUN = [[0, 1.6], [0.6, 1.35], [0.8, 0.8], [0.92, 0.3], [1, 0.08]];
-const FILL = [[0, 2.6], [0.8, 2.1], [1, 0.9]];
+// #1/#20 Atmospheric winter-golden key contrast (cool sky fill vs slightly warmer sun key).
+const SKY = [[0, '#a7b4c4'], [0.6, '#9eabb9'], [0.8, '#b89a84'], [0.92, '#69667a'], [1, '#293044']];
+const SUN = [[0, 1.85], [0.6, 1.5], [0.8, 0.95], [0.92, 0.35], [1, 0.09]];
+const FILL = [[0, 2.45], [0.8, 2.0], [1, 0.88]];
 const ENV = [[0, 0.75], [0.8, 0.6], [0.92, 0.32], [1, 0.12]];
 // Haze: thick enough that the far crowd and the dome sit in the air, as on a raw January day.
 // Kept light enough that the city a mile out still reads as silhouettes through it.

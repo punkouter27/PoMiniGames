@@ -128,46 +128,72 @@ export function greedyMesh({ get, min, max, palette, offset = [0, 0, 0], step = 
     const bCount = Math.ceil((max[bi] - min[bi]) / s);
     if (aCount <= 0 || bCount <= 0) continue;
     const mask = new Int32Array(aCount * bCount);
-    const p = [0, 0, 0], q = [0, 0, 0];
+    const aoMask = new Uint8Array(aCount * bCount);
+    const p = [0, 0, 0], q = [0, 0, 0], nb = [0, 0, 0];
+    const cornerAO = (svPlane, aCoord, bCoord, da, db) => {
+      nb[axis] = svPlane;
+      nb[ai] = aCoord + da; nb[bi] = bCoord; const s1 = sample(nb[0], nb[1], nb[2]) !== 0 ? 1 : 0;
+      nb[ai] = aCoord; nb[bi] = bCoord + db; const s2 = sample(nb[0], nb[1], nb[2]) !== 0 ? 1 : 0;
+      nb[ai] = aCoord + da; nb[bi] = bCoord + db; const c = (s1 && s2) ? 1 : (sample(nb[0], nb[1], nb[2]) !== 0 ? 1 : 0);
+      return (s1 && s2) ? 3 : (s1 + s2 + c);
+    };
 
     for (let sv = min[axis]; sv < max[axis]; sv += s) {
-      // Build the exposed-face mask for this slice.
+      // Build the exposed-face mask + #3 4-corner baked Voxel AO signature for this slice.
       let any = false;
+      const outPlane = sv + (dir.plus ? s : -s);
       for (let bj = 0; bj < bCount; bj++) {
         for (let aj = 0; aj < aCount; aj++) {
           p[axis] = sv;
           p[ai] = min[ai] + aj * s;
           p[bi] = min[bi] + bj * s;
           const here = sample(p[0], p[1], p[2]);
-          if (here === 0) { mask[aj + bj * aCount] = 0; continue; }
+          if (here === 0) { mask[aj + bj * aCount] = 0; aoMask[aj + bj * aCount] = 0; continue; }
           q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
-          q[axis] = sv + (dir.plus ? s : -s);
+          q[axis] = outPlane;
           const there = sample(q[0], q[1], q[2]);
-          mask[aj + bj * aCount] = there === 0 ? here : 0;
-          if (there === 0) any = true;
+          if (there === 0) {
+            mask[aj + bj * aCount] = here;
+            if (s === 1) {
+              const a0 = cornerAO(outPlane, p[ai], p[bi], -1, -1);
+              const a1 = cornerAO(outPlane, p[ai], p[bi], 1, -1);
+              const a2 = cornerAO(outPlane, p[ai], p[bi], 1, 1);
+              const a3 = cornerAO(outPlane, p[ai], p[bi], -1, 1);
+              aoMask[aj + bj * aCount] = a0 | (a1 << 2) | (a2 << 4) | (a3 << 6);
+            } else {
+              aoMask[aj + bj * aCount] = 0;
+            }
+            any = true;
+          } else {
+            mask[aj + bj * aCount] = 0;
+            aoMask[aj + bj * aCount] = 0;
+          }
         }
       }
       if (!any) continue;
 
-      // Greedy rectangle merge over the mask.
+      // Greedy rectangle merge over the mask (matching both material ID and AO signature).
       for (let bj = 0; bj < bCount; bj++) {
         for (let aj = 0; aj < aCount; aj++) {
-          const value = mask[aj + bj * aCount];
+          const idx0 = aj + bj * aCount;
+          const value = mask[idx0];
           if (value === 0) continue;
+          const aoSig = aoMask[idx0];
 
           let w = 1;
-          while (aj + w < aCount && mask[aj + w + bj * aCount] === value) w++;
+          while (aj + w < aCount && mask[aj + w + bj * aCount] === value && aoMask[aj + w + bj * aCount] === aoSig) w++;
 
           let h = 1;
           grow: while (bj + h < bCount) {
             for (let k = 0; k < w; k++) {
-              if (mask[aj + k + (bj + h) * aCount] !== value) break grow;
+              const ci = aj + k + (bj + h) * aCount;
+              if (mask[ci] !== value || aoMask[ci] !== aoSig) break grow;
             }
             h++;
           }
 
           for (let dh = 0; dh < h; dh++) {
-            for (let dw = 0; dw < w; dw++) mask[aj + dw + (bj + dh) * aCount] = 0;
+            for (let dw = 0; dw < w; dw++) { mask[aj + dw + (bj + dh) * aCount] = 0; aoMask[aj + dw + (bj + dh) * aCount] = 0; }
           }
 
           const a0 = min[ai] + aj * s;
@@ -178,8 +204,8 @@ export function greedyMesh({ get, min, max, palette, offset = [0, 0, 0], step = 
           // would sink its far faces inside the silhouette it is standing in for.
           const plane = dir.plus ? sv + s - 1 : sv;
 
-          const p = (value - 1) * 4;
-          let r = palette[p] / 255, g = palette[p + 1] / 255, b = palette[p + 2] / 255;
+          const palOff = (value - 1) * 4;
+          let r = palette[palOff] / 255, g = palette[palOff + 1] / 255, b = palette[palOff + 2] / 255;
           // Stress tint. Onset matches STRESS_ONSET in supportWorker.js, which cannot
           // import this file — the worker must stay dependency-free. Darkening is
           // quadratic (cracks spread slowly at first, then fast) and the channels are
@@ -196,11 +222,24 @@ export function greedyMesh({ get, min, max, palette, offset = [0, 0, 0], step = 
             }
           }
           const quad = dir.corner(plane, a0, a1, b0, b1);
-          for (const i of [0, 1, 2, 0, 2, 3]) {
+          // Map each emitted corner (da, db) to its baked AO factor [1.0, 0.88, 0.76, 0.64].
+          const cAO = [1, 1, 1, 1];
+          if (s === 1) {
+            const aoVals = [aoSig & 3, (aoSig >> 2) & 3, (aoSig >> 4) & 3, (aoSig >> 6) & 3];
+            for (let ci = 0; ci < 4; ci++) {
+              const isHighA = quad[ci][ai] > a0;
+              const isHighB = quad[ci][bi] > b0;
+              const slot = isHighB ? (isHighA ? 2 : 3) : (isHighA ? 1 : 0);
+              cAO[ci] = 1.0 - aoVals[slot] * 0.12;
+            }
+          }
+          // Flip quad diagonal when opposing AO sum is smaller to prevent interpolation anisotropy.
+          const order = (cAO[0] + cAO[2] < cAO[1] + cAO[3]) ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3];
+          for (const i of order) {
             positions.push(
               quad[i][0] - offset[0], quad[i][1] - offset[1], quad[i][2] - offset[2]);
             normals.push(normal[0], normal[1], normal[2]);
-            colors.push(r, g, b);
+            colors.push(r * cAO[i], g * cAO[i], b * cAO[i]);
           }
         }
       }

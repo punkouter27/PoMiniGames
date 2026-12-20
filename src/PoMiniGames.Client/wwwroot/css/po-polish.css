@@ -112,6 +112,46 @@
   opacity: 0.35;
   transform: scale3d(1.02, 1.02, 1);
 }
+.po-edge-vignette[data-kind="warn"] {
+  background: radial-gradient(circle at center, transparent 58%, color-mix(in srgb, var(--po-warning, currentColor) 45%, transparent) 100%);
+}
+.po-edge-vignette[data-kind="ink"] {
+  background: radial-gradient(circle at center, transparent 36%, color-mix(in srgb, var(--po-fg, currentColor) 78%, transparent) 100%);
+}
+
+/* 5b. Responsive Portrait Bottom-Sheet / Landscape Right-Dock Drawer (PoEcosystem consolidation) */
+.po-eco-sheet {
+  position: fixed;
+  z-index: 30;
+  pointer-events: auto;
+  will-change: transform, opacity;
+  transition: transform 220ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 180ms ease-out;
+}
+.po-eco-sheet[data-open="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 768px) and (orientation: portrait) {
+  .po-eco-sheet {
+    inset-inline: 0;
+    bottom: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  .po-eco-sheet[data-open="false"] {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+@media (min-width: 769px), (orientation: landscape) {
+  .po-eco-sheet {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  .po-eco-sheet[data-open="false"] {
+    transform: translate3d(100%, 0, 0);
+  }
+}
 
 /* 7. Compact Disclosure Accordions via Opacity + TranslateY */
 .po-disclosure-body {
@@ -199,7 +239,8 @@ details[open] > .po-disclosure-body,
 :root[data-motion="reduce"] .po-focus-glider,
 :root[data-motion="reduce"] .po-lobby-pill,
 :root[data-motion="reduce"] .po-progress-bar,
-:root[data-motion="reduce"] .po-budget-bar-fill {
+:root[data-motion="reduce"] .po-budget-bar-fill,
+:root[data-motion="reduce"] .po-eco-sheet {
   transition-duration: 0.001s !important;
   will-change: auto;
 }

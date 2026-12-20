@@ -8,7 +8,10 @@
 //
 // Silent on demo and kiosk routes, where the shell mutes game audio; the feel stays.
 
+import { BioAcousticSynthesizer } from '../platform/animalAudio.js';
+
 const quiet = () => /\/demo|[?&]kiosk=/.test(location.pathname + location.search);
+const _bio = new BioAcousticSynthesizer();
 
 /** A blip from the cue table. `at` ({x, y}, viewport px) places its particle burst, if it has one. */
 function cue(name, at, pitch) {
@@ -49,8 +52,18 @@ export const trade = () => cue('trade');
 export const claim = (at) => cue('claim', at);
 export const buy = () => cue('buy');
 export const refuse = () => cue('refuse');
-export const bray = () => cue('bray');
-export const wampus = (at) => cue('wampus', at);
+export const bray = () => {
+  const out = sfxBus();
+  if (out && !_bio.ready && !_bio.loading) _bio.init(out.context, out);
+  if (out && _bio.ready) { _bio.trigger('mule', 'bray', { arousal: 0.7 }); return; }
+  cue('bray');
+};
+export const wampus = (at) => {
+  const out = sfxBus();
+  if (out && !_bio.ready && !_bio.loading) _bio.init(out.context, out);
+  if (out && _bio.ready) _bio.trigger('wampus', 'warble', { arousal: 0.85, fear: 0.3 });
+  cue('wampus', at);
+};
 /** A meteor came down on the plot at `at`. */
 export const meteor = (at) => cue('meteor', at);
 /** The land auction's high bid moved. */

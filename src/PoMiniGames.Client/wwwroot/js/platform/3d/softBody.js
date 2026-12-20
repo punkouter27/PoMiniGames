@@ -565,3 +565,5 @@ export function createImpactSoftBody(o = {}) {
     },
   };
 }
+
+export { ClothBody, CLOTH_TIER_BUDGETS } from './clothSolver.js';

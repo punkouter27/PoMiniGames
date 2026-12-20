@@ -25,9 +25,13 @@
 // re-assigned when the sky changes; only the probe texture is rebuilt.
 
 import * as THREE from 'three-eco/webgpu';
+import * as TSL from 'three-eco/tsl';
 import {
   abs, dot, float, materialColor, max, mix, positionWorld, select, sin, smoothstep, uniform, vec3, vec4,
 } from 'three-eco/tsl';
+import { createProceduralStoneNode } from '../platform/3d/tslEffects.js';
+
+export const voxelStoneMicroDetail = (worldPos, normalWorld) => createProceduralStoneNode(TSL, worldPos, normalWorld, { scale: 0.75, courseHeight: 0.5, grimeHeight: 2.0 });
 
 // Module-scoped tier. Terrain and Structure are constructed deep inside world.js, which
 // has no reason to know about GFX settings, so the tier is published here once by

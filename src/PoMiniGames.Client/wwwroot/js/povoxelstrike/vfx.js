@@ -29,6 +29,9 @@ import { getWetness } from './materials.js';
 import { createPost, createPostUniforms } from './post.js';
 import { FireballPool } from './fireball.js';
 import { SparkSystem } from './sparks.js';
+import { createVolumetricSmokeShader } from '../platform/polish/shaderVfxSuite.js';
+import { FILMIC_PALETTES } from '../platform/3d/tslEffects.js';
+import { createSoftLitSmokeProfile, createBiomeParticlePool } from '../platform/3d/visualShowcase.js';
 
 const SHOCK_LIFE_S = 0.45;
 
@@ -78,6 +81,10 @@ export class Vfx {
     this.time = 0;
     this.dayPhase = START_PHASE;
     this.shocks = [];
+    this.smokeShader = createVolumetricSmokeShader(quality?.tier || 'medium');
+    this.smokeProfile = createSoftLitSmokeProfile(quality?.tier || 'medium');
+    this.emberPool = createBiomeParticlePool('embers', quality?.tier || 'medium');
+    this.filmicPalette = FILMIC_PALETTES.voxel_fortress;
     // Post-graph terms (see post.js). Targets are eased in update().
     this._heat = 0;
     this._dust = 0;

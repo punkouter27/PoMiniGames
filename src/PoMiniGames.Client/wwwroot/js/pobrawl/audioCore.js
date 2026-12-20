@@ -1,5 +1,10 @@
 import { clamp } from '../platform/math.js';
-export { clamp };
+import { EnergyModalImpactBank } from '../platform/polish/reactiveAudioSuite.js';
+export { clamp, EnergyModalImpactBank };
+
+export function createBrawlImpactBank(audioContext = null) {
+  return new EnergyModalImpactBank(8, audioContext);
+}
 // audioCore.js — the constants, tables and node helpers that audio.js (the AudioBus core),
 // audioAnnouncer.js and audioShowtime.js all use. No state, no AudioContext: plain values and
 // pure helpers, so the three halves of the bus share them without importing one another.

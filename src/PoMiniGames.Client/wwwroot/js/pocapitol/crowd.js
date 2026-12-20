@@ -4,6 +4,9 @@ import { addWave, billboard, createPolycarbonateMaterial, addSubsurfaceScatterin
 import { mirror } from './nodes.js';
 import { BONES as RIG_BONES, REGIONS, buildFigure } from './rig.js';
 import { collapseStage, tipAxes, impactFrame, restPlace } from './collapse.js';
+import { computeContactShadow } from '../platform/3d/tslEffects.js';
+
+export const crowdContactShadow = (heightAboveGround) => computeContactShadow(heightAboveGround, 0.55, 0.62);
 
 // Original procedural artwork; references inform clothing and equipment, not real identities.
 /** Fit a short phrase onto a board in at most three lines, shrinking until it fits. */

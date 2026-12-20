@@ -42,7 +42,7 @@
        wrapped in a view transition that morphs the pressed card into the game's title. *@
     <PageHeader Title="PoMiniGames" VisuallyHidden="true" />
 
-    <div class="home-tools">
+    <div class="home-tools @(_lastPlayed is null ? "home-tools--single" : "home-tools--pair")">
         @* Continue: the last game page opened (GameShell remembers it), mode included. *@
         @if (_lastPlayed is { } last)
         {

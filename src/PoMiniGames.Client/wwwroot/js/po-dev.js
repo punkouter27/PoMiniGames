@@ -135,8 +135,12 @@
     var channel = new BroadcastChannel('po-debug');
     var HISTORY = 120;
     var fpsHistory = [];
+    var lastGraphDrawMs = -Infinity;
 
     function drawGraph() {
+      var nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (nowMs - lastGraphDrawMs < 100) return; // 10 Hz throttle
+      lastGraphDrawMs = nowMs;
       var canvas = $('dw-graph');
       if (!canvas) return;
       canvas.hidden = false;
@@ -175,6 +179,7 @@
       var rows = [];
       if (m.gameKey) rows.push(['Game', m.gameKey]);
       if (m.frameMs != null) rows.push(['Frame', m.frameMs.toFixed(1) + ' ms']);
+      if (env.aiUs > 0) rows.push(['AI budget', Math.round(env.aiUs) + ' µs / 1000 µs']);
       if (env.width && env.height) rows.push(['Viewport', env.width + '×' + env.height + (env.dpr && env.dpr !== 1 ? ' · ' + env.dpr + '×' : '')]);
       if (env.cores) rows.push(['Cores', String(env.cores)]);
       (m.items || []).forEach(function (item) { rows.push([item.label, item.value]); });

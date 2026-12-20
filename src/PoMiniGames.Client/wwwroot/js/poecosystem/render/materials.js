@@ -120,13 +120,13 @@ export function weatherColour(base, up) {
  * materialLens (only meshes that carry instanceColor — the creatures).
  */
 export class EcoLambertMaterial extends MeshLambertNodeMaterial {
-  constructor(params = {}, { rim = 0.35, rimColor = 0xbfd4ff, mottle = 0.18, mottleScale = 1.6, sway = 0, swayHeight = 3, swayFloor = null, lens = false } = {}) {
+  constructor(params = {}, { rim = 0.35, rimColor = 0xbfd4ff, sss = 0, mottle = 0.18, mottleScale = 1.6, sway = 0, swayHeight = 3, swayFloor = null, lens = false } = {}) {
     super(params);
     this.detail = materialDetail.value > 0.5;
-    this.eco = { rim, rimColor: new Color(rimColor), mottle, mottleInv: 1 / Math.max(0.05, mottleScale), lens };
+    this.eco = { rim, rimColor: new Color(rimColor), sss, mottle, mottleInv: 1 / Math.max(0.05, mottleScale), lens };
     // three keys a compiled program on the material's node graph and its plain properties;
     // the constants baked in by the overrides below are neither, so they go in the key.
-    this.ecoKey = `eco:${this.detail ? 1 : 0}:${rim}:${rimColor}:${mottle}:${mottleScale}:${sway}:${swayHeight}:${swayFloor}:${lens ? 1 : 0}`;
+    this.ecoKey = `eco:${this.detail ? 1 : 0}:${rim}:${rimColor}:${sss}:${mottle}:${mottleScale}:${sway}:${swayHeight}:${swayFloor}:${lens ? 1 : 0}`;
     if (sway > 0) {
       // positionLocal is already instance-transformed here; positionGeometry is the mesh's
       // own vertex, which is what the lift ramps over. The phase is per instance.
@@ -169,6 +169,11 @@ export class EcoLambertMaterial extends MeshLambertNodeMaterial {
       // A wet surface mirrors the sky along its silhouette — the sheen that tells the eye
       // it has been raining before it sees a single drop.
       out = out.add(materialSky.mul(rimF).mul(materialWet).mul(0.35));
+    }
+    // #6 Backlit foliage subsurface translucency (warm emerald-gold glow through sunlit crowns).
+    if (this.detail && this.eco.sss > 0) {
+      const sunDot = pow(clamp(dot(positionViewDirection.negate(), materialCloud.uCloudSun), 0, 1), 2.5);
+      out = out.add(diffuseColor.rgb.mul(vec3(1.18, 1.05, 0.58)).mul(sunDot).mul(this.eco.sss));
     }
     if (this.eco.lens && builder.object?.instanceColor) out = mix(out, instanceColor, materialLens);
     return out;

@@ -141,6 +141,10 @@ class GrassMaterial extends MeshLambertNodeMaterial {
     let tint = mix(u.uDry, u.uGreen, clamp(biomass.mul(1.2), 0, 1)).mul(rnd.mul(0.36).add(0.82));
     const autumn = step(1.5, materialSeason).mul(step(materialSeason, 2.5));
     tint = mix(tint, tint.mul(vec3(1.22, 0.86, 0.5)), autumn);
+    // #12 Subtle wildflower tips on ~6% of meadow blades (zero extra draw calls).
+    const isFlower = step(0.94, rnd).mul(smoothstep(0.68, 0.96, t)).mul(float(1).sub(autumn.mul(0.7)));
+    const petalCol = mix(vec3(1.0, 0.84, 0.32), vec3(0.98, 0.56, 0.68), smoothstep(0.94, 0.985, rnd));
+    tint = mix(tint, petalCol, isFlower.mul(0.85));
     this.colorNode = varying(tint.mul(mix(0.5, 1.18, t)).mul(cloudLight(transformed)), 'vGrassCol');
     this.bladeT = varying(t, 'vBladeT');
     // DoubleSide would flip the normal on the back face and light the far side of every

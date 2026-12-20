@@ -159,3 +159,50 @@ export class ConstraintActionShield {
         };
     }
 }
+
+/**
+ * Connects a DoubleBufferedInferenceQueue to policyWorker.js using non-blocking messages.
+ */
+export function createWorkerPolicyBridge(workerUrl = 'js/platform/ai/policyWorker.js', options = {}) {
+    const queue = new DoubleBufferedInferenceQueue(options);
+    const worker = typeof Worker === 'function' ? new Worker(workerUrl, { type: 'module' }) : null;
+    let ready = false;
+    let lastInferUs = 0;
+
+    if (worker) {
+        worker.onmessage = (e) => {
+            const msg = e.data;
+            if (!msg) return;
+            if (msg.type === 'ready') ready = true;
+            else if (msg.type === 'action') {
+                lastInferUs = msg.inferUs ?? 0;
+                if (typeof window !== 'undefined') window.__poAiLastUs = lastInferUs;
+                queue.ingest(msg.tick, msg.actions);
+            }
+        };
+    }
+
+    return {
+        queue,
+        isReady: () => ready,
+        getLastInferUs: () => lastInferUs,
+        loadBinary(arrayBuffer) {
+            if (!worker) return false;
+            worker.postMessage({ type: 'load', buffer: arrayBuffer }, [arrayBuffer]);
+            return true;
+        },
+        step(tick, observation, heuristicFallbackFn) {
+            if (ready && worker) {
+                queue.dispatch(tick, observation, (buf) => {
+                    const obsCopy = Float32Array.from(buf.subarray(1));
+                    worker.postMessage({ type: 'infer', tick: buf[0], obs: obsCopy }, [obsCopy.buffer]);
+                });
+            }
+            return queue.readAction(tick, heuristicFallbackFn);
+        },
+        dispose() {
+            worker?.terminate();
+            ready = false;
+        },
+    };
+}

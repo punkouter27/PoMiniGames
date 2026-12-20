@@ -233,6 +233,42 @@ export class SparkSplatRenderer {
         };
     }
 
+    /**
+     * Progressive chunked LOD streaming planner (Item 16).
+     * Enforces strict tier splat budgets: high 500k, medium 150k, low 0 (GLB proxy fallback).
+     */
+    streamChunksByDistance(camPos, tier = 'high') {
+        const tierBudget = tier === 'high' ? 500000 : tier === 'medium' ? 150000 : 0;
+        if (tierBudget === 0) {
+            return {
+                tier,
+                budget: 0,
+                useMeshProxy: true,
+                loadIds: [],
+                evictIds: this.chunks.map((c) => c.id),
+                keptSplats: 0,
+            };
+        }
+        const ranked = this.chunks.map((c) => ({
+            id: c.id,
+            count: c.count,
+            dist: Math.hypot(c.center[0] - camPos.x, c.center[1] - camPos.y, c.center[2] - camPos.z) - c.radius,
+        })).sort((a, b) => a.dist - b.dist);
+
+        const loadIds = [];
+        const evictIds = [];
+        let keptSplats = 0;
+        for (const item of ranked) {
+            if (keptSplats + item.count <= tierBudget) {
+                loadIds.push(item.id);
+                keptSplats += item.count;
+            } else {
+                evictIds.push(item.id);
+            }
+        }
+        return { tier, budget: tierBudget, useMeshProxy: false, loadIds, evictIds, keptSplats };
+    }
+
     getWgslSource() {
         return SPLAT_SORT_WGSL;
     }

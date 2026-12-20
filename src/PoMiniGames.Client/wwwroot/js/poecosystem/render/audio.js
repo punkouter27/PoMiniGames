@@ -60,6 +60,8 @@ import { assignSlots } from './fireClusters.js';
 import { createAmbisonicBed } from '../ambisonics.js';
 import { createAcousticProbe, heightfieldRaycaster } from '../../platform/acousticProbe.js';
 import { createEarlyTaps } from '../../platform/acoustics.js';
+import { BioAcousticSynthesizer } from '../../platform/animalAudio.js';
+import { SurfaceContactSynth } from '../../platform/polish/reactiveAudioSuite.js';
 
 // GFX/audio pass: the ambience is a first-order AMBISONIC bed (ambisonics.js) and the
 // room around the listener is MEASURED (platform/acousticProbe.js).
@@ -397,13 +399,20 @@ export function createAudio() {
 
   /** Where a positioned voice starts: now plus the sound's travel time. */
   const arrival = (placed) => ctx.currentTime + placed.dist / SPEED_OF_SOUND;
+  const bioSynth = new BioAcousticSynthesizer();
+  const herdContactSynth = new SurfaceContactSynth(0.25);
 
   /** A wolf howl. `pitch` ~0.85..1.2 so a pack chorus does not sing in unison. */
   function howl(at, pitch = 1) {
     if (!ctx || !enabled || !at) return;
+    if (!bioSynth.ready && !bioSynth.loading) bioSynth.init(ctx, ctx.destination);
     try {
       const placed = place(at.x, at.y, at.z, { hrtf: true, wet: 0.6, ref: 22, rolloff: 0.8 });
       if (!placed) return;
+      if (bioSynth.ready) {
+        bioSynth.trigger('wolf', 'howl', { bodyMassKg: 42 / Math.pow(pitch, 3), arousal: 0.72, distance: placed.dist });
+        return;
+      }
       const when = arrival(placed);
       const len = 2.2 + Math.random() * 0.9;
       const f0 = 330 * pitch;
@@ -445,6 +454,10 @@ export function createAudio() {
     try {
       const placed = place(at.x, at.y, at.z, { wet: 0.35, ref: 10, rolloff: 1.2 });
       if (!placed) return;
+      if (bioSynth.ready) {
+        bioSynth.trigger('deer', 'bark', { fear: 0.8, arousal: 0.7, distance: placed.dist });
+        return;
+      }
       const when = arrival(placed);
       const o = ctx.createOscillator(); o.type = 'sawtooth';
       o.frequency.setValueAtTime(260, when); o.frequency.exponentialRampToValueAtTime(150, when + 0.16);
@@ -464,10 +477,19 @@ export function createAudio() {
     try {
       const placed = place(at.x, at.y, at.z, { wet: 0.15, ref: 5, rolloff: 1.5 });
       if (!placed) return;
+      if (bioSynth.ready) {
+        bioSynth.trigger('rabbit', 'thump', { fear: 0.85, distance: placed.dist });
+        return;
+      }
       const when = arrival(placed);
       thump(placed.node, when, 110, 48, 0.07, 0.45);
       thump(placed.node, when + 0.11, 105, 46, 0.07, 0.38);
     } catch { /* best effort */ }
+  }
+
+  /** Evaluates continuous herd stampede contact parameters (SurfaceContactSynth). */
+  function evalHerdContact(speed, load = 1.0, surface = 'sand') {
+    return herdContactSynth.evaluate({ speed, slipRatio: Math.min(1, speed * 0.04), load, surface });
   }
 
   /**
@@ -1076,7 +1098,7 @@ export function createAudio() {
 
   return {
     ensure, setTerrain,
-    setFires, setPlace, setBirds, footfalls, setHerd, setRolls, creak,
+    setFires, setPlace, setBirds, footfalls, setHerd, evalHerdContact, setRolls, creak,
     /** What is sounding now, for a harness: fire voices up, and the bed levels. */
     get standing() {
       return {

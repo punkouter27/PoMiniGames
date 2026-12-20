@@ -16,7 +16,14 @@
 // Every one-shot takes the event's sim-space x (0..800) and is panned to it.
 // ===========================================================================
 
+import { SurfaceContactSynth } from '../platform/polish/reactiveAudioSuite.js';
+
 const W = 800;
+const sandContactSynth = new SurfaceContactSynth(0.02);
+
+export function evaluateSandContactAudio(speed, slipRatio = 0.25, load = 1.0, surface = 'sand') {
+    return sandContactSynth.evaluate({ speed, slipRatio, load, surface });
+}
 
 let ctx = null;
 let master, duckFilter, limiter, dryBus, verbBus;

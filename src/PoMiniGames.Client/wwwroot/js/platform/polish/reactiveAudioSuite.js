@@ -5,6 +5,7 @@
 import { PhysicalModelSynth } from '../faustPhysicalDsp.js';
 import { HrtfSpatializer } from '../hrtfSpatializer.js';
 import { AcousticZoneMixer } from '../acousticZones.js';
+export { BioAcousticSynthesizer, computeAnimalVoiceParams, ANIMAL_SPECIES_PROFILES } from '../animalAudio.js';
 
 const SURFACE_AUDIO = Object.freeze({
     tarmac: { baseHz: 420, squealBias: 1.0, roughness: 0.25 },

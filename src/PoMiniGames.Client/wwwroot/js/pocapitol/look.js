@@ -1,6 +1,7 @@
 import * as THREE from 'three-eco/webgpu';
 import * as TSL from 'three-eco/tsl';
 import { mirror, fbm2, noise3 } from './nodes.js';
+import { createProceduralStoneNode } from '../platform/3d/tslEffects.js';
 
 // Surface, sky and material helpers for PoCapitol's realism pass.
 //
@@ -123,16 +124,22 @@ function surfaceGraph(kind, texture, detail, wear) {
             const tone = float(1).toVar();
             if (wear) worn.assign(smoothstep(0.1, 0.72, wearVal.mul(s.r.mul(0.8).add(0.6))).mul(upNormal).mul(wearIn));
             if (kind === 1) {
-                tone.assign(mix(0.92, 1.04, s.r.mul(0.6).add(s.g.mul(0.4))).mul(s.b.mul(0.09).oneMinus()));
-                height.assign(s.r.mul(0.35).sub(s.b.mul(0.6)));
-                rough.assign(s.r.mul(0.3).add(0.6));
+                const ashlar = createProceduralStoneNode(TSL, p, n, { scale: 0.52, courseHeight: 0.65, grimeHeight: 2.2 });
+                tone.assign(mix(0.90, 1.06, s.r.mul(0.6).add(s.g.mul(0.4))).mul(s.b.mul(0.14).oneMinus()).mul(ashlar));
+                height.assign(s.r.mul(0.42).sub(s.b.mul(0.75)));
+                rough.assign(s.r.mul(0.32).add(0.56));
                 // Cold winter frost on horizontal stone ledges and capitals
                 const frost = smoothstep(0.55, 0.95, upNormal).mul(s.r.mul(0.4).add(0.6));
                 base.assign(mix(base, vec3(0.94, 0.96, 0.98), frost.mul(0.35).mul(uDetail)));
                 rough.assign(mix(rough, 0.45, frost.mul(0.4)));
                 // Water streaks gather below exposed ledges and toward the base of walls.
                 const streak = pow(s.g, 3).mul(upNormal.oneMinus()).mul(smoothstep(0.15, 0.85, s.r));
-                base.mulAssign(streak.mul(0.16).mul(uDetail).oneMinus());
+                base.mulAssign(streak.mul(0.22).mul(uDetail).oneMinus());
+            } else if (kind === 0) {
+                const conc = createProceduralStoneNode(TSL, p, n, { scale: 0.42, courseHeight: 0.85, grimeHeight: 1.6 });
+                tone.assign(mix(0.88, 1.06, s.r.mul(0.5).add(s.g.mul(0.5))).mul(conc));
+                height.assign(s.r.mul(0.22));
+                rough.assign(s.g.mul(0.24).add(0.68));
             } else if (kind === 4) {
                 const vein = smoothstep(0.72, 0.94, abs(sin(sp.x.add(sp.y).mul(8).add(s.g.mul(5)))));
                 base.mulAssign(vein.mul(0.12).mul(uDetail).oneMinus());

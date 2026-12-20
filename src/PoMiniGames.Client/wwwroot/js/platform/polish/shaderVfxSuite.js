@@ -33,6 +33,21 @@ export const SHADER_BUDGETS = Object.freeze({
         medium: { maxAlu: 22, blurTaps: 3, rimLight: true },
         low: { maxAlu: 12, blurTaps: 0, rimLight: true },
     }),
+    clusteredLights: Object.freeze({
+        high: { maxLightsPerCluster: 16, gtaoTaps: 6, ssgiBounce: true, extraPasses: 1, maxAlu: 56 },
+        medium: { maxLightsPerCluster: 8, gtaoTaps: 3, ssgiBounce: false, extraPasses: 1, maxAlu: 32 },
+        low: { maxLightsPerCluster: 4, gtaoTaps: 0, ssgiBounce: false, extraPasses: 0, maxAlu: 16 },
+    }),
+    xpbdCloth: Object.freeze({
+        high: { substeps: 4, maxVertices: 1024, maxAlu: 24 },
+        medium: { substeps: 2, maxVertices: 256, maxAlu: 16 },
+        low: { substeps: 0, maxVertices: 64, maxAlu: 10 },
+    }),
+    pcgSplatLod: Object.freeze({
+        high: { maxInstances: 2048, splatBudget: 500000, maxAlu: 28 },
+        medium: { maxInstances: 768, splatBudget: 150000, maxAlu: 24 },
+        low: { maxInstances: 256, splatBudget: 0, maxAlu: 0 },
+    }),
 });
 
 // Item 11: Thin-film & chromatic glass refraction shader
@@ -46,9 +61,17 @@ fn thinFilmTint(cosTheta: f32) -> vec3<f32> {
 }
 `;
 
-export function createGlassRefractionShader(tier = 'high') {
+export const GLASS_IOR_DISPERSION = Object.freeze({
+    crown: { ior: 1.52, r: 0.012, g: 0.0, b: -0.012 },
+    diamond: { ior: 2.42, r: 0.028, g: 0.0, b: -0.028 },
+    water: { ior: 1.33, r: 0.008, g: 0.0, b: -0.008 },
+    marble: { ior: 1.58, r: 0.018, g: 0.0, b: -0.018 },
+});
+
+export function createGlassRefractionShader(tier = 'high', material = 'marble') {
     const budget = SHADER_BUDGETS.glassRefraction[tier] ?? SHADER_BUDGETS.glassRefraction.medium;
-    return { id: 'glass-refraction', tier, budget, wgsl: GLASS_REFRACTION_WGSL, f0: 0.04 };
+    const iorProfile = GLASS_IOR_DISPERSION[material] ?? GLASS_IOR_DISPERSION.marble;
+    return { id: 'glass-refraction', tier, budget, wgsl: GLASS_REFRACTION_WGSL, f0: 0.04, iorProfile };
 }
 
 // Item 12: FluidGridV2-driven fluid surface & foam advection shader
@@ -58,9 +81,14 @@ fn perturbWaterNormal(hL: f32, hR: f32, hD: f32, hU: f32, strength: f32) -> vec3
 }
 `;
 
+export function computeFoamCrest(velocityMag = 0, divergence = 0, threshold = 0.35) {
+    const energy = Math.abs(velocityMag) * 0.4 + Math.max(0, -divergence) * 1.6;
+    return Math.max(0, Math.min(1, (energy - threshold) / (1 - threshold)));
+}
+
 export function createFluidSurfaceShader(tier = 'high') {
     const budget = SHADER_BUDGETS.fluidSurface[tier] ?? SHADER_BUDGETS.fluidSurface.medium;
-    return { id: 'fluid-surface', tier, budget, wgsl: FLUID_SURFACE_WGSL };
+    return { id: 'fluid-surface', tier, budget, wgsl: FLUID_SURFACE_WGSL, computeFoamCrest };
 }
 
 // Item 13: Bounded ray-marched volumetric gas & lit particle smoke (12 / 6 / 0 steps)
@@ -71,6 +99,11 @@ fn henyeyGreenstein(cosTheta: f32, g: f32) -> f32 {
 }
 `;
 
+export function computeDepthUpsampleWeight(depthCenter, depthTap, sigma = 0.04) {
+    const dz = depthTap - depthCenter;
+    return Math.exp(-(dz * dz) / Math.max(1e-6, 2 * sigma * sigma));
+}
+
 export function createVolumetricSmokeShader(tier = 'high') {
     const budget = SHADER_BUDGETS.volumetricSmoke[tier] ?? SHADER_BUDGETS.volumetricSmoke.medium;
     return {
@@ -78,6 +111,7 @@ export function createVolumetricSmokeShader(tier = 'high') {
         tier,
         budget,
         wgsl: VOLUMETRIC_SMOKE_WGSL,
+        computeDepthUpsampleWeight,
         phase(cosTheta) {
             const g = budget.phaseG;
             const g2 = g * g;

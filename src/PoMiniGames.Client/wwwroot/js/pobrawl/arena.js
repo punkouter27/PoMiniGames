@@ -10,6 +10,14 @@ import { RectAreaLightTexturesLib } from 'three-eco/addons/lights/RectAreaLightT
 import { createSoftGrid } from './softChain.js';
 import { spawnBatch } from './debrisField.js';
 import { createClothGrid, createImpactSoftBody } from '../platform/3d/softBody.js';
+import { VOLUMETRIC_SHAFT_TIERS, FILMIC_PALETTES } from '../platform/3d/tslEffects.js';
+import { createAnimatedClothMesh } from '../platform/3d/visualShowcase.js';
+
+export const BRAWL_VISUAL_PRESETS = Object.freeze({
+  shafts: VOLUMETRIC_SHAFT_TIERS,
+  palette: FILMIC_PALETTES.brawl_arena,
+  createBanner: (opts) => createAnimatedClothMesh(THREE, opts),
+});
 
 export const RING_HALF = 5.2; // playable clamp radius (ring is 12x12, keep a margin)
 

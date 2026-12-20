@@ -269,7 +269,13 @@ void main() {
         if (sc > 0.02) {
             vec3 blackbody = mix(vec3(0.85, 0.22, 0.08), mix(vec3(1.0, 0.65, 0.16), vec3(1.0, 0.98, 0.88), smoothstep(0.45, 0.95, sc)), smoothstep(0.08, 0.55, sc));
             col = mix(col, blackbody, sc * 0.92);
-            emis += sc * 1.15;
+            emis += sc * 1.45;
+        }
+        // #16 Crystalline dry-sand quartz micro-glints for tactile sparkle.
+        if (rb < 81.0 && rb < 40.0) {
+            float glint = step(0.985, fract(sin(dot(vec2(p) + floor(u_time * 3.0) * 0.13, vec2(127.1, 311.7))) * 43758.5453));
+            col += vec3(0.18, 0.16, 0.12) * glint;
+            emis += glint * 0.08;
         }
         // Saturated ground: pore water darkens it and adds a wet sheen.
         if (rb >= 85.0) {

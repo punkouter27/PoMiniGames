@@ -64,6 +64,84 @@ export class QuantizedMlpPolicy {
     }
 }
 
+const QMLP_MAGIC = 0x504C4D51; // "QMLP" little-endian
+const ACT_TO_ID = { linear: 0, relu: 1, tanh: 2, sigmoid: 3 };
+const ID_TO_ACT = ['linear', 'relu', 'tanh', 'sigmoid'];
+
+/**
+ * Encodes a quantized INT8 MLP spec into a compact binary `.qmlp` ArrayBuffer (~4x smaller than FP32).
+ */
+export function encodeInt8Policy(spec) {
+    if (!spec || !Array.isArray(spec.layers) || spec.layers.length === 0) {
+        throw new Error('encodeInt8Policy requires at least one layer');
+    }
+    let byteLength = 8; // magic (u32) + version (u16) + layerCount (u16)
+    for (const l of spec.layers) {
+        const wLen = l.inDim * l.outDim;
+        const pad = (4 - (wLen % 4)) % 4;
+        byteLength += 12 + wLen + pad + l.outDim * 4; // inDim(u16), outDim(u16), act(u8), pad(3), scale(f32), weights(i8), pad, bias(f32)
+    }
+    const buf = new ArrayBuffer(byteLength);
+    const dv = new DataView(buf);
+    const u8 = new Uint8Array(buf);
+    dv.setUint32(0, QMLP_MAGIC, true);
+    dv.setUint16(4, 1, true);
+    dv.setUint16(6, spec.layers.length, true);
+    let offset = 8;
+    for (const l of spec.layers) {
+        dv.setUint16(offset, l.inDim, true);
+        dv.setUint16(offset + 2, l.outDim, true);
+        dv.setUint8(offset + 4, ACT_TO_ID[l.activation ?? 'linear'] ?? 0);
+        dv.setFloat32(offset + 8, l.scale ?? 1.0, true);
+        offset += 12;
+        const wLen = l.inDim * l.outDim;
+        for (let i = 0; i < wLen; i++) {
+            const v = Math.max(-127, Math.min(127, Math.round(l.weights[i] ?? 0)));
+            u8[offset + i] = v & 0xFF;
+        }
+        offset += wLen;
+        const pad = (4 - (wLen % 4)) % 4;
+        offset += pad;
+        for (let i = 0; i < l.outDim; i++) {
+            dv.setFloat32(offset + i * 4, l.bias[i] ?? 0, true);
+        }
+        offset += l.outDim * 4;
+    }
+    return buf;
+}
+
+/**
+ * Decodes a compact binary `.qmlp` ArrayBuffer back into a QuantizedMlpPolicy-compatible spec.
+ */
+export function decodeInt8Policy(arrayBuffer) {
+    const dv = new DataView(arrayBuffer);
+    if (dv.getUint32(0, true) !== QMLP_MAGIC) {
+        throw new Error('Invalid QMLP binary header');
+    }
+    const version = dv.getUint16(4, true);
+    if (version !== 1) throw new Error(`Unsupported QMLP version: ${version}`);
+    const layerCount = dv.getUint16(6, true);
+    let offset = 8;
+    const layers = [];
+    for (let li = 0; li < layerCount; li++) {
+        const inDim = dv.getUint16(offset, true);
+        const outDim = dv.getUint16(offset + 2, true);
+        const actId = dv.getUint8(offset + 4);
+        const scale = dv.getFloat32(offset + 8, true);
+        offset += 12;
+        const wLen = inDim * outDim;
+        const weights = new Int8Array(wLen);
+        for (let i = 0; i < wLen; i++) weights[i] = dv.getInt8(offset + i);
+        offset += wLen;
+        offset += (4 - (wLen % 4)) % 4;
+        const bias = new Float32Array(outDim);
+        for (let i = 0; i < outDim; i++) bias[i] = dv.getFloat32(offset + i * 4, true);
+        offset += outDim * 4;
+        layers.push({ inDim, outDim, weights, scale, bias, activation: ID_TO_ACT[actId] ?? 'linear' });
+    }
+    return { layers };
+}
+
 /**
  * Unified local inference runner supporting ONNX Runtime Web sessions and
  * compact QuantizedMlpPolicy bundles.
@@ -91,6 +169,13 @@ export class OnnxPolicyRunner {
     loadQuantizedMlp(spec) {
         this.fallbackMlp = new QuantizedMlpPolicy(spec);
         this.backend = 'quantized-mlp';
+        return this.backend;
+    }
+
+    loadInt8Binary(arrayBuffer) {
+        const spec = decodeInt8Policy(arrayBuffer);
+        this.fallbackMlp = new QuantizedMlpPolicy(spec);
+        this.backend = 'quantized-int8-binary';
         return this.backend;
     }
 

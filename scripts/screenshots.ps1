@@ -26,7 +26,8 @@ param(
     [string]$AfterDir = '',
     [string[]]$Routes = @('/', '/diag', '/tictactoe/1player', '/povoxelstrike/1player'),
     [string[]]$Notes = @(),
-    [string]$Title = ''
+    [string]$Title = '',
+    [switch]$Gameplay
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -80,7 +81,10 @@ function Invoke-Capture([string]$ref, [string]$dir) {
         while ((Get-Date) -lt $deadline) {
             try { if ((Invoke-WebRequest "http://127.0.0.1:$port/health/live" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { break } } catch { Start-Sleep -Milliseconds 500 }
         }
-        node (Join-Path $tool 'capture.mjs') "http://127.0.0.1:$port/" $dir @Routes
+        $capArgs = @((Join-Path $tool 'capture.mjs'), "http://127.0.0.1:$port/", $dir)
+        if ($Gameplay) { $capArgs += '--gameplay' }
+        $capArgs += $Routes
+        node @capArgs
         if ($LASTEXITCODE -ne 0) { throw 'capture failed' }
     }
     finally {

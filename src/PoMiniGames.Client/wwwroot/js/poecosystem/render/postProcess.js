@@ -66,6 +66,7 @@ import {
 import { bloom } from 'three-eco/addons/tsl/display/BloomNode.js';
 import { ao } from 'three-eco/addons/tsl/display/GTAONode.js';
 import { punchAberration, punchRadial } from './impact.js';
+import { FILMIC_PALETTES } from '../../platform/3d/tslEffects.js';
 
 // Shaft taps per tier. The cost of the atmosphere stage is dominated by this loop, so it is
 // the first thing to give way — the aberration/blur/vignette terms are a handful of taps
@@ -172,11 +173,11 @@ function atmosphere(u, sceneTex, bloomTex, taps, aoTex = null) {
 
     col.mulAssign(float(1).sub(u.uVignette.mul(smoothstep(0.34, 0.92, r))));
 
-    // Grade, then grain. The grade is a plain per-channel multiply — enough to make night
-    // read cool and dusk warm without a LUT. The grain is a per-pixel hash reseeded every
-    // frame, scaled down in the highlights so the sky does not sizzle.
-    col.mulAssign(u.uGrade.mul(u.uMood));
-    col.assign(mix(vec3(luminance(col)), col, u.uSaturation));
+    // Grade, then grain. Curated #20 ecosystem_golden split-tone (cool shadows, warm sunlit highlights).
+    const ecoPal = FILMIC_PALETTES.ecosystem_golden;
+    const lumG = luminance(col);
+    col.mulAssign(u.uGrade.mul(u.uMood).mul(mix(vec3(...ecoPal.shadowTint), vec3(...ecoPal.highlightTint), clamp(lumG, 0, 1))));
+    col.assign(mix(vec3(luminance(col)), col, u.uSaturation.mul(ecoPal.saturation)));
     // Water takes the red first and the edges of the frame with it.
     If(u.uUnder.greaterThan(0.01), () => {
       col.assign(mix(col, col.mul(vec3(0.3, 0.8, 0.92)).add(vec3(0, 0.025, 0.045)), u.uUnder.mul(0.88)));

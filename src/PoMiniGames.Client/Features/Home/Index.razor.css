@@ -360,7 +360,13 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
     }
 
     .home-tools {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
         justify-content: stretch;
+    }
+    .home-tools.home-tools--single {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .home-grid {
@@ -387,10 +393,10 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
     .home-mode-group:not(:empty) { border-radius: var(--radius-md); }
 }
 
-/* Narrow phones: the reel button is its icon (its name stays in aria-label). */
+/* Narrow phones: the reel button is its icon when paired with Continue (its name stays in aria-label). */
 @media (max-width: 400px) {
-    .home-tools ::deep .home-action--demo { min-width: 2.75rem; padding: 0; }
-    .home-action-label { display: none; }
+    .home-tools--pair ::deep .home-action--demo { min-width: 2.75rem; padding: 0; }
+    .home-tools--pair .home-action-label { display: none; }
 }
 
 @media (pointer: coarse) {

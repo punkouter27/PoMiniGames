@@ -34,6 +34,9 @@ import {
   uniform, uniformArray, vec2, vec4,
 } from 'three-eco/tsl';
 import { TILE } from '../sim/terrain/tiles.js';
+import { createFluidSurfaceShader } from '../../platform/polish/shaderVfxSuite.js';
+
+export const WATER_FLUID_SHADER = createFluidSurfaceShader('high');
 
 const SPLASHES = 12;          // per frame; more than that in one frame are dropped
 const WAVE_SPEED = 2.6;       // metres a second

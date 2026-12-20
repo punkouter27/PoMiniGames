@@ -40,7 +40,12 @@ import {
 import { POST_LIB } from '../platform/3d/postAddons.js';
 import { createPostStack, currentTier } from '../platform/3d/postStack.js';
 import { createSsrGtaoPass } from '../platform/3d/ssrGtaoPass.js';
+import { ClusteredLightGrid } from '../platform/3d/clusteredLights.js';
+import { CAR_PAINT_PRESETS, FILMIC_PALETTES, createPuddleRippleNode, createTiltShiftDofNode } from '../platform/3d/tslEffects.js';
 import { createGlassRefractionShader, createWetnessRipplePass, createHitFlashMotionPass } from '../platform/polish/shaderVfxSuite.js';
+
+export { CAR_PAINT_PRESETS, createPuddleRippleNode, createTiltShiftDofNode };
+export const CABINET_FILMIC_PALETTE = FILMIC_PALETTES.cabinet_gp;
 import { bloom } from 'three-eco/addons/tsl/display/BloomNode.js';
 import { ao } from 'three-eco/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three-eco/addons/tsl/display/FXAANode.js';
@@ -75,6 +80,7 @@ export class PostFx {
         this.renderer = renderer;
         this.quality = 'high';
         this.ssrGtaoPass = createSsrGtaoPass({ tier: this.quality });
+        this.lightGrid = new ClusteredLightGrid({ tier: this.quality, maxLights: 64 });
         this.vfxShaders = {
             glass: createGlassRefractionShader(this.quality),
             wetness: createWetnessRipplePass(this.quality),

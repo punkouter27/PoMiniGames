@@ -1,4 +1,10 @@
 import { clamp } from '../platform/math.js';
+import { EnergyModalImpactBank } from '../platform/polish/reactiveAudioSuite.js';
+
+const _voxelImpactBank = new EnergyModalImpactBank(8);
+export function triggerVoxelModalImpact(mass, impactSpeed, material = 'stone', pan = 0) {
+  return _voxelImpactBank.trigger({ mass, impactSpeed, material, pan, nowMs: typeof performance !== 'undefined' ? performance.now() : Date.now() });
+}
 // audio.js — synthesized SFX for PoVoxelStrike.
 // No audio files: everything is OscillatorNode + filtered noise, following the
 // pobrawl/audio.js recipe. All output rides the platform's shared AudioContext and

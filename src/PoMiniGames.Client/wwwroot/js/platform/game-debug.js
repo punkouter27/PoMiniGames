@@ -72,6 +72,7 @@
 
   function env() {
     const mem = performance.memory;
+    const aiUs = Number(window.__poAiLastUs || window.PoUiPolish?.getLastAiUs?.() || 0);
     return {
       heapMb: mem ? mem.usedJSHeapSize / 1048576 : -1,
       cores: navigator.hardwareConcurrency || 0,
@@ -79,11 +80,15 @@
       width: window.innerWidth,
       height: window.innerHeight,
       graphics: (window.PoGpuBackend && window.PoGpuBackend.current && window.PoGpuBackend.current()) || '2D',
+      aiUs,
       details: window.poGameStatsDetails || []
     };
   }
 
   function broadcast(fps, frameMs) {
+    if (window.PoUiPolish?.recordTelemetry) {
+      window.PoUiPolish.recordTelemetry(frameMs, Number(window.__poAiLastUs || 0));
+    }
     if (!channel || !watched()) return;
     try {
       channel.postMessage({

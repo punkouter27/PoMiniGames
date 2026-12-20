@@ -346,6 +346,10 @@ export function impact(kind, scale) {
     if ((kind === 'heavy' || kind === 'win' || kind === 'lose') && !reduced) {
         shockwave(typeof window !== 'undefined' ? window.innerWidth / 2 : 300, typeof window !== 'undefined' ? window.innerHeight / 2 : 300, s);
     }
+    if ((kind === 'medium' || kind === 'heavy' || kind === 'lose') && typeof window !== 'undefined') {
+        const vigKind = kind === 'lose' ? 'warn' : 'hit';
+        window.PoUiPolish?.flashVignette?.(vigKind, Math.min(1, p.trauma * s * 1.4), kind === 'heavy' ? 280 : 180);
+    }
 
     hapticsForImpact(p, s);
     ensureRunning();

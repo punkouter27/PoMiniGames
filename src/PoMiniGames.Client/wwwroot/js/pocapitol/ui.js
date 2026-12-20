@@ -27,6 +27,7 @@
 // All of it stands down for reduced motion; the shader also for the lowest quality tier.
 
 import { createShaderQuad } from '../platform/2d/shaderQuad.js';
+import { HudAutoRecedeController, updateTelemetryCounter } from '../platform/polish/uiPolish.js';
 
 const BUTTON = 'button, a[href], [role="radio"], [role="tab"], .rz-button, .rz-selectbar-item, summary';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -570,8 +571,15 @@ export function createUiFx(root) {
     });
     captions.observe(root, { subtree: true, childList: true, characterData: true });
 
+    const hudRailEl = root.querySelector?.('.pc-hud, .pc-bar, [data-hud-rail]');
+    const hudAutoRecede = hudRailEl ? new HudAutoRecedeController(hudRailEl, 2500) : null;
+    if (hudRailEl) hudRailEl.classList?.add('po-hud-rail');
+
     // Positions are sampled while a menu is up, so a panel that resizes is still ghosted where it was.
-    const sampler = setInterval(() => { track(); watchHud(); announceMenu(); }, 120);
+    const sampler = setInterval(() => {
+        track(); watchHud(); announceMenu();
+        hudAutoRecede?.tick(performance.now());
+    }, 120);
     watchHud();
     track();
     if (currentPanel()) { initShader(); wake(); }
@@ -580,6 +588,8 @@ export function createUiFx(root) {
         /** A shockwave through the fluid from a screen position, for events outside the menus. */
         ripple,
         wipe, rumble,
+        updateCounter: updateTelemetryCounter,
+        wakeHud: () => hudAutoRecede?.noteActivity(performance.now()),
         dispose() {
             if (menuOpen) { menuOpen = false; try { window.dispatchEvent(new CustomEvent('pocapitol:menu', { detail: { open: false } })); } catch { /* gone */ } }
             controller.abort(); watcher.disconnect(); readouts.disconnect(); captions.disconnect(); clearInterval(sampler);

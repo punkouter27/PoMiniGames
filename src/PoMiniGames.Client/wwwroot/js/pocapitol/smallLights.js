@@ -1,6 +1,9 @@
 import * as THREE from 'three-eco/webgpu';
 import * as TSL from 'three-eco/tsl';
 import { makeTarget, tap } from './nodes.js';
+import { CLUSTER_TIERS, ClusteredLightGrid } from '../platform/3d/clusteredLights.js';
+
+export { CLUSTER_TIERS, ClusteredLightGrid };
 
 // Hundreds of small lights for the price of one draw call.
 //

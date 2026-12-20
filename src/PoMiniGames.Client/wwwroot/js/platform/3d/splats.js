@@ -60,7 +60,15 @@ const TEX_W = 2048;
 const SH_RANGE = 1.8;
 const _splatCache = new OpfsAssetCache({ namespace: 'pominigames-splats', maxBytes: 180 * 1024 * 1024, enableCompression: false });
 const _spzDecoder = new SpzSplatDecoder();
+const _splatLodPlanner = new SparkSplatRenderer({ maxSplats: 500000 });
 let _splatCacheReady = null;
+
+/** Progressive LOD chunk planner for .ksplat streaming (high 500k / medium 150k / low GLB proxy). */
+export function planSplatLodChunks(chunks, cameraPos, tier = 'high') {
+    _splatLodPlanner.dispose();
+    for (const c of chunks || []) _splatLodPlanner.addChunk(c);
+    return _splatLodPlanner.streamChunksByDistance(cameraPos, tier);
+}
 
 // ----------------------------------------------------------------------------------- parsing
 

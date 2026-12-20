@@ -43,3 +43,14 @@ export function getModulesByDomain(domain) {
 export function getModulesForGame(gameName) {
     return PLATFORM_MODULES.filter((m) => m.games.includes(gameName));
 }
+
+// Extended modules added in the Top-20 / Bio-Acoustic / Autonomy pass (kept separate so PLATFORM_MODULES stays at 20).
+export const PLATFORM_EXTENDED_MODULES = Object.freeze([
+    { id: 'clustered-lights', domain: 'rendering', path: './3d/clusteredLights.js', games: ['PoCapitol', 'PoCabinet', 'PoMarbleRace', 'PoBrawl', 'PoVoxelStrike'] },
+    { id: 'pcg-biome-scatter', domain: 'compute', path: './3d/pcgScatter.js', games: ['PoEcosystem', 'PoMarbleRace', 'PoCabinet'] },
+    { id: 'bio-acoustic-synth', domain: 'audio', path: './animalAudio.js', games: ['PoEcosystem', 'PoMule'] },
+    { id: 'hud-polish-bridge', domain: 'ui', path: './polish/hudPolishBridge.js', games: ['All'] },
+    { id: 'autonomy-parity-registry', domain: 'ai', path: './ai/autonomyRegistry.js', games: ['All'] },
+    { id: 'tsl-effects', domain: 'rendering', path: './3d/tslEffects.js', games: ['All'] },
+    { id: 'visual-showcase', domain: 'rendering', path: './3d/visualShowcase.js', games: ['All'] },
+]);

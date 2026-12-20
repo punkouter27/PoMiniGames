@@ -23,8 +23,17 @@
 // The sampling rule (cell centres at origin + (i + 0.5) * cell, bilinear, zero outside) is
 // mirrored in WGSL (gpucompute.js wakeAt): change both together.
 
+import { FluidGridV2 } from '../platform/3d/fluidGridV2.js';
+import { createFluidSurfaceShader } from '../platform/polish/shaderVfxSuite.js';
+
 export const WAKE_N = 64;
 export const WAKE_CELL = 2.5;
+export const WAKE_FLUID_SHADER = createFluidSurfaceShader('medium');
+
+export function createWakeFluidGrid(tier = 'medium') {
+    const budget = createFluidSurfaceShader(tier).budget;
+    return new FluidGridV2({ size: budget.gridMax, jacobiIters: budget.jacobiIters });
+}
 
 const DECAY = 1.0;          // 1/s: the wake dies away
 const CARRY = 0.55;         // the air moves at this share of its own speed
