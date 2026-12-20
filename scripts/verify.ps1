@@ -114,6 +114,9 @@ Invoke-Step 'JS unit & audit tests' {
     $jsTests = Get-ChildItem -Path (Join-Path $PSScriptRoot 'ci/js-tests') -Filter '*.test.mjs' -File | Select-Object -ExpandProperty FullName
     if ($jsTests.Count -gt 0) { node --test @jsTests }
 }
+Invoke-Step 'PoBrawl rollback C#/JS parity' {
+    node (Join-Path $PSScriptRoot 'dev/brawl-rollback-golden.mjs')
+}
 
 # ── Full tier ─────────────────────────────────────────────────────────────────
 if ($Full) {

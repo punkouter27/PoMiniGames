@@ -378,6 +378,10 @@
     }
 }
 
+:root[data-motion="reduce"] .pb-reg-crit {
+    animation: none;
+}
+
 /* Short arenas (a landscape phone is ~310px tall): a slimmer HUD, so the plates
    stop covering the fighters' heads. Same information, tighter. */
 @media (max-height: 500px) {

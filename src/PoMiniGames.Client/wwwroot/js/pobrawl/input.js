@@ -39,18 +39,61 @@ import { BUTTONS, pressed } from '../platform/gamepadBus.js';
 import { TAUNT } from './constants.js';
 
 // Exported because the touch panel (below) and padCodes (the controller) press these same codes.
-export const LAYOUTS = {
+const KEYS_STORAGE_KEY = 'pobrawl.keys.v1';
+const DEFAULT_LAYOUTS = {
   1: {
     left: 'KeyA', right: 'KeyD',
     depthAway: 'KeyW', depthToward: 'KeyS',
-    block: 'KeyR', punch: 'KeyF', kick: 'KeyG',
+    block: 'KeyR', punch: 'KeyF', kick: 'KeyG', grab: 'KeyT',
   },
   2: {
     left: 'ArrowLeft', right: 'ArrowRight',
     depthAway: 'ArrowUp', depthToward: 'ArrowDown',
-    block: 'Semicolon', punch: 'KeyK', kick: 'KeyL',
+    block: 'Semicolon', punch: 'KeyK', kick: 'KeyL', grab: 'KeyO',
   },
 };
+
+export const LAYOUTS = {
+  1: { ...DEFAULT_LAYOUTS[1] },
+  2: { ...DEFAULT_LAYOUTS[2] },
+};
+
+function loadSavedBindings() {
+  try {
+    const raw = localStorage.getItem(KEYS_STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && typeof saved === 'object') {
+      for (const action of Object.keys(DEFAULT_LAYOUTS[1])) {
+        if (typeof saved[action] === 'string' && saved[action].length > 0) {
+          LAYOUTS[1][action] = saved[action];
+        }
+      }
+    }
+  } catch { /* ignore blocked storage */ }
+}
+loadSavedBindings();
+
+export function getBindings() {
+  return { ...LAYOUTS[1] };
+}
+
+export function setBindings(map) {
+  if (!map || typeof map !== 'object') return getBindings();
+  const next = { ...DEFAULT_LAYOUTS[1] };
+  for (const action of Object.keys(DEFAULT_LAYOUTS[1])) {
+    if (typeof map[action] === 'string' && map[action].length > 0) next[action] = map[action];
+  }
+  Object.assign(LAYOUTS[1], next);
+  try { localStorage.setItem(KEYS_STORAGE_KEY, JSON.stringify(next)); } catch { /* */ }
+  return getBindings();
+}
+
+export function resetBindings() {
+  Object.assign(LAYOUTS[1], DEFAULT_LAYOUTS[1]);
+  try { localStorage.removeItem(KEYS_STORAGE_KEY); } catch { /* */ }
+  return getBindings();
+}
 
 // ── Controllers ──
 // A pad drives the same key codes as the keyboard: game.js hands padCodes to the shared
@@ -102,6 +145,10 @@ export class KeyboardController {
       this.down.add(e.code);
       if (e.code === this.map.punch) this._pressAttack('punch');
       else if (e.code === this.map.kick) this._pressAttack('kick');
+      else if (e.code === this.map.grab) {
+        this._pressAttack('punch');
+        this._pressAttack('kick');
+      }
       else if (e.code === this.map.block) this._pressBlock();
     };
     this._onUp = (e) => {
@@ -245,14 +292,20 @@ export function buildTouchControls(container, online) {
     c.append(top, bottom);
     return c;
   };
-  const left = cluster(
-    [mk(K.depthAway, '↺', 'Circle counter-clockwise', true), mk(K.depthToward, '↻', 'Circle clockwise', true)],
-    [mk(K.left, '◀', 'Move left'), mk(K.right, '▶', 'Move right')]);
-  const guard = [mk(K.block, '🛡', 'Block (hold; twice from range to taunt)', true)];
+  const left = online
+    ? cluster([], [mk(K.left, '◀', 'Move left'), mk(K.right, '▶', 'Move right')])
+    : cluster(
+      [mk(K.depthAway, '↺', 'Circle counter-clockwise', true), mk(K.depthToward, '↻', 'Circle clockwise', true)],
+      [mk(K.left, '◀', 'Move left'), mk(K.right, '▶', 'Move right')]);
+  const guard = [
+    mk(K.block, '🛡', 'Block (hold; twice from range to taunt)', true),
+    mk(K.grab, '🤼', 'Grab', true),
+  ];
   // Online has a special (full energy); the local modes fire theirs by themselves.
   if (online) guard.push(mk('KeyH', '⚡', 'Special', true));
   const right = cluster(guard,
-    [mk(K.punch, '👊', 'Punch (hold to charge)'), mk(K.kick, '🦵', 'Kick (hold to charge)')]);
+    [mk(K.punch, '👊', online ? 'Punch' : 'Punch (hold to charge)'),
+     mk(K.kick, '🦵', online ? 'Kick' : 'Kick (hold to charge)')]);
   panel.append(left, right);
   container.appendChild(panel);
   container.classList.add('pb-has-pad');

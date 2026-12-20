@@ -698,6 +698,14 @@ export const PERSONALITIES = {
 
   // ── Hoover — "The Great Engineer": patient guard and measured counters ──
   hoover: {
+    passive: { name: 'greatEngineer', guardEnergyMul: 1.15, kbResist: 0.10 },
+    onSuper: {
+      mode: 'hooverDam',
+      label: 'HOOVER DAM!',
+      voiceId: 'hoover',
+      durationSecs: 3.5,
+      aiChance: 0.60,
+    },
     footwork: [{ secs: 0.75, move: 0 }, { secs: 0.45, move: 1 }, { secs: 0.35, move: 0, side: 1 }],
     aiPatterns: [
       { everySecs: 5.2, range: 1.2,

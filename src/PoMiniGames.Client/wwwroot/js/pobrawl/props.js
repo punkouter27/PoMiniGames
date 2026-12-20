@@ -90,7 +90,13 @@ function crateMaterial() {
   });
 }
 
-// Build one dynamic box body + matching mesh at a world position.
+// Build one dynamic box body (rendered through the shared InstancedMesh).
+const _instMat = new THREE.Matrix4();
+const _instPos = new THREE.Vector3();
+const _instQuat = new THREE.Quaternion();
+const _instScale = new THREE.Vector3();
+const _instColor = new THREE.Color();
+
 function spawnBox(props, pos, edge, mass, hp, isDebris) {
   if (props.bodies.length >= MAX_BODIES) cullOldestDebris(props);
   const h = edge / 2;
@@ -110,28 +116,43 @@ function spawnBox(props, pos, edge, mass, hp, isDebris) {
   props.world.addBody(body);
 
   const scale = edge / BOX;
-  const mesh = new THREE.Mesh(crateGeo(), isDebris ? props.debrisMat : crateMaterial());
-  mesh.scale.setScalar(scale);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.position.copy(pos);
-  props.scene.add(mesh);
-
-  const entry = { body, mesh };
+  const entry = {
+    body,
+    scale,
+    r: isDebris ? 0.85 : 1,
+    g: isDebris ? 0.71 : 1,
+    b: isDebris ? 0.54 : 1,
+  };
   body.userData.entry = entry;
   props.bodies.push(entry);
+  syncInstancedProps(props);
   return entry;
 }
 
 function removeEntry(props, entry) {
   if (props.world.bodies.includes(entry.body)) props.world.removeBody(entry.body);
-  props.scene.remove(entry.mesh);
-  // Geometry is shared (cached); only clone-per-crate materials are disposed.
-  if (entry.mesh.material && entry.mesh.material !== props.debrisMat) {
-    entry.mesh.material.dispose();
-  }
   const i = props.bodies.indexOf(entry);
   if (i >= 0) props.bodies.splice(i, 1);
+  syncInstancedProps(props);
+}
+
+function syncInstancedProps(props) {
+  const inst = props.instanced;
+  if (!inst) return;
+  const list = props.bodies;
+  inst.count = Math.min(list.length, MAX_BODIES);
+  for (let i = 0; i < inst.count; i++) {
+    const e = list[i];
+    const b = e.body;
+    _instPos.set(b.position.x, b.position.y, b.position.z);
+    _instQuat.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+    _instScale.setScalar(e.scale);
+    _instMat.compose(_instPos, _instQuat, _instScale);
+    inst.setMatrixAt(i, _instMat);
+    inst.setColorAt(i, _instColor.setRGB(e.r, e.g, e.b));
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
 }
 
 // When we hit the body cap, retire the oldest settled debris fragment so new
@@ -146,15 +167,21 @@ function cullOldestDebris(props) {
   else if (props.bodies.length) removeEntry(props, props.bodies[0]);
 }
 
-// Build the four corner stacks. Returns the props handle.
+// Build the four corner stacks using one InstancedMesh draw call. Returns the props handle.
 export function buildProps(world, mats, scene) {
+  const instancedMat = crateMaterial();
+  const instanced = new THREE.InstancedMesh(crateGeo(), instancedMat, MAX_BODIES);
+  instanced.castShadow = true;
+  instanced.receiveShadow = true;
+  instanced.frustumCulled = false;
+  instanced.count = 0;
+  scene.add(instanced);
   const props = {
     world, mats, scene,
     bodies: [],
     seq: 0,
-    debrisMat: new THREE.MeshStandardNodeMaterial({
-      map: crateTexture(), color: 0xd8b48a, roughness: 0.9,
-    }),
+    instanced,
+    instancedMat,
   };
   resetProps(props);
   return props;
@@ -166,8 +193,6 @@ function restack(e, t) {
   e.body.quaternion.set(0, 0, 0, 1);
   e.body.velocity.set(0, 0, 0);
   e.body.angularVelocity.set(0, 0, 0);
-  e.mesh.position.set(t.x, t.y, t.z);
-  e.mesh.quaternion.set(0, 0, 0, 1);
 }
 
 // Restore the corner stacks for a fresh round. REUSES existing crate
@@ -217,12 +242,13 @@ export function resetProps(props, opts = {}) {
       restack(e, t);
       e.body.userData.hp = CRATE_HP;
       e.body.userData.slot = i;
-      e.mesh.material.color.setRGB(1, 1, 1);
+      e.r = 1; e.g = 1; e.b = 1;
     } else {
       spawnBox(props, t, BOX, CRATE_MASS, CRATE_HP, false).body.userData.slot = i;
     }
   }
   for (let i = targets.length; i < crates.length; i++) removeEntry(props, crates[i]);
+  syncInstancedProps(props);
 }
 
 // Damage a crate; shatter it into debris once its HP is spent. `vel` is the
@@ -233,7 +259,9 @@ function damageCrate(props, entry, amount, vel, hooks) {
   ud.hp -= amount;
   // Darken the crate as it takes damage (0.35 → visibly battered).
   const t = Math.max(0, ud.hp / CRATE_HP);
-  entry.mesh.material.color.setRGB(0.55 + 0.45 * t, 0.5 + 0.5 * t, 0.5 + 0.5 * t);
+  entry.r = 0.55 + 0.45 * t;
+  entry.g = 0.5 + 0.5 * t;
+  entry.b = 0.5 + 0.5 * t;
   if (ud.hp > 0) return;
 
   const p = entry.body.position.clone();
@@ -327,15 +355,19 @@ export function updateProps(props, dt, fighters, hooks) {
       }
     }
 
-    entry.mesh.position.set(bx, by, bz);
-    entry.mesh.quaternion.set(
-      body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w);
   }
+  syncInstancedProps(props);
 }
 
 export function disposeProps(props) {
   if (!props) return;
   for (const e of props.bodies.slice()) removeEntry(props, e);
   props.bodies.length = 0;
+  if (props.instanced) {
+    props.scene.remove(props.instanced);
+    props.instanced.dispose?.();
+    props.instanced = null;
+  }
+  props.instancedMat?.dispose();
   props.debrisMat?.dispose();
 }

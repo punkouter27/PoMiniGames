@@ -1,10 +1,9 @@
 @page "/pobrawl"
 @page "/pobrawl/{Mode}"
+@page "/pobrawl/{Mode}/{Rung:int}"
 @using PoMiniGames.Client.Models
-@* Brawl's one route pair, /pobrawl and /pobrawl/{Mode}, like every other game. The mode picks
-   the screen: 1player (the ladder, the default), multi (the online lobby), online (a lobby's
-   fight, ?code=), demo (the Cup), ffa and ffa-play (the free-for-all, watched or played as Bob)
-   and hq (everything Brawl keeps about a player). The Home tile's chips link to these. *@
+@* Brawl's route hub: /pobrawl, /pobrawl/{Mode}, and /pobrawl/rung/{Rung} for beaten-president
+   practice rematches. *@
 @switch (Mode?.ToLowerInvariant())
 {
     case "hq":
@@ -23,6 +22,12 @@
     case "ffa-play":
         <PoBrawlFfaPage Mode="play" />
         break;
+    case "training":
+        <PoBrawlPage Mode="training" />
+        break;
+    case "rung":
+        <PoBrawlPage Mode="rung" PracticeRung="@Rung" />
+        break;
     default:
         <PoBrawlPage Mode="@Mode" />
         break;
@@ -30,4 +35,5 @@
 
 @code {
     [Parameter] public string? Mode { get; set; }
+    [Parameter] public int? Rung { get; set; }
 }

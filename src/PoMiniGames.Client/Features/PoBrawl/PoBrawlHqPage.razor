@@ -21,19 +21,16 @@
             <a class="app-btn app-btn--primary hq-continue" href="/pobrawl/1player">
                 🥊 @(_ladder == 0 && _rating.Wins == 0 ? "Start the ladder" : $"Continue the ladder · rung {_ladder + 1}")
             </a>
-            @* The ladder's intro card carries the other modes' pills (2P, Online, Demo); the Cup
-               gets its own way in here, where its titles are kept. *@
-            <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/demo">🏆 Watch the Cup</a>
+            <div class="hq-mode-links">
+                <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/multi">🌐 Online 1v1</a>
+                <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/ffa-play">💥 1P FFA</a>
+                <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/training">🥋 Training</a>
+                <a class="app-btn app-btn--ghost hq-modes" href="/pobrawl/demo">🏆 Watch the Cup</a>
+            </div>
         </section>
 
-        @* Five tabs, one surface at a time, so HQ fits a laptop screen without scrolling. It
-           used to stack the record, the map and the boards card in two long columns.
-           Radzen's components call its script as they mount, so the tabs wait for it (the
-           page loads it on first render); the box holds their place meanwhile. *@
-        @if (_radzenReady)
-        {
-            <RadzenTabs @bind-SelectedIndex="_tab" AriaLabel="Brawl HQ" class="hq-tabs">
-                <Tabs>
+        <RadzenTabs @bind-SelectedIndex="_tab" AriaLabel="Brawl HQ" class="hq-tabs">
+            <Tabs>
                     <RadzenTabsItem Text="Ladder">
                         <div class="hq-panel" tabindex="0" role="region" aria-label="Ladder">
                             <dl class="hq-stats" aria-label="Your Brawl record">
@@ -75,7 +72,30 @@
                     <RadzenTabsItem Text="Map">
                         <div class="hq-panel" tabindex="0" role="region" aria-label="Map">
                             <div class="hq-map">
-                                <PoBrawlCampaignMap Beaten="@_ladder" Variant="status" />
+                                <PoBrawlCampaignMap Beaten="@(_ladder == 0 && _clears > 0 ? PoBrawlRoster.Count : _ladder)" Variant="status" />
+                            </div>
+                        </div>
+                    </RadzenTabsItem>
+                    <RadzenTabsItem Text="Roster">
+                        <div class="hq-panel" tabindex="0" role="region" aria-label="Roster">
+                            <p class="hq-board-note">All @PoBrawlRoster.Count presidents. Beaten fighters can be rematched in unrated practice.</p>
+                            <div class="hq-roster">
+                                @for (var i = 0; i < PoBrawlRoster.Count; i++)
+                                {
+                                    var idx = i;
+                                    var fighter = PoBrawlRoster.Fighters[idx];
+                                    var done = _beaten.Contains(fighter.Id);
+                                    <article class="hq-roster-card @(done ? "hq-roster-card--done" : "")">
+                                        <PoBrawlDossierCard FighterId="@fighter.Id" Compact="true" />
+                                        <div class="hq-roster-foot">
+                                            <span class="hq-roster-badge">@(done ? "✔ Beaten" : $"Rung {idx + 1}")</span>
+                                            @if (done)
+                                            {
+                                                <a class="app-btn app-btn--ghost hq-rematch" href="/pobrawl/rung/@idx">Rematch</a>
+                                            }
+                                        </div>
+                                    </article>
+                                }
                             </div>
                         </div>
                     </RadzenTabsItem>
@@ -86,6 +106,7 @@
                                     <Items>
                                         <RadzenSelectBarItem Text="Ladder" Value="@("pobrawl")" />
                                         <RadzenSelectBarItem Text="Fastest KO" Value="@("pobrawlko")" />
+                                        <RadzenSelectBarItem Text="Online 1v1" Value="@("online-mmr")" />
                                         <RadzenSelectBarItem Text="Fighters" Value="@("pobrawldemo")" />
                                     </Items>
                                 </RadzenSelectBar>
@@ -189,11 +210,6 @@
                     </RadzenTabsItem>
                 </Tabs>
             </RadzenTabs>
-        }
-        else
-        {
-            <div class="hq-tabs-pending"><LoadingState Label="Loading HQ…" /></div>
-        }
     </div>
 </GameShell>
 
@@ -226,7 +242,6 @@
     private int _tab;
     private readonly Dictionary<string, GameLeaderboardDto?> _boards = [];
     private bool _boardsLoaded;
-    private bool _radzenReady = true;
 
     private GameLeaderboardDto? Current => _boards.GetValueOrDefault(_board);
 
@@ -236,6 +251,7 @@
     {
         "pobrawl" => "Most presidents beaten in one run, everyone who has climbed the ladder.",
         "pobrawlko" => "The fastest knockouts on the 1P ladder.",
+        "online-mmr" => "Live 1v1 online MMR ratings.",
         _ => "The presidents themselves, rated by every Cup bout.",
     };
 
@@ -293,7 +309,7 @@
     {
         // The server copy of the ladder can be ahead of this browser's.
         var progressTask = ApiService.GetPoBrawlProgressAsync();
-        var keys = new[] { "pobrawl", "pobrawlko", "pobrawldemo" };
+        var keys = new[] { "pobrawl", "pobrawlko", "online-mmr", "pobrawldemo" };
         var boardTasks = keys.Select(k => ApiService.GetGameLeaderboardAsync(k, k == "pobrawldemo" ? PoBrawlRoster.Count : 10)).ToArray();
         var remote = await progressTask;
         // The merge is stored under the player's name, so never under a placeholder.

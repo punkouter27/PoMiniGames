@@ -174,6 +174,34 @@ public sealed class PoBrawlRollbackSimTests
         Sim.Unpack(packed).Should().Be(s);
     }
 
+    [Fact]
+    public void Special_VsBlock_ReportsHitAndFullKnockback()
+    {
+        var s = FightAt(1200);
+        s.P1.Energy = Sim.EnergyMax;
+        s.P2.Immune = 10; // isolate pure knockback from knockdown slide
+        var x2 = s.P2.X;
+
+        Sim.Step(ref s, Press(Sim.PressSpecial), Hold(Sim.HeldBlock));
+
+        s.P1.Outcome.Should().Be(Sim.OutcomeHit);
+        s.P2.Hp.Should().BeLessThan(100);
+        (s.P2.X - x2).Should().Be(Sim.SpecialKnockbackMm);
+    }
+
+    [Fact]
+    public void DoubleKo_IsDraw()
+    {
+        var s = FightAt(1000);
+        s.P1.Hp = 1;
+        s.P2.Hp = 1;
+
+        Sim.Step(ref s, Press(Sim.PressKick), Press(Sim.PressKick));
+
+        s.Over.Should().Be(1);
+        s.Winner.Should().Be(0);
+    }
+
     // ── The golden fights: this copy against rollbackSim.js ───────────────────────────────
     // Each row: seed, final P1 hp, final P2 hp, winner, then the checksum every 400 frames of a
     // 4000-frame fight. Printed by scripts/dev/brawl-rollback-golden.mjs from the JavaScript copy;

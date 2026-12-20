@@ -291,7 +291,7 @@ class VfxMethods {
       ).normalize().multiplyScalar(2.5 + Math.random() * 2.0 * power);
       this._spawnParticle(
         pos.x + (Math.random() - 0.5) * spread,
-        pos.y + 1.0 + (Math.random() - 0.5) * 0.3,
+        pos.y + (Math.random() - 0.5) * 0.3,
         pos.z + (Math.random() - 0.5) * spread,
         dir.x, dir.y, dir.z,
         color, 0.35 + Math.random() * 0.15, -8, 0.08 + Math.random() * 0.06);
@@ -301,7 +301,7 @@ class VfxMethods {
     for (let i = 0; i < embers; i++) {
       this._spawnParticle(
         pos.x + (Math.random() - 0.5) * spread,
-        pos.y + 1.0 + (Math.random() - 0.5) * 0.3,
+        pos.y + (Math.random() - 0.5) * 0.3,
         pos.z + (Math.random() - 0.5) * spread,
         (Math.random() - 0.5) * 2.2, Math.random() * 1.6, (Math.random() - 0.5) * 2.2,
         color, 0.9 + Math.random() * 0.7, -1.2, 0.035 + Math.random() * 0.03, 2.2);

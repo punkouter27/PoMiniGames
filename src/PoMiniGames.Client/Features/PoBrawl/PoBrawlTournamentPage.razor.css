@@ -365,6 +365,22 @@
     display: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .pt-upset-tag,
+    .pt-wire-lit--fresh,
+    .pt-corner--fresh.pt-corner--out,
+    .pt-corner--fresh.pt-corner--out::after,
+    .pt-corner--arrive > *,
+    .pt-odo--roll .pt-odo-strip,
+    .pt-champ--fresh {
+        animation: none !important;
+    }
+
+    .pt-spark {
+        display: none;
+    }
+}
+
 .pt-bout--now {
     border-color: var(--pb-gold);
     box-shadow: 0 0 0 1px var(--pb-gold), 0 0 14px rgba(255, 209, 102, 0.35);

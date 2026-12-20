@@ -118,3 +118,62 @@
     clip: rect(0 0 0 0);
     white-space: nowrap;
 }
+
+.pbc-pad-note {
+    margin: 0 0 6px;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+}
+
+.pbc-remap {
+    margin: 6px 0 8px;
+    font-size: var(--text-sm);
+    text-align: left;
+}
+
+.pbc-remap summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+
+.pbc-remap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 6px;
+    margin: 8px 0;
+}
+
+.pbc-remap-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+}
+
+.pbc-remap-btn,
+.pbc-remap-reset {
+    min-height: 30px;
+    padding: 3px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm, 6px);
+    background: var(--surface-2);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.pbc-remap-btn--active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--surface-2));
+}
+
+@media (pointer: coarse) {
+    .pbc-remap-btn,
+    .pbc-remap-reset {
+        min-height: 44px;
+    }
+}

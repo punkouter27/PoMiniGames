@@ -14,6 +14,7 @@ import { clamp } from '../platform/math.js';
 //
 // Units: millimetres, sixths of an energy point (ENERGY_SCALE), frames at 60 Hz.
 
+export const WIRE_VERSION = 3;
 export const HZ = 60;
 export const FRAME_MS = 1000 / HZ;
 export const INPUT_DELAY = 2;
@@ -294,10 +295,10 @@ function resolveSwing(s, attacker, defender, swing, guarded, gap, shoveDir) {
   }
   if (guarded) {
     damage = swing === PRESS_PUNCH ? 0 : swing === PRESS_KICK ? Math.max(1, (damage / 4) | 0) : damage;
-    knockback = (knockback / 2) | 0;
+    if (swing !== PRESS_SPECIAL) knockback = (knockback / 2) | 0;
   }
   defender.x += shoveDir * knockback;
-  attacker.outcome = guarded ? OUTCOME_BLOCKED : OUTCOME_HIT;
+  attacker.outcome = (guarded && swing !== PRESS_SPECIAL) ? OUTCOME_BLOCKED : OUTCOME_HIT;
   if (damage <= 0) return;
   const dealt = Math.min(defender.hp, damage);
   defender.hp -= dealt;
@@ -413,7 +414,8 @@ export function step(s, input1, input2) {
   enforceSpacing(s);
   regen(s.p1);
   regen(s.p2);
-  if (s.p1.hp <= 0) { s.over = 1; s.winner = 2; s.reason = REASON_KO; }
+  if (s.p1.hp <= 0 && s.p2.hp <= 0) { s.over = 1; s.winner = 0; s.reason = REASON_KO; }
+  else if (s.p1.hp <= 0) { s.over = 1; s.winner = 2; s.reason = REASON_KO; }
   else if (s.p2.hp <= 0) { s.over = 1; s.winner = 1; s.reason = REASON_KO; }
   else if (s.frame - s.fightStart >= ROUND_FRAMES) {
     s.over = 1;

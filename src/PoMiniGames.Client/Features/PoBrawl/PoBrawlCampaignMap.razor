@@ -13,7 +13,7 @@
    and no sound. One role="img" with a
    description of the finished state; nothing inside is interactive. Reduced motion: the
    final state, no flips, no bus travel, no ticking. *@
-<figure class="pbm pbm--@Variant @(_still ? "pbm--still" : null) @(_elected ? "pbm--elected" : null)"
+<figure class="pbm pbm--@Variant @(HideBoardOnPhone ? "pbm--compact-phone" : null) @(_still ? "pbm--still" : null) @(_elected ? "pbm--elected" : null)"
         role="img" aria-label="@AriaLabel">
     <div class="pbm-head">
         <span class="pbm-kicker">@Kicker</span>
@@ -85,6 +85,9 @@
 @code {
     /// <summary>Rungs beaten so far, 1..Count. The interlude shows rung <c>Beaten - 1</c> falling.</summary>
     [Parameter] public int Beaten { get; set; }
+
+    /// <summary>Hide the 51-state board on narrow phones (used inside the 1P intro card, never in HQ's Map tab).</summary>
+    [Parameter] public bool HideBoardOnPhone { get; set; }
 
     /// <summary>"interlude" (over the arena, between rungs), "ending" (the result modal) or
     /// "status" (a still picture of the run so far; <see cref="Beaten"/> may be 0).</summary>

@@ -26,7 +26,25 @@ const IDLE_INTENT = Object.freeze({
  */
 class DummyController {
   isHuman = false;
-  update() { return IDLE_INTENT; }
+  mode = 'idle';
+  _t = 0;
+  _next = 1.2;
+  update(ctx) {
+    const dt = 1 / 60;
+    this._t += dt;
+    if (this.mode === 'guard') {
+      return { ...IDLE_INTENT, block: true };
+    }
+    if (this.mode === 'jab' && ctx?.distance !== undefined && ctx.distance < 1.8 && this._t >= this._next) {
+      this._next = this._t + 1.1;
+      return { ...IDLE_INTENT, punch: true, punchHeld: false };
+    }
+    if (this.mode === 'kick' && ctx?.distance !== undefined && ctx.distance < 2.1 && this._t >= this._next) {
+      this._next = this._t + 1.8;
+      return { ...IDLE_INTENT, kick: true, kickHeld: false };
+    }
+    return IDLE_INTENT;
+  }
   dispose() {}
 }
 
@@ -114,6 +132,14 @@ class TrainingMethods {
       tr._comboAttacker = attacker;
     }
     this._renderTrainingHud();
+  }
+
+  /** Switch the training dummy between 'idle', 'guard', 'jab', and 'kick'. */
+  setTrainingDummy(mode) {
+    if (!this.training) return;
+    this.training.dummyMode = mode || 'idle';
+    const d = this.fighters?.[1]?.controller;
+    if (d && 'mode' in d) { d.mode = this.training.dummyMode; d._next = d._t + 0.6; }
   }
 
   /** Page: put both fighters back on their marks, fresh. */

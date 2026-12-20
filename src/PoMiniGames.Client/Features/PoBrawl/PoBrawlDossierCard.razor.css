@@ -114,6 +114,14 @@
     border-radius: 2px;
 }
 
+@media (pointer: coarse) {
+    .pbd-source a {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+    }
+}
+
 /* Compact: the 2P select shows two side by side, so the summary is clamped. */
 .pbd-card--compact {
     gap: 4px;

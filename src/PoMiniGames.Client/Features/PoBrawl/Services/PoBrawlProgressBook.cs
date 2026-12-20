@@ -27,14 +27,19 @@ public static class PoBrawlProgressBook
     private static string FeatsKey(string player) => $"pobrawl_feats_{player}";
 
     /// <summary>This browser's copy for <paramref name="player"/>; the rung is clamped onto the roster.</summary>
-    public static PoBrawlProgressDto Load(string player) => new()
+    public static PoBrawlProgressDto Load(string player)
     {
-        Rung = Math.Clamp(ReadInt(LadderKey(player)), 0, PoBrawlRoster.Count - 1),
-        UpdatedAtUnixMs = long.TryParse(LocalStorageService.GetItem<string>(LadderAtKey(player)), out var at) ? at : 0,
-        BestKoSeconds = double.TryParse(LocalStorageService.GetItem<string>(BestKoKey(player)), NumberStyles.Float,
-            CultureInfo.InvariantCulture, out var ko) ? ko : 0,
-        Clears = ReadInt(ClearsKey(player)),
-    };
+        var feats = LoadFeats(player);
+        return new()
+        {
+            Rung = Math.Clamp(ReadInt(LadderKey(player)), 0, PoBrawlRoster.Count - 1),
+            UpdatedAtUnixMs = long.TryParse(LocalStorageService.GetItem<string>(LadderAtKey(player)), out var at) ? at : 0,
+            BestKoSeconds = double.TryParse(LocalStorageService.GetItem<string>(BestKoKey(player)), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var ko) ? ko : 0,
+            Clears = ReadInt(ClearsKey(player)),
+            Feats = feats.Count > 0 ? feats.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToArray() : null,
+        };
+    }
 
     /// <summary>
     /// Fold the server copy (another device) into this browser's and store the result. With
@@ -52,6 +57,20 @@ public static class PoBrawlProgressBook
         }
         merged.Rung = Math.Clamp(merged.Rung, 0, PoBrawlRoster.Count - 1);
         Write(player, merged);
+        if (merged.Feats is { Length: > 0 })
+        {
+            var counts = LoadFeats(player);
+            var added = false;
+            foreach (var fid in merged.Feats)
+            {
+                if (!counts.ContainsKey(fid) && PoBrawlFeats.All.Any(f => string.Equals(f.Id, fid, StringComparison.OrdinalIgnoreCase)))
+                {
+                    counts[fid] = 1;
+                    added = true;
+                }
+            }
+            if (added) LocalStorageService.SetItem(FeatsKey(player), PoBrawlFeats.Format(counts));
+        }
         return merged;
     }
 

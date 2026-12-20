@@ -55,6 +55,10 @@ public sealed class PoBrawlMatchHub : GameSessionHub
         if (match is null) return null;
 
         var identity = RequestIdentity.Resolve(Context.User);
+        if (string.IsNullOrWhiteSpace(identity.UserId) || string.Equals(identity.UserId, "anon", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new HubException("A player id is required to join an online fight.");
+        }
         // A reconnect on a live socket re-pins: drop the old binding first.
         await ReleaseAsync(_registry.MatchFor(Context.ConnectionId));
         var seated = match.RegisterConnectionByPrincipal(identity.UserId, Context.ConnectionId);
@@ -62,15 +66,21 @@ public sealed class PoBrawlMatchHub : GameSessionHub
         await JoinGroupAsync(MatchGroup(match.GameCode));
         _log.LogInformation("PoBrawl JoinMatch conn={Conn} code={Code} seated={Seated}", Context.ConnectionId, match.GameCode, seated);
 
-        if (seated && match.FinishedAtUtc is not null)
+        if (match.FinishedAtUtc is not null)
         {
-            await Clients.Caller.SendAsync("matchFinished", match.BuildResultFor(Context.ConnectionId));
+            await Clients.Caller.SendAsync("matchState", match.Snapshot());
+            if (seated) await Clients.Caller.SendAsync("matchFinished", match.BuildResultFor(Context.ConnectionId));
         }
         else if (seated)
         {
             // While a corner is awaited the pump only ticks once a second; the arrival itself is
             // news (it starts the clock), so the group hears it now.
             await Clients.Group(MatchGroup(match.GameCode)).SendAsync("matchState", match.Snapshot());
+        }
+        else
+        {
+            // Spectator joining a live fight receives the current frame immediately.
+            await Clients.Caller.SendAsync("matchState", match.Snapshot());
         }
         return new PoBrawlMatchSnapshot
         {
@@ -83,12 +93,20 @@ public sealed class PoBrawlMatchHub : GameSessionHub
         };
     }
 
+    /// <summary>Return the caller's active unfinished match code, if any (supports page-refresh reconnect).</summary>
+    public string? GetActiveMatchCode()
+    {
+        var identity = RequestIdentity.Resolve(Context.User);
+        return _registry.FindActiveCodeForPrincipal(identity.UserId);
+    }
+
     /// <summary>
     /// One input from the caller's corner. The match pins the side (a spectator's input is refused
     /// there) and picks the frame; the accepted input goes straight back out to the whole group.
     /// </summary>
-    public async Task SubmitInput(PoBrawlMatchInput input)
+    public async Task SubmitInput(PoBrawlMatchInput? input)
     {
+        if (input is null) return;
         var match = _registry.MatchFor(Context.ConnectionId);
         if (match?.SubmitInput(Context.ConnectionId, input) is not { } accepted) return;
         await Clients.Group(MatchGroup(match.GameCode)).SendAsync("matchInput", accepted);

@@ -20,15 +20,17 @@
 
 <GameShell Title=@TitleContent
            Player="@_playerName"
-           BackTo="@(_mode == "online" ? "/pobrawl/multi" : "/")"
+           BackTo="@(_mode == "online" ? "/pobrawl/multi" : _practiceRung is not null || _training ? "/pobrawl/hq" : "/")"
            GameOver="@(_phase == "result")"
            GameOverDelayMs="@LadderResultHoldMs"
            Fullscreen="true"
-           GameKey="@(_mode == "1p" ? "pobrawlko" : null)"
+           GameKey="@(_mode == "1p" && !_training && _practiceRung is null ? "pobrawlko" : null)"
            Outcome="@OutcomeForCue"
            RequiresWebGl="true"
            Loading="@_engineLoading"
            LoadingLabel="Loading the arena…"
+           EnableQuickPause="@(_mode == "1p" && _phase == "fighting")"
+           OnPauseChanged="OnShellPauseChanged"
            GameSummary="@GameSummaryContent"
            Announcement="@_announcement">
     @if (!_introDone)
@@ -125,6 +127,10 @@
         @if (_training)
         {
             <div class="pb-trainbar" role="group" aria-label="Training" @onmousedown:preventDefault="true">
+                <PoButton class="@($"pb-seg {(_dummyMode == "idle" ? "pb-seg--on" : "")}")" Click="@(() => SetDummyAsync("idle"))">Idle</PoButton>
+                <PoButton class="@($"pb-seg {(_dummyMode == "guard" ? "pb-seg--on" : "")}")" Click="@(() => SetDummyAsync("guard"))">Auto-Guard</PoButton>
+                <PoButton class="@($"pb-seg {(_dummyMode == "jab" ? "pb-seg--on" : "")}")" Click="@(() => SetDummyAsync("jab"))">Jab</PoButton>
+                <PoButton class="@($"pb-seg {(_dummyMode == "kick" ? "pb-seg--on" : "")}")" Click="@(() => SetDummyAsync("kick"))">Kick</PoButton>
                 <PoButton class="pb-seg" title="Put both fighters back on their marks"
                         Click="ResetTrainingAsync">↺ Reset</PoButton>
                 <PoButton class="pb-seg pb-seg--ladder"
@@ -162,7 +168,7 @@
     // 1P: where the campaign stands (the map's head names the rung and the next stop) beside
     // who the rung is. The compact dossier keeps the card inside one screen.
     private RenderFragment ScoutingContent => @<div class="pb-scout">
-        <PoBrawlCampaignMap Beaten="@_ladder" Variant="status" />
+        <PoBrawlCampaignMap Beaten="@_ladder" Variant="status" HideBoardOnPhone="true" />
         <PoBrawlDossierCard FighterId="@_p2Char" Compact="true" />
     </div>;
 
@@ -297,7 +303,7 @@
 
         @if (ResultTabs().Count > 1)
         {
-            <div class="pb-tabs" role="tablist" aria-label="Fight details">
+            <div class="pb-tabs" role="tablist" aria-label="Fight details" @onkeydown="OnResultTabKey">
                 @foreach (var t in ResultTabs())
                 {
                     var tab = t;
@@ -308,6 +314,18 @@
                 }
             </div>
         }
+        @if (_freshFeats.Count > 0)
+        {
+            <div class="pb-new-feats" role="status" aria-label="Newly earned feats">
+                @foreach (var fid in _freshFeats)
+                {
+                    if (PoBrawlFeats.All.FirstOrDefault(x => x.Id == fid) is { } feat)
+                    {
+                        <span class="pb-feat-chip">@feat.Icon @feat.Title</span>
+                    }
+                }
+            </div>
+        }
         @if (ActiveTab is not null)
         {
             <div class="pb-tabpanel" id="pb-tabpanel" role="@(ResultTabs().Count > 1 ? "tabpanel" : null)"
@@ -315,6 +333,10 @@
                 @if (ActiveTab == "ending")
                 {
                     @EndingCard
+                }
+                else if (ActiveTab == "damage" && _recap is { } dr)
+                {
+                    @DamageBars(dr)
                 }
                 else if (ActiveTab == "recap" && _recap is { } rc)
                 {
@@ -340,14 +362,46 @@
         var tabs = new List<string>(4);
         if (_mode == "1p" && _champion) tabs.Add("ending");
         if (_recap is not null) tabs.Add("recap");
+        if (_recap?.P1Taken is { Length: 4 } || _recap?.P2Taken is { Length: 4 }) tabs.Add("damage");
         return tabs;
+    }
+
+    private void OnResultTabKey(KeyboardEventArgs e)
+    {
+        var tabs = ResultTabs();
+        if (tabs.Count < 2) return;
+        var idx = tabs.IndexOf(ActiveTab ?? tabs[0]);
+        if (idx < 0) idx = 0;
+        var next = e.Key switch
+        {
+            "ArrowRight" => (idx + 1) % tabs.Count,
+            "ArrowLeft" => (idx - 1 + tabs.Count) % tabs.Count,
+            "Home" => 0,
+            "End" => tabs.Count - 1,
+            _ => -1,
+        };
+        if (next >= 0) _resultTab = tabs[next];
     }
 
     private static string TabLabel(string tab) => tab switch
     {
         "ending" => "🏆 Ending",
+        "damage" => "🩺 Damage",
         _ => "📊 Recap",
     };
+
+    private RenderFragment DamageBars(PoBrawlMatchRecap r) => @<div class="pb-rc">
+        <div class="pb-rc-names" aria-hidden="true">
+            <span class="pb-rc-p1">@HudName(1) taken</span>
+            <span class="pb-rc-p2">@(_mode == "1p" ? "Presidents" : HudName(2)) taken</span>
+        </div>
+        <ul class="pb-rc-rows">
+            @RecapRow("Head", r.P1Taken is { Length: 4 } p1h ? p1h[0] : 0, r.P2Taken is { Length: 4 } p2h ? p2h[0] : 0)
+            @RecapRow("Torso", r.P1Taken is { Length: 4 } p1t ? p1t[1] : 0, r.P2Taken is { Length: 4 } p2t ? p2t[1] : 0)
+            @RecapRow("Arms", r.P1Taken is { Length: 4 } p1a ? p1a[2] : 0, r.P2Taken is { Length: 4 } p2a ? p2a[2] : 0)
+            @RecapRow("Legs", r.P1Taken is { Length: 4 } p1l ? p1l[3] : 0, r.P2Taken is { Length: 4 } p2l ? p2l[3] : 0)
+        </ul>
+    </div>;
 
     // The scorecard as mirrored bars: each stat's two values share one track, so who won the
     // exchange reads at a glance. In 1P the right column is every president the run faced.
@@ -403,7 +457,7 @@
     private RenderFragment EndingCard => @<section class="pb-ending" aria-label="Ladder complete">
         <PoBrawlCampaignMap Beaten="@Roster.Length" Variant="ending" />
         <h3 class="pb-ending-title">Commander-in-Chief of the Ring</h3>
-        <p class="pb-ending-line">Fifteen presidents, fifteen trips to the canvas. BOB loosens his tie, clocks back in at the office, and never mentions it again.</p>
+        <p class="pb-ending-line">Sixteen presidents, sixteen trips to the canvas. BOB loosens his tie, clocks back in at the office, and never mentions it again.</p>
         <ol class="pb-ending-roll">
             @foreach (var f in Roster)
             {

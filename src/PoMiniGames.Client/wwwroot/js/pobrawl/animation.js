@@ -48,28 +48,28 @@ const KO_POSE = {
 };
 
 // Transient tracks: [pose, duration, opts] segments. Durations align with the
-// combat windup/active/recover windows in game.js (punch 0.08/0.10/0.22,
+// combat windup/active/recover windows in constants.js (punch 0.06/0.06/0.15,
 // kick 0.12/0.12/0.30, hitstun 0.35). opts.k is the segment's lerp stiffness;
 // opts.overshoot scales the segment's own joints past their nominal pose.
 const TRACKS = {
   punch: [
-    // windup: hip-load + shoulder coil (0.08 total)
+    // windup: hip-load + shoulder coil (0.06 total)
     [{ shoulderR: { x: 0.05, y: 0, z: -0.5 }, elbowR: { x: -2.05, y: 0, z: 0 },
        torso: { x: 0.02, y: 0.65, z: 0 }, head: { x: -0.02, y: -0.22, z: 0 },
-       shoulderL: { x: -0.85, y: 0, z: 0.2 } }, 0.04, { k: 18 }],
+       shoulderL: { x: -0.85, y: 0, z: 0.2 } }, 0.03, { k: 22 }],
     [{ shoulderR: { x: -0.6, y: 0, z: -0.3 }, elbowR: { x: -1.6, y: 0, z: 0 },
-       torso: { x: 0.06, y: 0.55, z: 0 } }, 0.04, { k: 22 }],
-    // active: whip → full cross extension. Striker capsules ride the fist mesh,
-    // so this pose IS the reach.
+       torso: { x: 0.06, y: 0.55, z: 0 } }, 0.03, { k: 28 }],
+    // active: whip → full cross extension inside [0.06, 0.12]. Striker capsules
+    // ride the fist mesh, so this pose IS the reach.
     [{ shoulderR: { x: -1.45, y: 0, z: 0.1 }, elbowR: { x: -0.2, y: 0, z: 0 },
-       torso: { x: 0.16, y: -0.45, z: 0 }, head: { x: 0, y: 0.1, z: 0 } }, 0.05, { k: 52, overshoot: 1.14 }],
+       torso: { x: 0.16, y: -0.45, z: 0 }, head: { x: 0, y: 0.1, z: 0 } }, 0.03, { k: 68, overshoot: 1.14 }],
     [{ shoulderR: { x: -1.7, y: 0, z: 0.05 }, elbowR: { x: -0.01, y: 0, z: 0 },
        torso: { x: 0.24, y: -0.85, z: 0 }, head: { x: 0.05, y: 0.2, z: 0 },
-       shoulderL: { x: -0.35, y: 0, z: 0.35 } }, 0.05, { k: 58, overshoot: 1.22 }],
-    // recover: recoil then settle to guard (0.22)
+       shoulderL: { x: -0.35, y: 0, z: 0.35 } }, 0.03, { k: 72, overshoot: 1.22 }],
+    // recover: recoil then settle to guard (0.15)
     [{ shoulderR: { x: -1.1, y: 0, z: -0.1 }, elbowR: { x: -0.7, y: 0, z: 0 },
-       torso: { x: 0.08, y: -0.15, z: 0 } }, 0.10, { k: 14 }],
-    [GUARD, 0.12, { k: 9 }],
+       torso: { x: 0.08, y: -0.15, z: 0 } }, 0.07, { k: 18 }],
+    [GUARD, 0.08, { k: 12 }],
   ],
   kick: [
     // windup: weight shift + knee chamber (0.12)

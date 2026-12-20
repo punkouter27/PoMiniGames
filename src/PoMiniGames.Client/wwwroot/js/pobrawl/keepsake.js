@@ -34,17 +34,32 @@ function store() {
   return g.__poBrawlKeepsake;
 }
 
-function put(slot, blob, name) {
+const POSTER_STORE_KEY = 'pobrawl.lastPoster';
+const POSTER_CAPTION_KEY = 'pobrawl.lastPosterCaption';
+
+function put(slot, blob, name, caption = '') {
   const s = store();
   const old = s[slot];
-  if (old?.url) { try { URL.revokeObjectURL(old.url); } catch { /* already gone */ } }
+  if (old?.url && old.url.startsWith('blob:')) { try { URL.revokeObjectURL(old.url); } catch { /* already gone */ } }
   s[slot] = blob ? { blob, name, url: URL.createObjectURL(blob), mime: blob.type || '' } : null;
+  if (slot === 'poster' && blob && typeof FileReader !== 'undefined' && typeof sessionStorage !== 'undefined') {
+    try {
+      const fr = new FileReader();
+      fr.onload = () => {
+        try {
+          if (typeof fr.result === 'string' && fr.result.length < 1_800_000) {
+            sessionStorage.setItem(POSTER_STORE_KEY, fr.result);
+            sessionStorage.setItem(POSTER_CAPTION_KEY, caption || s.caption || '');
+          }
+        } catch { /* quota exceeded */ }
+      };
+      fr.readAsDataURL(blob);
+    } catch { /* ignore */ }
+  }
 }
 
 /** A file-name-safe slug of a caption. */
 const slug = (text) => String(text || 'fight').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'fight';
-
-// ── Brawl HQ ─────────────────────────────────────────────────────────────────
 
 function canShareFile(item) {
   if (!item?.blob || typeof navigator === 'undefined' || !navigator.canShare || typeof File === 'undefined') return false;
@@ -53,15 +68,18 @@ function canShareFile(item) {
   } catch { return false; }
 }
 
-/**
- * What there is to show, as plain strings (the trimmed WASM client needs no interop DTO):
- * [posterUrl, caption, posterShareable '1'|''].
- * Empty strings where there is nothing.
- */
 export function describe() {
   const s = store();
+  let url = s.poster?.url || '';
+  let caption = s.caption || '';
+  if (!url && typeof sessionStorage !== 'undefined') {
+    try {
+      url = sessionStorage.getItem(POSTER_STORE_KEY) || '';
+      caption = sessionStorage.getItem(POSTER_CAPTION_KEY) || caption;
+    } catch { /* storage blocked */ }
+  }
   return [
-    s.poster?.url || '', s.caption || '', canShareFile(s.poster) ? '1' : '',
+    url, caption, canShareFile(s.poster) ? '1' : '',
   ];
 }
 
@@ -192,7 +210,7 @@ const mmss = (secs) => {
 class KeepsakeMethods {
   _initKeepsake() {
     const mode = this.options?.mode;
-    if (this.training || !(mode === '1p' || mode === '2p' || mode === 'tournament')) return;
+    if (this.training || !(mode === '1p' || mode === '2p' || mode === 'tournament' || mode === 'online' || mode === 'ffa')) return;
     // cinematics.js tells the page a poster is on its way (the recap's `poster`).
     this._ksActive = true;
     this._ksFrame = null;
@@ -296,7 +314,7 @@ class KeepsakeMethods {
     s.caption = meta.caption;
     s.when = Date.now();
     composePoster(frame, meta)
-      .then((blob) => { if (blob) put('poster', blob, `pobrawl-${slug(meta.caption)}.jpg`); })
+      .then((blob) => { if (blob) put('poster', blob, `pobrawl-${slug(meta.caption)}.jpg`, meta.caption); })
       .catch(() => { /* no poster this time */ });
   }
 }

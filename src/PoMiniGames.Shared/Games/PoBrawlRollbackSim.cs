@@ -274,8 +274,12 @@ public static class PoBrawlRollbackSim
         Regen(ref s.P1);
         Regen(ref s.P2);
 
-        // 4. The bell: a KO (P1 checked first, as the 10 Hz server did), else time — higher HP wins, a tie is a draw.
-        if (s.P1.Hp <= 0)
+        // 4. The bell: simultaneous KO is a draw; otherwise higher HP wins, a tie is a draw.
+        if (s.P1.Hp <= 0 && s.P2.Hp <= 0)
+        {
+            s.Over = 1; s.Winner = 0; s.Reason = ReasonKo;
+        }
+        else if (s.P1.Hp <= 0)
         {
             s.Over = 1; s.Winner = 2; s.Reason = ReasonKo;
         }
@@ -463,8 +467,8 @@ public static class PoBrawlRollbackSim
             defender.Taunt = 0;
         }
 
-        // A guard negates a punch (the defensive read on a jab), chips a kick to a quarter (it still
-        // shoves) and does nothing against the special. Knockback is halved through it.
+        // A guard negates a punch, chips a kick to a quarter (knockback halved), and does nothing
+        // against the unblockable special (full knockback and hit outcome).
         if (guarded)
         {
             damage = swing switch
@@ -473,14 +477,13 @@ public static class PoBrawlRollbackSim
                 PressKick => Math.Max(1, damage / 4),
                 _ => damage,
             };
-            knockback /= 2;
+            if (swing != PressSpecial) knockback /= 2;
         }
 
         // Shove the defender away (P1 is always the left corner).
         defender.X += shoveDir * knockback;
 
-        // A guarded kick still chips, but it reads as a block on screen — the guard held.
-        attacker.Outcome = guarded ? OutcomeBlocked : OutcomeHit;
+        attacker.Outcome = (guarded && swing != PressSpecial) ? OutcomeBlocked : OutcomeHit;
         if (damage <= 0) return;
         var dealt = Math.Min(defender.Hp, damage);
         defender.Hp -= dealt;
@@ -639,10 +642,13 @@ public static class PoBrawlRollbackSim
     };
 
     /// <summary>FNV-1a over the packed ints (one 32-bit word at a time) — what a snapshot carries for desync detection.</summary>
-    public static uint Checksum(in PoBrawlSimState s)
+    public static uint Checksum(in PoBrawlSimState s) => Checksum(Pack(s));
+
+    /// <summary>FNV-1a over an already-packed <see cref="PackedLength"/>-int buffer (avoids a second allocation).</summary>
+    public static uint Checksum(ReadOnlySpan<int> packed)
     {
         var h = 2166136261u;
-        foreach (var v in Pack(s))
+        foreach (var v in packed)
         {
             h = unchecked((h ^ (uint)v) * 16777619u);
         }

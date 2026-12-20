@@ -164,7 +164,7 @@ class HitResolutionMethods {
       f.animator.applyReaction('elbowR', -7, 0, 0);
       f.animator.applyReaction('torso', -2, 0, 0);
     }
-    this._spawnSparks(new THREE.Vector3(mid.x, mid.y - 1.0, mid.z), 0xfff2c0, 14, 1.8);
+    this._spawnSparks(mid, 0xfff2c0, 14, 1.8);
     this._flashImpactLight(mid, 12, 0xfff2c0, 0.2);
     this.hitstopT = Feel.hitstopFrames('clash') * SIM_DT;
     Feel.shake(this, 'clash');
@@ -521,23 +521,30 @@ class HitResolutionMethods {
       if (dirtyCfg && this.rng.random() < dirtyCfg.dirtyBlockFraction) blocked = false;
       attacker._dirtySwing = false;
     }
+    // Nixon "I Am Not a Crook" first strike ignores guard cleanly.
+    if (attacker.personality?.id === 'nixon' && attacker.personality._notACrookFirst) {
+      blocked = false;
+    }
     // A glove that landed on an arm, with no guard held, is taken on that arm (_armBlock).
     if (!blocked && s.region === REGIONS.ARMS) return this._armBlock(s);
     if (blocked) {
-      // ── Block reward ──────────────────────────────────────────────
-      // Holding guard already regenerates energy fastest of any state; landing
-      // an actual block pays a bonus on top, scaled by how hard the swing was.
-      // Absorbing a fully charged haymaker is the single best way to fill the
-      // bar in the game, which is the point: it makes reading an attack and
-      // eating it on the guard strictly better than trading, and it hands the
-      // defender the power for the counter out of the attacker's own commitment.
-      //
-      // A PERFECT guard is that same absorb, paid at several times the rate,
-      // when the guard went up inside PERFECT_GUARD_WINDOW of the strike
-      // landing. See the constants block for why the reward is split this way:
-      // holding block all round must stay survivable but must not be the best
-      // play, or the block button is a toggle rather than a skill.
       const perfect = (this.t - defender.guardAt) <= PERFECT_GUARD_WINDOW;
+      // Guard Crush: a near-full charged strike shatters an ordinary (non-perfect) guard
+      // so holding Block forever is never an invincible stalemate.
+      if (!perfect && chargeMul >= 3.4) {
+        defender.state = 'hitstun';
+        defender.stateT = 0;
+        defender.animator.setBlocking(false);
+        defender.animator.play('hitstun');
+        defender.daze = (defender.daze || 0) + 10;
+        defender.knockback.add(knockDir.clone().multiplyScalar(3.6 / defMass));
+        this._spawnSparks(hit.point, 0xff7040, 14, 1.8);
+        this._spawnCallout(hit.point, 'CRUSH!');
+        this._flashImpactLight(hit.point, 6, 0xff7040, 0.16);
+        this.audio?.impact?.({ power: 1.4, worldPos: hit.point, kind: 'kick' });
+        Feel.shake(this, 'clash');
+        return false;
+      }
       const reward = BLOCK_ENERGY_REWARD * chargeMul
         * (perfect ? PERFECT_GUARD_ENERGY_MUL : 1);
       defender.energy = Math.min(1, defender.energy + reward);
@@ -548,11 +555,19 @@ class HitResolutionMethods {
         const blockDamp = 1 / defMass;
         defender.knockback.add(knockDir.clone().multiplyScalar(2.0 * blockDamp * chargeMul));
       }
+      // Reagan "Tear Down This Wall": reflect 20% of blocked damage back at the attacker.
+      if (defender.personality?.id === 'reagan' && defender.personality.activeMode === 'morningInAmerica'
+          && this.t < defender.personality.modeExpiresAt) {
+        const refl = Math.max(0.5, attack.dmg * chargeMul * 0.2);
+        if (this.training) this._trainingCushion(attacker, refl);
+        this.combat.damage({ playerId: attacker.playerId, amount: refl, sourceId: defender.playerId });
+        this._spawnSparks(hit.point, 0xffd257, 5, 1.0);
+      }
       // EVERY blocked swing freezes the attacker (see BLOCK_STUN); a perfect
       // guard freezes them longer still, so the read stays the better outcome.
       // An ordinary guard soaks the blow on the arms: they bruise, and bruised
-      // arms let part of the next one through (see BLOCK_ARM_WEAR). The chip can
-      // never be the knockout — the guard always leaves a point of health.
+      // arms let part of the next one through (see BLOCK_ARM_WEAR). Once arms are
+      // crippled (>= 70 wear), guard-leak chip can finish the round.
       if (!perfect) {
         const leak = regionEffect(defender.regionDmg).guardLeak;
         const tierBefore = regionTier(REGIONS.ARMS, defender.regionDmg.arms);
@@ -560,7 +575,8 @@ class HitResolutionMethods {
         defender.regionDmg.arms = Math.min(100, defender.regionDmg.arms + soaked * BLOCK_ARM_WEAR);
         if (leak > 0) {
           const hp = this.combat.getPlayer(defender.playerId)?.health ?? 0;
-          const chip = Math.min(soaked * powerScale * leak, Math.max(0, hp - 1));
+          const cap = defender.regionDmg.arms >= 70 ? hp : Math.max(0, hp - 1);
+          const chip = Math.min(soaked * powerScale * leak, cap);
           if (chip > 0.5) {
             if (this.training) this._trainingCushion(defender, chip);
             this.combat.damage({ playerId: defender.playerId, amount: chip, sourceId: attacker.playerId });
@@ -654,7 +670,7 @@ class HitResolutionMethods {
       attacker._personalityDmgMul *= attPer.superSwingAtkMul;
       // Per-super one-shot supers consume their bonus here. Multi-swing
       // supers (nixon, bushsr) clear via their own counter in _enterAttack.
-      const oneShot = ['droneStrike', 'saxSolo', 'profilesInCourage', 'overlord'];
+      const oneShot = ['droneStrike', 'saxSolo', 'profilesInCourage', 'overlord', 'buckStopsHere'];
       // Cheap ID-by-effect heuristic: if the personality id matches a super
       // that uses superSwingAtkMul as a one-shot, consume. Eisenhower's
       // passive Atoms-for-Peace path uses its own slot, not superSwingAtkMul.
@@ -720,6 +736,26 @@ class HitResolutionMethods {
     // queued, an LBJ pump swing spent, a JFK Glint counted) must not repeat.
     const extraMul = this._applyOnHitPersonalities(attacker, defender, region, baseDmg, hit, attack);
     baseDmg *= extraMul;
+
+    // Nixon "I Am Not a Crook" first strike bonus (+35%, consumed on land).
+    if (attPer?.id === 'nixon' && attPer._notACrookFirst) {
+      baseDmg *= 1.35;
+      attPer._notACrookFirst = false;
+    }
+
+    // Trump "THE WALL" super: 45% damage reduction while fortified.
+    if (defender?.personality?.id === 'trump'
+        && defender.personality.activeMode === 'theWallSuper'
+        && this.t < defender.personality.modeExpiresAt) {
+      baseDmg *= 0.55;
+    }
+
+    // Hoover "Hoover Dam" super: 35% damage reduction while fortified.
+    if (defender?.personality?.id === 'hoover'
+        && defender.personality.activeMode === 'hooverDam'
+        && this.t < defender.personality.modeExpiresAt) {
+      baseDmg *= 0.65;
+    }
 
     // ── Perfect-guard counter ─────────────────────────────────────────
     // Cashed here, after every personality mul, so it stacks with whatever the
@@ -791,7 +827,11 @@ class HitResolutionMethods {
       ? (PERSONALITIES.lbj?.onOpponentMissCharge?.kbMul || 1.5)
       : 1.0;
     const pileKbMul = (this.ffa && defender.ffaOnPile) ? 1.25 : 1.0;
-    defender.knockback.add(knockDir.clone().multiplyScalar(4.5 * chargeMul * (atkMass / defMass) * lbjKBMul * pileKbMul));
+    const defKbMul = (defender.personality?.id === 'trump'
+      && defender.personality.activeMode === 'theWallSuper'
+      && this.t < defender.personality.modeExpiresAt) ? 0.55
+      : (defender.personality?.id === 'hoover') ? 0.90 : 1.0;
+    defender.knockback.add(knockDir.clone().multiplyScalar(4.5 * chargeMul * (atkMass / defMass) * lbjKBMul * pileKbMul * defKbMul));
     if (lbjKBMul > 1) attPer.lbjMissKBUntil = 0;
     defender.animator.applyLean(knockDir.z * 0.15, -knockDir.x * 0.15);
     // Impact frame: cartoon squash on the defender (no color flash — per user

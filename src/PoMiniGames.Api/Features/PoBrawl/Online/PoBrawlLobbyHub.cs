@@ -62,6 +62,10 @@ public sealed class PoBrawlLobbyHub : LobbyHub<PoBrawlLobbyPlayer, PoBrawlLobbyS
         }
 
         var identity = RequestIdentity.Resolve(Context.User);
+        if (string.IsNullOrWhiteSpace(identity.UserId) || string.Equals(identity.UserId, "anon", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new HubException("A player id is required to play online. Reload and try again.");
+        }
         var name = !string.IsNullOrWhiteSpace(identity.DisplayName) ? identity.DisplayName : displayName;
         var (state, msg, displaced) = Lobby.Seat(Context.ConnectionId, identity.UserId, name, identity.IsGuest || isGuest, PoBrawlRoster.Bob);
         _displaced = displaced;
@@ -88,7 +92,7 @@ public sealed class PoBrawlLobbyHub : LobbyHub<PoBrawlLobbyPlayer, PoBrawlLobbyS
         }
     }
 
-    protected override Task OnStartingAsync(IReadOnlyList<PoBrawlLobbyPlayer> roster)
+    protected override async Task OnStartingAsync(IReadOnlyList<PoBrawlLobbyPlayer> roster)
     {
         // The gate guarantees two seats; checked anyway, because a short roster here would throw
         // inside the match constructor (Roster[1]) — the base hub then resets the room.
@@ -96,12 +100,24 @@ public sealed class PoBrawlLobbyHub : LobbyHub<PoBrawlLobbyPlayer, PoBrawlLobbyS
         {
             throw new HubException("Both corners must be seated to start the fight.");
         }
+        // Preserve host-first ordering so the host is always Player 1 regardless of ConnectionId sort.
+        var hostId = Lobby.HostConnectionId;
+        var ordered = roster
+            .OrderByDescending(p => string.Equals(p.ConnectionId, hostId, StringComparison.Ordinal))
+            .ToList();
         _startedCode = Lobby.CreateMatchCode();
-        _matches.Start(_startedCode, roster);
-        // Clear the started flag and every ready flag at once: the players' lobby connections
-        // close as they navigate to the fight, and the room must take the next pair.
+        try
+        {
+            _matches.Start(_startedCode, ordered);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+        // Clear the started flag and vacate the starting pair so waiting visitors can seat immediately.
         Lobby.End();
-        return Task.CompletedTask;
+        foreach (var p in roster) Lobby.Leave(p.ConnectionId);
+        await BroadcastStateAsync();
     }
 
     /// <summary>The two fighters only — never the lobby group, which holds every visitor.</summary>
@@ -117,7 +133,8 @@ public sealed class PoBrawlLobbyHub : LobbyHub<PoBrawlLobbyPlayer, PoBrawlLobbyS
             ?? throw new HubException($"'{fighterId}' is not a PoBrawl fighter.");
 
         var (ok, msg) = Lobby.PickFighter(Context.ConnectionId, fighter);
+        if (!ok) return;
         await BroadcastStateAsync();
-        if (ok) await BroadcastEventAsync("pick", msg);
+        await BroadcastEventAsync("pick", msg);
     }
 }

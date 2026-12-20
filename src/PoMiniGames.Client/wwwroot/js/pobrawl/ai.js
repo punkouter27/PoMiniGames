@@ -83,12 +83,12 @@ const LEVELS = [
   /*  8 */ { reactionMs: 245, blockP: 0.66, baitP: 0.16, punishP: 0.67, aggro: 0.81, comboP: 0.43, chargeP: 0.36, punishGas: 0.64, maxCharge: 0.64 },
   /*  9 */ { reactionMs: 215, blockP: 0.72, baitP: 0.19, punishP: 0.73, aggro: 0.87, comboP: 0.50, chargeP: 0.40, punishGas: 0.70, maxCharge: 0.70 },
   /* 10 */ { reactionMs: 188, blockP: 0.78, baitP: 0.22, punishP: 0.80, aggro: 0.93, comboP: 0.56, chargeP: 0.44, punishGas: 0.76, maxCharge: 0.76 },
-  /* 11 */ { reactionMs: 165, blockP: 0.82, baitP: 0.25, punishP: 0.85, aggro: 0.99, comboP: 0.62, chargeP: 0.47, punishGas: 0.81, maxCharge: 0.82 },
-  /* 12 */ { reactionMs: 145, blockP: 0.87, baitP: 0.28, punishP: 0.89, aggro: 1.05, comboP: 0.68, chargeP: 0.50, punishGas: 0.86, maxCharge: 0.88 },
-  /* 13 */ { reactionMs: 129, blockP: 0.90, baitP: 0.31, punishP: 0.93, aggro: 1.11, comboP: 0.74, chargeP: 0.53, punishGas: 0.90, maxCharge: 0.93 },
-  /* 14 */ { reactionMs: 114, blockP: 0.94, baitP: 0.35, punishP: 0.97, aggro: 1.17, comboP: 0.80, chargeP: 0.56, punishGas: 0.94, maxCharge: 0.97 },
-  /* 15 */ { reactionMs: 101, blockP: 0.95, baitP: 0.40, punishP: 0.98, aggro: 1.24, comboP: 0.86, chargeP: 0.60, punishGas: 0.97, maxCharge: 1.00 },
-  /* 16 */ { reactionMs: 92, blockP: 0.97, baitP: 0.44, punishP: 0.99, aggro: 1.28, comboP: 0.90, chargeP: 0.62, punishGas: 0.99, maxCharge: 1.00 },
+  /* 11 */ { reactionMs: 170, blockP: 0.72, baitP: 0.25, punishP: 0.85, aggro: 0.99, comboP: 0.62, chargeP: 0.47, punishGas: 0.81, maxCharge: 0.82 },
+  /* 12 */ { reactionMs: 162, blockP: 0.75, baitP: 0.28, punishP: 0.89, aggro: 1.05, comboP: 0.68, chargeP: 0.50, punishGas: 0.86, maxCharge: 0.88 },
+  /* 13 */ { reactionMs: 154, blockP: 0.78, baitP: 0.31, punishP: 0.93, aggro: 1.11, comboP: 0.74, chargeP: 0.53, punishGas: 0.90, maxCharge: 0.93 },
+  /* 14 */ { reactionMs: 146, blockP: 0.80, baitP: 0.35, punishP: 0.97, aggro: 1.17, comboP: 0.80, chargeP: 0.56, punishGas: 0.94, maxCharge: 0.97 },
+  /* 15 */ { reactionMs: 138, blockP: 0.82, baitP: 0.40, punishP: 0.98, aggro: 1.24, comboP: 0.86, chargeP: 0.60, punishGas: 0.97, maxCharge: 1.00 },
+  /* 16 */ { reactionMs: 132, blockP: 0.84, baitP: 0.44, punishP: 0.99, aggro: 1.28, comboP: 0.90, chargeP: 0.62, punishGas: 0.99, maxCharge: 1.00 },
 ];
 
 const MAX_RUNG = LEVELS.length;
@@ -1169,7 +1169,7 @@ export class AiController {
         : 0,
     };
     let predSwing = this._predSwing();
-    if (this.rung >= 10) {
+    if (this.level >= 10) {
       // Cached, one request in flight per controller (platform/inferQueue.js); null until the model loads.
       const p = pollIntentOnnx(ctx, this._onnxKey ??= 'ai' + (AiController._onnxSeq = (AiController._onnxSeq || 0) + 1));
       if (p) this._onnxSwing = Math.min(1, (p.jab || 0) + (p.cross || 0) + (p.kick || 0));

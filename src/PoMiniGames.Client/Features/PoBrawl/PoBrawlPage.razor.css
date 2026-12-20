@@ -904,6 +904,18 @@
     animation: pb-flash-anim 0.55s ease-out forwards;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .pb-canvas-host ::deep .pb-flash.pb-flash-active {
+        animation: none;
+        opacity: 0;
+    }
+}
+
+:root[data-motion="reduce"] .pb-canvas-host ::deep .pb-flash.pb-flash-active {
+    animation: none;
+    opacity: 0;
+}
+
 @keyframes pb-flash-anim {
     0%   { opacity: 0; box-shadow: inset 0 0 0 0 rgba(255, 80, 80, 0), inset 0 0 0 0 rgba(80, 160, 255, 0); }
     10%  { opacity: 1; box-shadow: inset 6px 0 80px 0 rgba(255, 60, 60, 0.55), inset -6px 0 80px 0 rgba(60, 120, 255, 0.55), inset 0 0 200px 30px rgba(0, 0, 0, 0.85); }
@@ -1062,6 +1074,40 @@
     color: var(--pb-seg-ink);
     cursor: pointer;
     backdrop-filter: blur(var(--gfx-blur, 6px));
+}
+
+::deep .pb-seg--on {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 20%, var(--surface-2));
+    color: var(--color-text-primary);
+}
+
+@media (pointer: coarse) {
+    ::deep .pb-seg,
+    ::deep .pb-tab {
+        min-height: 44px;
+    }
+}
+
+.pb-new-feats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin: 6px 0;
+}
+
+.pb-feat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 16%, var(--surface-2));
+    color: var(--color-text-primary);
+    font-size: 0.75rem;
+    font-weight: 700;
 }
 
 ::deep .pb-seg:hover {

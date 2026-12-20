@@ -58,6 +58,70 @@
     min-height: 40px;
 }
 
+.hq-mode-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.hq-roster {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: 10px;
+}
+
+.hq-roster-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+}
+
+.hq-roster-card--done {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
+}
+
+.hq-roster-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.hq-roster-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-text-secondary);
+}
+
+.hq-rematch {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+}
+
+@media (max-width: 520px) {
+    .hq ::deep .hq-tabs .rz-tabview-nav {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+    }
+
+    .hq ::deep .hq-tabs .rz-tabview-nav li {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+}
+
+@media (pointer: coarse) {
+    .hq-rematch {
+        min-height: 44px;
+    }
+}
+
 /* ── Tabs: Ladder, Map, Boards, Titles, Last fight — one surface at a time, so the page fits the
    viewport. The tab strip and panel take the app's tokens, not Radzen's dark theme. ── */
 .hq {

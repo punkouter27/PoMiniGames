@@ -63,8 +63,8 @@ class PersonalityEffectsMethods {
       }
     }
 
-    if (per.slowUntil && now >= per.slowUntil) {
-      per.slowUntil = 0;
+    if (f.slowUntil && now >= f.slowUntil) {
+      f.slowUntil = 0;
       f.slowMul = 1.0;
     }
 
@@ -110,10 +110,12 @@ class PersonalityEffectsMethods {
     if (prof?.triggerHpGated && !per._hpTriggeredByKey) per._hpTriggeredByKey = {};
     if (prof?.triggerHpGated) {
       const tg = prof.triggerHpGated;
-      const opp = this.fighters.find((o) => o !== f);
+      const opp = this._opponentOf(f);
       const oppHp = opp?.hpCur ?? 100;
       const myHpFrac = f.hpCur / MAX_HP;
-      if (!per._hpTriggeredByKey[tg.modeName]) {
+      const canRefire = tg.modeName === 'pt109Dash' && tg.maxFires === Infinity
+        && (!per.jfkDashCooldownUntil || now >= per.jfkDashCooldownUntil);
+      if (!per._hpTriggeredByKey[tg.modeName] || canRefire) {
         let fire = false;
         if (tg.checkHpBelow != null && myHpFrac <= tg.checkHpBelow) fire = true;
         if (tg.checkHpAboveOpp != null
@@ -133,9 +135,9 @@ class PersonalityEffectsMethods {
         }
       }
     }
-    // Time-gated single fire at triggerT seconds (JFK "Profiles in Courage").
+    // Time-gated single fire at triggerT seconds (JFK "Profiles in Courage") using round clock.
     if (prof?.triggerT !== undefined && !per._timeTriggered
-        && this.t >= prof.triggerT) {
+        && this.clock >= prof.triggerT) {
       per._timeTriggered = true;
       if (prof.onTrigger === 'profilesInCourage') {
         const params = prof.onTriggerParams || {};
@@ -335,7 +337,7 @@ class PersonalityEffectsMethods {
   // here + one onSuper block in personalities.js.
   _applySuperEffect(f, cfg) {
     const per = f.personality;
-    const opp = this.fighters.find((o) => o !== f);
+    const opp = this._opponentOf(f);
     if (!per) return;
     switch (cfg.mode) {
       case 'theWall': {
@@ -422,6 +424,20 @@ class PersonalityEffectsMethods {
         per.modeExpiresAt = this.t + (cfg.durationSecs || 8.0);
         break;
       }
+      case 'hooverDam': {
+        // Hoover: brief fortified stance + short knockback push wave.
+        per.activeMode = 'hooverDam';
+        per.modeExpiresAt = this.t + (cfg.durationSecs || 3.5);
+        f.energy = Math.min(1, f.energy + 0.25);
+        if (opp && opp.state !== 'ko') {
+          const dir = new THREE.Vector3().subVectors(opp.rig.root.position, f.rig.root.position);
+          dir.y = 0;
+          if (dir.lengthSq() > 1e-6 && dir.length() < 3.6) {
+            opp.knockback.addScaledVector(dir.normalize(), 6.0);
+          }
+        }
+        break;
+      }
       default:
         break;
     }
@@ -461,13 +477,15 @@ class PersonalityEffectsMethods {
       this._scheduleClintonFlourish(attacker, defender);
     }
 
-    // Carter "Habitat for Humanity" combo ladder.
+    // Carter "Habitat for Humanity" combo ladder (+8% per hit, capped +32%).
     if (att?.id === 'carter' && PERSONALITIES.carter?.passive
         && PERSONALITIES.carter.passive.name === 'habitatForHumanity') {
+      if (att.habitatComboT && now - att.habitatComboT > 3.0) att.habitatComboN = 0;
       att.habitatComboN = Math.min(
-        PERSONALITIES.carter.passive.comboLadderMax,
+        PERSONALITIES.carter.passive.comboLadderMax || 4,
         att.habitatComboN + 1);
       att.habitatComboT = now;
+      personalityDmgMul *= 1 + Math.min(4, att.habitatComboN) * 0.08;
     }
 
     // Ford: hit during his stumble opens the retaliate window.
@@ -573,7 +591,7 @@ class PersonalityEffectsMethods {
   _tickClintonFlourish(f, dt) {
     if (!f._clintonFlourish || !f._clintonFlourish.length) return;
     const now = this.t;
-    const opp = this.fighters.find((o) => o !== f);
+    const opp = this._opponentOf(f);
     for (let i = f._clintonFlourish.length - 1; i >= 0; i--) {
       const p = f._clintonFlourish[i];
       if (now < p.at) continue;
@@ -590,12 +608,13 @@ class PersonalityEffectsMethods {
         this.audio?.block(point);
         continue;
       }
+      if (this.training) this._trainingCushion(opp, p.damage);
       this.combat.damage({ playerId: p.target, amount: p.damage, sourceId: f.playerId });
       this.hudDirty = true;
       const knockDir = new THREE.Vector3(dpos.x - fpos.x, 0, dpos.z - fpos.z);
       if (knockDir.lengthSq() > 1e-6) knockDir.normalize(); else knockDir.set(1, 0, 0);
       this._resolveCombatEvents({
-        attack: ATTACKS.punch, hit: { point }, region: 'torso', knockDir, torqueY: 0, dpos,
+        attacker: f, attack: ATTACKS.punch, hit: { point }, region: 'torso', knockDir, torqueY: 0, dpos,
       });
     }
   }

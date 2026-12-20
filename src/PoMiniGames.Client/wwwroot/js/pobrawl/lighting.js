@@ -15,7 +15,7 @@ const HOUSE_LIGHT_BOB = 1.8;                 // vertical bobbing amplitude
 const HOUSE_LIGHT_HEIGHT = 11;
 const HOUSE_LIGHT_SPEED = (Math.PI * 2) / 12; // rad/s — one lap per ~12 s
 
-// Scratch vectors (this module's own; game.js keeps its own set).
+// Scratch vectors & colors (this module's own; game.js keeps its own set).
 const _blobPos = new THREE.Vector3();
 const _spotTarget = new THREE.Vector3();
 const _blDir = new THREE.Vector3();
@@ -23,6 +23,8 @@ const _beamDir = new THREE.Vector3();
 const _upY = new THREE.Vector3(0, 1, 0);
 const _lookA = new THREE.Vector3();
 const _lookB = new THREE.Vector3();
+const _rimTint = new THREE.Color();
+const _rimTmp = new THREE.Color();
 
 class LightingMethods {
   // House-light choreography. Backlights track their fighters every frame for
@@ -43,43 +45,42 @@ class LightingMethods {
     // tint the rim light. The key/fill stay neutral; only the rim breathes.
     // Multiple personalities can pulse — pick the strongest tint and lerp
     // toward the warm/cool midpoint so the rim never goes wild.
-    let rimTint = new THREE.Color(0x6070ff);   // default cool blue rim
+    const rimTint = _rimTint.setHex(0x6070ff);   // default cool blue rim
     let rimMul = 1.0;
     if (this.fighters) {
       for (const f of this.fighters) {
         const per = f.personality;
         if (!per) continue;
         const mode = per.activeMode;
-        const t = per.modeExpiresAt ? Math.max(0, per.modeExpiresAt - this.t) : 0;
         if (mode === 'morningInAmerica' && PERSONALITIES.reagan) {
           // Pulse gold every ~0.5 s.
           const pulse = 0.5 + 0.5 * Math.sin(this.t * 6.0);
-          rimTint = new THREE.Color(0xffd66b).lerp(rimTint, 1 - pulse);
+          rimTint.lerp(_rimTmp.setHex(0xffd66b), pulse);
           rimMul = Math.max(rimMul, 1.0 + 0.35 * pulse);
         } else if (mode === 'decider' && PERSONALITIES.bush) {
           // Magenta steady-burn — Bush's "decision moment".
-          rimTint = rimTint.clone().lerp(new THREE.Color(0xff59a8), 0.65);
+          rimTint.lerp(_rimTmp.setHex(0xff59a8), 0.65);
           rimMul = Math.max(rimMul, 1.05);
         } else if (mode === 'fourTerm' && PERSONALITIES.fdr) {
           // Warm amber for FDR's warm-up; settles back to blue at expiry.
-          rimTint = rimTint.clone().lerp(new THREE.Color(0xffb056), 0.6);
+          rimTint.lerp(_rimTmp.setHex(0xffb056), 0.6);
         } else if (mode === 'malaiseSpeech' && PERSONALITIES.carter) {
           // Cool teal — Carter's "wake up" call.
-          rimTint = rimTint.clone().lerp(new THREE.Color(0x6cd6c4), 0.5);
+          rimTint.lerp(_rimTmp.setHex(0x6cd6c4), 0.5);
         } else if (mode === 'dayOfInfamy' && PERSONALITIES.fdr) {
           // Crimson — FDR rises at 30% HP. Strong + sustained, not pulsing.
-          rimTint = rimTint.clone().lerp(new THREE.Color(0xff3232), 0.7);
+          rimTint.lerp(_rimTmp.setHex(0xff3232), 0.7);
           rimMul = Math.max(rimMul, 1.15);
         }
         // Per-fighter single-fire person pulses that aren't activeModes.
         if (f.charId === 'jfk' && per.jfkProfileIframesUntil && this.t < per.jfkProfileIframesUntil) {
-          rimTint = rimTint.clone().lerp(new THREE.Color(0xfff7c2), 0.55);
+          rimTint.lerp(_rimTmp.setHex(0xfff7c2), 0.55);
         }
         if (f.charId === 'eisenhower' && per.eisenhowerIframesUntil && this.t < per.eisenhowerIframesUntil) {
-          rimTint = rimTint.clone().lerp(new THREE.Color(0x9edcff), 0.55);
+          rimTint.lerp(_rimTmp.setHex(0x9edcff), 0.55);
         }
         if (f.charId === 'fdr' && per.fdrIframesUntil && this.t < per.fdrIframesUntil) {
-          rimTint = rimTint.clone().lerp(new THREE.Color(0xfff0c0), 0.5);
+          rimTint.lerp(_rimTmp.setHex(0xfff0c0), 0.5);
         }
       }
     }
@@ -153,56 +154,6 @@ class LightingMethods {
       }
     }
 
-    // ── KO Limelight ─────────────────────────────────────────────────
-    // Sits above and sweeps horizontally across the loser during the KO
-    // cinematic. Decreases each frame; intensity rises as house lights dim
-    // so the contrast between dark hall and tight white slash is dramatic.
-    if (this._limelightActive > 0 && this._limelight) {
-      this._limelightActive -= dt;
-      const lf = this.fighters.find((f) => f.state === 'ko');
-      if (lf) {
-        // Lerp the target over the body — tracks the falling hips smoothly.
-        const ft = lf.rig.joints.torso.getWorldPosition(_blDir);
-        _blDir.copy(ft);
-        this._limelightTarget.lerp(_blDir, Math.min(1, dt * 4));
-        this._limelight.target.position.copy(this._limelightTarget);
-      }
-      // Spotlight lives off-screen-ish, brushes the loser from above-right.
-      const tx = this._limelightTarget.x;
-      const tz = this._limelightTarget.z;
-      this._limelight.position.set(tx + 2.5, 6.5, tz - 1.2);
-      // Fades 0→6 over the first 0.4 s, holds, fades on expiring.
-      const t = THREE.MathUtils.clamp(
-        Math.min(this._limelightActive, 3.5 - this._limelightActive + 0.5) / 0.6, 0, 1);
-      this._limelight.intensity = Math.max(0, 6.0 * t);
-      // Cool the colour as we ramp — warm at start, white at peak (looks
-      // cinematic vs. the warm key).
-      this._limelight.color.setHex(this._limelightActive > 3.0 ? 0xfff0d0 : 0xffffff);
-    } else if (this._limelight && this._limelight.intensity !== 0) {
-      this._limelight.intensity = 0;
-    }
-
-    // ── KO Victor Halo ─────────────────────────────────────────────
-    // Contrasting cooler spotlight follows the WINNER (not the loser). The
-    // tight white-on-loser + cool halo-on-winner reads as "the audience
-    // sees both fighters in their final moments" — cinematic.
-    if (this.phase === 'ko' && this.winner && this.fighters) {
-      const wf = this.fighters[this.winner - 1];
-      if (wf && this._victorHalo) {
-        const wpos = wf.rig.root.position;
-        this._victorHalo.position.set(wpos.x - 1.4, 3.4, wpos.z - 0.8);
-        this._victorHalo.target.position.set(wpos.x, 1.0, wpos.z);
-        // Halo rises with house-dim, then fades as the result screen takes
-        // over (the result modal flips cameraMode to 'result' and we drop
-        // the halo there).
-        const cam = this.cameraMode;
-        const haloT = THREE.MathUtils.clamp(cam === 'ko' ? d * 1.4 : 0, 0, 1);
-        this._victorHalo.intensity = 2.6 * haloT;
-        this._victorHalo.color.setHex(0xa0c4ff);
-      }
-    } else if (this._victorHalo) {
-      this._victorHalo.intensity = 0;
-    }
     // Tournament: the round's time of day on top of these baselines (cup.js).
     this._applyCupLook(L, dt);
   }

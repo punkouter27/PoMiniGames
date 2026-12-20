@@ -133,7 +133,7 @@ public static class GameCatalog
             new(GameMode.Demo, "/pobrawl/demo")
             {
                 ChipLabel = "Demo · Tournament",
-                ChipDescription = "16-slot Brawl Cup tournament",
+                ChipDescription = "8-slot Brawl Cup tournament",
             },
             new(GameMode.Demo, "/pobrawl/ffa")
             {
@@ -143,7 +143,7 @@ public static class GameCatalog
             new(GameMode.OnePlayer, "/pobrawl/ffa-play")
             {
                 ChipLabel = "1P · FFA",
-                ChipDescription = "Play Bob versus 16 CPU presidents",
+                ChipDescription = "Play Bob versus 7 CPU presidents",
             },
             // Everything Brawl keeps about a player: ladder, boards, Cup titles.
             new(GameMode.OnePlayer, "/pobrawl/hq")

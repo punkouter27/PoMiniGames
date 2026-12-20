@@ -1,9 +1,8 @@
+@inject IJSRuntime JS
+
 @* The one controls legend for every Brawl entry point (1P, 2P, the online lobby): an
    action → keys grid instead of a bullet list per mode, then the few rules the HUD cannot
-   teach. Keys follow the engine: input.js for the local modes (circle on W/S, the signature
-   move fires by itself) and netplay.js online (no circling, H is the special). T grabs and
-   block twice taunts in every mode; locally punch and kick together also grabs. On a touch
-   screen the key column shows the pad's glyphs instead (CSS, .pbc-touch). *@
+   teach. On a touch screen the key column shows the pad's glyphs instead (CSS, .pbc-touch). *@
 
 @if (Part != "tips" && Mode == "2p")
 {
@@ -12,79 +11,153 @@
             <tr><th scope="col"><span class="pbc-visually-hidden">Action</span></th><th scope="col">Player 1</th><th scope="col">Player 2</th></tr>
         </thead>
         <tbody>
-            @* On the select the move keys pick and the punch key locks in. *@
             <tr><th scope="row">Move <small>· pick</small></th><td><kbd>A</kbd><kbd>D</kbd></td><td><kbd>←</kbd><kbd>→</kbd></td></tr>
             <tr><th scope="row">Circle</th><td><kbd>W</kbd><kbd>S</kbd></td><td><kbd>↑</kbd><kbd>↓</kbd></td></tr>
             <tr><th scope="row">Block <small>(hold)</small></th><td><kbd>R</kbd></td><td><kbd>;</kbd></td></tr>
             <tr><th scope="row">Punch · kick <small>· lock</small></th><td><kbd>F</kbd> · <kbd>G</kbd></td><td><kbd>K</kbd> · <kbd>L</kbd></td></tr>
-            @* The taunt is the block key tapped twice from range. *@
+            <tr><th scope="row">Grab</th><td><kbd>T</kbd></td><td><kbd>O</kbd></td></tr>
             <tr><th scope="row">Taunt <small>(from range)</small></th><td><kbd>R</kbd><kbd>R</kbd></td><td><kbd>;</kbd><kbd>;</kbd></td></tr>
         </tbody>
     </table>
-    @* Gamepads take the corners in the order they connect (input.js): pad 1 is Player 1. *@
     <p class="pbc-touch-note">On a phone the touch pad drives Player 1. Player 2 needs a keyboard, or a second gamepad: the first pad is Player 1, the second Player 2.</p>
 }
 else if (Part != "tips")
 {
     <dl class="pbc-keys">
-        <div><dt>Move</dt><dd><span class="pbc-kb"><kbd>A</kbd><kbd>D</kbd></span><span class="pbc-touch">◀ ▶</span></dd></div>
+        <div><dt>Move</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("left")</kbd><kbd>@KeyLabel("right")</kbd></span><span class="pbc-touch">◀ ▶</span></dd></div>
         @if (Mode != "online")
         {
-            <div><dt>Circle</dt><dd><span class="pbc-kb"><kbd>W</kbd><kbd>S</kbd></span><span class="pbc-touch">↺ ↻</span></dd></div>
+            <div><dt>Circle</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("depthAway")</kbd><kbd>@KeyLabel("depthToward")</kbd></span><span class="pbc-touch">↺ ↻</span></dd></div>
         }
-        <div><dt>Block <small>(hold)</small></dt><dd><span class="pbc-kb"><kbd>R</kbd></span><span class="pbc-touch">🛡</span></dd></div>
-        <div><dt>Punch</dt><dd><span class="pbc-kb"><kbd>F</kbd></span><span class="pbc-touch">👊</span></dd></div>
-        <div><dt>Kick</dt><dd><span class="pbc-kb"><kbd>G</kbd></span><span class="pbc-touch">🦵</span></dd></div>
-        <div><dt>Taunt</dt><dd><span class="pbc-kb"><kbd>R</kbd><kbd>R</kbd></span><span class="pbc-touch">🛡🛡</span></dd></div>
+        <div><dt>Block <small>(hold)</small></dt><dd><span class="pbc-kb"><kbd>@KeyLabel("block")</kbd></span><span class="pbc-touch">🛡</span></dd></div>
+        <div><dt>Punch</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("punch")</kbd></span><span class="pbc-touch">👊</span></dd></div>
+        <div><dt>Kick</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("kick")</kbd></span><span class="pbc-touch">🦵</span></dd></div>
+        <div><dt>Grab</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("grab")</kbd></span><span class="pbc-touch">🤼</span></dd></div>
+        <div><dt>Taunt</dt><dd><span class="pbc-kb"><kbd>@KeyLabel("block")</kbd><kbd>@KeyLabel("block")</kbd></span><span class="pbc-touch">🛡🛡</span></dd></div>
         @if (Mode == "online")
         {
             <div><dt>Special</dt><dd><span class="pbc-kb"><kbd>H</kbd></span><span class="pbc-touch">⚡</span></dd></div>
         }
     </dl>
+    <p class="pbc-pad-note">Gamepad: Stick/D-pad move · A/X punch · B/Y kick · LB/RB/LT/RT block · Punch+Kick grab.</p>
+    <details class="pbc-remap">
+        <summary>Customize keys</summary>
+        <div class="pbc-remap-grid">
+            @foreach (var action in RemapActions)
+            {
+                var a = action.Key;
+                <label class="pbc-remap-row">
+                    <span>@action.Label</span>
+                    <button type="button" class="pbc-remap-btn @(_listening == a ? "pbc-remap-btn--active" : null)"
+                            @onclick="() => _listening = _listening == a ? null : a"
+                            @onkeydown="(e) => OnRebindKeyAsync(a, e)"
+                            @onkeydown:preventDefault="@(_listening == a)">
+                        @(_listening == a ? "Press a key…" : KeyLabel(a))
+                    </button>
+                </label>
+            }
+        </div>
+        <button type="button" class="pbc-remap-reset" @onclick="ResetBindingsAsync">Reset defaults</button>
+    </details>
 }
 
-@* 2P keeps to the guard line: its card is the fighter select, and the HUD's energy bar is in
-   front of both players. *@
 @if (Part != "keys")
 {
 <ul class="pbc-tips">
-    @if (Mode is "1p" or "online")
-    {
-        <li>👊 Punch: <b>fast, cheap</b>. 🦵 Kick: <b>power</b>, twice the energy. Hold to charge.</li>
-    }
-    @if (Mode != "2p")
-    {
-        <li>⚡ Every swing spends <b>energy</b>; run dry and you cannot strike. Blocking refills it.</li>
-    }
     @if (Mode == "1p")
     {
+        <li>👊 Punch: <b>fast, cheap</b>. 🦵 Kick: <b>power</b>, twice the energy. Hold to charge.</li>
+        <li>🤼 Press <b>Grab</b> (<kbd>@KeyLabel("grab")</kbd> or Punch+Kick) or a fully charged hit to crack a guard.</li>
+        <li>⚡ Every swing spends <b>energy</b>; run dry and you cannot strike. Blocking refills it.</li>
         <li>🛡 Tap block twice from range to <b>taunt</b>: wide open for a second, then a full bar.</li>
+        <li>🛡 Guard <b>as they wind up</b> for a PERFECT: they freeze and your answer hits harder.</li>
     }
-    @if (Mode == "online")
+    else if (Mode == "online")
     {
-        <li>🛡 Tap guard twice from range to <b>taunt</b>: wide open for a second, then 30 energy.</li>
-    }
-    @if (Mode == "online")
-    {
-        <li>📏 A punch reaches 1.5 m, a kick 1.75 m. The special needs a full bar.</li>
-        <li>📶 Drop out and you have 15 s to get back before it is a forfeit.</li>
+        <li>👊 Punch (1.5 m) and 🦵 Kick (1.75 m) fire immediately with no charge delay.</li>
+        <li>🤼 Press <b>Grab</b> (<kbd>@KeyLabel("grab")</kbd>) to throw through a held guard.</li>
+        <li>⚡ Land hits (or <b>taunt</b> with guard twice from range for +30 energy) to fill your bar for <kbd>H</kbd> <b>Special</b> (unblockable).</li>
+        <li>📶 Drop out or refresh and you have 15 s to reconnect before it is a forfeit.</li>
     }
     else
     {
-        @* Last on purpose: the PERFECT window is invisible on the HUD, so this card is the only
-           place it is taught, and the last line is the one in view when the card closes. *@
-        <li>🛡 Guard <b>as they wind up</b> for a PERFECT: they freeze and your answer hits harder.@(Mode == "2p" ? " Take enough punishment and your signature move fires itself." : "")</li>
+        <li>🛡 Guard <b>as they wind up</b> for a PERFECT: they freeze and your answer hits harder. Take enough punishment and your signature move fires itself.</li>
     }
 </ul>
 }
 
 @code {
-    /// <summary>"1p", "2p" or "online".</summary>
     [Parameter] public string Mode { get; set; } = "1p";
-
-    /// <summary>
-    /// "keys" (the start card's Controls tab), "tips" (its How to play tab) or "all" (the
-    /// online lobby's how-to, which has room for both).
-    /// </summary>
     [Parameter] public string Part { get; set; } = "all";
+
+    private static readonly (string Key, string Label)[] RemapActions =
+    [
+        ("left", "Move left"),
+        ("right", "Move right"),
+        ("depthAway", "Circle up"),
+        ("depthToward", "Circle down"),
+        ("block", "Block / Taunt"),
+        ("punch", "Punch"),
+        ("kick", "Kick"),
+        ("grab", "Grab"),
+    ];
+
+    private Dictionary<string, string> _keys = new()
+    {
+        ["left"] = "KeyA", ["right"] = "KeyD",
+        ["depthAway"] = "KeyW", ["depthToward"] = "KeyS",
+        ["block"] = "KeyR", ["punch"] = "KeyF",
+        ["kick"] = "KeyG", ["grab"] = "KeyT",
+    };
+
+    private string? _listening;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Part == "tips" || Mode == "2p") return;
+        try
+        {
+            var saved = await JS.InvokeAsync<Dictionary<string, string>?>("PoBrawl.getBindings");
+            if (saved is { Count: > 0 })
+            {
+                foreach (var kv in saved) _keys[kv.Key] = kv.Value;
+                StateHasChanged();
+            }
+        }
+        catch { /* engine not loaded yet; defaults stand */ }
+    }
+
+    private string KeyLabel(string action)
+    {
+        var code = _keys.GetValueOrDefault(action, "");
+        if (code.StartsWith("Key", StringComparison.Ordinal)) return code[3..];
+        if (code.StartsWith("Digit", StringComparison.Ordinal)) return code[5..];
+        if (code.StartsWith("Arrow", StringComparison.Ordinal)) return code[5..];
+        return code;
+    }
+
+    private async Task OnRebindKeyAsync(string action, KeyboardEventArgs e)
+    {
+        if (_listening != action || string.IsNullOrEmpty(e.Code) || e.Code == "Escape")
+        {
+            _listening = null;
+            return;
+        }
+        _keys[action] = e.Code;
+        _listening = null;
+        try { await JS.InvokeVoidAsync("PoBrawl.setBindings", _keys); } catch { /* ignore */ }
+    }
+
+    private async Task ResetBindingsAsync()
+    {
+        _keys = new()
+        {
+            ["left"] = "KeyA", ["right"] = "KeyD",
+            ["depthAway"] = "KeyW", ["depthToward"] = "KeyS",
+            ["block"] = "KeyR", ["punch"] = "KeyF",
+            ["kick"] = "KeyG", ["grab"] = "KeyT",
+        };
+        _listening = null;
+        try { await JS.InvokeVoidAsync("PoBrawl.resetBindings"); } catch { /* ignore */ }
+    }
 }

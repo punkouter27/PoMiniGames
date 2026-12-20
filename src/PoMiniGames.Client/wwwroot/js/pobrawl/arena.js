@@ -435,17 +435,58 @@ const ROPE_DAMP = 5.5;
 const ROPE_REACH = 0.85;       // metres either side of a body that it presses
 const _ropePts = Array.from({ length: ROPE_NODES }, () => new THREE.Vector3());
 
+const ROPE_TUBULAR = 32;
+const ROPE_RADIAL = 6;
+
 function ropeGeometry(rope) {
   const { axis, sign, y, half, d } = rope;
   for (let i = 0; i < ROPE_NODES; i++) {
     const along = -half + (2 * half * i) / (ROPE_NODES - 1);
     const out = sign * (half + d[i] * 1.6);
-    // A pushed rope also dips a little: it is being stretched round the body.
     const drop = y - Math.abs(d[i]) * 0.18;
     if (axis === 'x') _ropePts[i].set(along, drop, out);
     else _ropePts[i].set(out, drop, along);
   }
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(_ropePts.map((v) => v.clone())), 32, 0.022, 6);
+  const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(_ropePts.map((v) => v.clone())), ROPE_TUBULAR, 0.022, ROPE_RADIAL);
+  rope.basePos = new Float32Array(geo.attributes.position.array);
+  return geo;
+}
+
+// Deform existing TubeGeometry vertices in-place to eliminate GPU dispose/reallocate churn.
+function updateRopeVertices(rope) {
+  const mesh = rope.mesh;
+  const geo = mesh?.geometry;
+  const attr = geo?.attributes?.position;
+  if (!attr) return;
+  if (!rope.basePos || rope.basePos.length !== attr.array.length) {
+    rope.basePos = new Float32Array(attr.array);
+  }
+  const base = rope.basePos;
+  const arr = attr.array;
+  const { axis, sign, d } = rope;
+  const ring = ROPE_RADIAL + 1;
+  for (let s = 0; s <= ROPE_TUBULAR; s++) {
+    const u = (s / ROPE_TUBULAR) * (ROPE_NODES - 1);
+    const i0 = Math.min(ROPE_NODES - 1, Math.floor(u));
+    const i1 = Math.min(ROPE_NODES - 1, i0 + 1);
+    const frac = u - i0;
+    const disp = d[i0] + (d[i1] - d[i0]) * frac;
+    const outOff = sign * disp * 1.6;
+    const yOff = -Math.abs(disp) * 0.18;
+    for (let r = 0; r < ring; r++) {
+      const idx = (s * ring + r) * 3;
+      if (axis === 'x') {
+        arr[idx] = base[idx];
+        arr[idx + 1] = base[idx + 1] + yOff;
+        arr[idx + 2] = base[idx + 2] + outOff;
+      } else {
+        arr[idx] = base[idx] + outOff;
+        arr[idx + 1] = base[idx + 1] + yOff;
+        arr[idx + 2] = base[idx + 2];
+      }
+    }
+  }
+  attr.needsUpdate = true;
 }
 
 // Per-frame rope solve. `fighters` is the engine's fighter list; a body
@@ -491,8 +532,7 @@ export function updateRopes(arena, dt, fighters, t = 0) {
     }
     rope.offset = peak;
     if (moved > 0.004) {
-      rope.mesh.geometry.dispose();
-      rope.mesh.geometry = ropeGeometry(rope);
+      updateRopeVertices(rope);
       rope.shown.set(d);
     }
   }

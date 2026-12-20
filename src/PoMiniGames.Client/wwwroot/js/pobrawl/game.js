@@ -148,6 +148,7 @@ const _dmgProj = new THREE.Vector3();
 const _spotTarget = new THREE.Vector3();
 const _blDir = new THREE.Vector3();
 const _beamDir = new THREE.Vector3();
+const _postDelta = new THREE.Vector3();
 const _upY = new THREE.Vector3(0, 1, 0);
 const _animVel = new THREE.Vector3();
 const _lookA = new THREE.Vector3();
@@ -325,26 +326,6 @@ export class BrawlGame {
       this.scene.add(s.target);
       return s;
     });
-
-    // ── KO Limelight: tight, narrow SpotLight that tracks the ragdoll ──
-    // Used during the KO cinematic to follow the falling body and offer
-    // that "single bright slash of light over the loser" feel. Intensity
-    // starts at 0; spikes to ~6.0 on a KO event and tracks the loser's
-    // torso each frame while d > 0.
-    this._limelight = new THREE.SpotLight(0xfff0d0, 0, 9, Math.PI / 9, 0.7, 1.0);
-    this._limelight.castShadow = false;
-    this.scene.add(this._limelight);
-    this.scene.add(this._limelight.target);
-    this._limelightActive = 0; // 0 = idle, >0 = active timeleft
-    this._limelightTarget = new THREE.Vector3();
-
-    // Companion cool "victor halo" — opposite-side kicker that follows the
-    // WINNER while the loser has the warm limelight. Together they light
-    // both fighters from different angles during the KO cinematic.
-    this._victorHalo = new THREE.SpotLight(0xa0c4ff, 0, 12, Math.PI / 6, 0.7, 1.2);
-    this._victorHalo.castShadow = false;
-    this.scene.add(this._victorHalo);
-    this.scene.add(this._victorHalo.target);
 
     this.banner = document.createElement('div');
     this.banner.className = 'pb-banner';
@@ -606,9 +587,10 @@ export class BrawlGame {
 
   // ── Pause ───────────────────────────────────────────────────────────────
 
-  /** Only FFA's end-card round hold uses pause; 1P/2P have no pause. */
+  /** Pause is allowed in 1P, training, and FFA once past the intro. */
   _canPause() {
-    return !!this.ffa && this.phase !== 'intro';
+    const m = this.options?.mode;
+    return (m === '1p' || m === '2p' || !!this.training || !!this.ffa) && this.phase !== 'intro';
   }
 
   /**
@@ -683,11 +665,29 @@ export class BrawlGame {
       : new AiController(difficulty, this.rng, charIdForIndex);
   }
 
+  _disposeRig(root) {
+    if (!root) return;
+    const geos = new Set();
+    const mats = new Set();
+    root.traverse((o) => {
+      if (o.userData?.shared || o.userData?.sharedGeo) return;
+      if (o.geometry) geos.add(o.geometry);
+      if (o.material) {
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (m && !m.userData?.shared) mats.add(m);
+        }
+      }
+    });
+    for (const g of geos) g.dispose?.();
+    for (const m of mats) m.dispose?.(); // cached face textures are kept alive in _faceTexCache
+  }
+
   _spawnFighters(p1Char, p2Char) {
     if (this.fighters) {
       for (const f of this.fighters) {
         this._removeFighterPhysics(f);
         if (f.koRagdoll) f.koRagdoll.dispose();
+        this._disposeRig(f.rig.root);
         this.scene.remove(f.rig.root);
         if (f.blob) {
           this.scene.remove(f.blob);
@@ -1339,10 +1339,12 @@ export class BrawlGame {
     for (const f of this.fighters) {
       f.idleT += dt;
       this._updatePosture(f, this._opponentOf(f), dt);
-      // Per-fighter personality evaluation: trigger-once modes, slow clears,
-      // flourish scheduling.
-      this._tickPersonalities(f, dt);
-      this._tickClintonFlourish(f, dt);
+      // Per-fighter personality evaluation only while actively fighting so
+      // startup buffs (FDR) don't expire during countdown.
+      if (this.phase === 'fighting') {
+        this._tickPersonalities(f, dt);
+        this._tickClintonFlourish(f, dt);
+      }
       f.animator.update({
         dt, speed: f.speedAmt, idleT: f.idleT,
         root: f.rig.root,
@@ -1378,10 +1380,9 @@ export class BrawlGame {
     if (this.audio && typeof this.audio.tick === 'function') this.audio.tick(dt);
     if (this.bloomPass) {
       const env = (this.audio && this.audio.getEnvelope) ? this.audio.getEnvelope() : 0;
-      const target = 0.32 + env * 0.6;
-      // Smoothly chase the target so back-to-back hits stack without snap.
+      const target = env * 0.45;
       const k = 1 - Math.exp(-dt * 18);
-      this.bloomPass.strength = this.bloomPass.strength + (target - this.bloomPass.strength) * k;
+      this._audioBloom = (this._audioBloom || 0) + (target - (this._audioBloom || 0)) * k;
     }
 
     this._pushHud(dt);
@@ -1646,17 +1647,23 @@ export class BrawlGame {
     for (const f of this.fighters) {
       for (const post of this.arena.posts) {
         if (!post.userData.breakable || !post.visible) continue;
-        const d = post.position.clone().sub(f.rig.root.position);
-        d.y = 0;
-        const horiz = Math.hypot(d.x, d.z);
+        _postDelta.subVectors(post.position, f.rig.root.position);
+        const horiz = Math.hypot(_postDelta.x, _postDelta.z);
         if (horiz < 0.55 && f.knockback.lengthSq() > 6) {
           // Chunks leave the way the fighter hit the post, carrying their momentum.
           const chunks = damagePost(post, 30, this.scene, {
-            dir: { x: d.x, y: 0.4, z: d.z },
+            dir: { x: _postDelta.x, y: 0.4, z: _postDelta.z },
             momentum: f.knockback,
             seed: (Math.round(this.t * 60) ^ (post.id * 2654435761)) >>> 0,
           });
-          this.effects.push(...chunks.map((c) => ({ mesh: c, life: c.userData.life })));
+          this.effects.push(...chunks.map((c) => ({
+            mesh: c,
+            life: c.userData.life,
+            vel: c.userData.vel,
+            angVel: c.userData.angVel,
+            gravity: -9.8,
+            sharedGeo: true,
+          })));
           // Reflect knockback and dampen hard.
           f.knockback.multiplyScalar(-0.3);
           this._spawnSparks(post.position, 0xc8a060, 8, 1.5);
@@ -1776,7 +1783,7 @@ export class BrawlGame {
       // shader's `if (uGodrays > 0.003)` branch skips its 16 taps per pixel.
       this.fxPass.uniforms.uGodrays.value = 0;
     }
-    if (this.bloomPass) this.bloomPass.strength = 0.32 + this.bloomPulse;
+    if (this.bloomPass) this.bloomPass.strength = 0.32 + this.bloomPulse + (this._audioBloom || 0);
     this.renderer.toneMappingExposure = this.exposureBase + this.exposurePulse;
 
     // Impact-light pool decay.
@@ -2017,8 +2024,8 @@ export class BrawlGame {
       mesh.material.opacity = Math.max(0, e.life / 0.35);
       if (e.life <= 0) {
         this.scene.remove(mesh);
-        mesh.geometry.dispose();
-        mesh.material.dispose();
+        if (!e.sharedGeo && mesh.geometry) mesh.geometry.dispose();
+        if (mesh.material) mesh.material.dispose();
         this.effects.splice(i, 1);
       }
     }
@@ -2079,6 +2086,7 @@ export class BrawlGame {
     if (this.haptics) { this.haptics.dispose(); this.haptics = null; }
     if (this.matWear) { this.matWear.dispose(); this.matWear = null; }
     if (this._particles) { this._particles.dispose(); this._particles = null; }
+    if (this._gpuSparks) { this._gpuSparks.dispose?.(); this._gpuSparks = null; }
     if (this._confetti) { this._confetti.dispose(); this._confetti = null; }
     if (this._splinters) { this._splinters.dispose(); this._splinters = null; }
     this._disposeBlood();

@@ -44,10 +44,11 @@ import { testAttackHit, regionForHurtBone } from './hitboxes.js';
 import { regionEffect } from './combat.js';
 import { RollbackSession, HISTORY } from './rollbackSession.js';
 import {
-  HZ, ENERGY_MAX, HELD_IDLE, HELD_FORWARD, HELD_BACK, HELD_BLOCK,
+  WIRE_VERSION, HZ, ENERGY_MAX, HELD_IDLE, HELD_FORWARD, HELD_BACK, HELD_BLOCK,
   FLOOR_NONE, FLOOR_DOWN, ARM_LEFT,
   PRESS_PUNCH, PRESS_KICK, PRESS_SPECIAL, PRESS_GRAB, PRESS_TAUNT, PRESS_NONE,
 } from './rollbackSim.js';
+import { getBindings } from './input.js';
 
 // The engine's countdown ends ("FIGHT!") at phaseT 3.7 — see game.js _tick.
 const COUNTDOWN_END = 3.7;
@@ -124,23 +125,27 @@ class NetInput {
     this.held = HELD_IDLE;
     // Wall-clock time of the last guard press, for the double tap (the taunt).
     this.blockDownAt = -1e9;
-    // Chord window for punch+kick -> grab (gives gamepads online Grab parity with 1P/2P).
-    this._chordTimer = null;
+    // Chord window for punch+kick -> grab WITHOUT delaying single strikes.
     this._chordPress = PRESS_NONE;
+    this._chordAt = -1e9;
     this._onDown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
       const code = e.code;
-      if (code === 'KeyA' || code === 'KeyD' || code === 'KeyR' || code === 'KeyS') {
+      const K = getBindings();
+      const isLeft = code === K.left || code === 'KeyA';
+      const isRight = code === K.right || code === 'KeyD';
+      const isBlock = code === K.block || code === 'KeyR' || code === 'KeyS';
+      if (isLeft || isRight || isBlock) {
         e.preventDefault?.();
         if (e.repeat) return;
         this.down.add(code);
-        if (code === 'KeyA' || code === 'KeyD') this.lastWalk = code;
+        if (isLeft || isRight) this.lastWalk = isLeft ? 'left' : 'right';
         this._sync();
         // The guard key twice inside TAUNT.tap asks for the taunt; the sim only takes it out of
         // strike range. A third press starts over.
-        if (code === 'KeyR' || code === 'KeyS') {
+        if (isBlock) {
           const now = performance.now();
           if (now - this.blockDownAt <= TAUNT.tap * 1000) {
             this.blockDownAt = -1e9;
@@ -149,29 +154,25 @@ class NetInput {
             this.blockDownAt = now;
           }
         }
-      } else if (code === 'KeyT') {
+      } else if (code === K.grab || code === 'KeyT') {
         e.preventDefault?.();
         if (e.repeat) return;
         this._clearChord();
         this.onInput(this.held, PRESS_GRAB);
-      } else if (code === 'KeyF' || code === 'KeyG') {
+      } else if (code === K.punch || code === 'KeyF' || code === K.kick || code === 'KeyG') {
         e.preventDefault?.();
         if (e.repeat) return;
-        const press = code === 'KeyF' ? PRESS_PUNCH : PRESS_KICK;
-        if (this._chordTimer !== null && this._chordPress !== press) {
+        const press = (code === K.punch || code === 'KeyF') ? PRESS_PUNCH : PRESS_KICK;
+        const now = performance.now();
+        const chordMs = (GRAB.chord || 0.07) * 1000;
+        if (this._chordPress !== PRESS_NONE && this._chordPress !== press && now - this._chordAt <= chordMs) {
           this._clearChord();
           this.onInput(this.held, PRESS_GRAB);
         } else {
-          this._clearChord();
+          // Fire immediately with zero artificial 70 ms delay!
           this._chordPress = press;
-          const heldAt = this.held;
-          const ms = Math.round((GRAB.chord || 0.07) * 1000);
-          this._chordTimer = setTimeout(() => {
-            const p = this._chordPress;
-            this._chordTimer = null;
-            this._chordPress = PRESS_NONE;
-            if (p !== PRESS_NONE) this.onInput(heldAt, p);
-          }, ms);
+          this._chordAt = now;
+          this.onInput(this.held, press);
         }
       } else if (code === 'KeyH') {
         e.preventDefault?.();
@@ -196,9 +197,11 @@ class NetInput {
   }
 
   _sync() {
-    const block = this.down.has('KeyR') || this.down.has('KeyS');
-    const l = this.down.has('KeyA'), r = this.down.has('KeyD');
-    const dir = l && r ? (this.lastWalk === 'KeyA' ? -1 : 1) : l ? -1 : r ? 1 : 0;
+    const K = getBindings();
+    const block = this.down.has(K.block) || this.down.has('KeyR') || this.down.has('KeyS');
+    const l = this.down.has(K.left) || this.down.has('KeyA');
+    const r = this.down.has(K.right) || this.down.has('KeyD');
+    const dir = l && r ? (this.lastWalk === 'left' ? -1 : 1) : l ? -1 : r ? 1 : 0;
     this.controller.localBlock = block;
     const held = block ? HELD_BLOCK : dir === 0 ? HELD_IDLE : dir === this.inwardDir ? HELD_FORWARD : HELD_BACK;
     if (held === this.held) return;
@@ -207,11 +210,8 @@ class NetInput {
   }
 
   _clearChord() {
-    if (this._chordTimer !== null) {
-      clearTimeout(this._chordTimer);
-      this._chordTimer = null;
-    }
     this._chordPress = PRESS_NONE;
+    this._chordAt = -1e9;
   }
 
   dispose() {
@@ -404,16 +404,20 @@ class NetplayMethods {
     g.mesh.visible = true;
   }
 
-  /** At ≤ 2 Hz: the signal meter's numbers to the page (RTT ms, rollbacks/s, deepest rollback). */
+  /** At ≤ 2 Hz: the signal meter's numbers to the page (RTT ms, rollbacks/s, deepest rollback, corrections). */
   _netSignal(now) {
     const o = this.online;
     const sg = o.signal;
     if (now - sg.at < SIGNAL_MS) return;
     const st = o.session.stats;
-    const count = st.rollbacks + st.corrections;
+    const count = st.rollbacks;
     if (sg.at) {
       const inst = (count - sg.count) / ((now - sg.at) / 1000);
       sg.rate = sg.rate * 0.5 + inst * 0.5;
+    }
+    if (st.corrections > (sg.corrections || 0)) {
+      console.warn('[PoBrawl netplay] desync correction detected', { corrections: st.corrections, wireVersion: WIRE_VERSION });
+      sg.corrections = st.corrections;
     }
     sg.at = now;
     sg.count = count;

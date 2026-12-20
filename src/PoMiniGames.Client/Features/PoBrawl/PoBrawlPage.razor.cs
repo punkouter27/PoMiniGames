@@ -19,7 +19,16 @@ public partial class PoBrawlPage
     /// <summary>Route mode segment. Parsed by <see cref="GameModes.Parse"/>, which
     /// owns every accepted spelling and legacy form — see GameMode.cs.</summary>
     [Parameter] public string? Mode { get; set; }
+    [Parameter] public int? PracticeRung { get; set; }
+    [SupplyParameterFromQuery(Name = "code")] public string? QueryCode { get; set; }
     [Inject] private MatchHandoffService Handoff { get; set; } = default!;
+    [Inject] private IBrowserStorage BrowserStorage { get; set; } = default!;
+
+    private int? _practiceRung;
+    private bool _disposed;
+    private string _dummyMode = "idle";
+    private List<string> _freshFeats = [];
+    private PoMiniGames.Shared.Games.PoBrawlMatchState? _pendingNetState;
 
     // 1-player ladder: PoBrawlRoster.Fighters in ladder order — most recent president first,
     // marching back in time to Hoover. Rung index doubles as the CPU difficulty level (index + 1
@@ -258,7 +267,23 @@ public partial class PoBrawlPage
         {
             _mode = "online";
             _introDone = true;
-            _code = (Handoff.TakePendingCode("pobrawl") ?? "").Trim().ToUpperInvariant();
+            var handoff = Handoff.TakePendingCode("pobrawl");
+            _code = (!string.IsNullOrWhiteSpace(QueryCode) ? QueryCode : handoff ?? "").Trim().ToUpperInvariant();
+        }
+        else if (string.Equals(Mode, "training", StringComparison.OrdinalIgnoreCase))
+        {
+            _mode = "1p";
+            _training = true;
+            _introDone = true;
+            _p1Char = Bob.Id;
+        }
+        else if (string.Equals(Mode, "rung", StringComparison.OrdinalIgnoreCase) && PracticeRung is { } pr && pr >= 0 && pr < Roster.Length)
+        {
+            _mode = "1p";
+            _practiceRung = pr;
+            _introDone = true;
+            _p1Char = Bob.Id;
+            _p2Char = Roster[pr].Id;
         }
         else if (!IsKnownMode(Mode))
         {
@@ -325,7 +350,21 @@ public partial class PoBrawlPage
 
         if (_mode == "online")
         {
+            if (string.IsNullOrEmpty(_code))
+            {
+                try
+                {
+                    var saved = await BrowserStorage.GetItemAsStringAsync("pobrawl.activeCode");
+                    if (!string.IsNullOrWhiteSpace(saved)) _code = saved.Trim().ToUpperInvariant();
+                }
+                catch { /* storage blocked */ }
+            }
             await StartOnlineAsync();
+            return;
+        }
+        if (_training || _practiceRung is not null)
+        {
+            await InitEngine();
             return;
         }
         // Warm the engine module graph while the player reads the 1P intro card so clicking OK
@@ -570,7 +609,8 @@ public partial class PoBrawlPage
         ResetRoundHud();
         // 1P difficulty is the ladder rung (1 = pushover Trump … 15 = brutal
         // FDR); 2P and online have no CPU, so the value is only a placeholder.
-        object difficulty = _mode == "1p" ? _ladder + 1 : "medium";
+        object difficulty = _mode == "1p" ? ((_practiceRung ?? _ladder) + 1) : "medium";
+        var generation = _ladderRollGeneration;
         // Online: which corner is ours (0 = watching). The engine's rollback session drives both
         // corners and only reads the local keys for corner `localSide`.
         var localSide = _net?.Snapshot is { IsSpectator: false } snap
@@ -595,6 +635,7 @@ public partial class PoBrawlPage
                 _engineFailed = true;
                 return;
             }
+            if (_disposed || generation != _ladderRollGeneration) return;
 
             await JSRuntime.InvokeVoidAsync("PoBrawl.init", "pobrawl-container", _ref,
                 new
@@ -607,12 +648,22 @@ public partial class PoBrawlPage
                     localSide,
                     introLine,
                 });
+            if (_disposed || generation != _ladderRollGeneration)
+            {
+                try { await JSRuntime.InvokeVoidAsync("PoBrawl.destroy"); } catch { }
+                return;
+            }
             // Honour the global ⚙️ master-mute setting on every engine boot.
             if (Settings.Muted)
             {
                 await JSRuntime.InvokeVoidAsync("PoBrawl.setMuted", true);
             }
             _engineBooted = true;
+            if (_pendingNetState is { } queued)
+            {
+                _pendingNetState = null;
+                _ = JSRuntime.InvokeVoidAsync("PoBrawl.net", queued).AsTask().ContinueWith(_ => { }, TaskScheduler.Default);
+            }
         }
         catch (Exception ex)
         {
@@ -719,16 +770,24 @@ public partial class PoBrawlPage
     }
 
     /// <summary>A confirmed input (either corner's, ours echoed): straight to the arena's rollback session.</summary>
-    private void OnNetInputEvent(PoMiniGames.Shared.Games.PoBrawlMatchInputEvent e) =>
+    private void OnNetInputEvent(PoMiniGames.Shared.Games.PoBrawlMatchInputEvent e)
+    {
+        if (!_engineBooted || _disposed) return;
         _ = JSRuntime.InvokeVoidAsync("PoBrawl.netInput", e).AsTask().ContinueWith(_ => { }, TaskScheduler.Default);
+    }
 
     /// <summary>A clock-sync sample: the server's frame clock and the round trip that measured it.</summary>
-    private void OnNetClock(double clockFrame, double rttMs) =>
+    private void OnNetClock(double clockFrame, double rttMs)
+    {
+        if (!_engineBooted || _disposed) return;
         _ = JSRuntime.InvokeVoidAsync("PoBrawl.netClock", clockFrame, rttMs).AsTask().ContinueWith(_ => { }, TaskScheduler.Default);
+    }
 
     /// <summary>Every server snapshot (~10 Hz): straight to the arena, off the render path.</summary>
     private void OnNetState(PoMiniGames.Shared.Games.PoBrawlMatchState s)
     {
+        if (_disposed) return;
+        if (!_engineBooted) { _pendingNetState = s; return; }
         _ = JSRuntime.InvokeVoidAsync("PoBrawl.net", s).AsTask().ContinueWith(_ => { }, TaskScheduler.Default);
         // Re-render only when something the page shows changed: the network notice.
         var notice = NetNotice;
@@ -743,7 +802,11 @@ public partial class PoBrawlPage
     private async Task OnNetFinishedAsync(PoMiniGames.Shared.Games.PoBrawlMatchResult r)
     {
         _netResult = r;
-        _ = JSRuntime.InvokeVoidAsync("PoBrawl.netFinished", r).AsTask().ContinueWith(_ => { }, TaskScheduler.Default);
+        try { await BrowserStorage.RemoveItemAsync("pobrawl.activeCode"); } catch { /* ignore */ }
+        if (_engineBooted && !_disposed)
+        {
+            _ = JSRuntime.InvokeVoidAsync("PoBrawl.netFinished", r).AsTask().ContinueWith(_ => { }, TaskScheduler.Default);
+        }
         if (r.Abandoned)
         {
             // The opponent never arrived: no fight, no rating, nothing to report. The engine may
@@ -968,9 +1031,28 @@ public partial class PoBrawlPage
             return;
         }
 
-        // Feats BOB earned in this match (js/pobrawl/feats.js). Stored before the result is
-        // recorded below: that is what re-checks the achievements, which read them.
-        PoBrawlProgressBook.RecordFeats(_playerName, recap?.P1Feats);
+        // Practice rematches against a beaten president don't touch the ladder or Elo.
+        if (_practiceRung is not null)
+        {
+            _phase = "result";
+            _announcement = winner == 1
+                ? $"Practice complete — you beat {CharName(_p2Char)}."
+                : winner == 0
+                    ? $"Practice draw against {CharName(_p2Char)}."
+                    : $"Practice over — {CharName(_p2Char)} won that bout.";
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        // Feats BOB earned in this match (js/pobrawl/feats.js). Celebrate any newly unlocked feat!
+        _freshFeats = PoBrawlProgressBook.RecordFeats(_playerName, recap?.P1Feats);
+        foreach (var fid in _freshFeats)
+        {
+            if (PoBrawlFeats.All.FirstOrDefault(x => x.Id == fid) is { } feat)
+            {
+                Toasts.Show($"Feat unlocked: {feat.Icon} {feat.Title}", ToastType.Success);
+            }
+        }
 
         // A new fastest KO is submitted to the global board (session-debounced by _bestKo).
         PoBrawlHighScore? best = null;
@@ -1209,10 +1291,22 @@ public partial class PoBrawlPage
         _ = ApiService.SavePoBrawlProgressAsync(progress);
     }
 
+    private async Task SetDummyAsync(string mode)
+    {
+        _dummyMode = mode;
+        try { await JSRuntime.InvokeVoidAsync("PoBrawl.training", $"dummy:{mode}"); } catch { }
+    }
+
+    private async Task OnShellPauseChanged(bool paused)
+    {
+        try { await JSRuntime.InvokeVoidAsync("PoBrawl.setPaused", paused); } catch { }
+    }
+
     public async ValueTask DisposeAsync()
     {
         // A ladder roll still in its hold must not call PoBrawl.next on whatever engine the next
         // page boots (the Cup shares the PoBrawl global).
+        _disposed = true;
         ++_ladderRollGeneration;
         PlayerNameService.StateChanged -= OnPlayerNameChanged;
         try { await JSRuntime.InvokeVoidAsync("PoBrawl.destroy"); } catch { }

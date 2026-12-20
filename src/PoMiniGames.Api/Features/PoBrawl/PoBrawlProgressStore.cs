@@ -22,9 +22,18 @@ public sealed class PoBrawlProgressStore(TableServiceClient tables, ILogger<PoBr
 
     private readonly TableClient _table = tables.GetTableClient(TableName);
     private int _ensured;
+    private long _unavailableUntilMs;
+
+    private static readonly int[] RetryDelaysMs = [25, 75, 200];
+
+    private bool IsCircuitOpen() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() < Volatile.Read(ref _unavailableUntilMs);
+
+    private void TripCircuit() =>
+        Volatile.Write(ref _unavailableUntilMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30_000);
 
     public async Task<PoBrawlProgressDto?> GetAsync(string userId, CancellationToken ct)
     {
+        if (IsCircuitOpen()) return null;
         try
         {
             await EnsureAsync(ct);
@@ -33,6 +42,7 @@ public sealed class PoBrawlProgressStore(TableServiceClient tables, ILogger<PoBr
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
+            TripCircuit();
             logger.LogWarning(ex, "PoBrawl progress read failed");
             return null;
         }
@@ -40,6 +50,7 @@ public sealed class PoBrawlProgressStore(TableServiceClient tables, ILogger<PoBr
 
     public async Task<PoBrawlProgressDto?> SaveAsync(string userId, PoBrawlProgressDto incoming, CancellationToken ct)
     {
+        if (IsCircuitOpen()) return null;
         try
         {
             await EnsureAsync(ct);
@@ -56,6 +67,7 @@ public sealed class PoBrawlProgressStore(TableServiceClient tables, ILogger<PoBr
                     ["BestKoSeconds"] = merged.BestKoSeconds,
                     ["Clears"] = merged.Clears,
                     ["UpdatedAtUnixMs"] = merged.UpdatedAtUnixMs,
+                    ["Feats"] = merged.Feats is { Length: > 0 } ? string.Join(',', merged.Feats) : string.Empty,
                 };
                 try
                 {
@@ -65,25 +77,34 @@ public sealed class PoBrawlProgressStore(TableServiceClient tables, ILogger<PoBr
                 }
                 catch (RequestFailedException ex) when (ex.Status is 409 or 412)
                 {
-                    // Another save won the race: re-read and merge onto it.
+                    if (attempt < RetryDelaysMs.Length) await Task.Delay(RetryDelaysMs[attempt], ct);
                 }
             }
             return null;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
+            TripCircuit();
             logger.LogWarning(ex, "PoBrawl progress write failed");
             return null;
         }
     }
 
-    private static PoBrawlProgressDto ToDto(TableEntity e) => new()
+    private static PoBrawlProgressDto ToDto(TableEntity e)
     {
-        Rung = e.GetInt32("Rung") ?? 0,
-        BestKoSeconds = e.GetDouble("BestKoSeconds") ?? 0,
-        Clears = e.GetInt32("Clears") ?? 0,
-        UpdatedAtUnixMs = e.GetInt64("UpdatedAtUnixMs") ?? 0,
-    };
+        var rawFeats = e.GetString("Feats");
+        var feats = string.IsNullOrWhiteSpace(rawFeats)
+            ? null
+            : rawFeats.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return new PoBrawlProgressDto
+        {
+            Rung = e.GetInt32("Rung") ?? 0,
+            BestKoSeconds = e.GetDouble("BestKoSeconds") ?? 0,
+            Clears = e.GetInt32("Clears") ?? 0,
+            UpdatedAtUnixMs = e.GetInt64("UpdatedAtUnixMs") ?? 0,
+            Feats = feats is { Length: > 0 } ? feats : null,
+        };
+    }
 
     private static string KeyFor(string userId) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(userId.Trim().ToLowerInvariant())))[..32];

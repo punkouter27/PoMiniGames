@@ -1,12 +1,5 @@
-/* The arena is the show: standings, tool bar and broadcast card stay hidden until the
-   shared Stats panel is open (Tab, or its button). game-debug.js sets the root class.
-   A failed start still shows its board. */
-:root:not(.po-game-stats-open) .pffa-board:not(.pffa-board--error),
-:root:not(.po-game-stats-open) .pffa-tools,
-:root:not(.po-game-stats-open) .pffa-broadcast {
-    display: none;
-}
-
+/* Keep a compact live standings HUD, broadcast pill, and mute control visible during play;
+   the deep Studio tables stay behind the Tab Stats panel. */
 .pffa-board {
     position: absolute;
     top: calc(var(--pb-gutter) + 10px);
@@ -188,7 +181,7 @@
 
     .pffa-player-mode .pffa-broadcast {
         top: auto;
-        bottom: 115px;
+        bottom: calc(115px + env(safe-area-inset-bottom, 0px));
         width: min(280px, 65vw);
     }
 }

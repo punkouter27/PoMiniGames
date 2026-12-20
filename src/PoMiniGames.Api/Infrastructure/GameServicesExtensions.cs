@@ -121,6 +121,7 @@ internal static class GameServicesExtensions
         // per-tick frame broadcast for all of them.
         services.AddSingleton<PoMiniGames.Features.PoBrawl.Online.PoBrawlLobbyService>();
         services.AddSingleton<PoMiniGames.Features.PoBrawl.Online.PoBrawlMatchRegistry>();
+        services.AddSingleton<PoMiniGames.Features.PoBrawl.Online.PoBrawlOnlineResultRecorder>();
         services.AddHostedService<PoMiniGames.Features.PoBrawl.Online.PoBrawlMatchPump>();
         services.AddSingleton<PoMiniGames.Features.PoBrawl.PoBrawlProgressStore>();
         services.AddSingleton<PoMiniGames.Features.PoBrawl.PoBrawlDemoEloGate>();

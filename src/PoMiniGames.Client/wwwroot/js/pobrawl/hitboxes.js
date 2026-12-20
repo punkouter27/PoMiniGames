@@ -170,6 +170,8 @@ function capsuleEndpoints(joints, cap, forwardDir, scale = 1) {
 // segment, or null if the segments are degenerate.
 //
 // Standard segment-segment distance (Real-Time Collision Detection, Ericson).
+const _clPa = new THREE.Vector3();
+const _clPb = new THREE.Vector3();
 function closestPointsOnSegments(p1, p2, p3, p4) {
   const d1x = p2.x - p1.x, d1y = p2.y - p1.y, d1z = p2.z - p1.z;
   const d2x = p4.x - p3.x, d2y = p4.y - p3.y, d2z = p4.z - p3.z;
@@ -200,9 +202,9 @@ function closestPointsOnSegments(p1, p2, p3, p4) {
       else if (t > 1) { t = 1; s = Math.max(0, Math.min(1, (b - c) / a)); }
     }
   }
-  const pa = new THREE.Vector3(p1.x + d1x*s, p1.y + d1y*s, p1.z + d1z*s);
-  const pb = new THREE.Vector3(p3.x + d2x*t, p3.y + d2y*t, p3.z + d2z*t);
-  return { d: pa.distanceTo(pb), pa, pb };
+  _clPa.set(p1.x + d1x*s, p1.y + d1y*s, p1.z + d1z*s);
+  _clPb.set(p3.x + d2x*t, p3.y + d2y*t, p3.z + d2z*t);
+  return { d: _clPa.distanceTo(_clPb), pa: _clPa, pb: _clPb };
 }
 
 /**

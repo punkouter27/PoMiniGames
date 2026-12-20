@@ -166,6 +166,7 @@ public sealed class PoBrawlNetSession : GameHubClient
         }
         _cts.Dispose();
         if (hub is null) return;
-        try { await hub.InvokeAsync("LeaveMatch"); } catch { /* already gone */ }
+        using var leaveCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try { await hub.InvokeAsync("LeaveMatch", leaveCts.Token); } catch { /* already gone or timed out */ }
     }
 }

@@ -60,24 +60,34 @@ public sealed class PoBrawlProgressDto
     public int Clears { get; set; }
     /// <summary>When the rung was written, Unix ms — the tiebreak between two devices.</summary>
     public long UpdatedAtUnixMs { get; set; }
+    /// <summary>Unlocked feat ids, synced across devices as a sorted distinct union.</summary>
+    public string[]? Feats { get; set; }
 
     /// <summary>
     /// Two copies of one player's progress, folded: the newer rung wins by its timestamp, the
-    /// fastest KO keeps the lower non-zero time, and the clear count keeps the higher — so an old
-    /// tab or device saving late can neither roll the ladder back nor erase a record. The server
-    /// store and the browser both merge with this, so they can never disagree on the rule.
+    /// fastest KO keeps the lower non-zero time, the clear count keeps the higher, and unlocked
+    /// feats merge as a union — so an old tab or device saving late can neither roll the ladder
+    /// back nor erase a record or feat. The server store and the browser both merge with this.
     /// </summary>
     public static PoBrawlProgressDto Merge(PoBrawlProgressDto? current, PoBrawlProgressDto incoming)
     {
         if (current is null) return incoming;
         var newer = incoming.UpdatedAtUnixMs >= current.UpdatedAtUnixMs ? incoming : current;
         var ko = new[] { current.BestKoSeconds, incoming.BestKoSeconds }.Where(v => v > 0).DefaultIfEmpty(0).Min();
+        var mergedFeats = (current.Feats ?? [])
+            .Concat(incoming.Feats ?? [])
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         return new PoBrawlProgressDto
         {
             Rung = newer.Rung,
             UpdatedAtUnixMs = newer.UpdatedAtUnixMs,
             BestKoSeconds = ko,
             Clears = Math.Max(current.Clears, incoming.Clears),
+            Feats = mergedFeats.Length > 0 ? mergedFeats : null,
         };
     }
 }

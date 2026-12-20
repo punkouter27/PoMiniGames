@@ -18,6 +18,11 @@ import { MAX_HP, ATTACKS, TIME_LIMIT, HITSTUN, GRAB, TAUNT } from './constants.j
 import { tickEnergy, drainCharge, paySwing, canAttack, chargeMultiplier } from './energy.js';
 import { KNOCKDOWN, COUNT, decayDaze, shouldRise, getUpChoice, isFloored, planCount } from './knockdown.js';
 
+// Scratch vectors reused on every 60 Hz _tickFighter call.
+const _ftDesired = new THREE.Vector3();
+const _ftToward = new THREE.Vector3();
+const _ftLunge = new THREE.Vector3();
+
 // Lateral orbit speed for the circle keys, in the same units as the 2.4 / 1.9
 // forward / backward walk. Slightly under the advance so that closing distance
 // is still the faster way to cross the ring and circling reads as positioning
@@ -156,7 +161,10 @@ class FighterTickMethods {
       && this.t < f.personality._bigGuyLockUntil);
     const effect = regionEffect(f.regionDmg);
     // Bruised ribs breathe slower: torso damage scales every regen (energy.js).
-    if (tickEnergy(f, dt, { regenMul: effect.regenMul, locked: bigGuyLocked })) {
+    // Hoover "The Great Engineer": +15% energy regen while guarding.
+    const hooverGuardMul = (f.personality?.id === 'hoover' && f.state === 'block')
+      ? (PERSONALITIES.hoover?.passive?.guardEnergyMul || 1.15) : 1.0;
+    if (tickEnergy(f, dt, { regenMul: effect.regenMul * hooverGuardMul, locked: bigGuyLocked })) {
       this.hudDirty = true;
       if (f.gassed) f.stats.gassed += 1;
     }
@@ -171,7 +179,7 @@ class FighterTickMethods {
     // ── Movement with momentum ────────────────────────────────────────
     // Compute a desired world velocity from intent, lerp `vel` toward it,
     // and integrate. Knockback is added directly and decays.
-    const desired = new THREE.Vector3();
+    const desired = _ftDesired.set(0, 0, 0);
     // On the canvas or rising: no steering (a get-up roll is an impulse, see _getUp).
     const incapacitated = f.state === 'ko' || isFloored(f.state);
     // Charging roots the fighter — all the weight is loaded into the coil.
@@ -182,9 +190,9 @@ class FighterTickMethods {
     // Unit vector toward the opponent. Hoisted out of the move branch below
     // because circling needs it too: an orbit is defined by the line between
     // the fighters, so both axes of movement derive from it.
-    const toward = opp.rig.root.position.clone().sub(pos);
-    toward.y = 0;
-    if (toward.lengthSq() > 1e-6) toward.normalize();
+    _ftToward.subVectors(opp.rig.root.position, pos);
+    _ftToward.y = 0;
+    if (_ftToward.lengthSq() > 1e-6) _ftToward.normalize();
 
     // Speed modifiers, hoisted for the same reason — a slowed or dashing
     // fighter should circle slowed or dashing too.
@@ -192,6 +200,7 @@ class FighterTickMethods {
     // window is live. Defaults to 1.0 (no slowdown).
     // JFK "PT-109 Survivor" dash speed boost: +30% for 4 s when below 50%.
     // FDR "Four-Term Foundation" startup boost: +10% for first 3 s.
+    // Reagan/Bush active mode speedMul.
     const slow = f.slowMul || 1.0;
     let passiveMul = 1.0;
     const per = f.personality;
@@ -200,10 +209,14 @@ class FighterTickMethods {
         && PERSONALITIES.fdr?.startupBoost) {
       passiveMul *= PERSONALITIES.fdr.startupBoost.speedMul || 1.10;
     }
+    if (per?.activeMode && this.t < per.modeExpiresAt) {
+      const trg = PERSONALITIES[per.id]?.onTriggerParams;
+      if (trg?.speedMul) passiveMul *= trg.speedMul;
+    }
 
     if (intent.move !== 0 && canSteer) {
-      desired.add(toward.clone().multiplyScalar(
-        intent.move * moveSpeed * effect.moveMul * slow * passiveMul));
+      desired.addScaledVector(_ftToward,
+        intent.move * moveSpeed * effect.moveMul * slow * passiveMul);
       f.speedAmt = Math.min(1, Math.abs(intent.move));
     }
 
@@ -221,9 +234,9 @@ class FighterTickMethods {
     // retreat; its ring sense (_aiContext sideRoom*) is measured on this axis.
     if (intent.side !== 0 && canSteer) {
       const camFwd = f.controller instanceof AiController
-        ? this._circleAxis(toward) : this._cameraForward();
-      desired.add(camFwd.multiplyScalar(
-        intent.side * CIRCLE_SPEED * effect.moveMul * slow * passiveMul));
+        ? this._circleAxis(_ftToward) : this._cameraForward();
+      desired.addScaledVector(camFwd,
+        intent.side * CIRCLE_SPEED * effect.moveMul * slow * passiveMul);
       f.speedAmt = Math.max(f.speedAmt, Math.min(1, Math.abs(intent.side)));
     }
     // Move slowly even in hitstun/attack windup — the player is "shuffling".
@@ -256,7 +269,7 @@ class FighterTickMethods {
       if (opp && opp.state === 'block' && opp.stateT > 0.55) {
         window.PoHudHint?.showOnce('pobrawl:grab', 'Guard held! Press T or Punch+Kick together to Grab through it.', 4600);
       }
-      if (f.daze >= 65 && (!f._dazeHintAt || this.t - f._dazeHintAt > 6)) {
+      if (f.daze >= Math.round(KNOCKDOWN.dazeAt * 0.7) && (!f._dazeHintAt || this.t - f._dazeHintAt > 6)) {
         f._dazeHintAt = this.t;
         window.PoHudHint?.show('DAZED — Guard or step back to recover!', 1800, 'warn');
       }
@@ -530,6 +543,10 @@ class FighterTickMethods {
       f.swingWindupMul = PERSONALITIES.eisenhower.onSwingP.overWindupMul || 1.0;
       f.swingActiveMul = PERSONALITIES.eisenhower.onSwingP.overActiveMul || 1.0;
     }
+    // Clinton "Sax Solo" super: faster punch/kick windup while active.
+    if (f.personality?.id === 'clinton' && f.personality._saxSoloUntil && this.t < f.personality._saxSoloUntil) {
+      f.swingWindupMul *= PERSONALITIES.clinton?.onSuper?.saxSoloWindupMul || 0.65;
+    }
     // The flat swing toll. The wind-up has already drained
     // whatever charge this strike carries; this is the additional per-swing cost
     // that makes tap-spam unsustainable, since a jab banks almost no charge but
@@ -603,19 +620,18 @@ class FighterTickMethods {
     if (name === 'kick' || chargeAmt > 0.65) this.audio.effort(f.charId, chargeAmt);
     // Attack lunge: a real step into the strike, scaled by charge. This is
     // where the "reach" lives, since the hitboxes track the actual limb.
-    const opp = this.fighters.find((o) => o !== f);
+    const opp = this._opponentOf(f);
     if (opp) {
-      const dir = new THREE.Vector3().subVectors(opp.rig.root.position, f.rig.root.position);
-      dir.y = 0;
-      if (dir.lengthSq() > 1e-6) {
-        dir.normalize();
+      _ftLunge.subVectors(opp.rig.root.position, f.rig.root.position);
+      _ftLunge.y = 0;
+      if (_ftLunge.lengthSq() > 1e-6) {
+        _ftLunge.normalize();
         // FDR "Fireside Chat" reach bonus: his next swing's lunge is scaled
         // by the per-fighter fdrNextSwingReachMul (set during a chat iframe).
-        // (Was `(x && x > 1) || 1`, which yields `true`, i.e. 1 — never the bonus.)
         const reachMul = Math.max(1.0, f.personality?.fdrNextSwingReachMul || 1.0);
         if (reachMul > 1.0) f.personality.fdrNextSwingReachMul = 1.0; // consumed
         const lunge = (name === 'kick' ? 2.2 : 1.8) * (1 + 1.4 * chargeAmt) * reachMul;
-        f.knockback.add(dir.multiplyScalar(lunge));
+        f.knockback.addScaledVector(_ftLunge, lunge);
       }
     }
   }
@@ -630,9 +646,10 @@ class FighterTickMethods {
 
   // ── The grab (constants.js GRAB) ──────────────────────────────────────────
 
-  /** Grab is removed from PoBrawl. */
-  _canGrab() {
-    return false;
+  /** Local modes allow grabbing when the fighter has at least one arm attached. */
+  _canGrab(f) {
+    if (this.online || !f) return false;
+    return !(f.armsLost?.has('L') && f.armsLost?.has('R'));
   }
 
   /**
@@ -658,11 +675,11 @@ class FighterTickMethods {
     f.stats.thrown += 1;
     this.audio.whoosh();
     // A half-step in: the reach is short on purpose, the lunge is not what closes it.
-    const opp = this.fighters.find((o) => o !== f);
+    const opp = this._opponentOf(f);
     if (opp) {
-      const dir = new THREE.Vector3().subVectors(opp.rig.root.position, f.rig.root.position);
-      dir.y = 0;
-      if (dir.lengthSq() > 1e-6) f.knockback.add(dir.normalize().multiplyScalar(1.4));
+      _ftLunge.subVectors(opp.rig.root.position, f.rig.root.position);
+      _ftLunge.y = 0;
+      if (_ftLunge.lengthSq() > 1e-6) f.knockback.addScaledVector(_ftLunge.normalize(), 1.4);
     }
   }
 

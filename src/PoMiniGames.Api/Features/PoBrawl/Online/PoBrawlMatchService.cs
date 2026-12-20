@@ -89,6 +89,9 @@ public sealed class PoBrawlMatchService
     /// </summary>
     public const int MaxInputsPerSecond = 40;
 
+    /// <summary>Max catch-up simulation frames per pump tick to prevent long lock stalls after GC pauses.</summary>
+    public const int MaxCatchUpFrames = 15;
+
     public string MatchId { get; }
     public string GameCode { get; }
     public IReadOnlyList<PoBrawlLobbyPlayer> Roster { get; }
@@ -134,8 +137,10 @@ public sealed class PoBrawlMatchService
     /// <summary>When the bell rang, or null while the fight is on. The registry drops a match a while after this.</summary>
     public DateTimeOffset? FinishedAtUtc { get; private set; }
 
-    /// <summary>Connection-id keyed map. Set by the match hub at JoinMatch.</summary>
+    /// <summary>Connection-id keyed map and per-side counts (avoid allocating Values on every tick).</summary>
     private readonly ConcurrentDictionary<string, PoBrawlSide> _connections = new();
+    private int _p1Connections;
+    private int _p2Connections;
 
     /// <param name="countdownSeconds">Pre-roll before the bell (see <see cref="CountdownSeconds"/>); 0 starts the fight at once.</param>
     /// <param name="requireArenaReady">When true, holds the clock until both corners call <see cref="SignalArenaReady"/> (up to <see cref="ArenaReadyGraceSeconds"/>).</param>
@@ -209,12 +214,18 @@ public sealed class PoBrawlMatchService
         get { lock (_stateLock) return _abandoned; }
     }
 
-    public PoBrawlMatchClock Clock() => new()
+    public PoBrawlMatchClock Clock()
     {
-        MatchId = MatchId,
-        Frame = Frame,
-        ClockFrame = Math.Round(ClockFrame(Stopwatch.GetTimestamp()), 3),
-    };
+        lock (_stateLock)
+        {
+            return new PoBrawlMatchClock
+            {
+                MatchId = MatchId,
+                Frame = _sim.Frame,
+                ClockFrame = Math.Round(ClockFrameLocked(Stopwatch.GetTimestamp()), 3),
+            };
+        }
+    }
 
     public PoBrawlSide SideFor(string connectionId) =>
         _connections.TryGetValue(connectionId, out var side) ? side : PoBrawlSide.Player1;
@@ -223,7 +234,14 @@ public sealed class PoBrawlMatchService
     {
         lock (_stateLock)
         {
+            if (_connections.TryGetValue(connectionId, out var prevSide))
+            {
+                if (prevSide == PoBrawlSide.Player1) _p1Connections = Math.Max(0, _p1Connections - 1);
+                else _p2Connections = Math.Max(0, _p2Connections - 1);
+            }
             _connections[connectionId] = side;
+            if (side == PoBrawlSide.Player1) _p1Connections++;
+            else _p2Connections++;
             var corner = CornerOf(side);
             corner.EverConnected = true;
             corner.AbsentFrames = 0;
@@ -264,7 +282,8 @@ public sealed class PoBrawlMatchService
 
     private Corner CornerOf(PoBrawlSide side) => side == PoBrawlSide.Player1 ? _c1 : _c2;
 
-    private bool IsPresentLocked(PoBrawlSide side) => _connections.Values.Any(s => s == side);
+    private bool IsPresentLocked(PoBrawlSide side) =>
+        side == PoBrawlSide.Player1 ? _p1Connections > 0 : _p2Connections > 0;
 
     /// <summary>
     /// Every match-hub connection pinned to a side. The pump sends each its own result
@@ -296,7 +315,17 @@ public sealed class PoBrawlMatchService
     {
         lock (_stateLock)
         {
-            if (!_connections.TryRemove(connectionId, out var side) || IsPresentLocked(side) || _finished) return null;
+            if (!_connections.TryRemove(connectionId, out var side)) return null;
+            if (side == PoBrawlSide.Player1) _p1Connections = Math.Max(0, _p1Connections - 1);
+            else _p2Connections = Math.Max(0, _p2Connections - 1);
+            if (IsPresentLocked(side) || _finished) return null;
+            // Dropping during ArenaReady warm-up before the clock starts clears readiness so the
+            // match abandons cleanly instead of awarding a rated forfeit win for an unplayed fight.
+            if (_armedAt is null && _bothJoinedAt is not null)
+            {
+                CornerOf(side).ArenaReady = false;
+                return null;
+            }
             return AcceptLocked(side, CornerOf(side), _sim.Frame + 1, PoBrawlMatchAction.Idle, PoBrawlMatchAction.Idle, sequence: 0);
         }
     }
@@ -320,14 +349,15 @@ public sealed class PoBrawlMatchService
     /// sequence number that is not newer, an action outside the held / press sets, a stamp more
     /// than <see cref="MaxInputLeadFrames"/> ahead, or a corner over its input budget.
     /// </summary>
-    public PoBrawlMatchInputEvent? SubmitInput(string connectionId, PoBrawlMatchInput input)
+    public PoBrawlMatchInputEvent? SubmitInput(string connectionId, PoBrawlMatchInput? input)
     {
+        if (input is null) return null;
         if (!_connections.TryGetValue(connectionId, out var pinned)) return null;
         input.ActorSide = pinned;
         if (!IsHeld(input.Held) || !IsPressOrNone(input.Press)) return null;
         lock (_stateLock)
         {
-            if (_finished) return null;
+            if (_finished || _armedAt is null) return null;
             var corner = CornerOf(pinned);
             if (input.Sequence <= corner.LastSequence) return null; // stale or duplicated in flight
             if (input.Frame > _sim.Frame + MaxInputLeadFrames) return null; // no honest clock is that far ahead
@@ -396,8 +426,13 @@ public sealed class PoBrawlMatchService
                 {
                     if ((nowTimestamp - bothJoined) / (double)Stopwatch.Frequency >= ArenaReadyGraceSeconds)
                     {
+                        if (!IsPresentLocked(PoBrawlSide.Player1) || !IsPresentLocked(PoBrawlSide.Player2))
+                        {
+                            AbandonLocked();
+                            return 0;
+                        }
                         _armedAt = nowTimestamp;
-                        return AdvanceToLocked((long)Math.Floor(ClockFrameLocked(nowTimestamp)));
+                        return AdvanceToLocked((long)Math.Floor(ClockFrameLocked(nowTimestamp)), MaxCatchUpFrames);
                     }
                     return 0;
                 }
@@ -407,7 +442,7 @@ public sealed class PoBrawlMatchService
                 }
                 return 0;
             }
-            return AdvanceToLocked((long)Math.Floor(ClockFrameLocked(nowTimestamp)));
+            return AdvanceToLocked((long)Math.Floor(ClockFrameLocked(nowTimestamp)), MaxCatchUpFrames);
         }
     }
 
@@ -420,10 +455,10 @@ public sealed class PoBrawlMatchService
         lock (_stateLock) return AdvanceToLocked(targetFrame);
     }
 
-    private int AdvanceToLocked(long targetFrame)
+    private int AdvanceToLocked(long targetFrame, int maxFrames = int.MaxValue)
     {
         var ran = 0;
-        while (!_finished && _sim.Frame < targetFrame)
+        while (!_finished && _sim.Frame < targetFrame && ran < maxFrames)
         {
             StepLocked();
             ran++;
@@ -469,10 +504,8 @@ public sealed class PoBrawlMatchService
     /// </summary>
     private void TickPresenceLocked()
     {
-        foreach (var (corner, side) in new[] { (_c1, PoBrawlSide.Player1), (_c2, PoBrawlSide.Player2) })
-        {
-            corner.AbsentFrames = IsPresentLocked(side) ? 0 : corner.AbsentFrames + 1;
-        }
+        _c1.AbsentFrames = IsPresentLocked(PoBrawlSide.Player1) ? 0 : _c1.AbsentFrames + 1;
+        _c2.AbsentFrames = IsPresentLocked(PoBrawlSide.Player2) ? 0 : _c2.AbsentFrames + 1;
         var gone1 = _c1.AbsentFrames >= GraceFrames(_c1);
         var gone2 = _c2.AbsentFrames >= GraceFrames(_c2);
         if (!gone1 && !gone2) return;
@@ -492,43 +525,43 @@ public sealed class PoBrawlMatchService
     private double? ForfeitInLocked()
     {
         if (_finished) return null;
-        var left = new[] { _c1, _c2 }
-            .Where(c => c.AbsentFrames > 0)
-            .Select(c => (GraceFrames(c) - c.AbsentFrames) / (double)Sim.Hz)
-            .DefaultIfEmpty(double.NaN)
-            .Min();
-        return double.IsNaN(left) ? null : Math.Max(0, Math.Round(left, 1));
+        var min = double.MaxValue;
+        if (_c1.AbsentFrames > 0) min = Math.Min(min, (GraceFrames(_c1) - _c1.AbsentFrames) / (double)Sim.Hz);
+        if (_c2.AbsentFrames > 0) min = Math.Min(min, (GraceFrames(_c2) - _c2.AbsentFrames) / (double)Sim.Hz);
+        return min == double.MaxValue ? null : Math.Max(0, Math.Round(min, 1));
     }
 
-    private PoBrawlMatchState SnapshotLocked() => new()
+    private PoBrawlMatchState SnapshotLocked()
     {
-        MatchId = MatchId,
-        Frame = _sim.Frame,
-        Sim = Sim.Pack(_sim),
-        Checksum = Sim.Checksum(_sim),
-        ElapsedSeconds = Math.Round(Sim.ElapsedSeconds(_sim), 3),
-        Player1Hp = _sim.P1.Hp,
-        Player2Hp = _sim.P2.Hp,
-        Player1Energy = _sim.P1.Energy / Sim.EnergyScale,
-        Player2Energy = _sim.P2.Energy / Sim.EnergyScale,
-        Player1X = _sim.P1.X / 1000.0,
-        Player2X = _sim.P2.X / 1000.0,
-        Player1Held = (PoBrawlMatchAction)_sim.P1.Held,
-        Player2Held = (PoBrawlMatchAction)_sim.P2.Held,
-        LastEvent = _finished ? _endEvent : "",
-        Finished = _finished,
-        Winner = _winner,
-        Player1Connected = IsPresentLocked(PoBrawlSide.Player1),
-        Player2Connected = IsPresentLocked(PoBrawlSide.Player2),
-        // Waiting: how long the missing corner has left to arrive. Otherwise only while a corner is
-        // actually away (over a second).
-        ForfeitInSeconds = _armedAt is null && !_finished
-            ? (_bothJoinedAt is not null
-                ? null
-                : Math.Max(0, Math.Round(ArrivalGraceSeconds - (Stopwatch.GetTimestamp() - _createdAt) / (double)Stopwatch.Frequency, 1)))
-            : ForfeitInLocked() is { } left && (_c1.AbsentFrames > Sim.Hz || _c2.AbsentFrames > Sim.Hz) ? left : null,
-        WaitingForOpponent = _armedAt is null && !_finished,
-    };
+        var packed = Sim.Pack(_sim);
+        return new()
+        {
+            MatchId = MatchId,
+            Frame = _sim.Frame,
+            Sim = packed,
+            Checksum = Sim.Checksum(packed),
+            ElapsedSeconds = Math.Round(Sim.ElapsedSeconds(_sim), 3),
+            Player1Hp = _sim.P1.Hp,
+            Player2Hp = _sim.P2.Hp,
+            Player1Energy = _sim.P1.Energy / Sim.EnergyScale,
+            Player2Energy = _sim.P2.Energy / Sim.EnergyScale,
+            Player1X = _sim.P1.X / 1000.0,
+            Player2X = _sim.P2.X / 1000.0,
+            Player1Held = (PoBrawlMatchAction)_sim.P1.Held,
+            Player2Held = (PoBrawlMatchAction)_sim.P2.Held,
+            LastEvent = _finished ? _endEvent : "",
+            Finished = _finished,
+            Winner = _winner,
+            Player1Connected = IsPresentLocked(PoBrawlSide.Player1),
+            Player2Connected = IsPresentLocked(PoBrawlSide.Player2),
+            ForfeitInSeconds = _armedAt is null && !_finished
+                ? (_bothJoinedAt is not null
+                    ? null
+                    : Math.Max(0, Math.Round(ArrivalGraceSeconds - (Stopwatch.GetTimestamp() - _createdAt) / (double)Stopwatch.Frequency, 1)))
+                : ForfeitInLocked() is { } left && (_c1.AbsentFrames > Sim.Hz || _c2.AbsentFrames > Sim.Hz) ? left : null,
+            WaitingForOpponent = _armedAt is null && !_finished,
+        };
+    }
 
     /// <summary>
     /// Build the final <see cref="PoBrawlMatchResult"/> from a connection's perspective.
@@ -567,17 +600,14 @@ public sealed class PoBrawlMatchService
     private PoBrawlMatchResult BuildResultForSide(PoBrawlSide localSide)
     {
         PoBrawlMatchState snapshot;
-        lock (_stateLock)
-        {
-            snapshot = SnapshotLocked();
-        }
-        var opponent = localSide == PoBrawlSide.Player1 ? _p2 : _p1;
         bool forfeit, abandoned;
         lock (_stateLock)
         {
+            snapshot = SnapshotLocked();
             forfeit = _forfeit;
             abandoned = _abandoned;
         }
+        var opponent = localSide == PoBrawlSide.Player1 ? _p2 : _p1;
         var outcome = !snapshot.Finished ? PoBrawlOutcome.Draw
             : snapshot.Winner is null ? PoBrawlOutcome.Draw
             : snapshot.Winner == localSide ? PoBrawlOutcome.Win

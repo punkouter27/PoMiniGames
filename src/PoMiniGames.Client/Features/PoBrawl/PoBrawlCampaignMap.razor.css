@@ -90,10 +90,9 @@
     font-size: 1.35rem;
 }
 
-/* A phone: the heading and the meter say where the run stands; the board would push the
-   intro card's Start button off the screen. */
+/* Hide board on narrow phones only when requested (1P intro card), keeping Brawl HQ's Map tab visible. */
 @media (max-width: 520px) {
-    .pbm--status .pbm-board {
+    .pbm--compact-phone .pbm-board {
         display: none;
     }
 }

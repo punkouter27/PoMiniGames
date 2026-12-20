@@ -1,6 +1,7 @@
 // index.js — public interop surface for PoBrawl. The Blazor page calls these.
 import { BrawlGame } from './game.js';
 import * as SelectStage from './selectStage.js';
+import { getBindings, setBindings, resetBindings } from './input.js';
 
 let game = null;
 
@@ -40,7 +41,7 @@ window.PoBrawl = {
     game = new BrawlGame(el, dotnetRef, { ...options });
     // Headless harnesses: ?debug (or localStorage pominigames:pobrawl-debug) exposes the live engine as
     // window.__pobrawl(). A redirect can drop the query, hence the storage flag.
-    let debug = /[?&]debug/.test(location.search);
+    let debug = /[?&]debug(?:=|$|&)/.test(location.search);
     try { debug ||= !!localStorage.getItem('pominigames:pobrawl-debug'); } catch { /* storage blocked */ }
     if (debug) window.__pobrawl = () => game;
     // The engine boots async (the shared renderer factory is); the page's await sees a failure.
@@ -132,8 +133,15 @@ window.PoBrawl = {
     return { frame: s.frame, anchor: s.anchor?.frame ?? -1, rtt: s.rtt, clock: s.clockSource,
       hp: st ? [st.p1.hp, st.p2.hp] : null, x: st ? [st.p1.x, st.p2.x] : null, ...s.stats };
   },
-  /** Training-room controls (training.js). key: 'reset'. No-op outside a training session. */
-  training(key) { if (game && key === 'reset') game.resetTraining(); },
+  /** Training-room controls (training.js). key: 'reset' or 'dummy:<idle|guard|jab|kick>'. */
+  training(key) {
+    if (!game) return;
+    if (key === 'reset') game.resetTraining();
+    else if (typeof key === 'string' && key.startsWith('dummy:')) game.setTrainingDummy(key.slice(6));
+  },
+  getBindings: () => getBindings(),
+  setBindings: (map) => setBindings(map),
+  resetBindings: () => resetBindings(),
   ffaProfile(profile) { if (game?.ffa) game.setProfile(profile); },
   ffaBenchmark() { if (game?.ffa) void game.runBenchmark(); },
   ffaResetSeasons() { if (game?.ffa) game.resetSeasons(); },

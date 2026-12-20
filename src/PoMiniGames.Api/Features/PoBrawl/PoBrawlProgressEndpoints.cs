@@ -35,6 +35,8 @@ public static class PoBrawlProgressEndpoints
                 // size — read from PoBrawlRoster, never a literal (the ladder board's frozen-at-10 bug).
                 if (body.Rung < 0 || body.Rung >= PoBrawlRoster.Count || body.BestKoSeconds is < 0 or > 600 || body.Clears is < 0 or > 100_000)
                     return ApiValidation.BadRequestProblem("progress_out_of_range", "Progress values are outside allowed bounds.");
+                if (body.Feats is { Length: > 32 } || (body.Feats?.Any(f => f is null || f.Length > 64) ?? false))
+                    return ApiValidation.BadRequestProblem("feats_out_of_range", "Feats list exceeds allowed bounds.");
                 // The merge lets the newer timestamp win the rung, so a stamp from the future would
                 // pin this save over every later one from any device. Never later than now.
                 body.UpdatedAtUnixMs = Math.Clamp(body.UpdatedAtUnixMs, 0, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());

@@ -26,6 +26,7 @@
                Title="@TitleContent"
                Objective="Real-time 1v1 in the arena — one 60-second round."
                Controls="@IntroKeys"
+               HowToPlay="@IntroTips"
                OnStart="OnIntroStartAsync" />
 }
 else if (_failed is { } why)
@@ -122,17 +123,17 @@ else
         if (await Dossiers.EnsureLoadedAsync()) StateHasChanged();
     }
 
-    // The opening card was dismissed. The lobby card goes up first, saying "connecting…",
-    // once the availability probe passes.
+    // The opening card was dismissed: probe availability first so <OnlineLobby> doesn't race.
     private async Task OnIntroStartAsync()
     {
-        _introDone = true;
-        StateHasChanged();
         await ConnectAsync();
+        if (_failed is null) _introDone = true;
+        StateHasChanged();
     }
 
     private static RenderFragment TitleContent => GameCatalog.TitleFor(GameKeys.PoBrawl);
     private static RenderFragment IntroKeys => @<PoBrawlControls Mode="online" Part="keys" />;
+    private static RenderFragment IntroTips => @<PoBrawlControls Mode="online" Part="tips" />;
 
     // One seat: a face, who it is, the fighter and whether it is ready.
     // An empty seat is the invitation.
@@ -305,10 +306,11 @@ else
         }
     }
 
-    private void OnGameStarted(OnlineLobbyStart start)
+    private async Task OnGameStarted(OnlineLobbyStart start)
     {
         Handoff.SetPendingCode("pobrawl", start.MatchCode);
-        Nav.NavigateTo("/pobrawl/online");
+        try { await Storage.SetItemAsStringAsync("pobrawl.activeCode", start.MatchCode); } catch { /* */ }
+        Nav.NavigateTo($"/pobrawl/online?code={Uri.EscapeDataString(start.MatchCode)}");
     }
 
     private void LeaveAsync() => Nav.NavigateTo("/");

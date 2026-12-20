@@ -47,72 +47,27 @@
              role="img" aria-label="@(IsHuman ? "Brawl FFA arena — you are Bob versus seven CPUs" : "Brawl FFA arena — eight presidents fight here")"></div>
         @if (_introDone)
         {
-            <aside class="pffa-board @(_engineError is not null ? "pffa-board--error" : "")" aria-label="Free-for-all standings">
-                <header class="pffa-board-head">
-                    <span class="pffa-kicker">PRESIDENTIAL RUMBLE</span>
-                    <strong>@(_champion is null ? $"{_remaining} / {Roster.Count} ALIVE" : "CHAMPION")</strong>
-                </header>
-                @if (_champion is not null)
-                {
-                    <p class="pffa-winner">@NameOf(_champion) wins Round @_round</p>
-                }
-                @if (_engineError is not null)
-                {
-                    <p class="pffa-error" role="alert">@_engineError</p>
-                }
-                <ol class="pffa-roster">
-                    @foreach (var fighter in OrderedStandings)
-                    {
-                        var hp = _health[fighter.Id];
-                        var isWinner = fighter.Id == _champion;
-                        <li @key="fighter.Id" class="pffa-fighter @(hp > 0 ? "pffa-fighter--alive" : "pffa-fighter--out") @(isWinner ? "pffa-fighter--winner" : "") @(_broadcast.Focus == fighter.Id ? "pffa-fighter--featured" : "")">
-                            <span class="pffa-fighter-name">@fighter.Name</span>
-                            @if (!_places.ContainsKey(fighter.Id) || isWinner)
-                            {
-                                <span class="pffa-health" aria-label="@($"{hp} health")">
-                                    <span style="@($"width:{hp}%")"></span>
-                                </span>
-                            }
-                            else
-                            {
-                                <span class="pffa-place">#@_places[fighter.Id]</span>
-                            }
-                        </li>
-                    }
-                </ol>
-                <p class="pffa-foot">Season @_dashboard.Season · @_dashboard.Completed / @_dashboard.SeasonRounds rounds<br />@(IsHuman ? "8-player local ratings · separate from CPU seasons" : "Local FFA ratings · separate from 1v1 Elo")</p>
-            </aside>
+            <PoBrawlFfaHud @ref="_ffaHud"
+                           Roster="@Roster"
+                           Health="@_health"
+                           Places="@_places"
+                           Names="@Names"
+                           IsHuman="@IsHuman"
+                           Replaying="@_replaying"
+                           Champion="@_champion"
+                           EngineError="@_engineError"
+                           Round="@_round"
+                           Season="@_dashboard.Season"
+                           Completed="@_dashboard.Completed"
+                           SeasonRounds="@_dashboard.SeasonRounds"
+                           Broadcast="@_broadcast"
+                           FactsEnabled="@_factsEnabled"
+                           FactText="@_presentation.Fact.Text"
+                           FactStatus="@_presentation.Fact.Status"
+                           FactSourceUrl="@_presentation.Fact.SourceUrl" />
             <div class="pffa-tools">
                 <PoButton Click="ToggleMuteAsync" aria-pressed="@Settings.Muted" aria-label="@(Settings.Muted ? "Unmute FFA audio" : "Mute FFA audio")">@(Settings.Muted ? "Sound off" : "Sound on")</PoButton>
             </div>
-            <aside class="pffa-broadcast" aria-label="Broadcast coverage">
-                <strong>@(_replaying ? "FINAL KO REPLAY" : _broadcast.FinalDuel ? "FINAL DUEL" : _champion is not null ? "CHAMPION" : IsHuman ? "BOB · YOU" : "DANGER CAM")</strong>
-                <span>@(_broadcast.Focus.Length > 0 ? $"{NameOf(_broadcast.Focus)} · {_broadcast.Health} HP · {_broadcast.Shot}" : IsHuman ? "Bob follow camera · 7 CPU opponents" : "Eight presidents · arena overview")</span>
-                @if (IsHuman)
-                {
-                    <small>@(_health.GetValueOrDefault("bob") > 0 ? "WASD move · F punch · G kick · R guard. Controller/touch supported." : "Bob is knocked out. Watch the finish; you rejoin next round.")</small>
-                }
-                @if (_broadcast.Attacker.Length > 0)
-                {
-                    <small>Last attacked by @NameOf(_broadcast.Attacker)</small>
-                }
-                @if (_broadcast.Overtime && _champion is null)
-                {
-                    <small>OVERTIME · guards exhausted · stronger hits</small>
-                }
-                @foreach (var knockout in _broadcast.Feed.Take(2))
-                {
-                    <small>#@knockout.Place @NameOf(knockout.Id) out @(knockout.Attacker.Length > 0 ? $"— KO by {NameOf(knockout.Attacker)}" : "")</small>
-                }
-                @if (_factsEnabled && _champion is not null)
-                {
-                    <p class="pffa-fact">@(!string.IsNullOrEmpty(_presentation.Fact.Text) ? _presentation.Fact.Text : _presentation.Fact.Status)</p>
-                    @if (_presentation.Fact.SourceUrl is { } sourceUrl && sourceUrl.StartsWith("https://www.wikidata.org/", StringComparison.Ordinal))
-                    {
-                        <a href="@sourceUrl" target="_blank" rel="noopener noreferrer">Wikidata · CC0 facts</a>
-                    }
-                }
-            </aside>
         }
     </div>
 </GameShell>
@@ -225,11 +180,7 @@
     private FfaDashboard _dashboard = new();
     private FfaBroadcast _broadcast = new();
     private FfaPresentation _presentation = new();
-    private int _remaining => _health.Values.Count(health => health > 0);
-    private IEnumerable<PoBrawlFighter> OrderedStandings =>
-        Roster.OrderByDescending(fighter => IsHuman && fighter.Id == "bob")
-            .ThenByDescending(fighter => _health[fighter.Id] > 0)
-            .ThenBy(fighter => _places.TryGetValue(fighter.Id, out var place) ? place : int.MaxValue);
+    private PoBrawlFfaHud? _ffaHud;
 
     protected override void OnInitialized() => Kiosk.SetCurrent("pobrawl-ffa");
 
@@ -242,7 +193,12 @@
         }
         if (_loadedHuman == IsHuman) return;
         _generation++;
-        if (_engineLoaded) await JSRuntime.InvokeVoidAsync("PoBrawl.destroy");
+        if (_engineLoaded)
+        {
+            try { await JSRuntime.InvokeVoidAsync("PoBrawl.destroy"); }
+            catch (JSDisconnectedException) { }
+            catch (JSException) { }
+        }
         _loadedHuman = IsHuman;
         _engineLoaded = false;
         _introDone = false;
@@ -322,7 +278,8 @@
     {
         if (_disposed || !_health.ContainsKey(fighterId)) return Task.CompletedTask;
         _health[fighterId] = Math.Clamp(health, 0, 100);
-        return InvokeAsync(StateHasChanged);
+        _ffaHud?.Refresh();
+        return Task.CompletedTask;
     }
 
     [JSInvokable]
@@ -341,7 +298,9 @@
         if (_disposed || roundId != _roundId || _champion is not null || !_health.ContainsKey(fighterId)) return;
         _champion = fighterId;
         _places[fighterId] = 1;
-        _announcement = $"{NameOf(fighterId)} wins Round {_round}. The next free-for-all starts in five seconds.";
+        _announcement = IsHuman
+            ? $"{NameOf(fighterId)} wins Round {_round}."
+            : $"{NameOf(fighterId)} wins Round {_round}. The next free-for-all starts in five seconds.";
         if (IsHuman && _recordedRound != roundId)
         {
             _recordedRound = roundId;
@@ -419,7 +378,8 @@
         if (_disposed) return Task.CompletedTask;
         _broadcast = JsonSerializer.Deserialize(json, PoBrawlFfaJsonContext.Default.FfaBroadcast)
             ?? throw new JsonException("Missing FFA broadcast state.");
-        return InvokeAsync(StateHasChanged);
+        _ffaHud?.Refresh();
+        return Task.CompletedTask;
     }
 
     [JSInvokable]

@@ -113,28 +113,33 @@ public partial class StorageService
             // would let one side land while the other fails, silently draining or
             // inflating the pool with no record. The compensation on the forward
             // failure covers the residual half-applied window.
+            var winnerApplied = false;
             try
             {
                 await ApplyPlayerDeltaAsync(table, winnerPrincipalId, winnerDisplayName, delta,
                     isDraw ? MatchResult.Draw : MatchResult.Win, stamp);
+                winnerApplied = true;
                 await ApplyPlayerDeltaAsync(table, loserPrincipalId, loserDisplayName, -delta,
                     isDraw ? MatchResult.Draw : MatchResult.Loss, stamp);
             }
             catch
             {
-                try
+                if (winnerApplied)
                 {
-                    await ApplyPlayerDeltaAsync(table, winnerPrincipalId, winnerDisplayName, -delta,
-                        isDraw ? MatchResult.Draw : MatchResult.Win, stamp, undo: true);
-                }
-                catch (Exception compensationFailure)
-                {
-                    MarkUnavailable(compensationFailure);
-                    _logger.LogError(
-                        compensationFailure,
-                        "PoBrawl online Elo: failed to compensate a half-applied match for {PrincipalId}; the rating pool is off by {Delta}.",
-                        winnerPrincipalId, delta);
-                    return false;
+                    try
+                    {
+                        await ApplyPlayerDeltaAsync(table, winnerPrincipalId, winnerDisplayName, -delta,
+                            isDraw ? MatchResult.Draw : MatchResult.Win, stamp, undo: true);
+                    }
+                    catch (Exception compensationFailure)
+                    {
+                        MarkUnavailable(compensationFailure);
+                        _logger.LogError(
+                            compensationFailure,
+                            "PoBrawl online Elo: failed to compensate a half-applied match for {PrincipalId}; the rating pool is off by {Delta}.",
+                            winnerPrincipalId, delta);
+                        return false;
+                    }
                 }
                 throw;
             }

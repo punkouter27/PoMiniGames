@@ -58,7 +58,7 @@ class CinematicsMethods {
   // between normal and the cinematic modes. Pass { force: true } for paths
   // that must reset unconditionally — round start, match result, init.
   _setCameraMode(mode, opts = {}) {
-    const t = this._t;
+    const t = this.t;
     if (opts.force || t === undefined) {
       this.cameraMode = mode;
       this.cameraModeT = 0;
@@ -519,14 +519,15 @@ class CinematicsMethods {
       fovAim = this._directCamera(dt, mid, axis, perp, sep);
     } else if (this._sideView()) {
       // Plain side view: the boom sits straight out on +Z from the pair's midpoint, so the
-      // view never rotates. Critically damped, not the spring — hit impulses (_camImpulse)
-      // are dropped, and only the brief shake below moves it.
-      this._camVel.set(0, 0, 0);
+      // view never rotates. Soft damped hit-impulse kick survives (_camVel decays cleanly).
       const target = new THREE.Vector3(
         THREE.MathUtils.clamp(mid.x, -(RING_HALF + 1.0), RING_HALF + 1.0),
         height,
         mid.z + distance);
+      const sdt = Math.min(dt, 1 / 20);
+      this._camVel.multiplyScalar(Math.exp(-sdt * 14));
       this.camera.position.lerp(target, 1 - Math.exp(-dt * 6));
+      if (!this._calm()) this.camera.position.addScaledVector(this._camVel, sdt * 0.35);
       this.camera.lookAt(this.camera.position.x, lookAt.y, mid.z);
     } else {
       // Slightly underdamped spring boom; hit impulses go straight into _camVel (_camImpulse).
@@ -563,6 +564,21 @@ class CinematicsMethods {
     } else if (this.cameraMode !== 'ko' && this.cameraMode !== 'super') {
       this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, fovAim, Math.min(1, dt * 6));
       this.camera.updateProjectionMatrix();
+    }
+
+    // Camera shake (armed by Feel.shake): damped high-frequency offset on the camera.
+    if (this.shakeT > 0) {
+      if (this._calm()) {
+        this.shakeT = 0;
+        this.shakeAmp = 0;
+      } else {
+        const sAmp = (this.shakeAmp || 0) * Math.min(1, this.shakeT / 0.14);
+        const phase = (this.t || 0) * 97.3;
+        this.camera.position.x += Math.sin(phase) * sAmp;
+        this.camera.position.y += Math.cos(phase * 1.37) * sAmp * 0.8;
+        this.shakeT = Math.max(0, this.shakeT - dt);
+        if (this.shakeT === 0) this.shakeAmp = 0;
+      }
     }
 
     // A side change is consumed by whichever branch ran this frame (the KO/super shots

@@ -1592,7 +1592,10 @@ function bakeRig(rig) {
       mesh.castShadow = list.some((child) => child.castShadow && meshRadius(child) >= SMALL_CASTER);
       mesh.receiveShadow = list[0].receiveShadow;
       mesh.userData.baked = list.length;
-      for (const child of list) parent.remove(child);
+      for (const child of list) {
+        parent.remove(child);
+        if (child.geometry && child.geometry !== merged) child.geometry.dispose();
+      }
       parent.add(mesh);
     }
   }

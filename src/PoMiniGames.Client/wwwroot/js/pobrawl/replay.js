@@ -532,8 +532,8 @@ class ReplayMethods {
   // Keep the telestrator ring on the impact point (screen space).
   _replayTeleTrack() {
     const rp = this._rp;
-    const host = this.container;
-    const w = host.clientWidth, h = host.clientHeight;
+    const w = this._hostW || this.container.clientWidth;
+    const h = this._hostH || this.container.clientHeight;
     this.camera.updateMatrixWorld();
     _proj.copy(rp.imp).project(this.camera);
     const x = (_proj.x + 1) * 0.5 * w, y = (1 - _proj.y) * 0.5 * h;

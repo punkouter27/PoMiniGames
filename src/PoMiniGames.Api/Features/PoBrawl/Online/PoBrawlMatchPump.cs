@@ -22,49 +22,62 @@ namespace PoMiniGames.Features.PoBrawl.Online;
 public sealed class PoBrawlMatchPump : BackgroundService
 {
     private static readonly TimeSpan WakeInterval = TimeSpan.FromMilliseconds(4);
+    private static readonly TimeSpan IdlePollInterval = TimeSpan.FromMilliseconds(500);
 
     private readonly PoBrawlMatchRegistry _registry;
     private readonly IHubContext<PoBrawlMatchHub> _hubContext;
     private readonly ILogger<PoBrawlMatchPump> _log;
+    private readonly PoBrawlOnlineResultRecorder? _recorder;
 
     public PoBrawlMatchPump(
         PoBrawlMatchRegistry registry,
         IHubContext<PoBrawlMatchHub> hubContext,
-        ILogger<PoBrawlMatchPump> log)
+        ILogger<PoBrawlMatchPump> log,
+        PoBrawlOnlineResultRecorder? recorder = null)
     {
         _registry = registry;
         _hubContext = hubContext;
         _log = log;
+        _recorder = recorder;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(WakeInterval);
         try
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            while (!stoppingToken.IsCancellationRequested)
             {
                 // No match running or lingering: sleep until one starts instead of waking 250
                 // times a second for nothing (that idle spin used up the F1 daily CPU quota).
                 if (_registry.IsEmpty) await _registry.WaitForMatchAsync(stoppingToken);
 
                 var now = Stopwatch.GetTimestamp();
-                foreach (var match in _registry.All)
+                var matches = _registry.All;
+                if (matches.Count > 0)
                 {
-                    try
-                    {
-                        await PumpOnceAsync(match, now, stoppingToken);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        _log.LogError(ex, "PoBrawl match pump failed for {Code}; continuing.", match.GameCode);
-                    }
+                    await Task.WhenAll(matches.Select(m => PumpSafeAsync(m, now, stoppingToken)));
                 }
+
+                // Back off to 500 ms when only waiting or finished-lingering matches exist.
+                var delay = _registry.HasActiveSimulation ? WakeInterval : IdlePollInterval;
+                await Task.Delay(delay, stoppingToken);
             }
         }
         catch (OperationCanceledException)
         {
             // Shutdown.
+        }
+    }
+
+    private async Task PumpSafeAsync(PoBrawlMatchService match, long now, CancellationToken ct)
+    {
+        try
+        {
+            await PumpOnceAsync(match, now, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogError(ex, "PoBrawl match pump failed for {Code}; continuing.", match.GameCode);
         }
     }
 
@@ -81,8 +94,6 @@ public sealed class PoBrawlMatchPump : BackgroundService
         var finished = match.FinishedAtUtc is not null;
         if (waiting && !finished)
         {
-            // Held clock: one snapshot per whole second waited, so the corner that is here sees the
-            // other's arrival countdown tick.
             var second = (long)(Stopwatch.GetElapsedTime(match.CreatedAt, now).TotalSeconds);
             if (match.TryMarkWaitingNotice(second))
             {
@@ -99,22 +110,27 @@ public sealed class PoBrawlMatchPump : BackgroundService
         {
             _log.LogInformation("PoBrawl match {Code} finished: {Event}, winner {Winner}", match.GameCode, snap.LastEvent, snap.Winner);
             await BroadcastFinalResultsAsync(match, ct);
+            if (_recorder is not null)
+            {
+                await _recorder.RecordFinishedMatchAsync(match, ct);
+            }
         }
     }
 
-    /// <summary>
-    /// Send each seated match-hub connection its own result (each client sees its own side as
-    /// "local"). NOT the lobby roster's connection ids: those belong to the lobby hub and this
-    /// context cannot address them (a result sent there would go nowhere). A corner that
-    /// was away at the bell gets its copy from JoinMatch when it comes back.
-    /// </summary>
     private async Task BroadcastFinalResultsAsync(PoBrawlMatchService match, CancellationToken ct)
     {
         foreach (var connectionId in match.ConnectionIds)
         {
-            var result = match.BuildResultFor(connectionId);
-            await _hubContext.Clients.Client(connectionId)
-                .SendAsync("matchFinished", result, ct);
+            try
+            {
+                var result = match.BuildResultFor(connectionId);
+                await _hubContext.Clients.Client(connectionId)
+                    .SendAsync("matchFinished", result, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _log.LogWarning(ex, "PoBrawl matchFinished send failed for conn {Conn} in {Code}", connectionId, match.GameCode);
+            }
         }
     }
 }

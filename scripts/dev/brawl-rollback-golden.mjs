@@ -134,6 +134,24 @@ const hold = (h) => encodeInput(h, PRESS_NONE);
   assert.equal(g.p1.hp, 100 - (((TUNING.GRAB_DAMAGE * TUNING.TAUNT_PUNISH_PCT + 50) / 100) | 0));
 }
 {
+  // Unblockable special lands as OUTCOME_HIT with full knockback even against a held guard.
+  const g = fightAt(1200);
+  g.p1.energy = ENERGY_MAX;
+  g.p2.immune = 10; // isolate pure knockback from knockdown slide
+  const x2g = g.p2.x;
+  step(g, press(PRESS_SPECIAL), hold(HELD_BLOCK));
+  assert.equal(g.p1.outcome, OUTCOME_HIT, 'special vs block must report OUTCOME_HIT');
+  assert.ok(g.p2.hp < 100, 'special must deal damage through block');
+  assert.equal(g.p2.x - x2g, TUNING.SPECIAL_KNOCKBACK_MM, 'special keeps full knockback through block');
+
+  // Simultaneous double-KO ends in a draw (winner === 0), not P2 win.
+  const d = fightAt(1000);
+  d.p1.hp = 1;
+  d.p2.hp = 1;
+  step(d, press(PRESS_KICK), press(PRESS_KICK));
+  assert.equal(d.over, 1);
+  assert.equal(d.winner, 0, 'simultaneous double KO must be a draw');
+
   // The wire layout round-trips, with the two new ints per corner.
   const s = fightAt(4000);
   step(s, press(PRESS_TAUNT), 0);
