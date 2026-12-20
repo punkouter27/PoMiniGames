@@ -233,4 +233,11 @@ test('PB10b: AiController deterministic fallback, Wave 2 helpers wired, tick lat
     assert.match(ffaSrc, /f\.ffaGrudge\[j\]\s*=\s*Math\.max\(0,/);
     assert.match(ffaSrc, /createFfaUtilityBrain/);
     assert.match(ffaSrc, /targetEval\?\.pickTarget/);
+
+    // Downed-fighter planting regression: floored fighters stay stationary while standing fighters step around them
+    const gameSrc = readFileSync(new URL('../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/game.js', import.meta.url), 'utf8');
+    assert.match(gameSrc, /const aDown = fA\.state === 'down';/);
+    assert.match(gameSrc, /const bDown = fB\.state === 'down';/);
+    assert.match(gameSrc, /if \(aDown && !bDown\)/);
+    assert.match(gameSrc, /fA\.state !== 'down' && fB\.state !== 'down'/);
 });

@@ -32,8 +32,6 @@
            GameKey="@GameKeys.PoBrawlDemo.Value"
            RequiresWebGl="true"
            GameSummary="@FinalSummary"
-           OptionsHeading="Cup controls"
-           OptionsContent="@CupControls"
            DiagnosticsContent="@BracketHub"
            Announcement="@_announcement">
     @if (!_introDone)
@@ -74,17 +72,15 @@
             }
         </div>
 
-        @* No floating control bar: the arena carries only the fight. The speed and camera
-           controls sit in the shell's options gear, and the bracket lives in the Tab hub
-           (GameShell's DiagnosticsContent) with the rest of the readouts. *@
+        @* No floating control bar: the arena carries only the fight, and the bracket lives in
+           the Tab hub (GameShell's DiagnosticsContent) with the rest of the readouts. *@
     </div>
 </GameShell>
 
 @code {
     private static readonly PoBrawlFighter[] Roster = [.. PoBrawlRoster.Fighters];
-    private static readonly int[] Speeds = [1, 2, 4];
 
-    // Keep each result visible for five seconds before starting the next bout, at every speed.
+    // Keep each result visible for five seconds before starting the next bout.
     private const int ResultHoldMs = 5000;
     // After the final, the arena holds this long before the result modal covers it.
     private const int FinalHoldMs = 3500;
@@ -101,9 +97,6 @@
     private bool _ratingsLoaded;
     private int _reportedMatches;
     private bool _reportFailed;
-    private int _speed = 1;
-    // The camera starts where the settings sheet's "Brawl show" row says: Full = Broadcast, Simple = Ringside.
-    private bool _director;
 
     private bool _introDone;
     private bool _showFinal;
@@ -132,43 +125,6 @@
         : PoBrawlRoster.NameOf(id) ?? id;
 
     private string HudName(string id) => _cup is null || string.IsNullOrEmpty(id) ? Name(id) : $"{Name(id)} · {_cup.EloOf(id)}";
-
-    // ── Camera: one button through the director's set-ups (director.js) ──
-    // Broadcast = the director cutting angles; Ringside = the fixed side view.
-    private string CameraName => _director ? "Broadcast" : "Ringside";
-    private string NextCameraName => _director ? "Ringside" : "Broadcast";
-    private string CameraHint => _director ? "TV cuts between camera angles" : "The fixed ringside view";
-
-    private async Task ToggleCameraAsync()
-    {
-        _director = !_director;
-        try { await JSRuntime.InvokeVoidAsync("PoBrawl.setDirector", _director); }
-        catch { }
-    }
-
-    /// <summary>The shell's options drawer (the gear beside the title): the mid-bout controls.</summary>
-    private RenderFragment CupControls => @<div class="pt-controls">
-        <div class="pt-controls-row">
-            <span class="pt-controls-label">Bout speed</span>
-            <span class="pt-speed" role="group" aria-label="Bout speed">
-                @foreach (var s in Speeds)
-                {
-                    var speed = s;
-                    <PoButton class="pt-speed-btn"
-                            aria-pressed="@(speed == _speed ? "true" : "false")"
-                            title="@($"Play the bouts at {speed}× speed")"
-                            Click="() => SetSpeedAsync(speed)">@(speed)×</PoButton>
-                }
-            </span>
-        </div>
-        <div class="pt-controls-row">
-            <span class="pt-controls-label">Camera</span>
-            <PoButton class="pb-seg pt-btn"
-                    title="@CameraHint"
-                    aria-label="@($"Camera: {CameraName}. Press for {NextCameraName}.")"
-                    Click="ToggleCameraAsync">🎥 @CameraName</PoButton>
-        </div>
-    </div>;
 
     // ── The bracket hub: the tournament views inside the Tab diagnostics panel ──
     private RenderFragment? BracketHub => _introDone && _cup is not null ? @<div class="pt-hub">
@@ -221,7 +177,7 @@
             }
         </div>
         @* Cup titles live on Brawl HQ, with every other Brawl board. *@
-        <a class="pt-hq-link" href="/pobrawl/hq">📊 Cup titles and every board on Brawl HQ</a>
+        <a class="pt-hq-link" href="/leaderboards?game=pobrawl">📊 Cup titles and Brawl HQ on Leaderboards</a>
     </div> : null;
 
     // ── The hub's tabs ──
@@ -277,7 +233,7 @@
     private static RenderFragment HowItWorks => @<ul>
         <li>🎲 The top eight presidents are seeded by Elo (1 v 8, 4 v 5, …); open slots, if any, are BYEs on the bottom seeds</li>
         <li>🤖 The CPU plays each bout through to one champion; BYEs advance without a fight</li>
-        <li>📈 Every result moves both fighters' Elo · ⏩ 2×/4× speed & camera in Options · 🗂 Bracket on Tab</li>
+        <li>📈 Every result moves both fighters' Elo · 🗂 Bracket on Tab</li>
         <li>⏱ Results stay up for 5 seconds before the next bout starts automatically</li>
     </ul>;
 
@@ -611,7 +567,6 @@
         }
         _playerName = PlayerNameService.GetPlayerName();
         _titles = PoBrawlProgressBook.LoadTitles();
-        _director = true; // the director's TV cuts: part of the Full show, which every fight is
         _cup = PoBrawlTournament.Draw(Roster, new Random(_drawSeed), _ratings);
         // Brawl's slot on the "Watch all demos" reel.
         Kiosk.SetCurrent("pobrawl-demo");
@@ -685,8 +640,7 @@
                 try { await JSRuntime.InvokeVoidAsync("PoBrawl.destroy"); } catch { }
                 return;
             }
-            await JSRuntime.InvokeVoidAsync("PoBrawl.setSpeed", _speed);
-            await JSRuntime.InvokeVoidAsync("PoBrawl.setDirector", _director);
+            await JSRuntime.InvokeVoidAsync("PoBrawl.setDirector", true);
             if (Settings.Muted) await JSRuntime.InvokeVoidAsync("PoBrawl.setMuted", true);
         }
         catch (Exception ex)
@@ -695,12 +649,6 @@
             _engineFailed = true;
             await InvokeAsync(StateHasChanged);
         }
-    }
-
-    private async Task SetSpeedAsync(int speed)
-    {
-        _speed = speed;
-        try { await JSRuntime.InvokeVoidAsync("PoBrawl.setSpeed", speed); } catch { }
     }
 
     // ── Engine callbacks (the same contract PoBrawlPage implements) ─────────

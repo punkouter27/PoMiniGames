@@ -20,7 +20,7 @@
 
 <GameShell Title=@TitleContent
            Player="@_playerName"
-           BackTo="@(_mode == "online" ? "/pobrawl/multi" : _practiceRung is not null || _training ? "/pobrawl/hq" : "/")"
+           BackTo="@(_mode == "online" ? "/pobrawl/multi" : _practiceRung is not null || _training ? "/leaderboards?game=pobrawl" : "/")"
            GameOver="@(_phase == "result")"
            GameOverDelayMs="@LadderResultHoldMs"
            Fullscreen="true"
@@ -309,7 +309,7 @@
         @if (_mode != "online" && _lastRecap is { Poster: true })
         {
             <div class="pb-result-facts pb-result-keep">
-                <span>📸 A poster of this fight is on <b>Brawl HQ</b>, under Last fight.</span>
+                <span>📸 A poster of this fight is on <b>Leaderboards → Brawl</b>, under Last fight.</span>
             </div>
         }
 

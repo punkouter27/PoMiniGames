@@ -1560,10 +1560,10 @@ export class BrawlGame {
       // outside world.step.
       this._buildPendingSevers();
 
-      // 3. Push-apart via cannon-es contact events: translate each root by
-      //    half the overlap along the contact normal.
+      // 3. Push-apart via cannon-es contact events: translate standing roots by
+      //    half the overlap along the contact normal; downed fighters stay planted.
       for (const f of this.fighters) {
-        if (f.state !== 'ko' && f.rigBody) {
+        if (f.state !== 'ko' && f.state !== 'down' && f.rigBody) {
           for (const c of this._physics.world.contacts) {
             const a = c.bi, b = c.bj;
             if (a === f.rigBody || b === f.rigBody) {
@@ -1591,46 +1591,58 @@ export class BrawlGame {
       //    both are KINEMATIC, and the broadphase skips pairs with no
       //    dynamic body — so the contact loop above only handles ragdoll
       //    shoves. Enforce the fighter-vs-fighter minimum separation
-      //    directly: half the deficit each, XZ only.
+      //    directly: XZ only. If one fighter is downed, push ONLY the
+      //    standing fighter so they step around instead of sliding the body.
       for (const [fA, fB] of this._separationPairs()) {
       if (fA.state !== 'ko' && fB.state !== 'ko'
           && fA.rigBody && fB.rigBody) {
+        const aDown = fA.state === 'down';
+        const bDown = fB.state === 'down';
         const pa = fA.rigBody.position;
         const pb = fB.rigBody.position;
         const dx = pa.x - pb.x, dz = pa.z - pb.z;
         const d = Math.hypot(dx, dz) || 1e-4;
         if (d < MIN_SEPARATION) {
-          const push = (MIN_SEPARATION - d) * 0.5;
+          const deficit = MIN_SEPARATION - d;
           const nx = dx / d, nz = dz / d;
-          pa.x += nx * push; pa.z += nz * push;
-          pb.x -= nx * push; pb.z -= nz * push;
+          if (aDown && !bDown) {
+            pb.x -= nx * deficit; pb.z -= nz * deficit;
+          } else if (bDown && !aDown) {
+            pa.x += nx * deficit; pa.z += nz * deficit;
+          } else if (!aDown && !bDown) {
+            const push = deficit * 0.5;
+            pa.x += nx * push; pa.z += nz * push;
+            pb.x -= nx * push; pb.z -= nz * push;
 
-          // Body-check shove: the part of each fighter's knockback driving
-          // INTO the other is transferred, so charging/knocked into an opponent
-          // shoves them instead of both sliding to a dead stop at the clamp.
-          const aInto = -(fA.knockback.x * nx + fA.knockback.z * nz); // A → B
-          if (aInto > 0.4) {
-            fB.knockback.x += -nx * aInto * 0.45;
-            fB.knockback.z += -nz * aInto * 0.45;
-            fA.knockback.x -= -nx * aInto * 0.2;
-            fA.knockback.z -= -nz * aInto * 0.2;
-          }
-          const bInto = (fB.knockback.x * nx + fB.knockback.z * nz);  // B → A
-          if (bInto > 0.4) {
-            fA.knockback.x += nx * bInto * 0.45;
-            fA.knockback.z += nz * bInto * 0.45;
-            fB.knockback.x -= nx * bInto * 0.2;
-            fB.knockback.z -= nz * bInto * 0.2;
+            // Body-check shove: the part of each fighter's knockback driving
+            // INTO the other is transferred, so charging/knocked into an opponent
+            // shoves them instead of both sliding to a dead stop at the clamp.
+            const aInto = -(fA.knockback.x * nx + fA.knockback.z * nz); // A → B
+            if (aInto > 0.4) {
+              fB.knockback.x += -nx * aInto * 0.45;
+              fB.knockback.z += -nz * aInto * 0.45;
+              fA.knockback.x -= -nx * aInto * 0.2;
+              fA.knockback.z -= -nz * aInto * 0.2;
+            }
+            const bInto = (fB.knockback.x * nx + fB.knockback.z * nz);  // B → A
+            if (bInto > 0.4) {
+              fA.knockback.x += nx * bInto * 0.45;
+              fA.knockback.z += nz * bInto * 0.45;
+              fB.knockback.x -= nx * bInto * 0.2;
+              fB.knockback.z -= nz * bInto * 0.2;
+            }
           }
         }
       }
 
       }
 
-      // 3c. Side view: cap the depth offset between the two at SIDE_VIEW_DEPTH_RATIO of their
-      //    side-on spacing, half the correction each.
+      // 3c. Side view: cap the depth offset between the two standing fighters at
+      //    SIDE_VIEW_DEPTH_RATIO of their side-on spacing, half the correction each.
+      //    Skip while either fighter is floored so walking doesn't drag them on the mat.
       const [fA, fB] = this.fighters;
       if (!this.ffa && this._sideView() && fA.state !== 'ko' && fB.state !== 'ko'
+          && fA.state !== 'down' && fB.state !== 'down'
           && fA.rigBody && fB.rigBody) {
         const pa = fA.rigBody.position;
         const pb = fB.rigBody.position;

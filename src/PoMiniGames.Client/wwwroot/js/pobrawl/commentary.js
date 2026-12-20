@@ -17,7 +17,6 @@ import { MORE_LINES, mergeLines, createLinePicker } from './commentaryLines.js';
 
 const MIN_GAP = 3.2;        // seconds between any two commentary lines
 const KIND_COOLDOWN = 9;    // seconds before the same kind of line repeats
-const CAPTION_SECS = 3.2;
 
 const BASE_LINES = {
   combo: [
@@ -80,30 +79,12 @@ class CommentaryMethods {
   _initCommentary() {
     this._picker = createLinePicker(LINES);
     this._cc = { lastAt: -99, kindAt: {}, clockSaid: false, danger: new Set(), leader: 0, deficitSeen: 0 };
-    const el = document.createElement('div');
-    el.className = 'pb-caption';
-    // The page's live region already announces the milestones; this bar is for the eyes.
-    el.setAttribute('aria-hidden', 'true');
-    this.container.appendChild(el);
-    this.captionEl = el;
+    // Bottom-of-screen commentary captions disabled; keep callers safe.
+    this.captionEl = null;
   }
 
-  /**
-   * Show `text` in the caption bar for a few seconds. A ring call the big banner is already
-   * shouting ("K O!" under "K.O.!", "Fight!" under "FIGHT!") is dropped: the same word in two
-   * places at once reads as clutter. Order does not matter; _setBanner hides a caption it echoes.
-   */
-  _caption(text, secs = CAPTION_SECS) {
-    const el = this.captionEl;
-    if (!el || !text) return;
-    if (this._echoesBanner(text, this.banner?.textContent)) return;
-    el.textContent = String(text);
-    el.classList.remove('pb-caption--on');
-    void el.offsetWidth; // restart the fade-in
-    el.classList.add('pb-caption--on');
-    clearTimeout(this._captionTimer);
-    this._captionTimer = setTimeout(() => el.classList.remove('pb-caption--on'), secs * 1000);
-  }
+  /** Bottom-of-screen caption bar disabled by request. */
+  _caption() {}
 
   /** Same words, ignoring case, spacing and punctuation ("K O!" ≡ "K.O.!"). */
   _echoesBanner(caption, banner) {
@@ -112,13 +93,8 @@ class CommentaryMethods {
     return c !== '' && c === norm(banner);
   }
 
-  /** The banner just changed (hudFeedback.js _setBanner): drop a caption that says the same. */
-  _captionYieldTo(banner) {
-    const el = this.captionEl;
-    if (!el || !el.classList.contains('pb-caption--on') || !this._echoesBanner(el.textContent, banner)) return;
-    clearTimeout(this._captionTimer);
-    el.classList.remove('pb-caption--on');
-  }
+  /** No-op while bottom-of-screen commentary captions are disabled. */
+  _captionYieldTo() {}
 
   /** Say one line of `kind` about fighter `a` (and `b`), if the pacing allows. */
   _commentate(kind, a, b, n = 0) {

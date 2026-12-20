@@ -145,12 +145,6 @@ public static class GameCatalog
                 ChipLabel = "1P · FFA",
                 ChipDescription = "Play Bob versus 7 CPU presidents",
             },
-            // Everything Brawl keeps about a player: ladder, boards, Cup titles.
-            new(GameMode.OnePlayer, "/pobrawl/hq")
-            {
-                ChipLabel = "HQ",
-                ChipDescription = "Brawl HQ: your ladder, records and Cup titles",
-            },
         ]),
 
         new(GameKeys.PoRacer, "Racer", "sports_motorsports",

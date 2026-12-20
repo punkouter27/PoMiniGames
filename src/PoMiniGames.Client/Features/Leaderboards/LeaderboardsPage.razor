@@ -1,5 +1,6 @@
 @page "/leaderboards"
 @page "/scores"
+@using PoMiniGames.Client.Features.PoBrawl
 @inject ApiService ApiService
 @inject NavigationManager NavigationManager
 @inject PlayerNameService PlayerNameService
@@ -255,6 +256,12 @@
                         }
                     }
                 </article>
+                @if (IsBrawlBoard(board.GameKey))
+                {
+                    <section class="lb-brawl-hq" aria-label="Brawl HQ">
+                        <PoBrawlHqPage Embedded="true" />
+                    </section>
+                }
             }
         </div>
     }
@@ -379,12 +386,18 @@
     /// has a fighters board, so a board key is not always a game key.
     /// Null when the key maps to no playable game, and the claim card then shows text only.
     /// </summary>
+    [SupplyParameterFromQuery(Name = "game")]
+    public string? InitialGame { get; set; }
+
+    private static bool IsBrawlBoard(string gameKey) =>
+        gameKey.StartsWith("pobrawl", StringComparison.OrdinalIgnoreCase);
+
     private static string? PlayUrlFor(GameLeaderboardDto board)
     {
         var key = board.GameKey;
         if (key.StartsWith("poracer-", StringComparison.OrdinalIgnoreCase)) key = GameKeys.PoRacer.Value;
         else if (key.StartsWith("pocabinet-", StringComparison.OrdinalIgnoreCase)) key = GameKeys.PoCabinet.Value;
-        else if (string.Equals(key, "pobrawldemo", StringComparison.OrdinalIgnoreCase)) key = GameKeys.PoBrawl.Value;
+        else if (key.StartsWith("pobrawl", StringComparison.OrdinalIgnoreCase)) key = GameKeys.PoBrawl.Value;
 
         return GameCatalog.All
             .FirstOrDefault(g => string.Equals(g.Key.Value, key, StringComparison.OrdinalIgnoreCase))
@@ -726,6 +739,7 @@
         static GameKey Game(GameLeaderboardDto b) =>
             b.GameKey.StartsWith("poracer-", StringComparison.OrdinalIgnoreCase) ? GameKeys.PoRacer
             : b.GameKey.StartsWith("pocabinet-", StringComparison.OrdinalIgnoreCase) ? GameKeys.PoCabinet
+            : b.GameKey.StartsWith("pobrawl", StringComparison.OrdinalIgnoreCase) ? GameKeys.PoBrawl
             : (GameKey)b.GameKey;
 
         _groupedBoards = new List<BoardGroup>
@@ -737,9 +751,13 @@
 
         // Seed the picker here, with the boards in hand: a picker seeded before
         // they land stays null and the page shows no board.
-        // The first board with a real score, so the page never opens on an empty one.
+        // The board requested via query string (?game=pobrawl) wins, then the last chosen board.
         var flat = _groupedBoards.SelectMany(g => g.Boards).ToList();
-        // The board the player last chose, if it still exists; a rank climb picked above wins.
+        if (!string.IsNullOrWhiteSpace(InitialGame))
+        {
+            var requested = flat.FirstOrDefault(b => string.Equals(b.GameKey, InitialGame, StringComparison.OrdinalIgnoreCase));
+            if (requested is not null) _selectedGame = requested.GameKey;
+        }
         var last = LocalStorageService.GetItem<string>(LastBoardKey);
         _selectedGame ??= flat.FirstOrDefault(b => b.GameKey == last)?.GameKey;
         _selectedGame ??= (flat.FirstOrDefault(b => b.Entries.Any(e => e.Name != PlaceholderName)) ?? flat.FirstOrDefault())?.GameKey;

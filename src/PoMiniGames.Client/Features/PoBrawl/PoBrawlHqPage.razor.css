@@ -41,6 +41,13 @@
     color: var(--color-text-primary);
 }
 
+.hq--embedded {
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    min-width: 0;
+}
+
 /* ── Play strip: the ladder first, the other modes one tap away ── */
 .hq-play {
     display: flex;
