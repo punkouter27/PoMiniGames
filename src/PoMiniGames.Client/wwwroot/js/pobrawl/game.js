@@ -88,19 +88,20 @@ const SPAWN_X_BY_SIDE = { left: -1.6, right: 1.6 };
 
 const MIN_SEPARATION = 0.95;
 // Full-body capsule around a floored fighter (lying flat on their back along facing yaw):
-// half-length covers head to outstretched feet; radius gives clean step-around clearance.
-const DOWN_CAPSULE_HALF = 0.95;
-const DOWN_CAPSULE_RADIUS = 0.72;
+// half-length scales by rig heightScale to match head-to-feet (~0.72m); radius gives snug step-around clearance.
+const DOWN_CAPSULE_HALF = 0.72;
+const DOWN_CAPSULE_RADIUS = 0.55;
 
 /** Push only `standPos` outside the lying head-to-feet capsule of `downFighter` (never moves the downed body). */
 export function pushAroundDowned(downFighter, standPos) {
   const dp = downFighter.rigBody.position;
   const yaw = downFighter.rig.root.rotation.y || 0;
+  const half = DOWN_CAPSULE_HALF * (downFighter.rig?.root?.scale?.x || 1);
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
   const rx = standPos.x - dp.x;
   const rz = standPos.z - dp.z;
-  const along = Math.max(-DOWN_CAPSULE_HALF, Math.min(DOWN_CAPSULE_HALF, rx * fx + rz * fz));
+  const along = Math.max(-half, Math.min(half, rx * fx + rz * fz));
   const cx = dp.x + fx * along;
   const cz = dp.z + fz * along;
   const ox = standPos.x - cx;
