@@ -401,7 +401,7 @@ class HitResolutionMethods {
 
     // Enough daze and the throw ends on the canvas (the usual check, the usual get-up game).
     if (this.phase === 'fighting' && isKnockdown(defender.daze || 0, this.t, defender.dazeImmuneUntil ?? -99)) {
-      this._knockDown(defender, attacker, dir, dmg);
+      this._knockDown(defender, attacker, dir, dmg, 'torso');
     }
   }
 
@@ -1119,7 +1119,7 @@ class HitResolutionMethods {
     const { attacker, defender, knockDir } = s;
     if (defender.state === 'ko' || this.phase !== 'fighting') return;
     if (isKnockdown(defender.daze || 0, this.t, defender.dazeImmuneUntil ?? -99)) {
-      this._knockDown(defender, attacker, knockDir, s.baseDmg);
+      this._knockDown(defender, attacker, knockDir, s.baseDmg, s.region);
     }
   }
 

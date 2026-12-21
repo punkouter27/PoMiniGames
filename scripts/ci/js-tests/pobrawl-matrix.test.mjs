@@ -20,6 +20,9 @@ import {
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { AiController } from '../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/ai.js';
+import {
+    COUNT, riseOdds, planDramaticCount, createGetUpStruggle, stepGetUpEffort, groggyDuration,
+} from '../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/knockdown.js';
 
 test('Deliverables 1-3: Single/double/FFA brackets with BYEs, fixed-step speed controller, and decoupled lifecycle hooks', () => {
     assert.deepEqual(deterministicSeedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
@@ -262,4 +265,54 @@ test('PB10b: AiController deterministic fallback, Wave 2 helpers wired, tick lat
     assert.equal(downed.rigBody.position.x, 0);
     assert.equal(downed.rigBody.position.z, 0);
     assert.ok(Math.abs(sidePos.x) >= 0.55 - 1e-6, `Expected side clearance >= 0.55, got ${sidePos.x}`);
+});
+
+test('Knockdown realism 1-10: cumulative fatigue, false starts, interactive struggle, groggy window, and live hooks', () => {
+    assert.equal(COUNT.tkoKnockdowns, 3);
+
+    // #4 Cumulative fatigue lowers riseOdds monotonically
+    const fresh = riseOdds(20, { roundKnockdowns: 0, hpRatio: 1.0, headDmg: 0, legDmg: 0 });
+    const tired = riseOdds(20, { roundKnockdowns: 1, hpRatio: 0.4, headDmg: 50, legDmg: 40 });
+    assert.ok(tired < fresh, `Expected tired odds (${tired}) < fresh (${fresh})`);
+
+    // #3 Dramatic false-start collapse scheduled on heavy / repeat knockdowns
+    const seq = [0.02, 0.8, 0.1];
+    let idx = 0;
+    const plan = planDramaticCount(28, () => seq[idx++ % seq.length], { roundKnockdowns: 1, hpRatio: 0.5 });
+    assert.ok(plan.riseAt !== null);
+    assert.ok(plan.stumbleAt !== null && plan.stumbleAt < plan.riseAt);
+
+    // #1 Interactive get-up meter: sweet spot boosts effort, miss slips, fills to ready
+    const s = createGetUpStruggle(25, { roundKnockdowns: 0, hpRatio: 0.8 });
+    s.cursor = 0.5;
+    s.phase = 0;
+    stepGetUpEffort(s, 0.001, true);
+    assert.equal(s.lastHit, 'good');
+    const afterGood = s.effort;
+    s.cooldown = 0;
+    s.phase = Math.PI / 2; // cursor = 1.0 (far miss)
+    stepGetUpEffort(s, 0.0001, true);
+    assert.equal(s.lastHit, 'slip');
+    assert.ok(s.effort < afterGood);
+    s.effort = 0.85;
+    s.cooldown = 0;
+    s.phase = 0;
+    stepGetUpEffort(s, 0.0001, true);
+    assert.equal(s.ready, true);
+
+    // #5 Post-rise groggy duration scales with late counts
+    assert.equal(groggyDuration(3), 0);
+    assert.ok(groggyDuration(8) > 1.5);
+    assert.ok(groggyDuration(10) <= 2.5);
+
+    // Static live-wiring verification for #2, #4, #6, #8, #9, #10
+    const tickSrc = readFileSync(new URL('../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/fighterTick.js', import.meta.url), 'utf8');
+    const gameSrc = readFileSync(new URL('../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/game.js', import.meta.url), 'utf8');
+    const audioSrc = readFileSync(new URL('../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/audio.js', import.meta.url), 'utf8');
+    assert.match(tickSrc, /COUNT\.tkoKnockdowns/);
+    assert.match(tickSrc, /DOUBLE KNOCKDOWN!/);
+    assert.match(tickSrc, /setDownProgress/);
+    assert.match(gameSrc, /SAVED BY THE BELL!/);
+    assert.match(audioSrc, /refCount\(/);
+    assert.match(audioSrc, /heartbeatPulse\(/);
 });

@@ -92,6 +92,8 @@ export const COUNT = Object.freeze({
   step: 1.0,
   /** The number that ends it. */
   max: 10,
+  /** Knockdowns in one round that trigger an automatic TKO wave-off. */
+  tkoKnockdowns: 3,
   /** A knockdown blow this light (damage) or lighter is always beaten. */
   softDmg: 10,
   /** A knockdown blow this heavy or heavier always stays down. */
@@ -102,20 +104,93 @@ export const COUNT = Object.freeze({
 });
 
 /**
- * Odds the downed fighter beats the count, from the damage of the blow that dropped them:
- * 1 at COUNT.softDmg, 0 at COUNT.hardDmg, linear between (about even for a typical drop).
+ * Odds the downed fighter beats the count, from the blow damage and optional
+ * cumulative fatigue context (`roundKnockdowns`, `hpRatio`, `headDmg`, `legDmg`).
  */
-export function riseOdds(blowDmg) {
+export function riseOdds(blowDmg, ctx = {}) {
   const d = Number(blowDmg);
-  if (!Number.isFinite(d)) return 0.5;
-  return Math.max(0, Math.min(1, (COUNT.hardDmg - d) / (COUNT.hardDmg - COUNT.softDmg)));
+  const base = Number.isFinite(d)
+    ? Math.max(0, Math.min(1, (COUNT.hardDmg - d) / (COUNT.hardDmg - COUNT.softDmg)))
+    : 0.5;
+  const kdPenalty = Math.max(0, ctx.roundKnockdowns || 0) * 0.22;
+  const hpRatio = Math.max(0, Math.min(1, ctx.hpRatio ?? 1));
+  const hpPenalty = (1 - hpRatio) * 0.22;
+  const wearPenalty = (Math.max(0, ctx.headDmg || 0) + Math.max(0, ctx.legDmg || 0)) * 0.0015;
+  return Math.max(0, Math.min(1, base - kdPenalty - hpPenalty - wearPenalty));
 }
 
 /**
  * Settle the count the moment the fighter drops: the number they rise on, or null when
  * they will be counted out. `rand` is Math.random unless a test or a replay supplies one.
  */
-export function planCount(blowDmg, rand = Math.random) {
-  if (rand() >= riseOdds(blowDmg)) return null;
+export function planCount(blowDmg, rand = Math.random, ctx = {}) {
+  if (rand() >= riseOdds(blowDmg, ctx)) return null;
   return COUNT.riseFrom + Math.floor(rand() * (COUNT.riseTo - COUNT.riseFrom + 1));
+}
+
+/**
+ * Plan a dramatic count with optional false-start collapse ("Bambi legs") on heavy or
+ * repeat knockdowns. Returns `{ riseAt: number|null, stumbleAt: number|null }`.
+ */
+export function planDramaticCount(blowDmg, rand = Math.random, ctx = {}) {
+  const riseAt = planCount(blowDmg, rand, ctx);
+  const heavy = (Number(blowDmg) || 0) >= 22 || (ctx.roundKnockdowns || 0) >= 1;
+  let stumbleAt = null;
+  if (heavy && rand() < 0.65) {
+    stumbleAt = Math.min(6, Math.max(3, (riseAt ?? 8) - 2));
+    if (riseAt !== null && stumbleAt >= riseAt) stumbleAt = null;
+  }
+  return { riseAt, stumbleAt };
+}
+
+/** Create interactive get-up balance/rhythm struggle state for a downed human fighter. */
+export function createGetUpStruggle(blowDmg = 20, ctx = {}) {
+  const d = Math.max(0, Number(blowDmg) || 0);
+  const kds = Math.max(0, ctx.roundKnockdowns || 0);
+  const hpRatio = Math.max(0, Math.min(1, ctx.hpRatio ?? 1));
+  const sweetWidth = Math.max(0.12, Math.min(0.34,
+    0.32 - (d / 80) * 0.12 - kds * 0.05 - (1 - hpRatio) * 0.06));
+  return {
+    effort: 0.12,
+    phase: 0,
+    cursor: 0.5,
+    speed: 1.35 + kds * 0.22,
+    sweetWidth,
+    cooldown: 0,
+    lastHit: '',
+    ready: false,
+  };
+}
+
+/** Advance interactive get-up meter by `dt` and handle a rising-edge button press. */
+export function stepGetUpEffort(struggle, dt, pressedEdge = false) {
+  if (!struggle) return { effort: 1, cursor: 0.5, sweetWidth: 0.3, lastHit: '', ready: true };
+  struggle.phase += dt * struggle.speed * Math.PI;
+  struggle.cursor = 0.5 + 0.5 * Math.sin(struggle.phase);
+  struggle.cooldown = Math.max(0, (struggle.cooldown || 0) - dt);
+  struggle.effort = Math.max(0, struggle.effort - dt * 0.055);
+  struggle.lastHit = '';
+  if (pressedEdge && struggle.cooldown <= 0) {
+    struggle.cooldown = 0.18;
+    const dist = Math.abs(struggle.cursor - 0.5);
+    if (dist <= struggle.sweetWidth * 0.5) {
+      struggle.effort = Math.min(1, struggle.effort + 0.34);
+      struggle.lastHit = 'good';
+    } else if (dist <= struggle.sweetWidth * 1.15) {
+      struggle.effort = Math.min(1, struggle.effort + 0.12);
+      struggle.lastHit = 'ok';
+    } else {
+      struggle.effort = Math.max(0, struggle.effort - 0.08);
+      struggle.lastHit = 'slip';
+    }
+  }
+  struggle.ready = struggle.effort >= 1;
+  return struggle;
+}
+
+/** Groggy "wobbly legs" duration after beating a late count (0 for counts 1–4, up to 2.5 s). */
+export function groggyDuration(countBeat) {
+  const n = Math.max(0, Number(countBeat) || 0);
+  if (n <= 4) return 0;
+  return Math.min(2.5, (n - 4) * 0.48);
 }

@@ -173,6 +173,43 @@ const DOWN_POSE = {
 // How far the hips sink from standing height (1.0) to lying on the canvas.
 const DOWN_DROP = 0.76;
 
+// Directional knockdown falls & progressive 4-stage get-up poses (0..1 recovery).
+const DOWN_GUT_POSE = {
+  hips: { x: 1.15, y: 0, z: 0.2 }, torso: { x: 0.45, y: 0, z: 0.1 }, head: { x: 0.3, y: 0, z: 0 },
+  shoulderL: { x: 0.5, y: 0, z: 0.4 }, shoulderR: { x: 0.5, y: 0, z: -0.4 },
+  elbowL: { x: -1.4, y: 0, z: 0 }, elbowR: { x: -1.4, y: 0, z: 0 },
+  hipL: { x: -1.1, y: 0, z: 0.15 }, hipR: { x: -1.1, y: 0, z: -0.15 },
+  kneeL: { x: 1.6, y: 0, z: 0 }, kneeR: { x: 1.6, y: 0, z: 0 },
+};
+const DOWN_ROPES_POSE = {
+  hips: { x: -0.72, y: 0, z: 0.08 }, torso: { x: -0.25, y: 0, z: 0.05 }, head: { x: 0.22, y: 0, z: 0.12 },
+  shoulderL: { x: -0.95, y: 0, z: 0.8 }, shoulderR: { x: -0.95, y: 0, z: -0.8 },
+  elbowL: { x: -1.1, y: 0, z: 0 }, elbowR: { x: -1.1, y: 0, z: 0 },
+  hipL: { x: 0.55, y: 0, z: 0.15 }, hipR: { x: 0.45, y: 0, z: -0.12 },
+  kneeL: { x: 0.85, y: 0, z: 0 }, kneeR: { x: 1.0, y: 0, z: 0 },
+};
+const DOWN_ELBOW_POSE = {
+  hips: { x: -0.95, y: 0.18, z: 0.28 }, torso: { x: 0.28, y: 0.1, z: -0.1 }, head: { x: 0.18, y: -0.1, z: 0 },
+  shoulderL: { x: -0.65, y: 0, z: 0.55 }, shoulderR: { x: 0.45, y: 0, z: -0.45 },
+  elbowL: { x: -1.6, y: 0, z: 0 }, elbowR: { x: -1.35, y: 0, z: 0 },
+  hipL: { x: -0.5, y: 0, z: 0.2 }, hipR: { x: -0.95, y: 0, z: -0.1 },
+  kneeL: { x: 0.9, y: 0, z: 0 }, kneeR: { x: 1.5, y: 0, z: 0 },
+};
+const DOWN_KNEES_POSE = {
+  hips: { x: 0.72, y: 0, z: 0 }, torso: { x: 0.35, y: 0, z: 0 }, head: { x: -0.45, y: 0, z: 0 },
+  shoulderL: { x: -0.9, y: 0, z: 0.28 }, shoulderR: { x: -0.9, y: 0, z: -0.28 },
+  elbowL: { x: -0.35, y: 0, z: 0 }, elbowR: { x: -0.35, y: 0, z: 0 },
+  hipL: { x: -1.25, y: 0, z: 0.1 }, hipR: { x: -1.25, y: 0, z: -0.1 },
+  kneeL: { x: 1.85, y: 0, z: 0 }, kneeR: { x: 1.85, y: 0, z: 0 },
+};
+const DOWN_CLIMB_POSE = {
+  hips: { x: 0.28, y: 0, z: 0 }, torso: { x: 0.22, y: 0, z: 0 }, head: { x: -0.18, y: 0, z: 0 },
+  shoulderL: { x: -0.75, y: 0, z: 0.3 }, shoulderR: { x: -0.7, y: 0, z: -0.3 },
+  elbowL: { x: -1.3, y: 0, z: 0 }, elbowR: { x: -1.25, y: 0, z: 0 },
+  hipL: { x: -0.95, y: 0, z: 0.08 }, hipR: { x: -0.35, y: 0, z: -0.08 },
+  kneeL: { x: 1.15, y: 0, z: 0 }, kneeR: { x: 1.6, y: 0, z: 0 },
+};
+
 // ── Charge poses: held coils for hold-to-charge (see setCharge) ─────────
 const CHARGE_POSES = {
   // Legs unkeyed so the foot-IK keeps the stance planted.
@@ -472,10 +509,12 @@ export class Animator {
     this._legDriven = { L: false, R: false };
     // Set by the ragdolls so the pose-lerp doesn't fight their solvers.
     this.frozen = false;
-    // Knocked down (setDown): the pose is DOWN_POSE and `_drop` (0..1) eases the hips
-    // to the canvas and back up.
+    // Knocked down (setDown): multi-stage poses driven by _downProgress (0..1) and _downStyle.
     this.down = false;
     this._drop = 0;
+    this._downProgress = 0;
+    this._downStyle = 'back';
+    this._groggy = 0;
   }
 
   play(name) {
@@ -497,14 +536,38 @@ export class Animator {
   }
 
   /** On the canvas (true) or getting back up (false). Drops whatever track was playing. */
-  setDown(on) {
+  setDown(on, style = 'back') {
     this.down = !!on;
     if (on) {
+      this._downStyle = style || 'back';
+      this._downProgress = 0;
       this.track = null;
       this.chargeName = null;
       this.chargeAmt = 0;
       this.base = this.guard;
+    } else {
+      this._downProgress = 1;
     }
+  }
+
+  /** Set 0..1 recovery progress during a knockdown to step through struggle poses. */
+  setDownProgress(p, style) {
+    this._downProgress = clamp(Number(p) || 0, 0, 1);
+    if (style) this._downStyle = style;
+  }
+
+  /** Visible collapse-back ("Bambi legs") impulse when a rise attempt fails. */
+  triggerCollapse() {
+    this._downProgress = Math.min(this._downProgress, 0.22);
+    this.applyReaction('torso', 3.4, 0, (Math.random() < 0.5 ? 1 : -1) * 1.4);
+    this.applyReaction('head', 2.2, 0, 0.8);
+    this.applyReaction('shoulderL', 2.0, 0, 1.2);
+    this.applyReaction('shoulderR', 2.0, 0, -1.2);
+  }
+
+  /** Post-rise groggy sway intensity (0..1). */
+  setGroggy(amt) {
+    this._groggy = clamp(Number(amt) || 0, 0, 1);
   }
 
   // Head-tracking targets (root-local yaw/pitch toward the opponent).
@@ -587,14 +650,24 @@ export class Animator {
       this._legDriven.R = !!(pose.hipR || pose.kneeR);
       trackK = 16;
     }
-    // On the canvas: nothing else has a say in the pose.
+    // On the canvas: multi-stage struggle poses driven by _downProgress & _downStyle.
+    let targetDrop = 0;
     if (this.down) {
-      target = DOWN_POSE;
-      trackK = 13;
+      const p = this._downProgress;
+      const baseFall = this._downStyle === 'gut' ? DOWN_GUT_POSE
+        : this._downStyle === 'ropes' ? DOWN_ROPES_POSE : DOWN_POSE;
+      target = p < 0.25 ? baseFall
+        : p < 0.55 ? DOWN_ELBOW_POSE
+        : p < 0.85 ? DOWN_KNEES_POSE
+        : DOWN_CLIMB_POSE;
+      targetDrop = this._downStyle === 'ropes'
+        ? lerp(0.76, 0.16, p)
+        : (p < 0.25 ? 1.0 : p < 0.55 ? 0.78 : p < 0.85 ? 0.48 : 0.18);
+      trackK = 10;
       this._legDriven.L = true;
       this._legDriven.R = true;
     }
-    this._drop += ((this.down ? 1 : 0) - this._drop) * Math.min(1, dt * (this.down ? 10 : 7));
+    this._drop += (targetDrop - this._drop) * Math.min(1, dt * (this.down ? 8 : 7));
     // Rising: keep the legs off the stepper until the hips are most of the way up,
     // or the IK reaches for the floor from a body still lying on it.
     if (!this.down && this._drop > 0.35) {
@@ -681,6 +754,18 @@ export class Animator {
       // Reaction spring offsets (target-level, so the lerp can't accumulate).
       const r = this.reactions[name];
       if (r) { px += r.ox; py += r.oy; pz += r.oz; }
+
+      // Post-rise groggy "wobbly legs" sway.
+      if (!this.down && this._groggy > 0.01) {
+        const sway = Math.sin(ctx.idleT * 5.2) * 0.14 * this._groggy;
+        if (name === 'torso') { pz += sway; px += Math.abs(sway) * 0.4; }
+        else if (name === 'head') { py += Math.sin(ctx.idleT * 9.5) * 0.18 * this._groggy; pz -= sway * 0.5; }
+        else if (name === 'hips') { pz -= sway * 0.35; }
+      }
+      // Subtle chest heave while catching breath on the canvas.
+      if (this.down && name === 'torso') {
+        px += Math.sin(ctx.idleT * 6.0) * 0.05;
+      }
 
       joint.rotation.x = lerp(joint.rotation.x, px, k);
       joint.rotation.y = lerp(joint.rotation.y, py, k);

@@ -10,13 +10,16 @@
 // which hand throws). game.js keeps the match loop that calls into here.
 
 import * as THREE from 'three-eco/webgpu';
-import { RING_HALF } from './arena.js';
+import { RING_HALF, twangRope } from './arena.js';
 import { AiController } from './ai.js';
 import { regionEffect, pickPunchArm } from './combat.js';
 import { PERSONALITIES } from './personalities.js';
 import { MAX_HP, ATTACKS, TIME_LIMIT, HITSTUN, GRAB, TAUNT } from './constants.js';
 import { tickEnergy, drainCharge, paySwing, canAttack, chargeMultiplier } from './energy.js';
-import { KNOCKDOWN, COUNT, decayDaze, shouldRise, getUpChoice, isFloored, planCount } from './knockdown.js';
+import {
+  KNOCKDOWN, COUNT, decayDaze, shouldRise, getUpChoice, isFloored,
+  planDramaticCount, createGetUpStruggle, stepGetUpEffort, groggyDuration,
+} from './knockdown.js';
 
 // Scratch vectors reused on every 60 Hz _tickFighter call.
 const _ftDesired = new THREE.Vector3();
@@ -170,6 +173,26 @@ class FighterTickMethods {
     }
     // Daze drains while nobody is hitting you (knockdown.js).
     if (f.daze > 0) f.daze = decayDaze(f.daze, dt);
+    // Post-rise "wobbly legs" recovery window after beating a late count (7-9).
+    if (f.groggyT > 0) {
+      f.groggyT = Math.max(0, f.groggyT - dt);
+      f.animator?.setGroggy?.(f.groggyT / Math.max(0.1, f.groggyMax || 1));
+    } else if (f.animator?._groggy > 0) {
+      f.animator.setGroggy(0);
+    }
+    // Neutral-corner spacing & hype stamina bonus while the opponent is down for a count.
+    if (!this.ffa && !this.training && opp?.state === 'down' && f.state !== 'down' && f.state !== 'ko') {
+      const dxN = f.rig.root.position.x - opp.rig.root.position.x;
+      const dzN = f.rig.root.position.z - opp.rig.root.position.z;
+      const distN = Math.hypot(dxN, dzN) || 1e-4;
+      if (distN < 2.35) {
+        const push = (2.35 - distN) * Math.min(1, dt * 2.4);
+        f.rig.root.position.x += (dxN / distN) * push;
+        f.rig.root.position.z += (dzN / distN) * push;
+      } else {
+        f.energy = Math.min(1, f.energy + dt * 0.08);
+      }
+    }
     const pos = f.rig.root.position;
     const moveSpeed = intent.move > 0 ? 2.4 : 1.9;
     const moveAccel = f.rig.config.moveAccel * 0.5; // tune base accel
@@ -201,7 +224,7 @@ class FighterTickMethods {
     // JFK "PT-109 Survivor" dash speed boost: +30% for 4 s when below 50%.
     // FDR "Four-Term Foundation" startup boost: +10% for first 3 s.
     // Reagan/Bush active mode speedMul.
-    const slow = f.slowMul || 1.0;
+    const slow = (f.slowMul || 1.0) * (f.groggyT > 0 ? 0.74 : 1.0);
     let passiveMul = 1.0;
     const per = f.personality;
     if (per?.jfkDashUntil && this.t < per.jfkDashUntil) passiveMul *= 1.30;
@@ -800,16 +823,40 @@ class FighterTickMethods {
    * Put `f` on the canvas. Called by hitResolution.js when a landed, non-lethal
    * hit fills the daze pool. The fighter cannot be hit until they are back up.
    */
-  _knockDown(f, attacker, knockDir, blowDmg = NaN) {
+  _knockDown(f, attacker, knockDir, blowDmg = NaN, region = 'head') {
     // The free-for-all has no count: down is out (ffaMode.js).
     if (this.ffa) { this._ffaKnockout(f, attacker, knockDir); return; }
     this.haptics?.chargeEnd(f);
+    f.roundKnockdowns = (f.roundKnockdowns || 0) + 1;
     f.state = 'down';
     f.stateT = 0;
     f.daze = 0;
-    // Every knockdown starts its own count, settled now by the blow (knockdown.js COUNT).
+    f.downProgress = 0;
+    f._stumbledOnce = false;
+    f._prevPressEdge = false;
+    // Directional & rope-assisted knockdown style (#8).
+    const p = f.rig.root.position;
+    const nearRopes = Math.abs(p.x) > RING_HALF - 1.05 || Math.abs(p.z) > RING_HALF - 1.05;
+    f.downStyle = nearRopes ? 'ropes' : (region === 'torso' ? 'gut' : 'back');
+    if (nearRopes) twangRope?.(this.arena, p, 0.9);
+    // Fatigue-weighted count & dramatic false-start collapse (#3, #4).
+    const fatigueCtx = {
+      roundKnockdowns: Math.max(0, f.roundKnockdowns - 1),
+      hpRatio: this._hp(f) / MAX_HP,
+      headDmg: f.regionDmg?.head || 0,
+      legDmg: f.regionDmg?.legs || 0,
+    };
     f.refCount = undefined;
-    f.refRiseAt = planCount(blowDmg, () => this.rng.random());
+    if (f.controller?.isHuman && !this.training) {
+      f.downStruggle = createGetUpStruggle(blowDmg, fatigueCtx);
+      f.refRiseAt = null;
+      f.refStumbleAt = null;
+    } else {
+      f.downStruggle = null;
+      const plan = planDramaticCount(blowDmg, () => this.rng.random(), fatigueCtx);
+      f.refRiseAt = plan.riseAt;
+      f.refStumbleAt = plan.stumbleAt;
+    }
     f.attack = null;
     f.chargeName = null;
     f.chargeAmt = 0;
@@ -818,16 +865,16 @@ class FighterTickMethods {
     f.getupTime = KNOCKDOWN.getup + regionEffect(f.regionDmg).getupPenalty;
     f.animator.setCharge(null, 0);
     f.animator.setBlocking(false);
-    f.animator.setDown(true);
+    f.animator.setDown(true, f.downStyle);
     // Carried off their feet: a slide along the blow before the canvas takes them.
     const massRatio = (attacker?.rig.config.mass || 1) / (f.rig.config.mass || 1);
     f.knockback.add(knockDir.clone().multiplyScalar(KNOCKDOWN.slide * massRatio));
     if (attacker) attacker.stats.knockdowns = (attacker.stats.knockdowns || 0) + 1;
     f.controller.notifyKnockdown?.();
-    const p = f.rig.root.position;
     this._spawnCallout(new THREE.Vector3(p.x, 1.5, p.z), 'KNOCKDOWN!');
     this._commentate('knockdown', attacker || f, f);
     this._jumboCaption('DOWN!', 1.4);
+    this._showRefCount?.('DOWN', { urgent: f.roundKnockdowns >= 2, subtitle: f.roundKnockdowns >= 2 ? `KNOCKDOWN #${f.roundKnockdowns}` : 'KNOCKDOWN!', struggle: f.downStruggle });
     this._ringRipple(p.x, p.z, 0.8);
     this.audio.impact({ power: 1.6, worldPos: p, kind: 'kick' });
     this.audio.crowdSwell(0.7);
@@ -836,15 +883,38 @@ class FighterTickMethods {
     this._rumble(f, 1, 0.6, 320);
     this._show('knockdown', { f, attacker });
     this.hudDirty = true;
+    // 3-Knockdown TKO rule (#4) in offline bouts.
+    if (!this.training && !this.online && !this.ffa && f.roundKnockdowns >= COUNT.tkoKnockdowns) {
+      this._tkoWaveOff(f);
+    }
+  }
+
+  /** Automatic 3-knockdown TKO wave-off with triple bell. */
+  _tkoWaveOff(f) {
+    this.audio?.tkoWaveOff?.();
+    this._showRefCount?.('TKO', { urgent: true, subtitle: '3-KNOCKDOWN RULE!' });
+    this._countedOut(f, 'TKO!');
   }
 
   /** Start to rise, the way the intent asks (knockdown.js getUpChoice). */
   _getUp(f, opp, intent) {
     const choice = getUpChoice(intent);
+    const beat = f.refCount || 0;
+    const gDur = groggyDuration(beat);
+    f.groggyT = gDur;
+    f.groggyMax = gDur;
+    f.downStruggle = null;
+    f.downProgress = 1;
     f.state = 'getup';
     f.stateT = 0;
     f.wakeStrike = choice.strike;
     f.animator.setDown(false);
+    if (opp?.state !== 'down') this._hideRefCount?.();
+    if (beat >= 7) {
+      const p = f.rig.root.position;
+      this._spawnCallout(new THREE.Vector3(p.x, 1.6, p.z), 'SHAKEN!');
+      this.audio?.crowdSwell?.(0.95);
+    }
     if (choice.roll) {
       // Same axes as walking: toward / away along the line between the fighters,
       // sideways on the camera's depth axis for a human and the orbit axis for the CPU.
@@ -860,28 +930,90 @@ class FighterTickMethods {
 
   // ── The referee's count (knockdown.js COUNT) ─────────────────────────────
   // Every offline knockdown outside the training room: a number a second, up to ten.
-  // _knockDown already settled on which number (if any) the fighter rises.
 
-  /** Count a downed fighter over. They rise on their number, or ten and they are out. */
+  /** Count a downed fighter over with interactive human effort, false-start collapses, and double-KD handling. */
   _refCounted(f, opp, intent, dt) {
     if (f.refCount === undefined) { f.refCount = 0; f.refT = 0; f.refNextAt = COUNT.step; }
+    const bothDown = this.fighters?.length === 2
+      && this.fighters[0].state === 'down' && this.fighters[1].state === 'down';
+    const isPrimaryCounter = !bothDown || f === this.fighters[0];
+
+    // Interactive human get-up timing bar (#1).
+    if (f.downStruggle) {
+      const anyPress = !!(intent?.punch || intent?.kick || intent?.block || intent?.taunt);
+      const edge = anyPress && !f._prevPressEdge;
+      f._prevPressEdge = anyPress;
+      const res = stepGetUpEffort(f.downStruggle, dt, edge);
+      f.downProgress = res.effort;
+      f.animator?.setDownProgress?.(res.effort, f.downStyle);
+      this._updateGetUpMeter?.(f.downStruggle);
+      if (res.lastHit === 'slip') {
+        f.animator?.triggerCollapse?.();
+        this.audio?.impact?.({ power: 0.7, worldPos: f.rig.root.position, kind: 'punch' });
+      }
+      if (res.ready && (f.refCount || 0) >= 2) {
+        this._getUp(f, opp, intent || CALM_RISE);
+        f.refCount = undefined;
+        return;
+      }
+    } else {
+      // Smooth CPU staged struggle progression (#2).
+      const targetRise = f.refRiseAt ?? 10;
+      const ratio = Math.min(0.95, (f.refT || 0) / Math.max(1, targetRise * COUNT.step));
+      f.downProgress += (ratio - (f.downProgress || 0)) * Math.min(1, dt * 3.5);
+      f.animator?.setDownProgress?.(f.downProgress, f.downStyle);
+    }
+
     f.refT += dt;
     if (f.refT < f.refNextAt) return;
     f.refNextAt += COUNT.step;
     f.refCount += 1;
+
+    // Dramatic false-start collapse ("Bambi legs") (#3).
+    let sub = bothDown ? 'DOUBLE KNOCKDOWN!' : '';
+    if (!f.downStruggle && f.refStumbleAt != null && f.refCount === f.refStumbleAt && !f._stumbledOnce) {
+      f._stumbledOnce = true;
+      f.downProgress = 0.22;
+      f.animator?.triggerCollapse?.();
+      this._ringRipple(f.rig.root.position.x, f.rig.root.position.z, 0.55);
+      this.audio?.impact?.({ power: 0.9, worldPos: f.rig.root.position, kind: 'kick' });
+      this.audio?.crowdGasp?.();
+      sub = 'STUMBLED!';
+    }
+
     this._jumboCaption(String(f.refCount), 0.7);
-    if (f.refRiseAt != null && f.refCount >= f.refRiseAt) {
-      f.refCount = undefined;
+    if (isPrimaryCounter) {
+      this.audio?.refCount?.(f.refCount, f.refCount >= 7);
+      if (f.controller?.isHuman) {
+        this.audio?.heartbeatPulse?.(0.5 + 0.5 * (1 - (f.downStruggle?.effort || 0)));
+      }
+      this._showRefCount?.(String(f.refCount), {
+        urgent: f.refCount >= 7,
+        subtitle: sub,
+        struggle: f.downStruggle || (opp?.downStruggle ?? null),
+      });
+    }
+    if (!f.downStruggle && f.refRiseAt != null && f.refCount >= f.refRiseAt) {
       this._getUp(f, opp, intent || CALM_RISE);
+      f.refCount = undefined;
       return;
     }
-    if (f.refCount >= COUNT.max) this._countedOut(f);
+    if (f.refCount >= COUNT.max) {
+      if (bothDown && (opp?.refCount || 0) >= COUNT.max) {
+        this._hideRefCount?.();
+        this._endMatch(0, 'DOUBLE KO!');
+      } else {
+        this._countedOut(f);
+      }
+    }
   }
 
   /** Ten and they are out: the same knockout presentation a killing blow gets. */
-  _countedOut(f) {
+  _countedOut(f, banner = 'K.O.!') {
     const winner = this.fighters.indexOf(f) === 0 ? 2 : 1;
     f.refCount = 0;
+    f.downStruggle = null;
+    this._hideRefCount?.();
     f.state = 'ko';
     f.animator.frozen = true;
     f.animator.play(null);
@@ -903,9 +1035,9 @@ class FighterTickMethods {
     this.koShot = this.rng.random() < 0.4 ? 'overhead' : 'side';
     this._setCameraMode('ko');
     this.cameraModeT = 0;
-    this._caption('K O!');
-    this._jumboCaption('K.O.', 2.4);
-    this._setBanner('K.O.!');
+    this._caption(banner);
+    this._jumboCaption(banner, 2.4);
+    this._setBanner(banner);
     this._triggerFlash();
     this.audio?.ko?.();
     this.audio?.crowdSwell?.(1.0);

@@ -181,10 +181,67 @@ class HudFeedbackMethods {
   _clearFx() {
     for (const el of this._dmgNodes || []) el.remove();
     if (this._dmgNodes) this._dmgNodes.length = 0;
+    this._hideRefCount();
     this._lastP1Daze = 0;
     this._lastP2Daze = 0;
     for (const f of this.fighters || []) { f.comboN = 0; f.comboT = -99; }
     for (const el of this._comboEls || []) el?.classList.remove('pb-combo--on');
+  }
+
+  /** Lazily mount and show the diegetic center-ring 10-count & optional get-up meter. */
+  _showRefCount(label, opts = {}) {
+    if (!this.container) return;
+    if (!this._refCountEl) {
+      const root = document.createElement('div');
+      root.className = 'pb-count-overlay';
+      root.setAttribute('aria-hidden', 'true');
+      root.innerHTML =
+        '<div class="pb-count-num"></div>' +
+        '<div class="pb-count-sub"></div>' +
+        '<div class="pb-getup-meter">' +
+          '<div class="pb-getup-bar"><div class="pb-getup-fill"></div></div>' +
+          '<div class="pb-getup-track"><div class="pb-getup-zone"></div><div class="pb-getup-needle"></div></div>' +
+          '<div class="pb-getup-hint">PRESS F / G / SPACE IN THE ZONE TO RISE</div>' +
+        '</div>';
+      this.container.appendChild(root);
+      this._refCountEl = root;
+      this._refNumEl = root.querySelector('.pb-count-num');
+      this._refSubEl = root.querySelector('.pb-count-sub');
+      this._refMeterEl = root.querySelector('.pb-getup-meter');
+      this._refFillEl = root.querySelector('.pb-getup-fill');
+      this._refZoneEl = root.querySelector('.pb-getup-zone');
+      this._refNeedleEl = root.querySelector('.pb-getup-needle');
+    }
+    this._refCountEl.classList.add('pb-count-overlay--on');
+    this._refNumEl.textContent = String(label || '');
+    this._refNumEl.classList.toggle('pb-count-num--urgent', !!opts.urgent);
+    this._refNumEl.classList.remove('pb-count-num--pop');
+    // Restart scale/opacity pulse using GPU-only animation (no layout reads).
+    void this._refNumEl.parentNode;
+    requestAnimationFrame(() => this._refNumEl?.classList.add('pb-count-num--pop'));
+    const sub = opts.subtitle || '';
+    this._refSubEl.textContent = sub;
+    this._refSubEl.classList.toggle('pb-count-sub--on', sub.length > 0);
+    if (opts.struggle) {
+      this._refMeterEl.classList.add('pb-getup-meter--on');
+      this._updateGetUpMeter(opts.struggle);
+    } else {
+      this._refMeterEl.classList.remove('pb-getup-meter--on');
+    }
+  }
+
+  /** Update interactive get-up meter CSS custom properties only (GPU-composited). */
+  _updateGetUpMeter(struggle) {
+    if (!this._refMeterEl || !struggle) return;
+    this._refMeterEl.classList.add('pb-getup-meter--on');
+    this._refFillEl.style.setProperty('--effort', String(Math.max(0, Math.min(1, struggle.effort || 0))));
+    this._refZoneEl.style.setProperty('--zone-w', `${((struggle.sweetWidth || 0.24) * 100).toFixed(1)}%`);
+    this._refNeedleEl.style.setProperty('--cursor', `${((struggle.cursor || 0.5) * 100).toFixed(1)}%`);
+  }
+
+  _hideRefCount() {
+    this._refCountEl?.classList.remove('pb-count-overlay--on');
+    this._refMeterEl?.classList.remove('pb-getup-meter--on');
   }
 
   _pushHud(dt) {

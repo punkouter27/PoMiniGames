@@ -1051,6 +1051,13 @@ export class BrawlGame {
     // GUARD before FIGHT! fires and the match starts clean.
     if (this.fighters) {
       for (const f of this.fighters) {
+        f.roundKnockdowns = 0;
+        f.groggyT = 0;
+        f.groggyMax = 0;
+        f.downProgress = 0;
+        f.downStruggle = null;
+        f.refCount = undefined;
+        f.animator?.setGroggy?.(0);
         if (f.animator && f.entranceKey) f.animator.play(f.entranceKey);
       }
       // Period-appropriate chiptune intro for the opponent (P2). Plays on
@@ -1339,6 +1346,12 @@ export class BrawlGame {
       // Online the server rings the bell (netplay.js _tickNet), on its own clock.
       // The free-for-all has no bell: past the clock it goes to overtime (ffaMode.js).
       if (!this.training && !this.online && !this.ffa && this.clock >= TIME_LIMIT && this.phase === 'fighting') {
+        const someoneDown = this.fighters.some((f) => f.state === 'down');
+        if (someoneDown) {
+          this.audio?.bell?.(1.1);
+          this._showRefCount?.('BELL', { urgent: true, subtitle: 'SAVED BY THE BELL!' });
+          for (const f of this.fighters) { f.downStruggle = null; f.refCount = undefined; }
+        }
         const h1 = this._hp(this.fighters[0]), h2 = this._hp(this.fighters[1]);
         // Decision on health. A clear health lead wins; bars within DRAW_HP_BAND
         // of each other is a DRAW.
@@ -1350,7 +1363,7 @@ export class BrawlGame {
         // 'TIME!' is the flash on the way out, not the final word: _endMatch
         // calls _reportResult synchronously and that sets the real banner —
         // 'DRAW' for winner 0, '<NAME> WINS!' otherwise.
-        this._endMatch(winner, 'TIME!');
+        this._endMatch(winner, someoneDown ? 'SAVED BY THE BELL!' : 'TIME!');
       }
     } else if (this.phase === 'ko') {
       // Build any pending rigid-body ragdoll now — we're guaranteed to be
@@ -1826,8 +1839,15 @@ export class BrawlGame {
       // so a hit punches the 3D image and shakes the DOM chrome on one curve.
       this.fxPass.uniforms.uCA.value = this.caPulse + PostFx.punchAberration(0.8);
       this.fxPass.uniforms.uRadial.value = this.radialPulse + PostFx.punchRadial(0.35);
+      // Sensory "dazed" feedback (#9) while local human is floored or groggy post-rise.
+      const downedHuman = this.fighters?.find((f) => f.controller?.isHuman && (f.state === 'down' || f.groggyT > 0));
+      const dazeFx = downedHuman
+        ? (downedHuman.state === 'down'
+          ? (1 - (downedHuman.downStruggle?.effort || 0) * 0.65)
+          : (0.45 * (downedHuman.groggyT / Math.max(0.1, downedHuman.groggyMax || 1))))
+        : 0;
       // KO color drain rides the lights-down blend (keeps the reds hot).
-      this.fxPass.uniforms.uDesat.value = this.lightsDim * 0.55;
+      this.fxPass.uniforms.uDesat.value = Math.max(this.lightsDim * 0.55, dazeFx * 0.35);
       // One uniform serves both the impact stamp and the super, which
       // simply keeps re-arming _speedPulse while its cinematic runs.
       this.fxPass.uniforms.uSpeed.value = this._speedPulse || 0;
@@ -1836,10 +1856,10 @@ export class BrawlGame {
       // rounds, so the grain never freezes on a paused frame.
       this.fxPass.uniforms.uTime.value = this.atmoT;
       // Vignette breathing: a slow ±0.04 swell around the 0.5 base,
-      // tightening hard as the house lights drop for the KO so the frame
-      // closes in on the fallen fighter.
+      // tightening hard as the house lights drop for the KO or human daze pulse.
       this.fxPass.uniforms.uVignette.value =
-        0.5 + 0.04 * Math.sin(this.atmoT * 0.7) + this.lightsDim * 0.35;
+        0.5 + 0.04 * Math.sin(this.atmoT * 0.7) + this.lightsDim * 0.35
+        + dazeFx * (0.28 + 0.1 * Math.sin(this.atmoT * Math.PI * 2));
 
       // Godrays stay off (visible streaks from the spotlight): held at 0 so the
       // shader's `if (uGodrays > 0.003)` branch skips its 16 taps per pixel.

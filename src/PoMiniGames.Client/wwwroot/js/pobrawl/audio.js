@@ -797,6 +797,72 @@ class AudioBus {
     });
   }
 
+  /** Procedural referee count beat: canvas mat-slap + rising cadence tone + crowd tension. */
+  refCount(n = 1, urgent = false) {
+    if (!this._ensure() || this.muted) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const beat = clamp(Number(n) || 1, 1, 10);
+    // Mat-slap thud
+    const thud = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(118 + beat * 4, now);
+    thud.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+    tg.gain.setValueAtTime(0.0001, now);
+    tg.gain.linearRampToValueAtTime(urgent ? 0.24 : 0.16, now + 0.006);
+    tg.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
+    thud.connect(tg).connect(this.sfxGain);
+    thud.start(now); thud.stop(now + 0.16);
+    autoDisconnect(thud, [thud, tg]);
+    // Crisp ref vocal cadence tone (higher & tighter at 7-10)
+    const cad = ctx.createOscillator();
+    const cg = ctx.createGain();
+    cad.type = urgent ? 'sawtooth' : 'sine';
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = urgent ? 1400 : 900;
+    cad.frequency.setValueAtTime(290 + beat * 24, now + 0.02);
+    cad.frequency.exponentialRampToValueAtTime(220 + beat * 18, now + 0.19);
+    cg.gain.setValueAtTime(0.0001, now + 0.02);
+    cg.gain.linearRampToValueAtTime(urgent ? 0.09 : 0.06, now + 0.04);
+    cg.gain.exponentialRampToValueAtTime(0.0006, now + 0.22);
+    cad.connect(lp).connect(cg).connect(this.sfxGain);
+    cad.start(now + 0.02); cad.stop(now + 0.24);
+    autoDisconnect(cad, [cad, lp, cg]);
+    this.crowdSwell?.(Math.min(1, 0.32 + beat * 0.065));
+    if (beat === 8 || beat === 9) this.crowdGasp?.();
+  }
+
+  /** Dual lub-dub heartbeat synced to downed human count beats. */
+  heartbeatPulse(intensity = 1) {
+    if (!this._ensure() || this.muted) return;
+    const k = clamp(intensity, 0.2, 1.2);
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    [[0, 58, 0.18], [0.14, 46, 0.14]].forEach(([offset, freq, vol]) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, now + offset);
+      o.frequency.exponentialRampToValueAtTime(32, now + offset + 0.11);
+      g.gain.setValueAtTime(0.0001, now + offset);
+      g.gain.linearRampToValueAtTime(vol * k, now + offset + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + offset + 0.13);
+      o.connect(g).connect(this.sfxGain);
+      o.start(now + offset); o.stop(now + offset + 0.15);
+      autoDisconnect(o, [o, g]);
+    });
+  }
+
+  /** Rapid triple ring bell wave-off for 3-knockdown TKO. */
+  tkoWaveOff() {
+    this.bell(1.0);
+    setTimeout(() => { if (!this.closed) this.bell(1.0); }, 220);
+    setTimeout(() => { if (!this.closed) this.bell(1.1); }, 440);
+    this.crowdSwell?.(1.0);
+  }
+
   /** Director-tracked HRTF listener & acoustic-zone reverb morpher. */
   updateCameraZone(camPos, camForward, mode = 'normal', dt = 1 / 60) {
     if (!this._ensure() || this.muted || !this._spatialMorpher) return;

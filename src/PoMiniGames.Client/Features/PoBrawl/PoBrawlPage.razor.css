@@ -2133,6 +2133,138 @@
     transition: transform 0.12s ease-out, opacity 0.12s ease-out;
 }
 
+/* Diegetic center-ring 10-count & interactive get-up struggle meter (GPU-only). */
+.pb-canvas-host ::deep .pb-count-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 0;
+    transition: opacity 0.16s ease-out;
+}
+
+.pb-canvas-host ::deep .pb-count-overlay--on {
+    opacity: 1;
+}
+
+.pb-canvas-host ::deep .pb-count-num {
+    font-family: var(--font-display);
+    font-size: clamp(3.6rem, 12vw, 7rem);
+    font-weight: 900;
+    line-height: 1;
+    color: var(--pb-gold);
+    text-shadow: 0 6px 26px rgba(0, 0, 0, 0.72);
+    transform: scale(1);
+}
+
+.pb-canvas-host ::deep .pb-count-num--urgent {
+    color: var(--po-red-soft);
+}
+
+.pb-canvas-host ::deep .pb-count-num--pop {
+    animation: pb-count-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pb-count-pop {
+    from { opacity: 0.4; transform: scale(1.42); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+.pb-canvas-host ::deep .pb-count-sub {
+    display: none;
+    padding: 5px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 209, 102, 0.55);
+    background: rgba(8, 12, 28, 0.86);
+    color: var(--po-lavender-ice);
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.pb-canvas-host ::deep .pb-count-sub--on {
+    display: inline-block;
+}
+
+.pb-canvas-host ::deep .pb-getup-meter {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: min(320px, 78vw);
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(8, 12, 28, 0.84);
+}
+
+.pb-canvas-host ::deep .pb-getup-meter--on {
+    display: flex;
+}
+
+.pb-canvas-host ::deep .pb-getup-bar {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.pb-canvas-host ::deep .pb-getup-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--po-red-soft), var(--po-gold) 55%, var(--po-green));
+    transform-origin: left center;
+    transform: scaleX(var(--effort, 0));
+    will-change: transform;
+}
+
+.pb-canvas-host ::deep .pb-getup-track {
+    position: relative;
+    width: 100%;
+    height: 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.pb-canvas-host ::deep .pb-getup-zone {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: var(--zone-w, 24%);
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: rgba(74, 222, 128, 0.55);
+    border: 1px solid rgba(220, 252, 231, 0.75);
+}
+
+.pb-canvas-host ::deep .pb-getup-needle {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    left: calc(var(--cursor, 50%) - 3px);
+    width: 6px;
+    border-radius: 999px;
+    background: var(--po-white);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.9);
+    will-change: left;
+}
+
+.pb-canvas-host ::deep .pb-getup-hint {
+    color: var(--po-lavender-ice);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-align: center;
+}
+
 .pb-arch-chip:active {
     transform: scale(0.95);
 }
