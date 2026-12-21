@@ -87,6 +87,36 @@ const SPAWN_X_BY_SIDE = { left: -1.6, right: 1.6 };
 // ── Overhead house light swing ────────────────────────────────────────────
 
 const MIN_SEPARATION = 0.95;
+// Full-body capsule around a floored fighter (lying flat on their back along facing yaw):
+// half-length covers head to outstretched feet; radius gives clean step-around clearance.
+const DOWN_CAPSULE_HALF = 0.95;
+const DOWN_CAPSULE_RADIUS = 0.72;
+
+/** Push only `standPos` outside the lying head-to-feet capsule of `downFighter` (never moves the downed body). */
+export function pushAroundDowned(downFighter, standPos) {
+  const dp = downFighter.rigBody.position;
+  const yaw = downFighter.rig.root.rotation.y || 0;
+  const fx = Math.sin(yaw);
+  const fz = Math.cos(yaw);
+  const rx = standPos.x - dp.x;
+  const rz = standPos.z - dp.z;
+  const along = Math.max(-DOWN_CAPSULE_HALF, Math.min(DOWN_CAPSULE_HALF, rx * fx + rz * fz));
+  const cx = dp.x + fx * along;
+  const cz = dp.z + fz * along;
+  const ox = standPos.x - cx;
+  const oz = standPos.z - cz;
+  const od = Math.hypot(ox, oz);
+  if (od >= DOWN_CAPSULE_RADIUS) return false;
+  const push = DOWN_CAPSULE_RADIUS - od;
+  if (od < 1e-4) {
+    standPos.x += -fz * push;
+    standPos.z += fx * push;
+  } else {
+    standPos.x += (ox / od) * push;
+    standPos.z += (oz / od) * push;
+  }
+  return true;
+}
 // Side-view modes (cinematics.js _sideView): the camera never orbits, so the pair is held
 // within ~30° of side-on — the circle keys sidestep in depth but can never stack the two
 // fighters one behind the other. tan(30°).
@@ -961,7 +991,10 @@ export class BrawlGame {
       const p = fs[i].rig.root.position;
       for (let j = i + 1; j < fs.length; j++) {
         const q = fs[j].rig.root.position;
-        if (Math.abs(p.x - q.x) < MIN_SEPARATION && Math.abs(p.z - q.z) < MIN_SEPARATION) out.push([fs[i], fs[j]]);
+        const reach = (fs[i].state === 'down' || fs[j].state === 'down')
+          ? DOWN_CAPSULE_HALF + DOWN_CAPSULE_RADIUS
+          : MIN_SEPARATION;
+        if (Math.abs(p.x - q.x) < reach && Math.abs(p.z - q.z) < reach) out.push([fs[i], fs[j]]);
       }
     }
     return out;
@@ -1592,7 +1625,8 @@ export class BrawlGame {
       //    dynamic body — so the contact loop above only handles ragdoll
       //    shoves. Enforce the fighter-vs-fighter minimum separation
       //    directly: XZ only. If one fighter is downed, push ONLY the
-      //    standing fighter so they step around instead of sliding the body.
+      //    standing fighter outside the full-body head-to-feet capsule so
+      //    they step cleanly around outstretched legs without sliding the body.
       for (const [fA, fB] of this._separationPairs()) {
       if (fA.state !== 'ko' && fB.state !== 'ko'
           && fA.rigBody && fB.rigBody) {
@@ -1600,17 +1634,16 @@ export class BrawlGame {
         const bDown = fB.state === 'down';
         const pa = fA.rigBody.position;
         const pb = fB.rigBody.position;
-        const dx = pa.x - pb.x, dz = pa.z - pb.z;
-        const d = Math.hypot(dx, dz) || 1e-4;
-        if (d < MIN_SEPARATION) {
-          const deficit = MIN_SEPARATION - d;
-          const nx = dx / d, nz = dz / d;
-          if (aDown && !bDown) {
-            pb.x -= nx * deficit; pb.z -= nz * deficit;
-          } else if (bDown && !aDown) {
-            pa.x += nx * deficit; pa.z += nz * deficit;
-          } else if (!aDown && !bDown) {
-            const push = deficit * 0.5;
+        if (aDown && !bDown) {
+          pushAroundDowned(fA, pb);
+        } else if (bDown && !aDown) {
+          pushAroundDowned(fB, pa);
+        } else if (!aDown && !bDown) {
+          const dx = pa.x - pb.x, dz = pa.z - pb.z;
+          const d = Math.hypot(dx, dz) || 1e-4;
+          if (d < MIN_SEPARATION) {
+            const nx = dx / d, nz = dz / d;
+            const push = (MIN_SEPARATION - d) * 0.5;
             pa.x += nx * push; pa.z += nz * push;
             pb.x -= nx * push; pb.z -= nz * push;
 

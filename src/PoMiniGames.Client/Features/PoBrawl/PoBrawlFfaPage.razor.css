@@ -1,10 +1,10 @@
 /* Keep the FFA arena unobstructed on desktop; on narrow phones (<= 640px) show the compact
    top pill bar. Errors always surface in a top-center alert banner. Full stats stay on Tab. */
-.pffa-mobile-bar {
+.pb-wrap ::deep .pffa-mobile-bar {
     display: none;
 }
 
-.pffa-error-banner {
+.pb-wrap ::deep .pffa-error-banner {
     position: absolute;
     top: calc(env(safe-area-inset-top, 0px) + 12px);
     left: 50%;
@@ -88,7 +88,7 @@
 }
 
 @media (max-width: 640px) {
-    .pffa-mobile-bar {
+    .pb-wrap ::deep .pffa-mobile-bar {
         position: absolute;
         top: calc(env(safe-area-inset-top, 0px) + 8px);
         left: 8px;
@@ -108,8 +108,8 @@
         pointer-events: none;
     }
 
-    .pffa-mb-mid { text-align: center; color: var(--po-gold); font-weight: 700; }
-    .pffa-mb-end { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pb-wrap ::deep .pffa-mb-mid { text-align: center; color: var(--po-gold); font-weight: 700; }
+    .pb-wrap ::deep .pffa-mb-end { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .pffa-studio { padding: 12px; }
 }

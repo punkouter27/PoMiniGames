@@ -234,10 +234,32 @@ test('PB10b: AiController deterministic fallback, Wave 2 helpers wired, tick lat
     assert.match(ffaSrc, /createFfaUtilityBrain/);
     assert.match(ffaSrc, /targetEval\?\.pickTarget/);
 
-    // Downed-fighter planting regression: floored fighters stay stationary while standing fighters step around them
+    // Downed-fighter full-body capsule clearance: floored fighters stay planted while standing fighters step around legs
     const gameSrc = readFileSync(new URL('../../../src/PoMiniGames.Client/wwwroot/js/pobrawl/game.js', import.meta.url), 'utf8');
-    assert.match(gameSrc, /const aDown = fA\.state === 'down';/);
-    assert.match(gameSrc, /const bDown = fB\.state === 'down';/);
-    assert.match(gameSrc, /if \(aDown && !bDown\)/);
+    assert.match(gameSrc, /export function pushAroundDowned\(/);
+    assert.match(gameSrc, /const DOWN_CAPSULE_HALF = 0\.95;/);
+    assert.match(gameSrc, /const DOWN_CAPSULE_RADIUS = 0\.72;/);
+    assert.match(gameSrc, /if \(aDown && !bDown\)\s*\{\s*pushAroundDowned\(fA, pb\);/);
     assert.match(gameSrc, /fA\.state !== 'down' && fB\.state !== 'down'/);
+
+    // Behavioral check on the extracted pure pushAroundDowned helper
+    const fnMatch = gameSrc.match(/export function pushAroundDowned\(downFighter, standPos\) \{[\s\S]*?\n\}/);
+    assert.ok(fnMatch, 'pushAroundDowned helper found');
+    const pushFn = new Function(
+        'DOWN_CAPSULE_HALF', 'DOWN_CAPSULE_RADIUS',
+        `${fnMatch[0].replace('export ', '')} return pushAroundDowned;`,
+    )(0.95, 0.72);
+    const downed = { rigBody: { position: { x: 0, z: 0 } }, rig: { root: { rotation: { y: 0 } } } };
+    // Approaching outstretched feet (+1.2 m along facing axis)
+    const feetPos = { x: 0, z: 1.2 };
+    assert.equal(pushFn(downed, feetPos), true);
+    assert.equal(downed.rigBody.position.x, 0);
+    assert.equal(downed.rigBody.position.z, 0);
+    assert.ok(feetPos.z >= 0.95 + 0.72 - 1e-6, `Expected feet clearance >= 1.67, got ${feetPos.z}`);
+    // Approaching torso side (0.4 m perpendicular)
+    const sidePos = { x: 0.4, z: 0 };
+    assert.equal(pushFn(downed, sidePos), true);
+    assert.equal(downed.rigBody.position.x, 0);
+    assert.equal(downed.rigBody.position.z, 0);
+    assert.ok(Math.abs(sidePos.x) >= 0.72 - 1e-6, `Expected side clearance >= 0.72, got ${sidePos.x}`);
 });
