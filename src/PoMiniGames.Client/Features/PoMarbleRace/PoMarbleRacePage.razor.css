@@ -917,7 +917,7 @@
     font-size: 0.9rem;
 }
 
-/* ── #6 the podium cards: tilt toward the pointer (ui-fx.js sets the angles), a highlight that
+/* ── #6 the podium cards: tilt toward the pointer (uiFx.js sets the angles), a highlight that
    follows it, and a slow shimmer on the gold. ── */
 .mr-podium-card--2 { animation-delay: 90ms; }
 .mr-podium-card--3 { animation-delay: 180ms; }

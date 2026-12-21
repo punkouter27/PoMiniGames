@@ -126,6 +126,7 @@
         <div class="pocabinet-telemetry">
             <div class="pocabinet-telemetry__head">
                 <h3>Telemetry — best lap@(HasReferenceLap ? " vs your personal best" : "")</h3>
+                <canvas id="pocabinetWinSpark" class="pocabinet-telemetry__spark" aria-hidden="true"></canvas>
             </div>
             @* No lap at all (an early wreck): the canvas stays for race.js, but an empty box is not shown. *@
             <canvas id="pocabinetTelemetry" class="pocabinet-telemetry__chart @(Laps.LapRows == 0 ? "pocabinet-telemetry__chart--empty" : null)" role="img"

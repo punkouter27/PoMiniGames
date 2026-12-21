@@ -100,7 +100,7 @@ export function marbleColor(index) {
 //
 // Real glass marble: at the world scale of 1 unit = 1 cm, a radius-1 marble is 20 mm across,
 // and solid soda-lime glass (~2500 kg/m³) makes that ≈ 10.5 g. Mass is carried here as 1.0
-// "marble unit" (the obstacle masses in track-procedural.js are multiples of it), and the physics engine derives a
+// "marble unit" (the obstacle masses in trackProcedural.js are multiples of it), and the physics engine derives a
 // real SOLID-SPHERE moment of inertia (I = 2/5·m·r²) from the sphere shape — so the marbles
 // carry realistic rotational momentum and roll true.
 //

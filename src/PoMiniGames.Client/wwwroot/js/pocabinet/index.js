@@ -32,7 +32,7 @@ import { mount as mountDialogue, unmount as unmountDialogue, show } from './dial
 import { clearTrackWear } from './fx.js';
 import { setComputeMode, getGpuStats } from './gpucompute.js';
 import { mountUiShader, unmountUiShader, setUiShaderMode, pulseUiShader } from './uishader.js';
-import { mountCarPreview, updateCarPreview, unmountCarPreview } from './car-preview.js';
+import { mountCarPreview, updateCarPreview, unmountCarPreview } from './carPreview.js';
 import {
     startRace, stopRace, pauseRace, resumeRace, pushServerSnapshot, updateRaceSettings, cycleCamera,
     showTelemetry, startReplay, replayCommand, stopReplay, lapProof, setBanter,
@@ -110,6 +110,14 @@ const api = {
         if (!d || d.open || typeof d.showModal !== 'function') return;
         d.addEventListener('cancel', e => e.preventDefault());
         d.showModal();
+    },
+
+    /** V09: Toggle the timing tower / stats overlay for touch and mouse users in Demo mode. */
+    toggleStats() {
+        const open = !document.documentElement.classList.contains('po-game-stats-open');
+        window.poGameStatsOpen = open;
+        document.documentElement.classList.toggle('po-game-stats-open', open);
+        window.dispatchEvent(new CustomEvent('po-game-stats', { detail: { open } }));
     },
 
     mountEnvironment,

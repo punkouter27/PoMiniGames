@@ -28,22 +28,25 @@ let asphaltSet = null;
 /** { map, normalMap, roughnessMap } — neutral grey, tinted by the material colour. */
 export function asphalt() {
     if (asphaltSet) return asphaltSet;
-    const S = 256;
-    const low = fbm(S, 4, 4, 11), grit = fbm(S, 64, 2, 23);
+    // R14: Upgraded 512x512 multi-layer PBR asphalt with fine aggregate micro-grit & tar seam cracks.
+    const S = 512;
+    const low = fbm(S, 8, 4, 11), grit = fbm(S, 96, 2, 23);
+    const cracks = fbm(S, 12, 3, 37);
     const col = new Uint8Array(S * S * 4), rough = new Uint8Array(S * S * 4), height = new Float32Array(S * S);
     for (let i = 0; i < S * S; i++) {
         const stone = hash(i % S, (i / S) | 0, 5);
-        const speck = stone > 0.985 ? 0.2 : stone < 0.02 ? -0.14 : 0;
-        const v = clamp01(0.8 + (low[i] - 0.5) * 0.22 + (grit[i] - 0.5) * 0.3 + speck);
+        const speck = stone > 0.985 ? 0.22 : stone < 0.02 ? -0.16 : 0;
+        const seam = Math.abs(cracks[i] - 0.5) < 0.012 ? -0.22 : 0;
+        const v = clamp01(0.79 + (low[i] - 0.5) * 0.22 + (grit[i] - 0.5) * 0.34 + speck + seam);
         col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = v * 255;
         col[i * 4 + 3] = 255;
-        rough[i * 4 + 1] = (0.78 + (grit[i] - 0.5) * 0.25 - speck * 0.4) * 255;
+        rough[i * 4 + 1] = clamp01(0.76 + (grit[i] - 0.5) * 0.28 - speck * 0.42 + seam * 0.5) * 255;
         rough[i * 4 + 3] = 255;
-        height[i] = grit[i] + speck * 1.5;
+        height[i] = grit[i] + speck * 1.6 + seam * 2.2;
     }
     asphaltSet = {
         map: dataTexture(col, S, true),
-        normalMap: dataTexture(normalMap(height, S, 5), S, false),
+        normalMap: dataTexture(normalMap(height, S, 5.5), S, false),
         roughnessMap: dataTexture(rough, S, false),
     };
     return asphaltSet;
@@ -238,5 +241,19 @@ export function mirrorDecal(material) {
     material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
     material.blendEquationAlpha = THREE.AddEquation;
     return material;
+}
+
+/**
+ * R16: Drifting world-space cloud shadows across outdoor terrain & asphalt.
+ */
+export function cloudShadow(material, strength = 0.14) {
+    return addHook(material, `cloudShadow:${strength}`, () => ({
+        color: (c) => {
+            const p = wxz().mul(0.0022).add(vec2(clock.mul(0.012), clock.mul(0.005)));
+            const n = noiseAt(p).r;
+            const shade = float(1).sub(smoothstep(0.45, 0.78, n).mul(strength));
+            return vec4(c.rgb.mul(shade), c.a);
+        },
+    }));
 }
 

@@ -114,16 +114,39 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
 
     protected string PlayerColorHex => PoCabinetPaintShop.HexFor(_color);
 
-    /// <summary>The track of the race in progress or just run (Grand Prix online and in the demo).</summary>
+    /// <summary>The track of the race in progress or just run (Grand Prix online; 1P &amp; Demo support Alpine).</summary>
     private string _raceTrackId = PoCabinetCatalog.DefaultTrackId;
+    private string? _demoTrackOverride;
 
     protected string TrackName => PoCabinetCatalog.GetTrack(_raceTrackId).Name;
 
-    /// <summary>The track the start card has picked: the dropdown's choice in 1P, the Grand Prix
-    /// for everything else (online races and the demo run on it alone).</summary>
+    /// <summary>Query string ?track= override for Demo mode (outdoor tracks only).</summary>
+    private string? DemoQueryTrack()
+    {
+        try
+        {
+            var q = new Uri(Nav.Uri).Query;
+            if (string.IsNullOrEmpty(q)) return null;
+            foreach (var part in q.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = part.Split('=', 2);
+                if (kv.Length == 2 && string.Equals(kv[0], "track", StringComparison.OrdinalIgnoreCase))
+                {
+                    var id = PoCabinetCatalog.KnownTrackId(Uri.UnescapeDataString(kv[1]));
+                    return id == PoCabinetCatalog.AlpineTrackId || id == PoCabinetCatalog.DefaultTrackId ? id : null;
+                }
+            }
+        }
+        catch { /* malformed URI */ }
+        return null;
+    }
+
+    /// <summary>The track the start card has picked: dropdown in 1P, ?track= or Alpine/GP in Demo, GP online.</summary>
     protected string SelectedTrackId => Mode == GameMode.OnePlayer
         ? PoCabinetCatalog.KnownTrackId(Settings.Track) ?? PoCabinetCatalog.DefaultTrackId
-        : PoCabinetCatalog.DefaultTrackId;
+        : Mode == GameMode.Demo
+            ? _demoTrackOverride ?? DemoQueryTrack() ?? (string.Equals(Settings.Track, PoCabinetCatalog.AlpineTrackId, StringComparison.OrdinalIgnoreCase) ? PoCabinetCatalog.AlpineTrackId : PoCabinetCatalog.DefaultTrackId)
+            : PoCabinetCatalog.DefaultTrackId;
 
     /// <summary>The start card's map dropdown: both tracks in 1P, none otherwise.</summary>
     protected IReadOnlyList<IntroMap>? TrackMaps => Mode == GameMode.OnePlayer ? TrackChoices : null;
@@ -158,7 +181,9 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
             ? $"Everyone who joins lands in one lobby — first in hosts and starts the race. {RaceLength}."
             : SelectedTrackId == PoCabinetCatalog.HouseTrackId
                 ? $"Take on {PoCabinetCatalog.SoloCarCount - 1} rivals from the middle of the grid, on a toy road through a scan of a real house: off the kitchen floor, down the dining table and up to six feet in the air. {RaceLength}; a top-{PoCabinetCatalog.SoloFrontRunners} finish is a win."
-                : $"Take on {PoCabinetCatalog.SoloCarCount - 1} rivals from the middle of the grid, on a circuit that runs from the stadium over Senate Hill, along the beach and across a giant basketball court. {RaceLength}; a top-{PoCabinetCatalog.SoloFrontRunners} finish is a win.";
+                : SelectedTrackId == PoCabinetCatalog.AlpineTrackId
+                    ? $"Take on {PoCabinetCatalog.SoloCarCount - 1} rivals across mountain switchbacks crossing over the start straight on a high concrete viaduct: steep climbs, blind crests and heavy downhill braking. {RaceLength}; a top-{PoCabinetCatalog.SoloFrontRunners} finish is a win."
+                    : $"Take on {PoCabinetCatalog.SoloCarCount - 1} rivals from the middle of the grid, on a circuit that runs from the stadium over Senate Hill, along the beach and across a giant basketball court. {RaceLength}; a top-{PoCabinetCatalog.SoloFrontRunners} finish is a win.";
 
     /// <summary>The place that earns the fanfare and counts as a win: the podium in a
     /// multiplayer-sized field (16 cars at most), the top six of the 64-car solo field.</summary>
@@ -178,6 +203,7 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
     protected static RenderFragment TitleContent => GameCatalog.TitleFor(GameKeys.PoCabinet);
 
     protected PoCabinetDrawer? _drawer;
+    protected bool _drawerOpen;
 
     private IJSObjectReference? _sceneHandle;
     private IJSObjectReference? _dialogueHandle;
@@ -202,6 +228,8 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
     /// <summary>The lap in progress has broken track limits; the last one did.</summary>
     protected bool _lapInvalid;
     protected bool _lastLapInvalid;
+    /// <summary>P03: Single-slot deterministic engineer alert arbiter.</summary>
+    protected PoCabinetTalk.EngineerAlert? _activeAlert;
     private int _lastLapCount;
     private long _lastHudRender;
     /// <summary>The HUD islands a routine tick refreshes instead of the whole page.</summary>
@@ -241,6 +269,12 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
     }
 
     protected Task OpenDrawerAsync() => _drawer?.OpenAsync() ?? Task.CompletedTask;
+
+    protected Task OnDrawerOpenChanged(bool open)
+    {
+        _drawerOpen = open;
+        return InvokeAsync(StateHasChanged);
+    }
 
     /// <summary>
     /// A mode switch mid-race (same component, new route parameter) tears the race down.
@@ -837,6 +871,21 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
                 forceRender = true;
             }
             if (snap.BestLapSeconds is { } reported) _laps.ReportBest(reported);
+            var wetLowGrip = WeatherFor(_raceTrackId) == "rain";
+            var finalLap = _totalLaps > 1 && localCar.Lap >= _totalLaps;
+            var nextAlert = PoCabinetTalk.EvaluateAlert(
+                wrecked: localCar.Wrecked && !localCar.Finished,
+                damageCritical: false,
+                trackLimits: _lapInvalid,
+                blueFlag: false,
+                wetLowGrip: wetLowGrip,
+                finalLap: finalLap,
+                inBattle: false);
+            if (!Equals(nextAlert?.Code, _activeAlert?.Code))
+            {
+                _activeAlert = nextAlert;
+                forceRender = true;
+            }
         }
         else if (cars.Count > 0)
         {
@@ -910,6 +959,12 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
     {
         await Task.Delay(8000);
         if (_disposed || _phase != Phase.Finished || Mode != GameMode.Demo) return;
+        if (DemoQueryTrack() is null)
+        {
+            _demoTrackOverride = _raceTrackId == PoCabinetCatalog.AlpineTrackId
+                ? PoCabinetCatalog.DefaultTrackId
+                : PoCabinetCatalog.AlpineTrackId;
+        }
         await TeardownRaceAsync();
         await StartRaceAsync();
     }
@@ -1041,6 +1096,7 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
         _wreckAnnounced = false;
         _lapInvalid = false;
         _lastLapInvalid = false;
+        _activeAlert = null;
         _lastLapCount = 0;
         _telemetryDrawn = false;
         _telemetrySummary = null;
@@ -1071,6 +1127,8 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
     // ─── Camera, pause, leaving the race ─────────────────────────────────────
 
     protected Task CycleCameraAsync() => SafeJsAsync("PoCabinet.cycleCamera");
+
+    protected Task ToggleBroadcastStatsAsync() => SafeJsAsync("PoCabinet.toggleStats");
 
     [JSInvokable]
     public Task OnTogglePause() => TogglePauseAsync();

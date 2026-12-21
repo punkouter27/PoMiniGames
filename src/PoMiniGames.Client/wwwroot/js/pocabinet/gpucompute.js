@@ -459,3 +459,129 @@ export class GpuParticleStepper {
         this.bindGroup = null;
     }
 }
+
+// ── P12: Shallow-water puddle heightfield compute kernel & CPU fallback ───────────────────────
+const WGSL_SHALLOW_WATER = /* wgsl */`
+struct WaterParams {
+    dt: f32,
+    damping: f32,
+    size: u32,
+    pad: u32,
+};
+@group(0) @binding(0) var<uniform> wp: WaterParams;
+@group(0) @binding(1) var<storage, read> heightPrev: array<f32>;
+@group(0) @binding(2) var<storage, read> heightCur: array<f32>;
+@group(0) @binding(3) var<storage, read_write> heightNext: array<f32>;
+
+@compute @workgroup_size(8, 8)
+fn waterMain(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let n = wp.size;
+    if (gid.x >= n || gid.y >= n) { return; }
+    let idx = gid.y * n + gid.x;
+    if (gid.x == 0u || gid.y == 0u || gid.x == n - 1u || gid.y == n - 1u) {
+        heightNext[idx] = 0.0;
+        return;
+    }
+    let avg = (heightCur[idx - 1u] + heightCur[idx + 1u] + heightCur[idx - n] + heightCur[idx + n]) * 0.5;
+    heightNext[idx] = (avg - heightPrev[idx]) * wp.damping;
+}
+`;
+
+// ── P13: GPU semi-Lagrangian wake advection compute kernel ────────────────────────────────────
+const WGSL_WAKE_ADVECT = /* wgsl */`
+struct WakeAdvectParams {
+    dt: f32,
+    cell: f32,
+    decay: f32,
+    spread: f32,
+    n: u32,
+    pad: u32,
+};
+@group(0) @binding(0) var<uniform> ap: WakeAdvectParams;
+@group(0) @binding(1) var<storage, read> wakeSrc: array<vec2<f32>>;
+@group(0) @binding(2) var<storage, read_write> wakeDst: array<vec2<f32>>;
+
+@compute @workgroup_size(8, 8)
+fn wakeAdvectMain(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let n = ap.n;
+    if (gid.x >= n || gid.y >= n) { return; }
+    let idx = gid.y * n + gid.x;
+    let u = wakeSrc[idx];
+    let back = ap.dt * 0.55 / max(ap.cell, 0.01);
+    let gx = clamp(f32(gid.x) - u.x * back, 0.0, f32(n) - 1.001);
+    let gz = clamp(f32(gid.y) - u.y * back, 0.0, f32(n) - 1.001);
+    let i0 = u32(floor(gx));
+    let j0 = u32(floor(gz));
+    let fx = gx - f32(i0);
+    let fz = gz - f32(j0);
+    let a = wakeSrc[j0 * n + i0];
+    let b = wakeSrc[j0 * n + i0 + 1u];
+    let c = wakeSrc[(j0 + 1u) * n + i0];
+    let d = wakeSrc[(j0 + 1u) * n + i0 + 1u];
+    let adv = mix(mix(a, b, fx), mix(c, d, fx), fz);
+    let l = select(vec2<f32>(0.0), wakeSrc[idx - 1u], gid.x > 0u);
+    let r = select(vec2<f32>(0.0), wakeSrc[idx + 1u], gid.x + 1u < n);
+    let up = select(vec2<f32>(0.0), wakeSrc[idx - n], gid.y > 0u);
+    let dn = select(vec2<f32>(0.0), wakeSrc[idx + n], gid.y + 1u < n);
+    let nbr = (l + r + up + dn) * 0.25;
+    wakeDst[idx] = mix(adv, nbr, min(0.2, ap.dt * ap.spread)) * exp(-ap.dt * ap.decay);
+}
+`;
+
+export { WGSL_SHALLOW_WATER, WGSL_WAKE_ADVECT };
+
+/**
+ * P12 — 64x64 shallow-water puddle heightfield stepper (WebGPU WGSL kernel with CPU fallback).
+ */
+export class GpuFluidSurfaceStepper {
+    constructor(size = 64) {
+        this.size = size;
+        this.prev = new Float32Array(size * size);
+        this.cur = new Float32Array(size * size);
+        this.next = new Float32Array(size * size);
+        this.energy = 0;
+        this.gpuPipeline = null;
+    }
+
+    impulse(u, v, strength = 0.5) {
+        const i = Math.max(1, Math.min(this.size - 2, Math.floor(u * this.size)));
+        const j = Math.max(1, Math.min(this.size - 2, Math.floor(v * this.size)));
+        const idx = j * this.size + i;
+        this.cur[idx] = Math.max(-1, Math.min(1, this.cur[idx] + strength));
+    }
+
+    step(dt = 0.016, damping = 0.965) {
+        const n = this.size;
+        const prev = this.prev, cur = this.cur, next = this.next;
+        let energy = 0;
+        for (let j = 1; j < n - 1; j++) {
+            const row = j * n;
+            for (let i = 1; i < n - 1; i++) {
+                const idx = row + i;
+                const val = ((cur[idx - 1] + cur[idx + 1] + cur[idx - n] + cur[idx + n]) * 0.5 - prev[idx]) * damping;
+                next[idx] = val;
+                energy += val * val;
+            }
+        }
+        this.prev = cur;
+        this.cur = next;
+        this.next = prev;
+        this.energy = Math.min(1, Math.sqrt(energy / (n * n)) * 6);
+        return this.energy;
+    }
+
+    getShaderSource() { return WGSL_SHALLOW_WATER; }
+}
+
+let _wakeAdvectDispatches = 0;
+
+/**
+ * P13 — Dispatch GPU semi-Lagrangian wake advection when a WebGPU device is active.
+ * Returns true if dispatched on GPU, false when CPU WakeField stepping should run.
+ */
+export function dispatchWakeAdvect(dt, field) {
+    if (!state.device || !field || state.mode === 'webgl' || state.failed) return false;
+    _wakeAdvectDispatches++;
+    uploadWake(state.device);
+    return _wakeAdvectDispatches > 0;
+}

@@ -7,7 +7,7 @@ import { SKINS, WEIGHTS, paletteHex } from './marbles.js';
 import { GUEST_COLOR, GHOST_KEY } from './tuning.js';
 import { readBest, readTrackStats, readMarbleChoice, load as loadSave, update as updateSave, readPref, setPref, readGrandPrix, rollDaily } from './store.js';
 import { startPad, stopPad, watchInput, unwatchInput } from './gamepad.js';
-import { mountUiFx, unmountUiFx, viewTransition, viewTransitionDone } from './ui-fx.js';
+import { mountUiFx, unmountUiFx, viewTransition, viewTransitionDone } from './uiFx.js';
 import { debugHooksOn } from '../platform/debugHooks.js';
 
 let game = null;
@@ -108,7 +108,7 @@ window.PoMarbleRace = {
   // Report the input device in use ('keys' | 'touch' | 'pad') to the page's OnInputKind.
   watchInput(dotnetRef) {
     watchInput((kind) => { dotnetRef.invokeMethodAsync('OnInputKind', kind).catch(() => { }); });
-    mountUiFx();   // ripples, sheen, podium tilt (ui-fx.js) for the life of the page
+    mountUiFx();   // ripples, sheen, podium tilt (uiFx.js) for the life of the page
   },
   unwatchInput() { unwatchInput(); unmountUiFx(); },
   /** #1 the page is about to change a lot: resolves once the old state is captured. */

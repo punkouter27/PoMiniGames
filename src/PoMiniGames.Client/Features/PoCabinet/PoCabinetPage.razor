@@ -83,6 +83,24 @@
                            minimap.js draws on it. *@
                         <canvas id="pocabinetMinimap" class="pocabinet-minimap" aria-hidden="true"></canvas>
                         <canvas id="pocabinetMirror" class="pocabinet-mirror" width="220" height="48" data-active="false" aria-hidden="true"></canvas>
+                        @* P05: GPU-composited braking-zone & blind-spot lane cues (JS writes data-* only). *@
+                        <div id="pocabinetMirrorCues" class="pocabinet-mirror-cues" data-left="0" data-right="0" data-brake="0" aria-hidden="true">
+                            <span class="pocabinet-cue pocabinet-cue--left"></span>
+                            <span class="pocabinet-cue pocabinet-cue--brake"></span>
+                            <span class="pocabinet-cue pocabinet-cue--right"></span>
+                        </div>
+                        @* P06: Lightweight episodic rival memory chip (JS-owned empty spans). *@
+                        <div id="pocabinetRivalChip" class="pocabinet-rivalchip" data-active="0" aria-hidden="true">
+                            <span class="pocabinet-rivalchip__name" data-rival="name"></span>
+                            <span class="pocabinet-rivalchip__tag" data-rival="tag"></span>
+                        </div>
+                        @* P10: Progressive splat-stream & warmup progress ring (JS-owned via pocabinet:load-progress). *@
+                        <div id="pocabinetLoadRing" class="pocabinet-loadring" data-active="0" aria-hidden="true">
+                            <span class="pocabinet-loadring__ring"></span>
+                            <span class="pocabinet-loadring__label" data-load="label"></span>
+                        </div>
+                        @* #9: Brief camera-switch label toast (Chase / Cockpit / Hood / Bumper / Far). *@
+                        <div id="pocabinetCamToast" class="pocabinet-camtoast" data-active="0" aria-hidden="true"></div>
                         @* Rendered from the Loading pass on, so the timing tower's box is there before
                            broadcast.js fills it. *@
                         @if (Mode == GameMode.Demo)
@@ -129,10 +147,12 @@
                                 </div>
                             </div>
                             <div class="pocabinet-wreckbanner" aria-hidden="true">Wrecked</div>
-                            @if (_lapInvalid)
+                            @* P03: Single-slot rule-based race engineer alert arbiter (GPU-composited transform/opacity). *@
+                            @if (_activeAlert is { } alert)
                             {
-                                @* Track limits: all four wheels past the edge this lap. The announcer says it too. *@
-                                <div class="pocabinet-limits" aria-hidden="true"><b>Track limits</b> this lap won't count</div>
+                                <div id="pocabinetAlert" class="pocabinet-alert" data-urgency="@alert.Urgency" data-code="@alert.Code" aria-hidden="true">
+                                    <b>@alert.Title</b><span>@alert.Detail</span>
+                                </div>
                             }
                             @* @key re-creates the badge on every place change, so its swoosh replays. Prefixed:
                                the countdown sibling keys on its number, and a bare 3 here collided with it. *@
@@ -198,6 +218,13 @@
                             </HudRegion>
                         }
                         <span class="pocabinet-hudbar">
+                            @if (Mode == GameMode.Demo && _phase == Phase.Racing)
+                            {
+                                <PoButton class="pocabinet-iconbtn" Click="ToggleBroadcastStatsAsync"
+                                        aria-label="Toggle timing tower" title="Timing tower">Timing</PoButton>
+                                <PoButton class="pocabinet-iconbtn" Click="CycleCameraAsync"
+                                        aria-label="Next camera view" title="Next camera">Cam</PoButton>
+                            }
                             @if (Pausable)
                             {
                                 <PoButton class="pocabinet-iconbtn" Click="TogglePauseAsync"
@@ -235,7 +262,7 @@
                         }
 
                     </section>
-                    @if (_paused)
+                    @if (_paused && !_drawerOpen)
                     {
                         @* Modal: showModal() (after render, PoCabinet.showModal) traps focus and makes the
                            page behind inert. Esc is input.js's pause toggle, so the dialog's own Esc-close
@@ -273,7 +300,8 @@
                          Color="@_color" PaintChanged="OnPaintChanged"
                          Livery="@_livery" LiveryChanged="OnLiveryChanged"
                          ShowWeather="@ShowWeatherSetting" WeatherNextRace="@(_phase is Phase.Racing or Phase.Finished)"
-                         ShowCamera="@(_phase is Phase.Racing)" OnCycleCamera="CycleCameraAsync" />
+                         ShowCamera="@(_phase is Phase.Racing)" OnCycleCamera="CycleCameraAsync"
+                         OpenChanged="OnDrawerOpenChanged" />
     </div>
 </GameShell>
 
@@ -310,9 +338,13 @@
         }
     </span>;
 
-    // No settings on the intro modal: Cabinet uses its default settings, and only a failed start
-    // shows a status line here.
-    private RenderFragment? OptionsContent => string.IsNullOrEmpty(_status) ? null : StatusLine;
+    // V07: Offer Car & settings right on the 1P start card so players can pick paint or rain before launching.
+    private RenderFragment? OptionsContent => Mode == GameMode.OnePlayer
+        ? @<div class="pocabinet-intro__options">
+            <PoButton class="app-btn app-btn--secondary" Click="OpenDrawerAsync">Car &amp; settings</PoButton>
+            @if (!string.IsNullOrEmpty(_status)) { @StatusLine }
+        </div>
+        : string.IsNullOrEmpty(_status) ? null : StatusLine;
 
     private RenderFragment StatusLine => @<p class="pocabinet-status" role="alert">@_status</p>;
 
@@ -342,6 +374,8 @@
                           TrackName="@TrackName" IsSpectating="IsSpectating" IsMultiplayer="IsMultiplayerMode"
                           AwaitingFinal="_awaitingFinal" IsPersonalBest="_isPersonalBest" PreviousBest="_previousBest"
                           Debrief="_debrief" TelemetrySummary="@_telemetrySummary"
-                          HasReferenceLap="_hasReferenceLap" Status="@_status" Dnf="_dnf" />
+                          HasReferenceLap="_hasReferenceLap" Status="@_status" Dnf="_dnf"
+                          OnRaceAgain="@(IsMultiplayerMode ? EventCallback.Factory.Create(this, BackToLobbyAsync) : EventCallback.Factory.Create(this, RestartRaceAsync))"
+                          RaceAgainLabel="@(IsMultiplayerMode ? "Back to lobby" : "Race again")" />
     </section>;
 }

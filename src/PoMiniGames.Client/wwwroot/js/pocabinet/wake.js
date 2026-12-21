@@ -207,3 +207,21 @@ export class WakeField {
         this.version++;
     }
 }
+
+/**
+ * P12 — Step a GpuFluidSurfaceStepper puddle wave field from car wheel speeds in sim units.
+ */
+export function stepPuddleWaveField(surfaceField, dt, cars, ws = 10) {
+    if (!surfaceField) return 0;
+    if (Array.isArray(cars)) {
+        for (let i = 0; i < cars.length && i < 16; i++) {
+            const c = cars[i];
+            const sp = Math.abs(Number(c?.speed) || 0) / Math.max(1, ws);
+            if (sp < 6) continue;
+            const u = ((Number(c.x) || 0) / (ws * 160)) % 1;
+            const v = ((Number(c.y) || 0) / (ws * 160)) % 1;
+            surfaceField.impulse(u < 0 ? u + 1 : u, v < 0 ? v + 1 : v, Math.min(0.6, sp * 0.015));
+        }
+    }
+    return surfaceField.step(dt);
+}

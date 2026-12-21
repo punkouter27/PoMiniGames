@@ -1,6 +1,6 @@
 @*
     PoCabinetPaintShop — the car's colour swatches, procedural livery selector, and live 3D
-    turntable preview (car-preview.js). The page reads the stored choices before the first render
+    turntable preview (carPreview.js). The page reads the stored choices before the first render
     and passes them in; this component persists each pick through IBrowserStorage and raises it.
 *@
 
@@ -93,7 +93,7 @@
         {
             try
             {
-                _previewMod = await JS.InvokeAsync<IJSObjectReference>("import", "./js/pocabinet/car-preview.js");
+                _previewMod = await JS.InvokeAsync<IJSObjectReference>("import", "./js/pocabinet/carPreview.js");
                 if (!_disposed)
                 {
                     _previewHandle = await _previewMod.InvokeAsync<IJSObjectReference?>(

@@ -31,6 +31,13 @@
                  OnStateChanged="OnStateAsync"
                  OnGameStarted="IgnoreStartAsync"
                  OnLeave="OnExit">
+        <Picker>
+            @if (IsHost && !InRace)
+            {
+                <PoSelect TValue="string" Value="@SelectedTrackId" ValueChanged="SetTrackAsync"
+                          Options="@TrackOptions" AriaLabel="Track" />
+            }
+        </Picker>
         <PlayerLabel>
             <span class="pocabinet-seat__chip" style="--chip:@SeatColor(context.Color)" aria-hidden="true"></span>@context.DisplayName
         </PlayerLabel>
@@ -43,6 +50,12 @@
                         Click="() => KickAsync(context.ConnectionId)"><span class="material-symbols-outlined" aria-hidden="true">close</span></PoButton>
             }
         </PlayerActions>
+        <ExtraActions>
+            @if (OnOpenSettings.HasDelegate)
+            {
+                <PoButton class="app-btn app-btn--secondary" Click="OnOpenSettings">Car &amp; settings</PoButton>
+            }
+        </ExtraActions>
         <Status>
             @if (CurrentNotice is { Length: > 0 } notice)
             {
@@ -123,9 +136,18 @@
         InRace ? "Race running…"
         : "Waiting for everyone to ready up…";
 
+    private string SelectedTrackId => Me?.TrackId ?? State?.Players.FirstOrDefault()?.TrackId ?? PoCabinetCatalog.DefaultTrackId;
+
+    private string SelectedTrackName => PoCabinetCatalog.GetTrack(SelectedTrackId).Name;
+
+    private int SelectedTrackLaps => PoCabinetTrackGeometry.Get(SelectedTrackId).Laps;
+
+    private static readonly IReadOnlyList<(string Value, string Text)> TrackOptions =
+        [.. PoCabinetCatalog.Tracks.Select(t => (t.Id, t.Name))];
+
     private string PanelHint => State is null ? "Single shared room — first to arrive becomes host."
-        : IsHost ? $"You're the host: {FieldLine}. Start when everyone is ready."
-        : $"{FieldLine} · the host starts";
+        : IsHost ? $"{SelectedTrackName} · {SelectedTrackLaps} laps · {FieldLine}. Start when everyone is ready."
+        : $"{SelectedTrackName} · {SelectedTrackLaps} laps · {FieldLine} · the host starts";
 
     private string? CurrentNotice => _notice ?? Notice;
 
@@ -198,11 +220,11 @@
         StateHasChanged();
     }
 
-    private async Task SendAsync(string method, object value)
+    private async Task SetTrackAsync(string trackId)
     {
-        if (_client is null) return;
+        if (_client is null || !IsHost || InRace) return;
         _busy = true;
-        try { await _client.SendAsync(method, value); }
+        try { await _client.SendAsync("SetTrack", trackId); }
         catch (Exception ex) { _error = ex.Message; }
         finally { _busy = false; }
     }

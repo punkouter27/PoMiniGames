@@ -24,6 +24,7 @@
 
 .pocabinet-drawer[open] .pocabinet-drawer__panel {
     animation: pocabinet-drawer-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform;
 }
 
 .pocabinet-drawer__panel {
@@ -80,13 +81,13 @@
 /* Slide only: a panel that starts transparent stays invisible for as long as a busy frame
    (the race renders behind it) holds the animation on its first keyframe. */
 @keyframes pocabinet-drawer-in {
-    from { transform: translateX(24px); }
-    to { transform: none; }
+    from { transform: translate3d(28px, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
 }
 
 @media (max-width: 640px) {
     @keyframes pocabinet-drawer-in {
-        from { transform: translateY(24px); }
-        to { transform: none; }
+        from { transform: translate3d(0, 28px, 0); }
+        to { transform: translate3d(0, 0, 0); }
     }
 }

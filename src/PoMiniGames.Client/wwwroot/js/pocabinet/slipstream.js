@@ -69,6 +69,11 @@ export class Slipstream {
         if (this.draft === 0) this.ahead = null;
         fx.draft = this.draft;
         fx.draftAhead = this.ahead;
+        // R05: Corner "dirty air" front-downforce turbulence when towing closely through sweepers.
+        const latG = Math.abs(Number(fx.latG) || 0);
+        fx.dirtyAir = this.draft > 0.35 && latG > 0.45
+            ? Math.min(1, (this.draft - 0.35) / 0.65 * Math.min(1, (latG - 0.45) / 0.65))
+            : 0;
 
         this.haze(focus, !!fx.reduced);
         this.meter(gauge);

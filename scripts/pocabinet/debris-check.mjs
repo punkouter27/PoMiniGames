@@ -1,5 +1,5 @@
 // Drops debris on the real circuit through the game's own Rapier solver
-// (wwwroot/js/pocabinet/debris-rapier.js), in node, and checks that it behaves:
+// (wwwroot/js/pocabinet/debrisRapier.js), in node, and checks that it behaves:
 //
 //   dotnet run scripts/pocabinet/dump.cs -- artifacts/pocabinet-worlds     (once: the world)
 //   npm ci --prefix scripts                                                (once)
@@ -18,7 +18,7 @@
 //               car at walking pace moves a stack that has gone back to sleep (woken as debris.js
 //               rouse() wakes it), and a car at speed scatters the cones
 //
-// Exits non-zero if any check fails. Run it after changing debris-rapier.js, props.js or the track.
+// Exits non-zero if any check fails. Run it after changing debrisRapier.js, props.js or the track.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -33,7 +33,7 @@ if (!fs.existsSync(worldFile)) {
     process.exit(2);
 }
 const { buildTrack } = await import(pathToFileURL(path.join(js, 'track.js')));
-const { RapierDebris } = await import(pathToFileURL(path.join(js, 'debris-rapier.js')));
+const { RapierDebris } = await import(pathToFileURL(path.join(js, 'debrisRapier.js')));
 const ph = await import(pathToFileURL(path.join(js, 'physics.js')));
 const { placeProps, TYRE, CONE } = await import(pathToFileURL(path.join(js, 'props.js')));
 await RAPIER.init();

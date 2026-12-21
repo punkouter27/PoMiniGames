@@ -65,7 +65,7 @@ sign-in: a player is a random browser id plus three initials.
   and down sooner, torso = slower energy regen, arms = weaker strikes and a guard that leaks,
   legs = slower on the feet and off the canvas. The rules are pure modules
   (`js/pobrawl/energy.js`, `knockdown.js`, `rounds.js`, `combat.js`; the per-fighter state
-  machine is `fighterTick.js`), tested headless by `tests/pobrawl-core.test.mjs`.
+  machine is `fighterTick.js`).
   The fastest-KO board takes a round-one knockout only. Online has the knockdown and both hands
   too, in the rollback sim's own integer terms (daze, down / rising / rolling, jab and cross), so
   the packed state grew from 26 ints to 38 (16 a corner), and to 42 with the taunt (see above).
@@ -187,7 +187,6 @@ sign-in: a player is a random browser id plus three initials.
     through `depthGrid.js`; capacity 65,536 / 32,768 / 16,384 on high / medium / low), `gpuCulling.js` (GPU frustum +
     occlusion culling into an indirect draw), `splats.js` (Gaussian-splat backdrops on r186: PoCabinet's court scan and its scanned house, with view-dependent colour; the sort worker culls to the view, thins what is far away and keeps to a draw budget, so a 2.8M-splat interior draws up to 450k at a time),
     `softBody.js` (XPBD soft bodies on the GPU).
-  - Tested in `tests/platform-stage.test.mjs`.
 - **GFX / physics / audio layer (2026-11-17).**
   All of these are in `wwwroot/js/platform/` and are lazy-imported by engines, except `springUi`, `framePacing`
   and `resultCeremony`, which load globally from `index.html`.
@@ -262,8 +261,7 @@ sign-in: a player is a random browser id plus three initials.
   - **Brawl** (`js/pobrawl/`): a cross-session habit profile (`playerProfile.js`, localStorage key
     `pomini_pobrawl_profile`), an n-gram predictor of the player's next action (`predictor.js`),
     utility scoring of tactics under per-archetype behaviour trees (`tactics.js`: aggressor,
-    counter-puncher, turtle) and bait-and-punish. `scripts/dev/selfplay-brawl.mjs` runs headless
-    CPU-vs-CPU ladders; its proposed rung table is in `rungTuning.json` and is opt-in, not applied.
+    counter-puncher, turtle) and bait-and-punish. The optional rung table in `rungTuning.json` is opt-in, not applied.
     `scripts/pobrawl/tune-rungs.mjs` Bayesian-tunes the rungs against a cloned-player bot toward a falling
     human-win curve (about 85% at rung 1 to 35% at rung 16); it writes `rungTuning.json` only when the
     validated curve is sane. A tiny 8->16->6 intent net (`models/pobrawl/intent-v1.onnx` + `.weights.json`,
@@ -329,3 +327,12 @@ sign-in: a player is a random browser id plus three initials.
   build version; every page shows the build version (vYYMMDD) bottom-right.
 - **Works offline.** A score that cannot reach the server is parked in the browser and sent
   automatically later.
+
+## Operating notes
+
+Consolidated from `docs/notes.md`. Identity, Radzen UI rules, CI/CD, and UNITE scope live in `AGENTS.md` and `README.md`.
+
+- **Three.js r186 & vendored libs.** Every 3D engine renders with three r186 `WebGPURenderer` and node materials (TSL), with automatic WebGL2 fallback (`?ecoBackend=webgl2` / `?brawlBackend=webgl2` force fallback; `?ecoCsm=off`, `?ecoAo=off`, `?ecoCreatures=boxes` override PoEcosystem). PoEcosystem's worker loads Rapier (`@dimforge/rapier3d-compat` `0.21.0`) via CDN URL (`RAPIER_CDN_URL`) and falls back to local `cannon-es` (`0.20.0`) after 4 s. `yuka` (`0.7.8`) and the CSP-safe Basis Universal KTX2 transcoder (`wwwroot/lib/basis/`, built via `scripts/pocabinet/basis-build.sh`) are vendored locally.
+- **PoRacer scoring, interop & weather.** Ranks **best completed laps** separately from final race times (legacy `totalTimeSeconds` / `TotalTimeSeconds` retained for stored-score compatibility). Solo has 63 AI rivals (64 in demo; 8 max online); `?perf=1` exposes `window.PoRacer.getPerformanceProfile()`. Snapshots transfer via Blazor byte-array interop; only the top four standings rows return to Blazor. Weather draws once per track and UTC day (`PoRacerWeather`: 58% clear, 25% rain grip 0.90, 11% snow grip 0.80, 6% fog).
+- **Azure F1 budget (331 MB/day egress, 1 GB disk).** No rollback step or Kudu zip pull on deploy. `scripts/pre-deploy.ps1` clears old `data/SitePackages` zips and, when `PoMiniGames__Models__BaseUrl` is set, uploads changed `wwwroot/models` and large `wwwroot/data/pofighter` media (`.webp`, `.mp4`, `.webm`) to the public `models` blob container and strips them from the package (`UsePoMiniGamesModelRedirect` redirects those paths and adds the base URL to CSP `connect-src`, `img-src`, and `media-src`). Release publishes Brotli copies only.
+- **Verification.** `pwsh scripts/verify.ps1` runs format, Release build, Unit, Integration, CSS lint, and JS lint/tests; `-Full` adds Bicep, the 35 MB WASM trim audit, E2E API, and E2E UI. Provision Azure resources locally with `az deployment sub create -l westus2 -f infra/main.bicep -p infra/main.bicepparam`.

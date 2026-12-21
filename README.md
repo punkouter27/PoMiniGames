@@ -64,9 +64,8 @@ The long version is [docs/overview.md](docs/overview.md).
 
 | Document | What it covers |
 |---|---|
-| [docs/overview.md](docs/overview.md) | How the site works as a whole: hosting, online play, scores, the hub and the shared shell |
+| [docs/overview.md](docs/overview.md) | How the site works as a whole: hosting, online play, scores, the hub, operating notes and the F1 budget |
 | [docs/games.md](docs/games.md) | Every game: modes, maps, controls and its engine |
-| [docs/notes.md](docs/notes.md) | Identity, deployment, the F1 budget and other operating notes |
 | [docs/changelog.md](docs/changelog.md) | Dated log of configuration keys, routes and storage changes |
 | [scripts/README.md](scripts/README.md) | Every script: verification, deploy hooks and the offline asset tools |
 | [Architecture map](https://claude.ai/artifact/HGHLwMdGyveqtknNC1o5ar) | Component diagrams, request flows and the data model (private link) |

@@ -26,21 +26,23 @@ export function setView(sh, p) {
     // back up the slope and looks down it, so a descent reads as one.
     const h = Number(p.h) || 0;
     const rise = Math.tan(Number(p.pitch) || 0);
-    if (mode === 'hood' || mode === 'bumper') {
-        // First-person hood / bumper camera with look-to-apex yaw lead and brake-dive pitch.
+    if (mode === 'cockpit' || mode === 'hood' || mode === 'bumper') {
+        // R10: First-person cockpit / hood / bumper camera with look-to-apex yaw, brake-dive pitch & suspension bob.
         sh._chaseInit = false;
         const bumper = mode === 'bumper';
+        const cockpit = mode === 'cockpit';
         const dt = Number(p.dt) || 0.016;
         const steer = Number(p.steer) || 0;
         const brake = Number(p.brake) || 0;
+        const susp = Math.max(-0.12, Math.min(0.12, Number(p.susp) || 0));
         const s01 = Math.min(1, Math.abs(Number(p.speed) || 0) / 560);
         const kApex = 1 - Math.exp(-dt * 9);
-        const apexTarget = steer * (bumper ? 0.12 : 0.15) * (0.35 + 0.65 * s01);
+        const apexTarget = steer * (cockpit ? 0.17 : bumper ? 0.12 : 0.15) * (0.35 + 0.65 * s01);
         sh._apexYaw = (sh._apexYaw || 0) + (apexTarget - (sh._apexYaw || 0)) * kApex;
-        const diveTarget = brake * (bumper ? 0.05 : 0.07) * s01;
+        const diveTarget = brake * (cockpit ? 0.075 : bumper ? 0.05 : 0.07) * s01;
         sh._camDive = (sh._camDive || 0) + (diveTarget - (sh._camDive || 0)) * kApex;
-        const fwd = bumper ? 2.02 : 0.35;
-        const up = (bumper ? 0.68 : 1.28) - sh._camDive * 0.45;
+        const fwd = cockpit ? -0.05 : bumper ? 2.02 : 0.35;
+        const up = (cockpit ? 1.24 : bumper ? 0.68 : 1.28) - sh._camDive * 0.45 - susp * 0.25;
         const camX = x + fx * fwd;
         const camZ = z + fz * fwd;
         const camY = Math.max(h + rise * fwd + up, h + 0.45);
@@ -48,7 +50,7 @@ export function setView(sh, p) {
         const lfx = Math.cos(lookH), lfz = Math.sin(lookH);
         const ahead = bumper ? 14 : 16;
         sh.camera.position.set(camX, camY, camZ);
-        sh.camera.lookAt(camX + lfx * ahead, camY + rise * ahead - sh._camDive * 1.4 - (bumper ? 0.15 : 0.35), camZ + lfz * ahead);
+        sh.camera.lookAt(camX + lfx * ahead, camY + rise * ahead - sh._camDive * 1.4 - (bumper ? 0.15 : cockpit ? 0.22 : 0.35), camZ + lfz * ahead);
         return;
     }
     if (mode === 'chase' || mode === 'far') {
@@ -65,7 +67,9 @@ export function setView(sh, p) {
         const dt = Number(p.dt) || 0;
         const k = dt > 0 ? 1 - Math.exp(-dt * (far ? 5 : 8)) : 0.18;
         const ahead = far ? 6 : 4.5;
-        const look = new THREE.Vector3(x + fx * ahead, h + rise * ahead + (far ? 0.6 : room ? room.look : 1.0), z + fz * ahead);
+        const steerLat = (Number(p.steer) || 0) * 0.65 * s01;
+        const sx = -fz * steerLat, sz = fx * steerLat;
+        const look = new THREE.Vector3(x + fx * ahead + sx, h + rise * ahead + (far ? 0.6 : room ? room.look : 1.0), z + fz * ahead + sz);
         if (!sh._chaseInit || p.snap) {
             sh._chase.copy(target);
             sh._chaseLook.copy(look);
@@ -112,7 +116,8 @@ export function setView(sh, p) {
 export function applyFx(sh, dt) {
     const fx = sh.fx;
     const motion = !fx.reduced;
-    const fov = sh.baseFov + (motion ? Math.pow(Math.min(1, fx.speed), 1.6) * 8 : 0);
+    const brakeKick = motion ? (Number(fx.brakeDive) || 0) * Math.min(1, fx.speed) * 2.4 : 0;
+    const fov = sh.baseFov + (motion ? Math.pow(Math.min(1, fx.speed), 1.6) * 8 - brakeKick : 0);
     const k = dt > 0 ? 1 - Math.exp(-dt * 4) : 1;
     const next = sh.camera.fov + (fov - sh.camera.fov) * k;
     if (Math.abs(next - sh.camera.fov) > 0.01) {

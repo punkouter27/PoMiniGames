@@ -1,19 +1,18 @@
-@* PoCabinetSettingsPanel — the settings that are Cabinet's own: music, HUD size,
-   weather, controls and driver aids, in four groups. Bound two-way via Value + ValueChanged;
-   persistence and JS-side application are the page's job — this component only edits
-   the view model and raises the change. Native Blazor + design tokens, no Radzen: a
-   choice of two or three is a row of pills (radio inputs), not a dropdown.
-   Render quality, scan detail and FOV are not settings: every game runs at high quality,
-   always, with the full court scan.
+@* PoCabinetSettingsPanel — the settings that are Cabinet's own: radio voices, HUD size,
+   weather, controls and driver aids (plus camera cycle while racing). Bound two-way via
+   Value + ValueChanged; persistence and JS-side application are the page's job — this
+   component only edits the view model and raises the change.
+   Render quality, scan detail, GPU backend and FOV are not settings: every game runs
+   at high quality with automatic WebGPU -> WebGL2 fallback and the full court scan.
 
    Volume, mute, reduced motion and colour-blind colours are the app's settings (the
    sheet in the top bar's account menu), not Cabinet's. A second switch here would not
    work: either source turns the option on, so with the app's switch on, turning
    Cabinet's off would do nothing. One button opens the sheet.
 
-   It lives in two places: the start card's Settings tab and
-   PoCabinetDrawer, which the pause card and the lobby open. The racing-line overlay was
-   removed 2026-10-19: it was the centre line coloured by curvature, not a line to follow.
+   It lives in PoCabinetDrawer, which the pause card and the lobby open. The racing-line
+   overlay was removed 2026-10-19: it was the centre line coloured by curvature, not a
+   line to follow.
 
    The camera is not a stored setting:
    it is the race's C-key cycle, so its button only shows while a race is mounted. The
@@ -27,18 +26,16 @@
         </div>
     </fieldset>
 
-    <fieldset class="pocabinet-settings__group">
-        <legend>Graphics &amp; camera</legend>
-        @Pills("GPU shaders", GpuOptions, Value.GpuCompute, v => RaiseAsync(s => s.GpuCompute = v),
-               "Uses WebGPU WGSL compute and fluid UI shaders when supported, with automatic WebGL2 fallback.")
-        @if (OnCycleCamera.HasDelegate)
-        {
+    @if (OnCycleCamera.HasDelegate)
+    {
+        <fieldset class="pocabinet-settings__group">
+            <legend>Camera</legend>
             <div class="pocabinet-settings__row">
                 <span>Camera<small>Or press C in the race</small></span>
                 <PoButton class="pocabinet-secondary pocabinet-settings__inline" Click="() => OnCycleCamera.InvokeAsync()">Next view</PoButton>
             </div>
-        }
-    </fieldset>
+        </fieldset>
+    }
 
     <fieldset class="pocabinet-settings__group">
         <legend>Display</legend>
@@ -88,7 +85,6 @@
     private static readonly (string Value, string Text)[] AssistOptions = [("off", "Off"), ("light", "Light"), ("strong", "Strong")];
     private static readonly (string Value, string Text)[] TouchOptions = [("auto", "Auto"), ("on", "Always"), ("off", "Hide")];
     private static readonly (string Value, string Text)[] SteerOptions = [("pad", "Steer pad"), ("tilt", "Tilt")];
-    private static readonly (string Value, string Text)[] GpuOptions = [("auto", "Auto"), ("webgpu", "WebGPU"), ("webgl", "WebGL2")];
 
     /// <summary>One labelled row of choices (a Radzen select bar).</summary>
     private RenderFragment Pills(string label, (string Value, string Text)[] options, string current, Func<string, Task> onPick, string? hint = null) => __builder =>

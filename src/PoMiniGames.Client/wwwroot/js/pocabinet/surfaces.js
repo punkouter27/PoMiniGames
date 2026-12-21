@@ -229,6 +229,12 @@ export function arrowSign(text, dir, bg = '#f2c21b', fg = '#141414') {
     }, false));
 }
 
+/** P12 — Scale puddle normal ripple intensity by live shallow-water wave energy (0..1). */
+export function puddleFluidNormalScale(waveEnergy = 0) {
+    const e = clamp01(Number(waveEnergy) || 0);
+    return 0.18 + e * 0.62;
+}
+
 /** The divider's nose sign: JOKER over a big arrow at the short lane (dir -1 left, +1 right). */
 export function jokerPanel(dir) {
     return once(`joker:${dir}`, () => canvasTex(256, 200, (g, w, h) => {

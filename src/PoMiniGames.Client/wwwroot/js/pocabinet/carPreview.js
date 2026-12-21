@@ -17,6 +17,53 @@ import { attachRenderer, createRendererPending } from '../platform/3d/renderer.j
  * @param {string} colorHex
  * @param {number} liveryIndex
  */
+function mountFallbackPreview(canvas, colorHex, liveryIndex) {
+    const ctx = canvas.getContext?.('2d');
+    let state = { color: colorHex || '#3470d8', livery: Number(liveryIndex) || 0 };
+    const draw = () => {
+        if (!ctx) return;
+        const w = canvas.width || 280, h = canvas.height || 136;
+        ctx.clearRect(0, 0, w, h);
+        const cx = w * 0.5, cy = h * 0.62;
+        const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 92);
+        glow.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+        glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, w, h);
+        // Car silhouette
+        ctx.save();
+        ctx.translate(cx, cy - 12);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.ellipse(0, 22, 86, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = state.color;
+        ctx.beginPath();
+        ctx.moveTo(-82, 12); ctx.lineTo(-76, -8); ctx.lineTo(-42, -14);
+        ctx.lineTo(-18, -32); ctx.lineTo(30, -32); ctx.lineTo(54, -12);
+        ctx.lineTo(82, -6); ctx.lineTo(84, 12); ctx.closePath(); ctx.fill();
+        if (state.livery > 0) {
+            ctx.fillStyle = 'rgba(244,246,250,0.85)';
+            if (state.livery === 1) ctx.fillRect(-10, -31, 14, 42);
+            else if (state.livery === 2) { ctx.beginPath(); ctx.moveTo(-64, 8); ctx.lineTo(66, -6); ctx.lineTo(68, 2); ctx.lineTo(-62, 14); ctx.closePath(); ctx.fill(); }
+            else if (state.livery === 3) { for (let i = 0; i < 6; i++) ctx.fillRect(-46 + i * 16, i % 2 ? -2 : 4, 8, 6); }
+            else { ctx.fillRect(-32, -10, 64, 4); ctx.fillRect(-18, -3, 36, 4); }
+        }
+        ctx.fillStyle = 'rgba(200,225,255,0.5)';
+        ctx.beginPath(); ctx.moveTo(-36, -13); ctx.lineTo(-16, -28); ctx.lineTo(26, -28); ctx.lineTo(44, -13); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#141820';
+        for (const wx of [-48, 48]) { ctx.beginPath(); ctx.arc(wx, 14, 15, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(wx, 14, 7, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#141820'; }
+        ctx.restore();
+    };
+    draw();
+    return {
+        setLook(nextHex, nextLivery) {
+            if (nextHex) state.color = nextHex;
+            if (nextLivery !== undefined && nextLivery !== null) state.livery = Number(nextLivery) || 0;
+            draw();
+        },
+        dispose() {},
+    };
+}
+
 export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1) {
     const canvas = typeof canvasId === 'string' ? document.getElementById(canvasId) : canvasId;
     if (!canvas) return null;
@@ -29,11 +76,13 @@ export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1)
             tone: 'aces', exposure: 1.18, shadows: false,
         }));
     } catch {
-        return null;
+        return mountFallbackPreview(canvas, colorHex, liveryIndex);
     }
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(32, 280 / 136, 0.1, 40);
+    const initW = Math.max(1, canvas.clientWidth || 280);
+    const initH = Math.max(1, canvas.clientHeight || 136);
+    const camera = new THREE.PerspectiveCamera(32, initW / initH, 0.1, 40);
     camera.position.set(3.55, 1.55, 3.85);
     camera.lookAt(0, 0.42, 0);
 
@@ -60,21 +109,64 @@ export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1)
     plinth.position.y = 0.01;
     scene.add(plinth);
 
-    const car = mountCar(scene, {
+    const turntable = new THREE.Group();
+    scene.add(turntable);
+
+    const car = mountCar(turntable, {
         id: 'player',
+        name: 'Player',
         color: colorHex,
         livery: Number.isFinite(Number(liveryIndex)) ? Number(liveryIndex) : 1,
         style: 0,
     });
 
+    // V03: Auto-fit coupe mesh to turntable plinth regardless of world sim units.
+    const box = new THREE.Box3().setFromObject(car.group);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const maxHoriz = Math.max(size.x, size.z, 0.01);
+    const fitScale = 3.2 / maxHoriz;
+    car.group.scale.setScalar(fitScale);
+    car.group.position.set(-center.x * fitScale, -box.min.y * fitScale, -center.z * fitScale);
+
+    const syncSize = () => {
+        const w = Math.max(1, canvas.clientWidth || 280);
+        const h = Math.max(1, canvas.clientHeight || 136);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize?.(w, h, false);
+    };
+    syncSize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+        if (!disposed) {
+            syncSize();
+            wake();
+        }
+    }) : null;
+    ro?.observe(canvas);
+
     let yaw = 0.58;
     let yawVel = 0.55;
     let wipeFlash = 0;
+    let idleSec = 0;
+    let pausedForIdle = false;
     let dragging = false;
     let lastX = 0;
     let disposed = false;
 
+    const wake = () => {
+        if (disposed) return;
+        idleSec = 0;
+        if (pausedForIdle) {
+            pausedForIdle = false;
+            stage.start();
+        }
+    };
+
     const onDown = (e) => {
+        wake();
         dragging = true;
         lastX = e.clientX;
         yawVel = 0;
@@ -82,6 +174,7 @@ export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1)
     };
     const onMove = (e) => {
         if (!dragging) return;
+        wake();
         const dx = (e.clientX - lastX) * 0.012;
         yaw += dx;
         yawVel = Math.max(-6, Math.min(6, dx * 48));
@@ -92,8 +185,7 @@ export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1)
         canvas.releasePointerCapture?.(e.pointerId);
     };
 
-    // The stage owns the loop and the sizing (the canvas is not appended or context-lost: the
-    // page keeps it). The turntable has no camera shake.
+    // P08: Render-on-change turntable — pauses rAF after 3.5 s idle to save GPU power.
     const stage = createStage({
         kind: '3d', container: canvas, maxDt: 0.05, exclude: ['shake'],
         onFrame: (dt) => {
@@ -113,16 +205,32 @@ export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1)
                 plinthMat.opacity = 0.22;
                 plinth.scale.set(1, 1, 1);
             }
-            car.group.rotation.y = yaw;
+            turntable.rotation.y = yaw;
             car.livery?.tick(dt, 0, 0);
             renderer.render(scene, camera);
+            if (!dragging && wipeFlash === 0) {
+                idleSec += dt;
+                if (idleSec >= 3.5) {
+                    pausedForIdle = true;
+                    stage.stop();
+                }
+            } else {
+                idleSec = 0;
+            }
         },
     });
     attachRenderer(stage, renderer, { camera, loseContext: false });
     stage.listen(canvas, 'pointerdown', onDown);
+    stage.listen(canvas, 'pointerenter', wake);
     stage.listen(canvas, 'pointermove', onMove);
     stage.listen(window, 'pointerup', onUp);
-    rendererReady.then(() => { if (!disposed) stage.start(); }).catch((e) => console.warn('pocabinet/car-preview: renderer init failed', e));
+    rendererReady.then(() => {
+        if (disposed) return;
+        syncSize();
+        turntable.rotation.y = yaw;
+        renderer.render(scene, camera);
+        stage.start();
+    }).catch((e) => console.warn('pocabinet/car-preview: renderer init failed', e));
 
     return {
         setLook(nextHex, nextLivery) {
@@ -136,12 +244,14 @@ export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1)
             }
             wipeFlash = 1;
             yawVel = Math.max(yawVel, 1.8);
+            wake();
             pulseUiShader(0.5, 0.5, 0.9);
             uiClick('spray');
         },
         dispose() {
             if (disposed) return;
             disposed = true;
+            ro?.disconnect();
             stage.dispose();
             unmountCar(car);
             plinthGeo.dispose();

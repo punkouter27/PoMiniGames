@@ -32,6 +32,7 @@ public class PoCabinetTests
     [InlineData(nameof(ScriptedBanterCoversEveryOfficial_AndTheDebriefFollowsTheNumbers))]
     [InlineData(nameof(TheCircuitShipsItsFeatures_AndTheServerReadsTheSameRoad))]
     [InlineData(nameof(TheCatalogHasTwoTracks_AndRetiredIdsStayUnknown))]
+    [InlineData(nameof(TheAlpineTrack_CrossesItselfWithViaductClearance_AndHasHills))]
     [InlineData(nameof(TheHouseWorld_IsAnIndoorClosedLoopOnTheScan))]
     [InlineData(nameof(EachOfficial_LapsOnItsOwnLine_AndAHumanCarObeysInputsAndTheBarrier))]
     [InlineData(nameof(TheLapVerifier_ReplaysOnTheSubmittedTrack_AndTheHouseIsAlwaysDry))]
@@ -40,12 +41,57 @@ public class PoCabinetTests
     [InlineData(nameof(Lobby_FirstArrivalHosts_LaterArrivalsShareIt_AndBouncesAtCap))]
     [InlineData(nameof(PerTickSnapshot_FitsTwoKilobytes_AtEightCars))]
     [InlineData(nameof(TheRadioSpeaksUnlessSwitchedOff_AndAnOlderStoreStillSpeaks))]
+    [InlineData(nameof(EngineerAlertArbiter_EnforcesPriorityOrder_AndSuppressesLowAlertsInBattle))]
+    [InlineData(nameof(PerWheelSurfaceSampling_InducesAsymmetricYawPull_OnGrassEdge))]
     public Task Scenario(string name) => Scenarios.RunAsync(this, name);
 
     /// <summary>
     /// "Radio voices" (the officials' lines, spoken) is on by default, a store written before the
     /// setting existed reads as on, and off survives the round trip under the key the engine reads.
     /// </summary>
+    /// <summary>
+    /// P03: Single-slot rule-based alert arbiter enforces strict priority ordering and suppresses
+    /// low-urgency info alerts (final lap / wet track) during wheel-to-wheel battles.
+    /// </summary>
+    private static void EngineerAlertArbiter_EnforcesPriorityOrder_AndSuppressesLowAlertsInBattle()
+    {
+        PoCabinetTalk.EvaluateAlert(false, false, false).Should().BeNull();
+        PoCabinetTalk.EvaluateAlert(true, true, true, true, true, true, true)!.Code.Should().Be("wrecked");
+        PoCabinetTalk.EvaluateAlert(false, true, true, true, true, true, true)!.Code.Should().Be("damage");
+        PoCabinetTalk.EvaluateAlert(false, false, true, true, true, true, true)!.Code.Should().Be("limits");
+        PoCabinetTalk.EvaluateAlert(false, false, false, true, true, true, true)!.Code.Should().Be("blue");
+        PoCabinetTalk.EvaluateAlert(false, false, false, false, true, true, false)!.Code.Should().Be("final");
+        PoCabinetTalk.EvaluateAlert(false, false, false, false, true, false, false)!.Code.Should().Be("wet");
+
+        // Battle suppression preserves calm focus on close racing
+        PoCabinetTalk.EvaluateAlert(false, false, false, false, true, true, inBattle: true).Should().BeNull();
+        PoCabinetTalk.EvaluateAlert(false, false, false, false, true, false, inBattle: true).Should().BeNull();
+    }
+
+    /// <summary>
+    /// R07: Straddling the tarmac/grass edge with two right wheels off-road induces positive yaw spin pull.
+    /// </summary>
+    private static void PerWheelSurfaceSampling_InducesAsymmetricYawPull_OnGrassEdge()
+    {
+        var track = PoCabinetTrack.Get();
+        var pt = track.PointAt(100);
+        int seg = track.IndexAt(100);
+        double edgeLat = track.HalfWidthAt(seg) - 2.0; // right wheel (+7) on grass, left (-7) on tarmac
+        var body = new PoCabinetCarBody
+        {
+            X = pt.X - pt.Ty * edgeLat,
+            Y = pt.Y + pt.Tx * edgeLat,
+            Heading = PoCabinetDetMath.Atan2(pt.Ty, pt.Tx),
+            Speed = 240,
+            Along = 100,
+            Lateral = edgeLat,
+            SegHint = seg,
+            Surface = PoCabinetPhysics.SurfRoad,
+        };
+        PoCabinetPhysics.Step(track, body, new PoCabinetControls(0.5, 0, 0), PoCabinetPhysics.TickSeconds, 1.0);
+        body.Spin.Should().BeGreaterThan(0, "dipping right wheels onto grass drags the nose toward the right edge");
+    }
+
     private static void TheRadioSpeaksUnlessSwitchedOff_AndAnOlderStoreStillSpeaks()
     {
         new PoCabinetUiSettings().RadioVoice.Should().BeTrue();
@@ -176,17 +222,21 @@ public class PoCabinetTests
     private static void TheCatalogHasTwoTracks_AndRetiredIdsStayUnknown()
     {
         var track = PoCabinetCatalog.Track;
-        PoCabinetCatalog.Tracks.Select(t => t.Id).Should().Equal("grandprix", "house");
+        PoCabinetCatalog.Tracks.Select(t => t.Id).Should().Equal("grandprix", "alpine", "house");
         track.Id.Should().Be(PoCabinetCatalog.DefaultTrackId).And.Be(PoCabinetTrackGeometry.TrackId);
         track.Name.Should().Be("Cabinet Grand Prix");
+        PoCabinetCatalog.Alpine.Id.Should().Be(PoCabinetCatalog.AlpineTrackId).And.Be("alpine");
+        PoCabinetCatalog.Alpine.Name.Should().Be("Alpine Switchbacks");
         PoCabinetCatalog.House.Id.Should().Be(PoCabinetCatalog.HouseTrackId).And.Be("house");
         PoCabinetCatalog.House.Name.Should().Be("House Party");
         PoCabinetCatalog.GetTrack("capitol").Should().BeSameAs(track);
         PoCabinetCatalog.GetTrack(null).Should().BeSameAs(track);
+        PoCabinetCatalog.GetTrack(" ALPINE ").Should().BeSameAs(PoCabinetCatalog.Alpine);
         PoCabinetCatalog.GetTrack(" HOUSE ").Should().BeSameAs(PoCabinetCatalog.House);
 
         PoCabinetCatalog.IsKnownTrack(track.Id).Should().BeTrue();
         PoCabinetCatalog.IsKnownTrack(" " + track.Id.ToUpperInvariant() + " ").Should().BeTrue();
+        PoCabinetCatalog.KnownTrackId(" Alpine ").Should().Be("alpine");
         PoCabinetCatalog.KnownTrackId(" House ").Should().Be("house");
         PoCabinetCatalog.KnownTrackId("GRANDPRIX").Should().Be("grandprix");
         foreach (var gone in new[] { "capitol", "maralago", "pressbriefing", "playground", "senate", "bedroom", "court", "daily-20261019", "daily-20261101", "", null })
@@ -197,12 +247,65 @@ public class PoCabinetTests
 
         PoCabinetTrackGeometry.Get("capitol").Should().BeSameAs(PoCabinetTrackGeometry.Get());
         PoCabinetTrackGeometry.Get().Id.Should().Be(track.Id);
+        PoCabinetTrackGeometry.Get("ALPINE").Id.Should().Be("alpine");
         PoCabinetTrackGeometry.Get("HOUSE").Id.Should().Be("house");
         PoCabinetTrack.Get().Id.Should().Be("grandprix", "online races ask for no track");
+        PoCabinetTrack.Get("alpine").Id.Should().Be("alpine");
+        PoCabinetTrack.Get("alpine").Should().BeSameAs(PoCabinetTrack.Get("ALPINE"), "one runtime track per id");
         PoCabinetTrack.Get("house").Id.Should().Be("house");
         PoCabinetTrack.Get("house").Should().BeSameAs(PoCabinetTrack.Get("HOUSE"), "one runtime track per id");
         PoCabinetTrack.Get("capitol").Should().BeSameAs(PoCabinetTrack.Get());
         new PoCabinetScoreDto().TrackId.Should().Be(track.Id, "a client that sends no track means the circuit");
+    }
+
+    /// <summary>
+    /// Alpine Switchbacks: self-crossing figure-8 with vertical viaduct clearance (&gt;= 70 sim units),
+    /// substantial elevation range (&gt;= 200), 2 laps, track limits ON, and server AI completes a lap cleanly.
+    /// </summary>
+    private static void TheAlpineTrack_CrossesItselfWithViaductClearance_AndHasHills()
+    {
+        var def = PoCabinetTrackGeometry.Get(PoCabinetCatalog.AlpineTrackId);
+        var world = PoCabinetTrackGeometry.BuildStaticWorld(def);
+        world.TrackId.Should().Be("alpine");
+        world.TrackName.Should().Be("Alpine Switchbacks");
+        world.TotalLaps.Should().Be(2);
+        world.TrackLimits.Should().BeTrue();
+        world.Theme.Should().Be("alpine");
+
+        int n = world.CenterXY.Count / 2;
+        world.CenterZ.Count.Should().Be(n);
+        (world.CenterZ.Max() - world.CenterZ.Min()).Should().BeGreaterThanOrEqualTo(200, "alpine switchbacks have real mountain climbs");
+
+        bool hasCrossing = false;
+        double maxClearance = 0;
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = i + 81; j < n; j++)
+            {
+                if (n - (j - i) <= 80) continue;
+                double dx = world.CenterXY[i * 2] - world.CenterXY[j * 2];
+                double dy = world.CenterXY[i * 2 + 1] - world.CenterXY[j * 2 + 1];
+                double d2 = dx * dx + dy * dy;
+                if (d2 < 35 * 35)
+                {
+                    double dz = Math.Abs(world.CenterZ[i] - world.CenterZ[j]);
+                    if (dz > maxClearance) maxClearance = dz;
+                    if (dz >= 70) hasCrossing = true;
+                }
+            }
+        }
+        hasCrossing.Should().BeTrue($"the alpine circuit must self-cross with vertical bridge clearance (found {maxClearance:0.0})");
+
+        var o = PoCabinetPersonality.Roster[0];
+        var alpineSim = new PoCabinetSim(seed: 42,
+            [new PoCabinetDriver("bot", PoCabinetCatalog.OfficialName(o.Id), IsPlayer: false, o.Color, o.Personality, o.MaxSpeed, o.CorneringSkill, o.Id)],
+            PoCabinetCatalog.AlpineTrackId);
+        var car = alpineSim.SnapshotCars()[0];
+        for (var i = 0; i < 30 * 140 && car.LapsDone < 1; i++)
+            alpineSim.Tick(1.0 / 30.0, new Dictionary<string, PoCabinetInput>());
+        car.LapsDone.Should().Be(1, "an AI official must cleanly lap Alpine Switchbacks through PoCabinetSim");
+        car.Wrecked.Should().BeFalse("an AI official should not wreck solo on Alpine Switchbacks");
+        car.LapStartTime.Should().BeInRange(25, 110, "alpine lap time should be realistic");
     }
 
     /// <summary>
@@ -415,7 +518,7 @@ public class PoCabinetTests
         room.Open("c-9", "Eve", false, "p9").message.Should().Be("Lobby is full");
         room.State.Players.Should().HaveCount(PoCabinetCatalog.CarCount, "eight seats, no more");
 
-        System.Text.Json.JsonSerializer.Serialize(room.State.Players[0]).Should().NotContainEquivalentOf("trackId", "there is no track to pick");
+        room.State.Players[0].TrackId.Should().Be(PoCabinetCatalog.DefaultTrackId, "the lobby defaults to Grand Prix before the host picks another track");
 
         room.TryStart("c-h").Should().BeFalse("nobody has readied");
         for (var i = 2; i <= 8; i++) room.ToggleReady($"c-{i}");
@@ -516,4 +619,49 @@ public class PoCabinetTests
             // just past 2 KB at eight full-precision-looking cars).
             LatestDialogue = null,
         };
+
+    [Fact]
+    public void LobbyService_SetTrack_ValidatesTrackAndStampsSeats()
+    {
+        var lobby = new PoCabinetLobbyService();
+        lobby.Open("c1", "Host", isGuest: false, userId: "u1");
+        lobby.CurrentTrackId.Should().Be(PoCabinetCatalog.DefaultTrackId);
+
+        lobby.SetTrack("c1", PoCabinetCatalog.AlpineTrackId).Should().BeTrue();
+        lobby.CurrentTrackId.Should().Be(PoCabinetCatalog.AlpineTrackId);
+        lobby.SetTrack("c1", "does-not-exist").Should().BeFalse();
+        lobby.CurrentTrackId.Should().Be(PoCabinetCatalog.AlpineTrackId);
+
+        // Non-host cannot switch tracks.
+        lobby.Open("c2", "Guest", isGuest: false, userId: "u2");
+        lobby.SetTrack("c2", PoCabinetCatalog.HouseTrackId).Should().BeFalse();
+        lobby.CurrentTrackId.Should().Be(PoCabinetCatalog.AlpineTrackId);
+
+        lobby.SetTrack("c1", PoCabinetCatalog.HouseTrackId).Should().BeTrue();
+        lobby.CurrentTrackId.Should().Be(PoCabinetCatalog.HouseTrackId);
+    }
+
+    [Fact]
+    public void AiDriver_WetGrandPrix_ReverseRecoveryPreventsPermanentWallLock()
+    {
+        var track = PoCabinetTrack.Get(PoCabinetCatalog.DefaultTrackId);
+        var body = new PoCabinetCarBody();
+        PoCabinetPhysics.GridSlot(track, body, 0);
+        // Place car pinned nose-first into the outer gravel wall.
+        body.Lateral = -(track.HalfWidthAt(body.SegHint) + 32);
+        body.Heading += Math.PI * 0.65;
+        body.Speed = 0;
+
+        PoCabinetControls? last = null;
+        for (int i = 0; i < 40; i++)
+        {
+            last = PoCabinetAiDriver.Decide(track, body, PoCabinetPersonality.Roster[0].Personality, PoCabinetPhysics.MaxSpeed, 0.8, [body], 0.85);
+            PoCabinetPhysics.Step(track, body, last.Value, PoCabinetPhysics.TickSeconds, 0.85, new PoCabinetConditions(true, 0));
+        }
+
+        body.ReverseTicks.Should().BeGreaterThanOrEqualTo(0);
+        last.Should().NotBeNull();
+        // After 36 ticks pinned in reverse, recovery switches to forward throttle or escapes wall heading.
+        (last!.Value.Throttle > 0 || Math.Abs(body.Speed) > 1).Should().BeTrue();
+    }
 }

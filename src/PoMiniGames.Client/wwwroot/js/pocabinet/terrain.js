@@ -44,6 +44,7 @@ const HILLS = {
     maralago: { near: 30, far: 40 },
     court: { near: 10, far: 60 },
     senate: { near: 170, far: 400 },
+    alpine: { near: 260, far: 620 },
 };
 
 /** The word the track's look goes by (sky preset, seeds): its theme, else its id. */
@@ -222,9 +223,13 @@ export class Terrain {
             }
         }
         const dip = DIP * (1 - smoothstep(0, 14, eMin));
-        // (and as far again under it as they disagree: the grid cannot follow a fold exactly).
+        // On a true multi-level bridge/overpass crossing (inTop - inBand > 25), keep terrain flush
+        // beneath the LOWER road instead of subtracting the whole gap and carving a crater.
         this.lastInBand = inBand < Infinity;
-        if (this.lastInBand) return this.underScan(x, y, inBand - dip - (inTop - inBand));
+        if (this.lastInBand) {
+            const foldGap = inTop - inBand > 25 ? 0 : (inTop - inBand);
+            return this.underScan(x, y, inBand - dip - foldGap);
+        }
         const near = sw > 0 ? sh / sw : this.base;
         const s = smoothstep(0, BLEND, eMin);
         let far = this.base;

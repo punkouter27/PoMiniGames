@@ -11,7 +11,7 @@ namespace PoMiniGames.Client.Features.SandPlayground;
 /// State container and JS-module lifecycle owner for SandPlayground.
 /// Blazor owns the floating tool dock and its menu; all high-frequency input, the
 /// keyboard shortcuts and the 60 FPS simulation loop live in
-/// wwwroot/js/sand-playground/sand-playground-engine.js. The engine reports every
+/// wwwroot/js/sand-playground/index.js. The engine reports every
 /// change it makes on its own (a shortcut, a challenge restricting the toolbox) through
 /// <see cref="OnEngine"/>, so the dock is a view of engine state rather than a second copy.
 /// </summary>
@@ -179,7 +179,7 @@ public partial class SandPlaygroundSandbox : ComponentBase, IAsyncDisposable
         _ref ??= DotNetObjectReference.Create(this);
         try
         {
-            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/sand-playground/sand-playground-engine.js");
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/sand-playground/index.js");
             await module.InvokeVoidAsync("init", _canvas, _overlay, _ref, StartWorld);
             await module.InvokeVoidAsync("setTool", ActiveTool);
             await module.InvokeVoidAsync("setBrush", BrushSize);

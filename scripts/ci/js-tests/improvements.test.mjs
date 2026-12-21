@@ -70,7 +70,7 @@ import { createMusicLayers } from '../../../src/PoMiniGames.Client/wwwroot/js/pl
 import { createToneMusic } from '../../../src/PoMiniGames.Client/wwwroot/js/platform/toneMusic.js';
 import { Music as CabinetMusic } from '../../../src/PoMiniGames.Client/wwwroot/js/pocabinet/music.js';
 import { createMusic as createEcoMusic } from '../../../src/PoMiniGames.Client/wwwroot/js/poecosystem/render/music.js';
-import { CHALLENGES, starsForChallenge } from '../../../src/PoMiniGames.Client/wwwroot/js/sand-playground/sand-playground-challenges.js';
+import { CHALLENGES, starsForChallenge } from '../../../src/PoMiniGames.Client/wwwroot/js/sand-playground/challenges.js';
 import { createDirector } from '../../../src/PoMiniGames.Client/wwwroot/js/poecosystem/render/director.js';
 import { isChronicleEvent } from '../../../src/PoMiniGames.Client/wwwroot/js/poecosystem/render/chronicle.js';
 

@@ -34,7 +34,7 @@ export function runArchitectureAudit(repoRoot) {
         return { game, files: files.length, hasEntrypoint, hasDispose };
     });
 
-    // Item 8 (legacy naming taxonomy ratchet): no new kebab-case JS filenames beyond legacy baseline (16)
+    // Item 8 (naming taxonomy ratchet): zero kebab-case JS filenames remain across game engines (0)
     const kebabOutliers = [];
     for (const game of gameDirs) {
         const files = fs.readdirSync(path.join(jsRoot, game)).filter((f) => f.endsWith('.js'));
@@ -80,7 +80,7 @@ export function runArchitectureAudit(repoRoot) {
             details: lifecycleReport,
         },
         item8_naming: {
-            kebabBaseline: 16,
+            kebabBaseline: 0,
             kebabOutlierCount: kebabOutliers.length,
             kebabOutliers,
         },

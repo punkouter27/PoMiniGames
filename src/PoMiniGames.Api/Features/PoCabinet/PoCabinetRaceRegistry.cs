@@ -88,9 +88,9 @@ public sealed class PoCabinetRaceRegistry : IAsyncDisposable
     public const string LobbyGroup = "lobby:cabinet";
 
     /// <summary>Start a race for <paramref name="code"/>, replacing any finished one.</summary>
-    public void Create(string code, IReadOnlyList<PoCabinetDriver> drivers)
+    public void Create(string code, IReadOnlyList<PoCabinetDriver> drivers, string? trackId = null)
     {
-        var sim = new PoCabinetSim(seed: Random.Shared.Next(), drivers)
+        var sim = new PoCabinetSim(seed: Random.Shared.Next(), drivers, trackId)
         {
             CountdownSeconds = CountdownSeconds,
         };

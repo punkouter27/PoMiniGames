@@ -1,6 +1,6 @@
 // flume.js — Game mixin: the water in the flume set-piece (#14), as a fluid on a grid.
 //
-// The flume is a stream bed under a sheet of water (track-procedural.js builds both). The water
+// The flume is a stream bed under a sheet of water (trackProcedural.js builds both). The water
 // is a 2D fluid over the flume in the track's own frame — x across the road in the interface's
 // lateral sign, z along it in course units — run by the shared grid (platform/3d/fluidGrid.js):
 //   · the current is the grid's wind, blowing down the flume;

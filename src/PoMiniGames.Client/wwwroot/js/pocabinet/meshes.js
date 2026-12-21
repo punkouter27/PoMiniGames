@@ -118,7 +118,8 @@ export function barrier(track, lateral, s, height, thick) {
     for (let k = 0; k < n; k++) {
         const face = lat(k);
         const pr = track.project(track.x[k] - track.ty[k] * face, track.y[k] + track.tx[k] * face, -1);
-        if (Math.abs(pr.lateral) < track.hwAt(pr.index) + 1) onRoad[k] = 1;
+        const zDiff = track.z ? Math.abs((track.z[pr.index] ?? 0) - (track.z[k] ?? 0)) : 0;
+        if (zDiff < 25 && Math.abs(pr.lateral) < track.hwAt(pr.index) + 1) onRoad[k] = 1;
     }
     const rows = [[0, -0.3], [0, height], [s * thick, height], [s * thick, -1.2]];
     const vs = [0, 0.8, 0.9, 1];
@@ -156,15 +157,30 @@ export const barrierTextures = new Map();
 export function barrierTexture(accentHex) {
     const key = accentHex || '#c6a35a';
     if (barrierTextures.has(key)) return barrierTextures.get(key);
+    // R18: Corrugated Armco W-beam steel guardrail with galvanized flutes & accent chevron caps.
     const tex = canvasTexture(256, 64, (g) => {
-        for (let i = 0; i < 4; i++) {
-            g.fillStyle = i % 2 ? '#e9e6df' : key;
-            g.fillRect(i * 64, 0, 64, 52);
+        g.fillStyle = '#adb4be';
+        g.fillRect(0, 0, 256, 64);
+        // W-beam horizontal ribs (specular ridges + recessed shadow troughs)
+        const ribs = [[6, '#dce2ea'], [12, '#626974'], [20, '#cfd6df'], [28, '#555b66'], [36, '#d9dfe8'], [44, '#6a727d']];
+        for (const [y, col] of ribs) {
+            g.fillStyle = col;
+            g.fillRect(0, y, 256, 5);
         }
-        g.fillStyle = '#3a3c40';
+        // Top reflective marker blocks (accent / white alternating)
+        for (let i = 0; i < 4; i++) {
+            g.fillStyle = i % 2 ? '#f1f5f9' : key;
+            g.fillRect(i * 64, 0, 64, 7);
+        }
+        // Concrete kerb base shadow
+        g.fillStyle = '#333840';
         g.fillRect(0, 52, 256, 12);
-        g.fillStyle = 'rgba(0,0,0,0.18)';
-        g.fillRect(0, 0, 256, 4);
+        // Vertical post bolts
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        for (let x = 32; x < 256; x += 64) {
+            g.fillRect(x - 2, 16, 4, 4);
+            g.fillRect(x - 2, 32, 4, 4);
+        }
     }, { repeat: 's', anisotropy: 8 });
     barrierTextures.set(key, tex);
     return tex;
@@ -195,6 +211,151 @@ export function startLine(track) {
             m.receiveShadow = true;
             group.add(m);
         }
+    }
+    return group;
+}
+
+/**
+ * Concrete viaduct bridge structure for elevated spans (roadY - terrainY > 2.2 world units):
+ * continuous box-girder underside & fascia beams, grounded twin support piers (strictly clear of
+ * any lower road beneath), and warm-white soffit strip lights over self-crossings.
+ */
+export function buildViaduct(track, terrain) {
+    if (!track?.z || !terrain) return null;
+    const n = track.count;
+    const elevated = new Uint8Array(n);
+    let any = false;
+    for (let i = 0; i < n; i++) {
+        const gy = terrain.heightAt(track.x[i], track.y[i]) / WORLD_SCALE;
+        const ry = track.z[i] / WORLD_SCALE;
+        if (ry - gy > 2.2 && (!track.drawn || track.drawn(i))) {
+            elevated[i] = 1;
+            any = true;
+        }
+    }
+    if (!any) return null;
+
+    const group = new THREE.Group();
+    group.name = 'pocabinet-viaduct';
+    const concrete = new THREE.MeshStandardMaterial({ color: 0x7a828c, roughness: 0.88, metalness: 0.05 });
+    const concreteDark = new THREE.MeshStandardMaterial({ color: 0x5c636c, roughness: 0.92, metalness: 0.05 });
+    const deckThick = 1.3;
+
+    // 1. Box-girder deck soffit + left/right fascia sides
+    const pos = [], idx = [];
+    const pushQuad = (a, b, c, d) => {
+        const base = pos.length / 3;
+        pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+        idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    };
+    const edgePt = (k, lat, yOff) => {
+        const nx = -track.ty[k], ny = track.tx[k];
+        return [
+            (track.x[k] + nx * lat) / WORLD_SCALE,
+            roadPlane(track, k, lat) / WORLD_SCALE + yOff,
+            (track.y[k] + ny * lat) / WORLD_SCALE,
+        ];
+    };
+    for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        if (!elevated[i] && !elevated[j]) continue;
+        const wi = track.hwAt(i) + 22, wj = track.hwAt(j) + 22;
+        const lTopI = edgePt(i, -wi, 0.0), rTopI = edgePt(i, wi, 0.0);
+        const lBotI = edgePt(i, -wi, -deckThick), rBotI = edgePt(i, wi, -deckThick);
+        const lTopJ = edgePt(j, -wj, 0.0), rTopJ = edgePt(j, wi, 0.0);
+        const lBotJ = edgePt(j, -wj, -deckThick), rBotJ = edgePt(j, wj, -deckThick);
+        // Underside soffit (facing down)
+        pushQuad(rBotI, lBotI, rBotJ, lBotJ);
+        // Left & right fascia beams
+        pushQuad(lTopI, lBotI, lTopJ, lBotJ);
+        pushQuad(rBotI, rTopI, rBotJ, rTopJ);
+    }
+    if (idx.length > 0) {
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geom.setIndex(idx);
+        geom.computeVertexNormals();
+        const deck = new THREE.Mesh(geom, concrete);
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        group.add(deck);
+    }
+
+    // 2. Grounded twin support piers + R12 hammerhead cross-caps (skip any pier near a lower road crossing!)
+    const pierGeo = new THREE.BoxGeometry(1.1, 1, 1.5);
+    const capGeo = new THREE.BoxGeometry(1.9, 0.72, 1);
+    const pierMatrices = [];
+    const capMatrices = [];
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < n; i += 10) {
+        if (!elevated[i]) continue;
+        const hw = track.hwAt(i);
+        const nx = -track.ty[i], ny = track.tx[i];
+        const topY = track.z[i] / WORLD_SCALE - deckThick + 0.15;
+        let placedBoth = 0;
+        for (const side of [-1, 1]) {
+            const lat = side * hw * 0.72;
+            const px = track.x[i] + nx * lat;
+            const py = track.y[i] + ny * lat;
+            // Safety clearance check against lower road samples
+            let blocked = false;
+            for (let j = 0; j < n; j++) {
+                if (track.z[j] >= track.z[i] - 25) continue;
+                const d = Math.hypot(px - track.x[j], py - track.y[j]);
+                if (d < track.hwAt(j) + 34) { blocked = true; break; }
+            }
+            if (blocked) continue;
+            const gy = terrain.heightAt(px, py) / WORLD_SCALE - 1.5;
+            const h = topY - gy;
+            if (h < 1.2) continue;
+            dummy.position.set(px / WORLD_SCALE, gy + h * 0.5, py / WORLD_SCALE);
+            dummy.rotation.set(0, -Math.atan2(track.ty[i], track.tx[i]), 0);
+            dummy.scale.set(1, h, 1);
+            dummy.updateMatrix();
+            pierMatrices.push(dummy.matrix.clone());
+            placedBoth++;
+        }
+        if (placedBoth === 2) {
+            dummy.position.set(track.x[i] / WORLD_SCALE, topY - 0.36, track.y[i] / WORLD_SCALE);
+            dummy.rotation.set(0, -Math.atan2(track.ty[i], track.tx[i]), 0);
+            dummy.scale.set(1, 1, (hw * 2 + 12) / WORLD_SCALE);
+            dummy.updateMatrix();
+            capMatrices.push(dummy.matrix.clone());
+        }
+    }
+    if (pierMatrices.length > 0) {
+        const piers = new THREE.InstancedMesh(pierGeo, concreteDark, pierMatrices.length);
+        for (let k = 0; k < pierMatrices.length; k++) piers.setMatrixAt(k, pierMatrices[k]);
+        piers.castShadow = true;
+        piers.receiveShadow = true;
+        piers.instanceMatrix.needsUpdate = true;
+        group.add(piers);
+    }
+    if (capMatrices.length > 0) {
+        const caps = new THREE.InstancedMesh(capGeo, concrete, capMatrices.length);
+        for (let k = 0; k < capMatrices.length; k++) caps.setMatrixAt(k, capMatrices[k]);
+        caps.castShadow = true;
+        caps.receiveShadow = true;
+        caps.instanceMatrix.needsUpdate = true;
+        group.add(caps);
+    }
+
+    // 3. Subtle overhead warm-white soffit lights directly above crossing underpasses
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff0cc });
+    const lightGeo = new THREE.BoxGeometry(0.45, 0.14, 3.6);
+    for (let i = 0; i < n; i += 4) {
+        if (!elevated[i]) continue;
+        let overLower = false;
+        for (let j = 0; j < n; j++) {
+            if (track.z[j] >= track.z[i] - 35) continue;
+            const d = Math.hypot(track.x[i] - track.x[j], track.y[i] - track.y[j]);
+            if (d < track.hwAt(j) + 20) { overLower = true; break; }
+        }
+        if (!overLower) continue;
+        const lamp = new THREE.Mesh(lightGeo, lightMat);
+        lamp.position.set(track.x[i] / WORLD_SCALE, track.z[i] / WORLD_SCALE - deckThick - 0.08, track.y[i] / WORLD_SCALE);
+        lamp.rotation.y = -Math.atan2(track.ty[i], track.tx[i]);
+        group.add(lamp);
     }
     return group;
 }

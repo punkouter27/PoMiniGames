@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodeOnnx, checkOnnx } from './onnx.mjs';
+import { encodeBoardAiOnnx as encodeOnnx, checkBoardAiOnnx as checkOnnx } from '../ml/onnxEmit.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');

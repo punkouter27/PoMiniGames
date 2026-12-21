@@ -22,6 +22,13 @@ on:
       - 'scripts/dev/**'
       - 'scripts/ml/**'
       - 'scripts/blender/**'
+      - 'scripts/pocabinet/**'
+      - 'scripts/pocapitol/**'
+      - 'scripts/poecosystem/**'
+      - 'scripts/pofighter/**'
+      - 'scripts/pomarblerace/**'
+      - 'scripts/screenshots/**'
+      - 'scripts/README.md'
   workflow_dispatch:
 
 concurrency:
@@ -52,16 +59,17 @@ jobs:
         with:
           fetch-depth: 0   # the build stamp reads git history
 
-      - uses: actions/cache@v6
+      - uses: actions/setup-node@v4
         with:
-          path: scripts/ci/js-lint/node_modules
-          key: js-lint-${{ runner.os }}-${{ hashFiles('scripts/ci/js-lint/package-lock.json') }}
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: scripts/ci/js-lint/package-lock.json
 
       # Fail fast before NuGet/MSBuild: stylesheet structure, JS undefined identifiers, and Node unit/audit tests.
       - name: Lint CSS and JS
         run: |
           pwsh scripts/ci/css-lint.ps1
-          [ -d scripts/ci/js-lint/node_modules ] || npm ci --prefix scripts/ci/js-lint --no-audit --no-fund
+          npm ci --prefix scripts/ci/js-lint --no-audit --no-fund
           npm run lint --prefix scripts/ci/js-lint
 
       - name: JS unit and audit tests

@@ -39,25 +39,8 @@ ffmpeg -i <video.mp4> -q:v 2 -start_number 0 v2/frames/f%04d.jpg      # every pi
 & $py -I ../../scripts/pofighter/camera.py v2/frames v2/cut ../../scripts/pofighter/p1.moves.json
 # 4. Pack the sheet and open v2/out/review.html to check every move:
 & $py -I ../../scripts/pofighter/pack.py v2/cut ../../scripts/pofighter/p1.moves.json v2/out
-# 5. Copy v2/out/p1.webp and p1.json into src/PoMiniGames.Client/wwwroot/data/pofighter/,
-# 6. Polish the packed data (works without the cut-outs, so it also fixes an old fighter):
-& $py -I ../../scripts/pofighter/retouch.py ../../src/PoMiniGames.Client/wwwroot/data/pofighter ../../scripts/pofighter/p1.retouch.json
-#    then: node --test "tests/pofighter-*.test.mjs"
+# 5. Copy v2/out/p1.webp and p1.json into src/PoMiniGames.Client/wwwroot/data/pofighter/.
 ```
-
-## Retouch: smooth hand-overs between moves
-
-`retouch.py` (spec: `<id>.retouch.json`) runs on the packed sheet and data:
-
-- `align`: each one-shot or held move's first picture is shifted to overlap the stance best (the
-  get-up's, the knockdown's last picture), its last picture the stance (plus a stepping attack's
-  `advance`), eased across the move, so nothing jumps when one move hands over to the next.
-- `floor`: no picture's feet below the floor.
-- per move: `keep` a range of pictures (Nick's cheer stops before he walks at the phone), `fps`,
-  `pin` (keep the body's centre over one spot: Kim's fall crawled forward on video).
-- `grade`: a colour grade baked into the sheet. Use it only to correct the *light* (measured on
-  something neutral in the video, such as a white wall), never to make people match each other:
-  skin and clothes keep their real colours. Kim's and Nick's videos are balanced, so neither is graded.
 
 Sizes: `"scaleFrom": "idle"` in a moves file sizes every move from the stance (corrected by the
 camera zoom between the clips, which `camera.py` measures on the background) instead of each

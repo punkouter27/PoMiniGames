@@ -8,6 +8,11 @@
 
 const MAX_MODES = 32;
 const MAX_GRAINS = 24;
+const MAX_FAUNA = 6;
+const FDN_D1 = 211;
+const FDN_D2 = 349;
+const FDN_D3 = 509;
+const FDN_D4 = 701;
 
 class ModalBankProcessor extends AudioWorkletProcessor {
     constructor() {
@@ -44,6 +49,39 @@ class ModalBankProcessor extends AudioWorkletProcessor {
         this.engStyle = 0;
         this.turboFlutter = 0;
         this.turboPhase = 0;
+        // P17: Zero-sample bio-acoustic formant + FM syrinx voice pool (gull, songbird, hawk, pet).
+        this.fActive = new Uint8Array(MAX_FAUNA);
+        this.fType = new Uint8Array(MAX_FAUNA); // 0=gull,1=songbird,2=hawk,3=pet
+        this.fAge = new Float32Array(MAX_FAUNA);
+        this.fDur = new Float32Array(MAX_FAUNA);
+        this.fPhase = new Float32Array(MAX_FAUNA);
+        this.fBase = new Float32Array(MAX_FAUNA);
+        this.fAmp = new Float32Array(MAX_FAUNA);
+        this.fPan = new Float32Array(MAX_FAUNA);
+        this.fCursor = 0;
+        // P18: Kerb comb & suspension compression synth.
+        this.kerbLevel = 0;
+        this.kerbSpeed = 0;
+        this.kerbRaised = 0;
+        this.kerbPhase = 0;
+        this.suspEnv = 0;
+        this.suspPhase = 0;
+        this.suspFreq = 48;
+        // P19: 4-tap Feedback Delay Network early-reflection + stereo slipstream whoosh.
+        this.fdn1 = new Float32Array(FDN_D1);
+        this.fdn2 = new Float32Array(FDN_D2);
+        this.fdn3 = new Float32Array(FDN_D3);
+        this.fdn4 = new Float32Array(FDN_D4);
+        this.fdnIdx1 = 0; this.fdnIdx2 = 0; this.fdnIdx3 = 0; this.fdnIdx4 = 0;
+        this.fdnWet = 0;
+        this.fdnOcc = 0;
+        this.draftAmt = 0;
+        this.draftSide = 0;
+        this.draftLp = 0;
+        // P20: Damage-scaled VHF squelch & crackle.
+        this.vhfEnv = 0;
+        this.vhfDamage = 0;
+        this.vhfLp = 0;
         this.seed = 0x13579bdf;
 
         this.port.onmessage = (ev) => this.onMsg(ev.data);
@@ -129,6 +167,36 @@ class ModalBankProcessor extends AudioWorkletProcessor {
             this.scrapeLevel = Math.min(1, Math.max(0, d.level || 0));
         } else if (d.type === 'slip') {
             this.slipLevel = Math.min(1, Math.max(0, d.slip || 0));
+        } else if (d.type === 'fauna') {
+            const idx = this.fCursor;
+            this.fCursor = (idx + 1) % MAX_FAUNA;
+            const sp = d.species;
+            const tCode = sp === 'songbird' ? 1 : sp === 'hawk' ? 2 : sp === 'pet' ? 3 : 0;
+            this.fActive[idx] = 1;
+            this.fType[idx] = tCode;
+            this.fAge[idx] = 0;
+            this.fDur[idx] = tCode === 0 ? 0.55 : tCode === 1 ? 0.28 : tCode === 2 ? 0.72 : 0.36;
+            this.fPhase[idx] = 0;
+            this.fBase[idx] = (tCode === 0 ? 1180 : tCode === 1 ? 2650 : tCode === 2 ? 1950 : 420) * (d.pitch || (0.9 + this.rnd() * 0.22));
+            this.fAmp[idx] = Math.min(0.35, Math.max(0.02, d.amp || 0.14));
+            this.fPan[idx] = Math.max(-1, Math.min(1, d.pan || 0));
+        } else if (d.type === 'kerb') {
+            this.kerbLevel = Math.min(1, Math.max(0, d.level || 0));
+            this.kerbSpeed = Math.max(0, Math.min(350, d.speedKmh || 0));
+            this.kerbRaised = d.raised ? 1 : 0;
+        } else if (d.type === 'suspension') {
+            const imp = Math.min(1, Math.max(0.05, d.impact || 0.3));
+            this.suspEnv = Math.min(0.8, this.suspEnv + imp * 0.55);
+            this.suspFreq = 36 + imp * 26;
+        } else if (d.type === 'acoustics') {
+            this.fdnWet = Math.min(0.65, Math.max(0, d.wet || 0));
+            this.fdnOcc = Math.min(1, Math.max(0, d.occ || 0));
+            if (d.draft !== undefined) this.draftAmt = Math.min(1, Math.max(0, d.draft || 0));
+            if (d.draftSide !== undefined) this.draftSide = Math.max(-1, Math.min(1, d.draftSide || 0));
+        } else if (d.type === 'vhf') {
+            const dmg = Math.min(1, Math.max(0, d.damage || 0));
+            this.vhfDamage = dmg;
+            this.vhfEnv = d.phase === 'close' ? 0.42 + dmg * 0.32 : 0.28 + dmg * 0.25;
         }
     }
 
@@ -217,9 +285,84 @@ class ModalBankProcessor extends AudioWorkletProcessor {
                 sum += scrub * this.slipLevel * 0.028;
             }
 
-            const clamped = Math.max(-0.95, Math.min(0.95, sum));
-            ch0[n] = clamped;
-            if (ch1 !== ch0) ch1[n] = clamped;
+            // P18: Speed-locked kerb harmonic comb & chassis suspension compression thud
+            if (this.kerbLevel > 0.02 && this.kerbSpeed > 8) {
+                const kerbHz = 22 + this.kerbSpeed * 0.22;
+                this.kerbPhase += kerbHz / sr;
+                if (this.kerbPhase >= 1) this.kerbPhase -= 1;
+                const tooth = Math.exp(-this.kerbPhase * (this.kerbRaised ? 5.5 : 8.5));
+                sum += (tooth * 0.11 + (this.rnd() * 2 - 1) * tooth * 0.04) * this.kerbLevel;
+            }
+            if (this.suspEnv > 0.002) {
+                this.suspPhase += (2 * Math.PI * this.suspFreq) / sr;
+                sum += Math.sin(this.suspPhase) * this.suspEnv * 0.28;
+                this.suspEnv *= 0.9985;
+                this.suspFreq = Math.max(30, this.suspFreq * 0.9999);
+            }
+
+            // P20: Damage-scaled VHF squelch burst & crackle
+            if (this.vhfEnv > 0.002) {
+                const wn = this.rnd() * 2 - 1;
+                this.vhfLp += (wn - this.vhfLp) * 0.45;
+                const crackle = (this.vhfDamage > 0.25 && this.rnd() < 0.015 * this.vhfDamage) ? wn * 0.45 : 0;
+                sum += ((wn - this.vhfLp) * 0.22 + crackle) * this.vhfEnv;
+                this.vhfEnv *= 0.99935;
+            }
+
+            // P17: Stereo-panned zero-sample bio-acoustic fauna (gull, songbird, hawk, pet)
+            let leftOut = sum;
+            let rightOut = sum;
+            for (let f = 0; f < MAX_FAUNA; f++) {
+                if (!this.fActive[f]) continue;
+                const age = this.fAge[f] + 1 / sr;
+                const dur = this.fDur[f];
+                if (age >= dur) { this.fActive[f] = 0; continue; }
+                this.fAge[f] = age;
+                const t01 = age / dur;
+                const env = Math.sin(Math.PI * t01) * (1 - t01 * 0.3);
+                const tc = this.fType[f];
+                let hz = this.fBase[f];
+                if (tc === 0) hz *= 1.15 - t01 * 0.52 + Math.sin(t01 * 28) * 0.03; // gull cry fall
+                else if (tc === 1) hz *= 0.92 + Math.sin(t01 * 48) * 0.22;        // songbird trill
+                else if (tc === 2) hz *= 1.25 - t01 * 0.65;                        // hawk screech
+                else hz *= 0.85 + Math.sin(t01 * Math.PI) * 0.45;                  // ambient pet meow/yawn
+                this.fPhase[f] += (2 * Math.PI * hz) / sr;
+                const sig = (Math.sin(this.fPhase[f]) * 0.72 + Math.sin(this.fPhase[f] * 2.02) * 0.28) * env * this.fAmp[f];
+                const pan = this.fPan[f];
+                leftOut += sig * (0.5 - pan * 0.45);
+                rightOut += sig * (0.5 + pan * 0.45);
+            }
+
+            // P19: 4-tap Feedback Delay Network early reflections + stereo slipstream whoosh
+            if (this.draftAmt > 0.05) {
+                const nw = this.rnd() * 2 - 1;
+                this.draftLp += (nw - this.draftLp) * (0.08 + this.draftAmt * 0.16);
+                const wSig = this.draftLp * this.draftAmt * 0.06;
+                leftOut += wSig * (0.5 - this.draftSide * 0.4);
+                rightOut += wSig * (0.5 + this.draftSide * 0.4);
+            }
+            if (this.fdnWet > 0.01) {
+                const d1 = this.fdn1[this.fdnIdx1];
+                const d2 = this.fdn2[this.fdnIdx2];
+                const d3 = this.fdn3[this.fdnIdx3];
+                const d4 = this.fdn4[this.fdnIdx4];
+                const fb = 0.38 * (1 - this.fdnOcc * 0.25);
+                const inpL = leftOut * 0.35;
+                const inpR = rightOut * 0.35;
+                this.fdn1[this.fdnIdx1] = inpL + (d2 - d3) * fb;
+                this.fdn2[this.fdnIdx2] = inpR + (d1 + d4) * fb;
+                this.fdn3[this.fdnIdx3] = inpL + (d4 - d1) * fb;
+                this.fdn4[this.fdnIdx4] = inpR + (d3 - d2) * fb;
+                if (++this.fdnIdx1 >= FDN_D1) this.fdnIdx1 = 0;
+                if (++this.fdnIdx2 >= FDN_D2) this.fdnIdx2 = 0;
+                if (++this.fdnIdx3 >= FDN_D3) this.fdnIdx3 = 0;
+                if (++this.fdnIdx4 >= FDN_D4) this.fdnIdx4 = 0;
+                leftOut += (d1 + d3) * 0.5 * this.fdnWet;
+                rightOut += (d2 + d4) * 0.5 * this.fdnWet;
+            }
+
+            ch0[n] = Math.max(-0.95, Math.min(0.95, leftOut));
+            if (ch1 !== ch0) ch1[n] = Math.max(-0.95, Math.min(0.95, rightOut));
         }
         return true;
     }

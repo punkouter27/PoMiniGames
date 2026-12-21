@@ -1,7 +1,7 @@
 // Sand Playground — 10-world 3-star challenge progression pack
-// Split out of sand-playground-engine.js; pure data/helpers, no engine state.
+// Split out of index.js; pure data/helpers, no engine state.
 
-import { WATER, CONCRETE, SAND } from './sand-playground-constants.js';
+import { WATER, CONCRETE, SAND } from './constants.js';
 
 export const CHALLENGES = {
     drain: {

@@ -240,7 +240,8 @@ public sealed record PoCabinetLobbyPlayer(
     string DisplayName,
     bool IsGuest,
     bool IsReady,
-    string Color = "") : ILobbyPlayer
+    string Color = "",
+    string TrackId = PoCabinetCatalog.DefaultTrackId) : ILobbyPlayer
 {
     /// <summary>Claim-derived player id the race grid is built from. Never sent to clients.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

@@ -66,6 +66,7 @@ class MinimapHandle {
         this.offY = (canvas.height - spanY * scale) / 2;
 
         // Pre-render the track path once.
+        this.lastDrawAt = 0;
         this.trackLayer = document.createElement('canvas');
         this.trackLayer.width = canvas.width;
         this.trackLayer.height = canvas.height;
@@ -76,9 +77,38 @@ class MinimapHandle {
         tctx.lineWidth = Math.max(3, 5 * dpr);
         tctx.strokeStyle = 'rgba(0,0,0,0.55)';
         tctx.stroke();
-        tctx.lineWidth = Math.max(1.5, 2.5 * dpr);
-        tctx.strokeStyle = this.accent;
-        tctx.stroke();
+        // P09: Two-layer elevation contour gradient (valley cyan-slate -> crest gold-amber).
+        const elev = Array.isArray(opts?.z) && opts.z.length === centerline.length ? opts.z : null;
+        if (elev) {
+            let zMin = Infinity, zMax = -Infinity;
+            for (let i = 0; i < elev.length; i++) {
+                const zv = Number(elev[i]) || 0;
+                if (zv < zMin) zMin = zv;
+                if (zv > zMax) zMax = zv;
+            }
+            const span = Math.max(1, zMax - zMin);
+            tctx.lineWidth = Math.max(1.8, 2.8 * dpr);
+            tctx.lineCap = 'round';
+            const end = this.open ? centerline.length - 1 : centerline.length;
+            for (let i = 0; i < end; i++) {
+                const j = (i + 1) % centerline.length;
+                const a = pointOf(centerline[i]), b = pointOf(centerline[j]);
+                const ca = this.toCanvas(a.x, a.y), cb = this.toCanvas(b.x, b.y);
+                const h01 = Math.max(0, Math.min(1, ((Number(elev[i]) || 0) - zMin) / span));
+                const r = Math.round(56 + h01 * 195);
+                const g = Math.round(189 - h01 * 22);
+                const bl = Math.round(248 - h01 * 195);
+                tctx.strokeStyle = `rgb(${r},${g},${bl})`;
+                tctx.beginPath();
+                tctx.moveTo(ca.x, ca.y);
+                tctx.lineTo(cb.x, cb.y);
+                tctx.stroke();
+            }
+        } else {
+            tctx.lineWidth = Math.max(1.5, 2.5 * dpr);
+            tctx.strokeStyle = this.accent;
+            tctx.stroke();
+        }
         if (band && !this.open) this.drawIslands(tctx, centerline, band, dpr);
 
         // Sector ticks + start line at path fractions 0, 1/3, 2/3.
@@ -204,17 +234,29 @@ class MinimapHandle {
 
     update(cars) {
         if (this.disposed || !this.ctx2d || !Array.isArray(cars)) return;
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (now - this.lastDrawAt < 33) return; // P09: cap dynamic redraws at ~30 Hz
+        this.lastDrawAt = now;
         const ctx2d = this.ctx2d;
         const dpr = window.PoCanvasDpr.ceiling(2);
         ctx2d.clearRect(0, 0, this.canvas.width, this.canvas.height);
         ctx2d.drawImage(this.trackLayer, 0, 0);
 
         const rows = cars.filter(c => c && Number.isFinite(Number(c.x)) && Number.isFinite(Number(c.y)));
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
         // Player drawn last (on top).
         rows.sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0));
         for (let i = 0; i < rows.length; i++) {
             const car = rows[i];
             const { x, y } = this.toCanvas(Number(car.x), Number(car.y));
+            if (car.wrecked && !car.finished) {
+                ctx2d.beginPath();
+                ctx2d.globalAlpha = 0.4 + pulse * 0.45;
+                ctx2d.strokeStyle = '#ff5a5a';
+                ctx2d.lineWidth = 1.6 * dpr;
+                ctx2d.arc(x, y, (4.8 + pulse * 4.2) * dpr, 0, Math.PI * 2);
+                ctx2d.stroke();
+            }
             ctx2d.beginPath();
             ctx2d.globalAlpha = car.finished ? 0.45 : 1;
             ctx2d.fillStyle = this.markerColor(car, i);
@@ -224,6 +266,10 @@ class MinimapHandle {
             if (car.isPlayer) {
                 ctx2d.lineWidth = 1.6 * dpr;
                 ctx2d.strokeStyle = '#ffffff';
+                ctx2d.stroke();
+            } else if (car.position === 1 && !car.finished) {
+                ctx2d.lineWidth = 1.4 * dpr;
+                ctx2d.strokeStyle = '#ffd23f';
                 ctx2d.stroke();
             }
         }
@@ -254,8 +300,8 @@ export function mountMinimap(canvas, worldOrCenterline, opts) {
         const end = finish > 0 ? Math.min(xy.length, (finish + 1) * 2) : xy.length;
         centerline = [];
         for (let i = 0; i + 1 < end; i += 2) centerline.push([xy[i], xy[i + 1]]);
-        if (finish > 0) opts = { ...(opts || {}), open: true };
-        else opts = { ...(opts || {}), band: { hw: worldOrCenterline.halfWidths, islands: worldOrCenterline.islands } };
+        if (finish > 0) opts = { ...(opts || {}), open: true, z: worldOrCenterline.centerZ };
+        else opts = { ...(opts || {}), band: { hw: worldOrCenterline.halfWidths, islands: worldOrCenterline.islands }, z: worldOrCenterline.centerZ };
     }
     if (!Array.isArray(centerline) || centerline.length < 3) {
         throw new Error('pocabinet/minimap: centerline is required');

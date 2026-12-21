@@ -16,7 +16,7 @@ import { POST_LIB } from '../platform/3d/postAddons.js';
 import { createPostStack, currentTier } from '../platform/3d/postStack.js';
 import { applySunShadows } from '../platform/3d/shadows.js';
 import { createRenderer, attachRenderer } from '../platform/3d/renderer.js';
-import { createRaceFx } from './fx-race.js';
+import { createRaceFx } from './fxRace.js';
 import * as TSL from 'three-eco/tsl';
 import { createCaustics } from './caustics.js';
 import { buildBackdrop } from './backdrop.js';
@@ -311,7 +311,7 @@ export function createScene(container, renderer, stage) {
     stack = null;
     pipeline = null;
   }
-  // GPU colliding particles (fx-race.js -> platform/3d/gpuParticles.js) reproject into this depth.
+  // GPU colliding particles (fxRace.js -> platform/3d/gpuParticles.js) reproject into this depth.
   raceFx.attachGpu?.({ renderer, camera, depth: stack?.depthNode ?? null });
 
   // ── Per-map theme ─────────────────────────────────────────────────────
@@ -332,7 +332,7 @@ export function createScene(container, renderer, stage) {
     hemi.color.setHex(t.hemi[0]); hemi.groundColor.setHex(t.hemi[1]); hemi.intensity = t.hemi[2];
     key.color.setHex(t.key[0]); key.intensity = t.key[1];
     renderer.toneMappingExposure = t.exposure;
-    raceFx.setTheme(t);   // a theme with `reflect` asks for SSR (fx-race.js)
+    raceFx.setTheme(t);   // a theme with `reflect` asks for SSR (fxRace.js)
     stack?.setReflections(!!t.reflect);   // and for the shared stack's SSR, which is off otherwise (it is the dearest pass)
   }
 
@@ -383,7 +383,7 @@ export function createScene(container, renderer, stage) {
     }
   }
 
-  // ── GPU spark & confetti routing (zero-CPU per-frame particle simulation via fx-race.js) ──
+  // ── GPU spark & confetti routing (zero-CPU per-frame particle simulation via fxRace.js) ──
   function burstSparks(pos, colorHex, count = 9, strength = 1) {
     raceFx.burst('sparks', pos, colorHex, { count, strength });
   }
@@ -794,7 +794,7 @@ export function createScene(container, renderer, stage) {
     },
     /** #24 GPU burst: kind 'kicker' | 'pop' | 'boost' | 'finish' | 'sparks' | 'confetti'. */
     burstFx(kind, pos, dir, big) { raceFx.burst(kind, pos, dir, big); },
-    /** The race effects (fx-race.js); `.gpu` is the colliding compute-particle system, for tools and tests. */
+    /** The race effects (fxRace.js); `.gpu` is the colliding compute-particle system, for tools and tests. */
     get raceFx() { return raceFx; },
     /** #28 the followed marble is on a boost pad: the streak swells. */
     setBoosting(b) { raceFx.setBoosting(b); },

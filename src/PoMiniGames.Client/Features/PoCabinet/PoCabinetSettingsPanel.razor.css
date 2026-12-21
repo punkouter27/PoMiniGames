@@ -122,11 +122,22 @@
 .pocabinet-pill span {
     display: inline-flex;
     align-items: center;
-    min-height: 2rem;
+    min-height: 2.25rem;
     padding: 0 0.8rem;
     border-radius: 999px;
     font-size: 0.88rem;
     white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .pocabinet-pill span {
+        min-height: 44px;
+        padding: 0 0.72rem;
+    }
+    .pocabinet-pills {
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
 }
 
 .pocabinet-pill input:checked + span {

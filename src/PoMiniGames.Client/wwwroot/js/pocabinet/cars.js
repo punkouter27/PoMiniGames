@@ -60,9 +60,9 @@ import { reflective } from './materials.js';
 import { throwPiece } from './debris.js';
 import { WORLD_SCALE as WS, addHook, canvasTexture } from './util.js';
 
-const CAR_PAINT_REFL = uniform(0.28);
-const CAR_GLASS_REFL = uniform(0.68);
-const CROWD_PAINT_REFL = uniform(0.20);
+const CAR_PAINT_REFL = uniform(0.36);
+const CAR_GLASS_REFL = uniform(0.76);
+const CROWD_PAINT_REFL = uniform(0.24);
 
 const WHEEL_R = 0.36;
 const WHEELS = [[1.2, 0.8, true], [1.2, -0.8, true], [-1.22, 0.8, false], [-1.22, -0.8, false]];
@@ -774,6 +774,20 @@ class CarHandle {
             this.pitch += (Math.max(-0.072, Math.min(0.072, accel * 0.0040)) - this.pitch) * k;
             const brake = (Number(snap.brake) || 0) > 0.12 || accel < -2.6 ? 1 : 0;
             if (brake !== this.braking) { this.braking = brake; this.applyLights(); }
+            // R13: Brake rotor thermal glow under hard braking at speed.
+            const targetHeat = brake && speed > 11 ? Math.min(1, (speed - 10) / 38) : 0;
+            this.rotorHeat = (this.rotorHeat || 0) + (targetHeat - (this.rotorHeat || 0)) * (1 - Math.exp(-dt * (targetHeat > (this.rotorHeat || 0) ? 5.5 : 1.4)));
+            if (this.rotorMat) {
+                this.rotorMat.emissiveIntensity = (this.rotorHeat || 0) * 2.4;
+                this.rotorMat.color.setHex(this.rotorHeat > 0.25 ? 0x6b2814 : 0x3b3f46);
+            }
+            // R15: Compression-reactive under-chassis contact AO shadow.
+            if (this.shadowMesh?.material) {
+                const sComp = Math.max(-0.15, Math.min(0.15, Number(snap.susp) || 0));
+                this.shadowMesh.material.opacity = Math.max(0.35, Math.min(0.88, 0.72 + sComp * 1.4));
+                const aoScale = 1 - sComp * 0.45;
+                this.shadowMesh.scale.set(aoScale, 1, aoScale);
+            }
             this.spin -= speed * dt / WHEEL_R;
 
             // 4-corner visual suspension spring-damper solver (#6): per-wheel load transfer,
@@ -855,6 +869,7 @@ class CarHandle {
         if (this.group.parent) this.group.parent.remove(this.group);
         for (const m of Object.values(this.mats)) m.dispose();
         for (const c of this.cones) c.material.dispose();
+        this.rotorMat?.dispose();
     }
 }
 
@@ -929,14 +944,35 @@ export function mountCar(parent, opts) {
     add(g.tail, mats.tail, chassis, false);
 
     const wheels = [];
+    // R13: Inner brake rotor discs that glow incandescent orange under heavy braking.
+    const rotorMat = new THREE.MeshStandardMaterial({
+        color: 0x3b3f46, roughness: 0.42, metalness: 0.85,
+        emissive: new THREE.Color(0xff4810), emissiveIntensity: 0,
+    });
+    const rotorGeo = m.rotorGeo || (m.rotorGeo = new THREE.CylinderGeometry(WHEEL_R * 0.56, WHEEL_R * 0.56, 0.06, 12).rotateX(Math.PI / 2));
     for (const [x, z, front] of WHEELS) {
         const pivot = new THREE.Group();
         pivot.position.set(x, WHEEL_R, z);
         group.add(pivot);
         const tyre = add(g.tyre, m.tyre, pivot);
         const rim = add(g.rim, m.rim, pivot);
+        const rotor = new THREE.Mesh(rotorGeo, rotorMat);
+        rotor.position.z = z > 0 ? -0.05 : 0.05;
+        pivot.add(rotor);
         wheels.push({ pivot, tyre, rim, front, bent: 0 });
     }
+
+    // R13: Driver helmet & dark visor seated inside the greenhouse.
+    const helmetGeo = m.helmetGeo || (m.helmetGeo = new THREE.SphereGeometry(0.17, 10, 8));
+    const helmetMat = m.helmetMat || (m.helmetMat = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.25, metalness: 0.2 }));
+    const visorGeo = m.visorGeo || (m.visorGeo = new THREE.BoxGeometry(0.14, 0.07, 0.22));
+    const visorMat = m.visorMat || (m.visorMat = new THREE.MeshStandardMaterial({ color: 0x0b1020, roughness: 0.12, metalness: 0.9 }));
+    const helmet = new THREE.Mesh(helmetGeo, helmetMat);
+    helmet.position.set(-0.08, 0.92, -0.26);
+    const visor = new THREE.Mesh(visorGeo, visorMat);
+    visor.position.set(0.1, 0.02, 0);
+    helmet.add(visor);
+    chassis.add(helmet);
 
     const cones = [-0.56, 0.56].map((zOff) => {
         const mat = new THREE.MeshBasicMaterial({
@@ -960,6 +996,8 @@ export function mountCar(parent, opts) {
     parent.add(group);
     const handle = new CarHandle(group, chassis, mats, dmg, wheels, style, cones);
     handle.livery = livery;
+    handle.rotorMat = rotorMat;
+    handle.shadowMesh = shadow;
     return handle;
 }
 

@@ -568,7 +568,7 @@ export function init() {
             buildSurface();
             buildCrowd();
             if (ctx.audioWorklet) {
-                const url = new URL('./audio-worklet.js', import.meta.url);
+                const url = new URL('./audioWorklet.js', import.meta.url);
                 ctx.audioWorklet.addModule(url).then(() => {
                     if (!ctx) return;
                     modalNode = new AudioWorkletNode(ctx, 'pocabinet-modal-bank');
@@ -845,6 +845,27 @@ export function setKerb(on, speedKmh, raised = false) {
         burst('lowpass', 320, 0.8, 0.04, 0.07 * thump, t, bus);
     }
     wasRaisedKerb = isRaised;
+    if (modalReady && modalNode) {
+        try {
+            modalNode.port.postMessage({ type: 'kerb', level: on ? (raised ? 0.9 : 0.65) : 0, speedKmh: sp, raised: !!raised });
+        } catch { /* worklet busy */ }
+    }
+}
+
+/** P17: Trigger zero-sample procedural bio-acoustic animal vocalization in AudioWorklet. */
+export function triggerFauna(species = 'gull', amp = 0.12, pan = 0) {
+    if (!ctx || hidden || suspended || !modalReady || !modalNode) return;
+    try {
+        modalNode.port.postMessage({ type: 'fauna', species, amp, pan });
+    } catch { /* worklet busy */ }
+}
+
+/** P18: Trigger chassis suspension compression thud on crest/landing. */
+export function triggerSuspension(impact = 0.35) {
+    if (!ctx || hidden || suspended || !modalReady || !modalNode) return;
+    try {
+        modalNode.port.postMessage({ type: 'suspension', impact });
+    } catch { /* worklet busy */ }
 }
 
 /** Camera-relative engine perspective (#8): rearDot +1 = chase (exhaust bass), -1 = nose-on (intake howl). */
@@ -936,6 +957,9 @@ export function setAcoustics(zone, wet, occlusion = 0) {
     if (envFilter) {
         const occ = clamp01(Number(occlusion) || (zone === 'metal' ? w * 0.75 : 0));
         envFilter.frequency.setTargetAtTime(20000 * Math.pow(3600 / 20000, occ), t, 0.12);
+        if (modalReady && modalNode) {
+            try { modalNode.port.postMessage({ type: 'acoustics', wet: w, occ }); } catch { /* noop */ }
+        }
     }
 }
 
@@ -978,6 +1002,9 @@ export function setDraft(amount, side = 0) {
     if (!ctx || !road) return;
     const t = ctx.currentTime;
     road.windLp.frequency.setTargetAtTime(9000 * Math.pow(750 / 9000, d), t, d > draftPeak ? 0.25 : 0.08);
+    if (modalReady && modalNode) {
+        try { modalNode.port.postMessage({ type: 'acoustics', draft: d, draftSide: Number(side) || 0 }); } catch { /* noop */ }
+    }
     if (d > draftPeak) draftPeak = d;
     if (draftPeak > 0.4 && d < 0.15) {
         if (t - lastWhoosh > 1.2 && player.active) {
@@ -1430,7 +1457,7 @@ function radioClip(file) {
  * Speak `text` as `officialId` (the line the bubble shows). False when there is no clip for it,
  * the setting is off, or another line is still being spoken: the bubble and the blip stand alone.
  */
-export function radio(officialId, text) {
+export function radio(officialId, text, damage = 0) {
     if (!ctx || !radioOn || !radioIn) return false;
     const file = radioLines?.[officialId]?.[text];
     if (!file || ctx.currentTime < radioUntil) return false;
@@ -1441,6 +1468,12 @@ export function radio(officialId, text) {
         const t = Math.max(ctx.currentTime, asked + 0.16);     // after the two-tone blip
         const dur = buf.duration;
         radioUntil = t + dur + 0.2;
+        if (modalReady && modalNode) {
+            try { modalNode.port.postMessage({ type: 'vhf', phase: 'open', damage: clamp01(Number(damage) || 0) }); } catch { /* noop */ }
+            window.setTimeout(() => {
+                try { modalNode?.port.postMessage({ type: 'vhf', phase: 'close', damage: clamp01(Number(damage) || 0) }); } catch { /* noop */ }
+            }, Math.max(100, Math.round(dur * 1000)));
+        }
         const src = ctx.createBufferSource();
         src.buffer = buf;
         const g = gainNode(0);
@@ -1462,11 +1495,11 @@ export function radio(officialId, text) {
         hiss.start(Math.max(ctx.currentTime, t - 0.03), Math.random() * 1.5);
         hiss.stop(t + dur + 0.08);
         burst('bandpass', 2600, 1.2, 0.07, 0.07, t + dur + 0.01, radioBus);
-        // Everything else steps back while the radio is open.
-        for (const [node, level] of [[sfxDuck, 0.62], [musicBus, 0.5]]) {
+        // P20: Stronger sidechain ducking while pit radio is open (0.35 floor -> 260 ms release).
+        for (const [node, level] of [[sfxDuck, 0.35], [musicBus, 0.42]]) {
             if (!node) continue;
-            node.gain.setTargetAtTime(level, t, 0.05);
-            node.gain.setTargetAtTime(1, t + dur, 0.14);
+            node.gain.setTargetAtTime(level, t, 0.025);
+            node.gain.setTargetAtTime(1, t + dur, 0.13);
         }
     }).catch(() => { radioUntil = 0; });
     return true;

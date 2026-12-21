@@ -126,6 +126,7 @@ const BILLBOARDS = {
     capitol: ['SPEED LIMIT: VETOED', 'BREAKING: LAP RECORD', 'NO OVERTAKING WITHOUT A QUORUM', 'PIT STOP OF THE UNION', 'ALTERNATIVE LAP TIMES'],
     maralago: ['MEMBERS ONLY', 'GOLF CARTS YIELD', 'RESORT SPEED LIMIT: NEGOTIABLE', 'VALET PARKING ONLY'],
     senate: ['CLOTURE AHEAD', 'FILIBUSTER HILL', 'NO AMENDMENTS PAST THIS POINT', 'MAJORITY LEADER PARKING'],
+    alpine: ['ELEVATION 2,400M', 'VIADUCT CROSSING AHEAD', 'SWITCHBACK HAIRPIN', 'STEEP GRADE 12%'],
     court: ['HOME COURT ADVANTAGE', 'TRAVELING IS ENCOURAGED', 'SHOT CLOCK: ONE LAP', 'NO DUNKING FROM THE PIT LANE'],
 };
 
@@ -146,6 +147,7 @@ export class Scenery {
         this.onFlash = null;
         this.time = 0;
         this.exclusions = [];    // { x, y, r } sim — landmark footprints
+        this.flags = [];
         this.crowd = null;       // { center, level, fans } — see buildGrandstand
 
         const accent = new THREE.Color(this.atmosphere.accentHex || '#c6a35a');
@@ -297,8 +299,9 @@ export class Scenery {
         const beam = new THREE.Mesh(new THREE.BoxGeometry(span + 0.4, 0.55, 0.5), steel);
         beam.position.y = 4.75;
         g.add(beam);
+        const bannerTitle = this.track.id === 'alpine' ? 'ALPINE SWITCHBACKS' : 'CABINET GRAND PRIX';
         const band = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(span * 0.5, 8), 0.4),
-            new THREE.MeshBasicMaterial({ map: textTexture('CABINET GRAND PRIX', '#101010', '#ffffff', 512, 64) }));
+            new THREE.MeshBasicMaterial({ map: textTexture(bannerTitle, '#101010', '#ffffff', 512, 64) }));
         band.position.set(0, 4.75, -0.26);
         band.rotation.y = Math.PI;
         g.add(band);
@@ -450,6 +453,12 @@ export class Scenery {
             return (centroid.x - p.x) * -p.ty + (centroid.y - p.y) * p.tx > 0 ? -1 : 1;
         };
         const L = t.length;
+        if (this.theme === 'alpine') {
+            const lodge = this.landmarkSpot(t.cum[crest], outside(t.cum[crest]), 300);
+            this.buildAlpineLodge(lodge, lodge.face);
+            this.buildAlpineRocks();
+            return;
+        }
 
         const dome = this.landmarkSpot(L * 0.08, outside(L * 0.08), 330);
         this.landmarkOut = dome;
@@ -466,6 +475,55 @@ export class Scenery {
         const mansion = this.landmarkSpot(beach, outside(beach), 330);
         this.buildMansion(mansion, mansion.face);
         this.buildGolf(simAt(t, beach, -outside(beach) * (wallAtDist(t, beach, -outside(beach)) + 380)));
+    }
+
+    /** Alpine Switchbacks summit lodge: pitched timber & stone chalet overlooking the highest crest. */
+    buildAlpineLodge(at, face) {
+        const g = new THREE.Group();
+        g.name = 'pocabinet-alpine-lodge';
+        const stone = lam('#7e8287', { roughness: 0.92 });
+        const timber = lam('#5e4028', { roughness: 0.86 });
+        const roofMat = lam('#dce6f0', { roughness: 0.72 });
+        const add = (geom, mat, x, y, z, rx = 0, ry = 0) => {
+            const m = new THREE.Mesh(geom, mat);
+            m.position.set(x, y, z);
+            m.rotation.set(rx, ry, 0);
+            m.castShadow = true; m.receiveShadow = true;
+            g.add(m);
+            return m;
+        };
+        add(new THREE.BoxGeometry(22, 4.5, 13), stone, 0, 2.25, 0);
+        add(new THREE.BoxGeometry(20, 6.2, 11.5), timber, 0, 7.6, 0);
+        add(new THREE.ConeGeometry(16, 6.2, 4), roofMat, 0, 13.8, 0, 0, Math.PI / 4);
+        add(new THREE.BoxGeometry(1.8, 8, 1.8), stone, 6.5, 14.5, -2.5);
+        this.placeGroup(g, at, face, 160, { w: 28, d: 18, mat: stone });
+    }
+
+    /** Alpine granite boulders & crags scattered clear of all roads and run-off. */
+    buildAlpineRocks() {
+        const spots = this.scatter('alpine', 180, 46, 720, 1.5, 24);
+        if (!spots.length) return;
+        const geo = new THREE.DodecahedronGeometry(1, 0);
+        const mat = lam('#6e757e', { roughness: 0.94, flatShading: true });
+        const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+        const dummy = new THREE.Object3D();
+        const col = new THREE.Color();
+        spots.forEach((p, i) => {
+            const s = 1.6 + this.rng() * 4.4;
+            dummy.position.set(p.x / WS, this.gy(p.x, p.y) + s * 0.25, p.y / WS);
+            dummy.rotation.set(this.rng() * 3, this.rng() * 6, this.rng() * 3);
+            dummy.scale.set(s * (0.9 + this.rng() * 0.6), s * (0.55 + this.rng() * 0.45), s * (0.8 + this.rng() * 0.5));
+            dummy.updateMatrix();
+            mesh.setMatrixAt(i, dummy.matrix);
+            const tone = 0.72 + this.rng() * 0.38;
+            col.setRGB(tone * 0.94, tone * 0.96, tone);
+            mesh.setColorAt(i, col);
+        });
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        this.group.add(mesh);
     }
 
     /**
@@ -633,6 +691,7 @@ export class Scenery {
             const f = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5, 8, 3), flagMat);
             f.position.set(x / WS + 0.4, gyc + 2.1, y / WS);
             this.group.add(f);
+            this.flags.push({ mesh: f, phase: i * 1.13, baseY: f.rotation.y });
             this.exclusions.push({ x, y, r: 40 });
         }
     }
@@ -762,6 +821,7 @@ export class Scenery {
         const conifers = [
             ...this.scatter('capitol', Math.round(560 * share('capitol')), 30, 520, 1.6, 28),
             ...this.scatter('court', Math.round(300 * share('court')), 30, 520, 1.6, 28),
+            ...this.scatter('alpine', Math.round(920 * share('alpine')), 28, 620, 1.5, 24),
         ];
         this.plantConifers(conifers);
         this.plantForest(this.scatter('senate', Math.round(900 * share('senate')), 24, 640, 1.4, 22));
@@ -774,8 +834,27 @@ export class Scenery {
         const color = new THREE.Color();
         const trunkGeom = new THREE.CylinderGeometry(0.18, 0.28, 1, 5);
         trunkGeom.translate(0, 0.5, 0);
-        const coneGeom = new THREE.ConeGeometry(1, 1, 7);
-        coneGeom.translate(0, 0.5, 0);
+        // R11: 3-tier layered evergreen conifer crown merged into ONE geometry (zero extra draw calls).
+        const tierPos = [], tierNrm = [], tierIdx = [];
+        const addCone = (r, h, yOff, segs) => {
+            const g = new THREE.ConeGeometry(r, h, segs);
+            g.translate(0, yOff + h * 0.5, 0);
+            const p = g.attributes.position, n = g.attributes.normal, ix = g.index;
+            const base = tierPos.length / 3;
+            for (let k = 0; k < p.count; k++) {
+                tierPos.push(p.getX(k), p.getY(k), p.getZ(k));
+                tierNrm.push(n.getX(k), n.getY(k), n.getZ(k));
+            }
+            for (let k = 0; k < ix.count; k++) tierIdx.push(base + ix.getX(k));
+            g.dispose();
+        };
+        addCone(1.05, 0.48, 0.0, 8);
+        addCone(0.80, 0.44, 0.28, 8);
+        addCone(0.54, 0.42, 0.58, 7);
+        const coneGeom = new THREE.BufferGeometry();
+        coneGeom.setAttribute('position', new THREE.Float32BufferAttribute(tierPos, 3));
+        coneGeom.setAttribute('normal', new THREE.Float32BufferAttribute(tierNrm, 3));
+        coneGeom.setIndex(tierIdx);
         const trunks = new THREE.InstancedMesh(trunkGeom, lam('#5a4230'), spots.length);
         const crowns = new THREE.InstancedMesh(coneGeom, wind(lam('#ffffff', { roughness: 0.9 }), 0.07), spots.length);
         spots.forEach((p, i) => {
@@ -1056,6 +1135,14 @@ export class Scenery {
             this.group.add(m);
         }
         if (!n) return;
+        // R11: Front-edge steel safety rail along grandstand apron.
+        const railGeo = new THREE.BoxGeometry(cols * spacing / WS, 0.14, 0.14);
+        const railMat = lam('#b8bec7', { roughness: 0.45, metalness: 0.55 });
+        const midBase = simAt(t, mid, side * (wallAtDist(t, mid, side) + 7));
+        const rail = new THREE.Mesh(railGeo, railMat);
+        rail.position.set(midBase.x / WS, this.gy(midBase.x, midBase.y) + 1.15, midBase.y / WS);
+        rail.rotation.y = yawTo(side * midBase.ty, -side * midBase.tx);
+        this.group.add(rail);
         this.crowd = { center: { x: sx / n, y: sy / n + 2, z: sz / n }, level: 0, fans, bodies, heads, dummy, pose: 0 };
         this.poseCrowd(0);
     }
@@ -1130,6 +1217,11 @@ export class Scenery {
         }
         const on = (this.time % 1.6) < 0.18;
         for (const b of this.blinkers) b.material.opacity = on ? 0.6 : 0;
+        // P15: Wake-coupled cloth flag flutter (zero extra draw calls).
+        const wakeBoost = focus ? 1 + (focus.speed01 || 0) * 1.8 : 1;
+        for (const fl of this.flags) {
+            fl.mesh.rotation.y = fl.baseY + Math.sin(this.time * (3.2 * wakeBoost) + fl.phase) * (0.08 + 0.06 * wakeBoost);
+        }
     }
 
 

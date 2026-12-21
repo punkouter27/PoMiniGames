@@ -21,7 +21,7 @@
 // Blazor.
 
 import * as ph from './physics.js';
-import { winShares } from './winprob.js';
+import { winShares, WinProbTracker } from './winprob.js';
 
 const COUNTDOWN = 3;            // race.js: the race clock runs this long before GO
 const CHECKPOINTS = 40;         // timing lines per lap
@@ -48,6 +48,26 @@ export function battleGap(ahead, behind) {
     return (ahead.body.distance - behind.body.distance) / Math.max(30, Math.abs(behind.body.speed));
 }
 
+/**
+ * P04 — Utility-scored battle priority combining gap closeness, win-probability stakes,
+ * damage drama, and final-lap escalation. Pure and deterministic.
+ */
+export function scoreBattleUtility(ahead, behind, winSharesMap = null, raceProgress = 0, finalLap = false) {
+    if (!ahead || !behind || ahead.finished || behind.finished || ahead.body?.wrecked || behind.body?.wrecked) return 0;
+    const gap = battleGap(ahead, behind);
+    if (!(gap >= 0 && gap <= BATTLE_LOST)) return 0;
+    const closeness = Math.max(0, Math.min(1, 1 - gap / BATTLE_LOST));
+    const pA = winSharesMap ? (winSharesMap.get(ahead.id) ?? 0) : 1 / Math.max(1, ahead.position || 1);
+    const pB = winSharesMap ? (winSharesMap.get(behind.id) ?? 0) : 1 / Math.max(1, behind.position || 2);
+    const stakes = Math.min(1, pA + pB) * 0.30 + (1 - Math.abs(pA - pB)) * 0.15;
+    const dmgA = Math.max(ahead.body?.damage || 0, ahead.body?.engine || 0);
+    const dmgB = Math.max(behind.body?.damage || 0, behind.body?.engine || 0);
+    const drama = Math.min(1, (dmgA + dmgB) * 0.5) * 0.10;
+    const lateBoost = 1 + Math.max(0, Math.min(1, raceProgress)) * 0.15;
+    const finalMul = finalLap ? 1.35 : 1.0;
+    return (closeness * 0.40 + stakes + drama) * lateBoost * finalMul;
+}
+
 export class Broadcast {
     constructor(race) {
         this.race = race;
@@ -72,6 +92,10 @@ export class Broadcast {
         this.callout = null;
         this.calloutEndAt = 0;
         this.dom = null;
+        this.winTracker = new WinProbTracker();
+        this.winMap = new Map();
+        this.slotPool = new Map();
+        this.hotBattleIds = new Set();
     }
 
     // ── Sim side: called after every solo tick ───────────────────────────
@@ -250,10 +274,12 @@ export class Broadcast {
         }
     }
 
-    /** Pairs of running cars nose to tail, best first. */
+    /** Pairs of running cars nose to tail, ranked by P04 utility score. */
     battles() {
         const out = [];
         const o = this.order;
+        const raceDist = Math.max(1, this.race.totalLaps * this.L);
+        const progress = o[0] ? Math.max(0, Math.min(1, o[0].body.distance / raceDist)) : 0;
         for (let i = 0; i + 1 < o.length && i < 60; i++) {
             const a = o[i], b = o[i + 1];
             if (a.finished || b.finished || a.body.wrecked || b.body.wrecked) continue;
@@ -261,7 +287,8 @@ export class Broadcast {
             if (d < 0 || d > this.L * 0.5) continue;
             const gap = battleGap(a, b);
             if (gap > BATTLE_LOST) continue;
-            out.push({ att: b, def: a, gap, place: i + 1, score: (BATTLE_LOST - gap) * (1 + 4 / (i + 1)) });
+            const score = scoreBattleUtility(a, b, this.winMap, progress, this.finalLap);
+            out.push({ att: b, def: a, gap, place: i + 1, score });
         }
         return out.sort((x, y) => y.score - x.score);
     }
@@ -312,69 +339,101 @@ export class Broadcast {
         setText(d.lap, elapsed < 0 ? 'Starting grid'
             : this.flagged ? 'Chequered flag'
                 : `Lap ${Math.min(r.totalLaps, (leader?.lapsDone ?? 0) + 1)}/${r.totalLaps}`);
-        // The leader's chance of winning (winprob.js), recomputed twice a second while nobody has finished.
+        // P07: Off-thread win-probability tracking (Blob Web Worker with sync fallback).
         if (now - (this.winAt ?? -1e9) >= 500) {
             this.winAt = now;
             const live = leader && !leader.finished && elapsed > 0 && !leader.body.wrecked;
-            this.winPct = live ? Math.round(winShares(order, r.totalLaps * this.L, order.filter(c => !c.body.wrecked).length)[0] * 100) : -1;
+            if (live) {
+                const alive = order.filter(c => !c.body.wrecked).length;
+                const latest = this.winTracker.push(order, r.totalLaps * this.L, alive);
+                const shares = latest.shares?.length ? latest.shares : winShares(order, r.totalLaps * this.L, alive);
+                this.winMap.clear();
+                for (let k = 0; k < shares.length && k < order.length; k++) {
+                    this.winMap.set(order[k].id, shares[k]);
+                }
+                this.winPct = Math.round((shares[0] ?? 0) * 100);
+                if (typeof window !== 'undefined') window.__pocabinetWinHistory = latest.history;
+            } else {
+                this.winPct = -1;
+            }
+        }
+        this.hotBattleIds.clear();
+        if (sh?.kind === 'battle' && sh.car && sh.rival) {
+            this.hotBattleIds.add(sh.car.id);
+            this.hotBattleIds.add(sh.rival.id);
         }
         const shown = order.slice(0, TOWER_ROWS);
         const extra = focus && focus.position > TOWER_ROWS ? focus : null;
         const rows = d.rows;
         const prevPos = this.prevRowPos || (this.prevRowPos = new Map());
         const nextPos = new Map();
-        const moved = [];
-        // Each car is timed at its own last checkpoint, so a car that just crossed one can read
-        // closer than the car ahead that has not yet (P3 +1.700 under P2 +1.833). The tower
-        // never shows that: a gap is at least the gap of the row above.
+        // P02: Stable DOM slot assignment — reuse the same <li> per car when possible and slide via
+        // GPU-composited translate3d(0, calc(var(--bc-slot) * 100%), 0). No forced layout reads.
+        const wanted = [];
+        for (let i = 0; i < shown.length; i++) wanted.push({ car: shown[i], slot: i, sep: false });
+        if (extra) {
+            wanted.push({ car: null, slot: TOWER_ROWS, sep: true });
+            wanted.push({ car: extra, slot: TOWER_ROWS + 1, sep: false });
+        }
+        const activeRows = new Set();
+        const usedIds = new Set(wanted.filter(w => w.car).map(w => w.car.id));
+        for (const [cid, rowObj] of this.slotPool.entries()) {
+            if (!usedIds.has(cid)) this.slotPool.delete(cid);
+            else activeRows.add(rowObj);
+        }
+        const freeRows = rows.filter(rw => !activeRows.has(rw));
+        let freeCursor = 0;
         let floor = 0;
-        for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
-            let car = null, gapText = '';
-            if (i < shown.length) car = shown[i];
-            else if (i === TOWER_ROWS + 1 && extra) car = extra;
-            const sep = i === TOWER_ROWS && !!extra;
-            setData(row.li, 'state', car ? 'car' : sep ? 'sep' : 'off');
+        for (let w = 0; w < wanted.length; w++) {
+            const entry = wanted[w];
+            const car = entry.car;
+            let row = car ? this.slotPool.get(car.id) : null;
+            if (!row && freeCursor < freeRows.length) {
+                row = freeRows[freeCursor++];
+                if (car) this.slotPool.set(car.id, row);
+            }
+            if (!row) continue;
+            activeRows.add(row);
+            row.li.style.setProperty('--bc-slot', String(entry.slot));
+            setData(row.li, 'state', car ? 'car' : entry.sep ? 'sep' : 'off');
             if (!car) {
                 setText(row.pos, ''); setText(row.code, ''); setText(row.gap, '');
                 setData(row.li, 'move', 'none');
+                setData(row.li, 'battle', 'off');
+                setData(row.li, 'focus', 'off');
+                setData(row.li, 'out', 'off');
                 continue;
             }
-            if (i < TOWER_ROWS) {
-                nextPos.set(car.id, i);
+            if (entry.slot < TOWER_ROWS) {
+                nextPos.set(car.id, entry.slot);
                 const oldIdx = prevPos.get(car.id);
-                if (oldIdx !== undefined && oldIdx !== i) {
-                    const rowH = row.li.offsetHeight || 22;
-                    row.li.style.transition = 'none';
-                    row.li.style.transform = `translateY(${(oldIdx - i) * rowH}px)`;
-                    setData(row.li, 'move', oldIdx > i ? 'up' : 'down');
-                    moved.push(row.li);
-                } else {
-                    setData(row.li, 'move', 'none');
-                }
+                setData(row.li, 'move', oldIdx !== undefined && oldIdx !== entry.slot ? (oldIdx > entry.slot ? 'up' : 'down') : 'none');
             } else {
                 setData(row.li, 'move', 'none');
             }
             const gap = this.gapSeconds(car, leader, elapsed);
             if (gap !== null) floor = Math.max(floor, gap);
-            gapText = gap !== null ? '+' + formatGap(floor) : this.gapText(car, leader, elapsed);
+            let gapText = gap !== null ? '+' + formatGap(floor) : this.gapText(car, leader, elapsed);
             setText(row.pos, String(car.position));
             setText(row.code, nameOf(car));
             if (car === leader && this.winPct >= 0 && gapText === 'Leader') gapText = `Leader ${this.winPct}%`;
             setText(row.gap, gapText);
             if (row.chip.dataset.c !== car.color) { row.chip.dataset.c = car.color; row.chip.style.background = car.color; }
             setData(row.li, 'focus', car === focus || car === sh?.rival ? 'on' : 'off');
+            setData(row.li, 'battle', this.hotBattleIds.has(car.id) ? 'hot' : 'off');
             setData(row.li, 'out', car.body.wrecked && !car.finished ? 'on' : 'off');
+            const wp = this.winMap.get(car.id);
+            setData(row.li, 'winprob', wp !== undefined ? String(Math.round(wp * 100)) : '');
+        }
+        for (const row of rows) {
+            if (activeRows.has(row)) continue;
+            setData(row.li, 'state', 'off');
+            setData(row.li, 'battle', 'off');
+            setData(row.li, 'focus', 'off');
+            setData(row.li, 'move', 'none');
+            setText(row.pos, ''); setText(row.code, ''); setText(row.gap, '');
         }
         this.prevRowPos = nextPos;
-        if (moved.length) {
-            // Single layout flush so all displaced rows animate cleanly in parallel (FLIP).
-            void moved[0].offsetHeight;
-            for (const li of moved) {
-                li.style.transition = '';
-                li.style.transform = '';
-            }
-        }
 
         // Caption: the lower third is gone from the page, so this only runs if a page brings one back.
         if (focus && d.lower) {
@@ -451,6 +510,8 @@ export class Broadcast {
         if (d?.root.isConnected) {
             setData(d.callout, 'show', 'off');
         }
+        this.winTracker?.dispose?.();
+        this.slotPool?.clear?.();
         this.dom = null;
     }
 }

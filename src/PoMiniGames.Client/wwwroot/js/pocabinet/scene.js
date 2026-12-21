@@ -69,12 +69,12 @@ import { Sky } from './sky.js';
 import { Scenery } from './scenery.js';
 import { PostFx } from './postfx.js';
 import { Grass } from './grass.js';
-import { asphalt, grass as grassTextures, macro, clock, reflective, puddlePorosity, sunDirUniform } from './materials.js';
+import { asphalt, grass as grassTextures, macro, clock, reflective, puddlePorosity, cloudShadow, sunDirUniform } from './materials.js';
 import { Terrain, themeOf, wallFace } from './terrain.js';
 import { Trackside } from './trackside.js';
 import { gravel, sand, limitStripes } from './surfaces.js';
 import { WORLD_SCALE } from './util.js';
-import { barrier, barrierTexture, disposeObject, flatGround, hex, ribbon, startLine } from './meshes.js';
+import { barrier, barrierTexture, buildViaduct, disposeObject, flatGround, hex, ribbon, startLine } from './meshes.js';
 import { SHADOW_EXTENT } from './cameras.js';
 import * as cams from './cameras.js';
 import * as models from './models.js';
@@ -573,6 +573,7 @@ class SceneHandle {
             color: hex(atmosphere.groundHex, '#2a3a24'), roughness: 0.95, metalness: 0,
             map: tex.map, normalMap: tex.normalMap, normalScale: new THREE.Vector2(0.6, 0.6),
         }), 70, 0.35);
+        if (!indoor) cloudShadow(groundMat, 0.16);
         let ground = null;
         if (indoor) {
             // A dark floor well under the house: what a gap in the scan's own floor shows.
@@ -594,11 +595,11 @@ class SceneHandle {
         this.groundMesh = ground;
 
         const tar = asphalt();
-        const roadMat = indoor ? models.toyRoadMaterial(atmosphere) : reflective(puddlePorosity(macro(new THREE.MeshStandardMaterial({
+        const roadMat = indoor ? models.toyRoadMaterial(atmosphere) : reflective(cloudShadow(puddlePorosity(macro(new THREE.MeshStandardMaterial({
             color: hex(atmosphere.roadHex, '#393b42'), roughness: 1, metalness: 0,
             map: tar.map, normalMap: tar.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: tar.roughnessMap,
             side: THREE.DoubleSide,
-        }), 30, 0.2), this.wetUniform), this.roadRefl);
+        }), 30, 0.2), this.wetUniform), 0.12), this.roadRefl);
         this.roadMesh = new THREE.Mesh(ribbon(t, (i) => -t.hw[i], (i) => t.hw[i], 0.02, 45), roadMat);
         this.roadMesh.receiveShadow = true;
         // Over the scan the road is a deck a hand above the court: it throws a shadow on it.
@@ -608,6 +609,14 @@ class SceneHandle {
         models.buildScanFloor(this, group);
         if (indoor) {
             try { models.buildToyTrack(this, group, atmosphere); } catch (e) { console.warn('pocabinet/scene: toy track skipped', e); }
+        } else if (this.terrain) {
+            try {
+                const viaduct = buildViaduct(t, this.terrain);
+                if (viaduct) {
+                    group.add(viaduct);
+                    this.roadMesh.castShadow = true;
+                }
+            } catch (e) { console.warn('pocabinet/scene: viaduct skipped', e); }
         }
 
         // Edge lines on the tarmac, then the barriers where physics puts the wall.

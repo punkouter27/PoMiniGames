@@ -36,9 +36,9 @@ public sealed class PoCabinetTrack
     public const double RubberSeconds = 90;
     private const double RubberBand = 24;
     private const double RubberDry = 0.05;
-    private const double RubberWet = 0.1;
+    private const double RubberWet = 0.12;
     private const double MarblesFrom = 50;
-    private const double Marbles = 0.04;
+    private const double Marbles = 0.05;
 
     private static readonly ConcurrentDictionary<string, PoCabinetTrack> Cache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -203,6 +203,9 @@ public sealed class PoCabinetTrack
     public double TangentX(int i) => _tx[i];
 
     public double TangentY(int i) => _ty[i];
+
+    /// <summary>Length of segment <paramref name=i/> in sim units (mirrors track.js segLen[i]).</summary>
+    public double SegLen(int i) => _segLen[i];
 
     /// <summary>A track, built once per id: the house for its id, the Grand Prix (what online
     /// races run on) for no id or any other.</summary>

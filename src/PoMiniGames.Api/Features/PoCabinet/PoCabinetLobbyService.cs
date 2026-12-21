@@ -35,6 +35,9 @@ public sealed class PoCabinetLobbyService : LobbyRoom<PoCabinetLobbyPlayer>
     private readonly TimeProvider _time;
     private readonly Dictionary<string, DateTimeOffset> _unreadySince = new(StringComparer.Ordinal);
     private bool _hasRaced;
+    private string _trackId = PoCabinetCatalog.DefaultTrackId;
+
+    public string CurrentTrackId => WithLock(_ => _trackId);
 
     public PoCabinetLobbyService(TimeProvider? time = null)
         : base(GlobalCode, PoCabinetCatalog.CarCount, "Race in progress. You get a seat when it finishes.")
@@ -51,10 +54,23 @@ public sealed class PoCabinetLobbyService : LobbyRoom<PoCabinetLobbyPlayer>
             if (others.Count == 0)
             {
                 _hasRaced = false;
+                _trackId = PoCabinetCatalog.DefaultTrackId;
             }
             _unreadySince[connectionId] = _time.GetUtcNow();
-            return new PoCabinetLobbyPlayer(connectionId, name, isGuest, false, previous?.Color ?? "") { UserId = userId };
+            return new PoCabinetLobbyPlayer(connectionId, name, isGuest, false, previous?.Color ?? "", _trackId) { UserId = userId };
         });
+
+    /// <summary>The host's track pick for the next race; stamped on every seat.</summary>
+    public bool SetTrack(string connectionId, string? trackId) => WithLock(seats =>
+    {
+        if (IsStarted || HostConnectionId != connectionId) return false;
+        var valid = PoCabinetCatalog.KnownTrackId(trackId);
+        if (valid is null || valid == _trackId) return false;
+        _trackId = valid;
+        foreach (var k in seats.Keys.ToList())
+            seats[k] = seats[k] with { TrackId = valid };
+        return true;
+    });
 
     /// <summary>The caller's paint: a paint-shop name or #rrggbb; anything else clears it (client default).</summary>
     public bool SetColor(string connectionId, string? color) => WithLock(seats =>

@@ -60,6 +60,9 @@ public class PoCabinetCarBody
     public double ShiftCut { get; set; }
     public double TyreTemp { get; set; } = 0.55;
     public double BrakeLock { get; set; }
+    /// <summary>AI steering slew-rate memory and reverse-recovery tick counter (deterministic).</summary>
+    public double LastSteer { get; set; }
+    public int ReverseTicks { get; set; }
 }
 
 /// <summary>Race conditions for <see cref="PoCabinetPhysics.Step"/>: rain, and how much rubber is
@@ -282,9 +285,18 @@ public static class PoCabinetPhysics
         }
     }
 
-    /// <summary>Body style mass and yaw inertia tables (0..4: coupe, hatchback, pickup, van, muscle). Mirrors physics.js.</summary>
+    /// <summary>Body style mass, yaw inertia, traction and engine-braking tables (0..4: coupe, hatchback, pickup, van, muscle). Mirrors physics.js.</summary>
     private static readonly double[] StyleMass = [1.0, 0.90, 1.18, 1.35, 1.08];
     private static readonly double[] StyleInertia = [YawInertia, 132, 184, 212, 165];
+    private static readonly double[] StyleTraction = [1.02, 0.99, 1.05, 0.97, 1.03];
+    private static readonly double[] StyleEngineBrake = [1.0, 0.92, 1.08, 1.12, 1.05];
+
+    private static double SurfaceGripOf(int s, bool wet) =>
+        s == SurfGrass ? GrassGrip : s == SurfGravel ? GravelGrip
+        : s == SurfKerb ? (wet ? KerbWetGrip : KerbGrip) : s == SurfSausage ? SausageGrip : 1;
+
+    private static double SurfaceDragOf(int s) =>
+        s == SurfGrass ? GrassDecel : s == SurfGravel ? GravelDecel : s == SurfSausage ? SausageScrub : 0;
 
     /// <summary>Assign deterministic mass and yaw inertia from body style (0..4). Mirrors physics.js <c>setBodyStyle</c>.</summary>
     public static void SetStyle(PoCabinetCarBody body, int style)
@@ -319,9 +331,16 @@ public static class PoCabinetPhysics
         int seg = car.SegHint;
         int surf = car.Surface;
         if (seg < 0) car.Z = track.HeightAt(car.Along);
-        double surfaceGrip = surf == SurfGrass ? GrassGrip : surf == SurfGravel ? GravelGrip
-            : surf == SurfKerb ? (cond.Wet ? KerbWetGrip : KerbGrip) : surf == SurfSausage ? SausageGrip : 1;
-        if (seg >= 0) surfaceGrip *= track.GripAt(seg, car.Lateral, cond.Wet, cond.Rubber);
+        double surfaceGrip = SurfaceGripOf(surf, cond.Wet);
+        // R07: Per-wheel left/right surface sampling (flank offset ±7 u) for realistic curb/grass bite.
+        int surfL = surf, surfR = surf;
+        if (seg >= 0)
+        {
+            surfL = SurfaceAt(track, seg, car.Lateral - 7.0);
+            surfR = SurfaceAt(track, seg, car.Lateral + 7.0);
+            surfaceGrip = surfaceGrip * 0.5 + (SurfaceGripOf(surfL, cond.Wet) + SurfaceGripOf(surfR, cond.Wet)) * 0.25;
+            surfaceGrip *= track.GripAt(seg, car.Lateral, cond.Wet, cond.Rubber);
+        }
         double groundNow = track.HeightAt(car.Along);
         bool airborne = car.Z > groundNow + 2.2;
         if (airborne) surfaceGrip *= 0.7;
@@ -389,10 +408,14 @@ public static class PoCabinetPhysics
         }
         else
         {
+            int stIdx = Math.Clamp(car.Style, 0, StyleTraction.Length - 1);
             double ratio = v / top;
-            double brakeEff = 1 - 0.14 * car.BrakeLock;
-            double engineBrake = CoastDecel * (1 - throttle) * (1 + (6 - g) * 0.14);
-            double a = throttle * Accel * torqueFactor * power * grip * Math.Max(0, 1 - ratio * ratio)
+            // R04: Brake thermal fade when tyres/brakes are overheated and locking.
+            double brakeFade = car.TyreTemp > 0.88 && car.BrakeLock > 0.25 ? (car.TyreTemp - 0.88) * 0.65 : 0;
+            double brakeEff = 1 - 0.14 * car.BrakeLock - brakeFade;
+            // R08: Per-style engine braking and drivetrain launch traction.
+            double engineBrake = CoastDecel * StyleEngineBrake[stIdx] * (1 - throttle) * (1 + (6 - g) * 0.14);
+            double a = throttle * Accel * StyleTraction[stIdx] * torqueFactor * power * grip * Math.Max(0, 1 - ratio * ratio)
                        - brake * BrakeDecel * brakeEff
                        - engineBrake;
             // Grass drags, gravel beaches the car, a raised kerb scrubs it.
@@ -406,21 +429,32 @@ public static class PoCabinetPhysics
             v2 = Math.Max(0, v + a * dt);
         }
 
-        // ── Steering with progressive tyre slip & weight transfer ───────
+        // ── Steering with R01 Pacejka slip, R02 weight transfer, R03 crest unloading & R04 thermal window ──
         double speedAbs = Math.Abs(v2);
         double lockScale = Math.Min(1, speedAbs / SteerFullSpeed);
         double omegaWanted = steer * SteerRate * lockScale * (v2 < 0 ? -1 : 1);
         double heatIn = (Math.Abs(steer) * (speedAbs / MaxSpeed) * 0.08 + brake * 0.06 + (car.Sliding ? 0.14 : 0) + car.BrakeLock * 0.12) * dt;
         double coolOut = (0.015 + 0.015 * (speedAbs / MaxSpeed)) * Math.Max(0, car.TyreTemp - 0.45) * dt;
         car.TyreTemp = Math.Clamp(car.TyreTemp + heatIn - coolOut, 0.3, 1.0);
-        double tempDelta = car.TyreTemp - 0.8;
-        double tempGrip = 1.04 - 0.18 * tempDelta * tempDelta;
-        // Grip to turn with: banked load + dynamic longitudinal weight transfer + friction circle + lockup washout.
+        // R04: Optimal thermal window peak at 0.78 (cold < 0.52, graining > 0.90).
+        double tempDelta = car.TyreTemp - 0.78;
+        double overheat = car.TyreTemp > 0.90 ? (car.TyreTemp - 0.90) * 0.8 : 0;
+        double coldPen = car.TyreTemp < 0.52 ? (0.52 - car.TyreTemp) * 0.22 : 0;
+        double tempGrip = Math.Max(0.85, 1.04 - 0.18 * tempDelta * tempDelta - overheat - coldPen);
+        // R03: Crest unloading / valley compression normal force from vertical curvature.
+        double crestLoad = 1.0;
+        if (seg >= 0)
+        {
+            int nextSeg = (seg + 1) % track.Count;
+            double dGrade = (track.Grade(nextSeg) - track.Grade(seg)) / Math.Max(10.0, track.SegLen(seg));
+            crestLoad = Math.Clamp(1.0 + dGrade * v * v / GravityZ, 0.45, 1.30);
+        }
+        // R02: Banked load + dynamic longitudinal/lateral weight transfer + friction circle + lockup washout.
         double camber = omegaWanted > 0 ? -bank : bank;
         double longLoad = Math.Clamp((v2 - v) / (Accel * dt + 1e-6), -0.45, 0.45);
-        double trailBonus = brake > 0.06 && brake < 0.72 ? 0.08 : 0.0;
+        double trailBonus = brake > 0.05 && brake < 0.70 ? 0.10 : 0.0;
         double loadFactor = Math.Max(0.62, 1.0 - TrailLoss * brake * brake - Math.Max(0, longLoad) * 0.06 + trailBonus - 0.28 * car.BrakeLock);
-        double omegaGrip = GripAccel * grip * surfaceGrip * tempGrip * (1 + BankGrip * Math.Min(1, Math.Max(-0.5, camber)))
+        double omegaGrip = GripAccel * grip * surfaceGrip * tempGrip * Math.Sqrt(crestLoad) * (1 + BankGrip * Math.Min(1, Math.Max(-0.5, camber)))
             * loadFactor / Math.Max(speedAbs, 1);
         double absWanted = Math.Abs(omegaWanted);
         double omega;
@@ -430,8 +464,10 @@ public static class PoCabinetPhysics
         }
         else
         {
+            // R01: Smooth Pacejka peak-and-falloff slip curve (bite 1.03 near sr=1.08 -> 0.82 at high slip).
             double sr = absWanted / Math.Max(omegaGrip, 1e-5);
-            double tail = sr < 1.45 ? 1.0 - 0.14 * ((sr - 1.0) / 0.45) * ((sr - 1.0) / 0.45) : 0.86;
+            double over = Math.Min(1.2, sr - 1.0);
+            double tail = 1.0 + 0.03 * PoCabinetDetMath.Sin(Math.Min(1.0, over / 0.16) * Math.PI) - 0.18 * (over / 1.2) * (over / 1.2);
             omega = (omegaWanted > 0 ? 1 : -1) * omegaGrip * tail;
         }
         car.Sliding = (absWanted > omegaGrip * 1.02 && speedAbs > 30) || car.BrakeLock > 0.35;
@@ -441,10 +477,17 @@ public static class PoCabinetPhysics
             v2 = v2 > 0 ? Math.Max(0, v2 - ScrubDecel * excess * dt) : Math.Min(0, v2 + ScrubDecel * excess * dt);
         }
 
-        // What a contact left behind: the tyres scrub the sideways slide and the spin off.
-        double slipGrip = SlipDecel * grip * surfaceGrip * dt;
+        // What a contact left behind: tyres scrub slip/spin off (R01 counter-steer bonus bleeds slip 18% faster).
+        double counterSteer = Math.Abs(car.Slip) > 6 && steer * car.Slip < 0 ? 1.18 : 1.0;
+        double slipGrip = SlipDecel * grip * surfaceGrip * counterSteer * dt;
         double slip = car.Slip > 0 ? Math.Max(0, car.Slip - slipGrip) : Math.Min(0, car.Slip + slipGrip);
         double spin = car.Spin > 0 ? Math.Max(0, car.Spin - SpinDecel * dt) : Math.Min(0, car.Spin + SpinDecel * dt);
+        // R07: Asymmetric left/right off-tarmac wheel drag yaw pull.
+        if (seg >= 0 && (surfL >= SurfGrass || surfR >= SurfGrass) && surfL != surfR && speedAbs > 20)
+        {
+            double dragDiff = SurfaceDragOf(surfR) - SurfaceDragOf(surfL);
+            spin = Math.Clamp(spin + dragDiff * 0.00055 * Math.Min(1.0, speedAbs / 140.0) * dt * 30.0, -MaxContactSpin, MaxContactSpin);
+        }
         // A raised kerb throws the car out, away from the apex, by how fast it takes it.
         if (surf == SurfSausage && speedAbs > 15) slip += (car.Lateral > 0 ? 1 : -1) * roadDot * SausageKick * speedAbs * dt;
         if (Math.Abs(slip) > SlipSliding) car.Sliding = true;
@@ -881,6 +924,8 @@ public static class PoCabinetPhysics
         car.Susp = 0;
         car.Surface = SurfRoad;
         car.Wide = false;
+        car.LastSteer = 0;
+        car.ReverseTicks = 0;
         // Race distance starts negative: the slot's own distance behind the line, corrected by
         // where the car projects (a bend moves an outer slot a little along the road). Not
         // "along minus a lap": a front-row slot on a tight last bend can project past the line.

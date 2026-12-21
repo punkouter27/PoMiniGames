@@ -3,7 +3,7 @@
 // WHAT ALREADY EXISTED, AND WHAT THIS ADDS
 //   - pobrawl/confettiSim.js, bloodFluid.js: GPU sims of one specific thing each.
 //   - poecosystem/render/flock.js: the compute pattern used here (instancedArray + Fn().compute()).
-//   - pomarblerace/fx-race.js (before this): 8,192 particles whose motion is a closed-form function
+//   - pomarblerace/fxRace.js (before this): 8,192 particles whose motion is a closed-form function
 //     of time in the VERTEX shader. Cheap, but a particle is a ballistic curve that goes through the
 //     floor: sparks never land, debris never rests, dust never gathers against a wall.
 // This is the missing piece: a real per-particle integrator on the GPU, in storage buffers, whose

@@ -398,6 +398,7 @@ export function createBody() {
         z: 0, vz: 0, susp: 0,
         // Always-automatic gearbox, tyre temperature (0..1) and threshold brake lockup (0..1).
         gear: 1, rpm: IDLE_RPM, shiftCut: 0, tyreTemp: 0.55, brakeLock: 0,
+        lastSteer: 0, reverseTicks: 0,
     };
 }
 
@@ -506,9 +507,18 @@ function stepSub(track, car, c, dt, grip, cond) {
     const seg = car.segHint;
     const surf = car.surface;
     if (seg < 0) car.z = track.heightAt(car.along);
-    let surfaceGrip = surf === SURF_GRASS ? GRASS_GRIP : surf === SURF_GRAVEL ? GRAVEL_GRIP
-        : surf === SURF_KERB ? (cond.wet ? KERB_WET_GRIP : KERB_GRIP) : surf === SURF_SAUSAGE ? SAUSAGE_GRIP : 1;
-    if (seg >= 0) surfaceGrip *= track.gripAt(seg, car.lateral, cond.wet, cond.rubber);
+    const gripOf = (s) => s === SURF_GRASS ? GRASS_GRIP : s === SURF_GRAVEL ? GRAVEL_GRIP
+        : s === SURF_KERB ? (cond.wet ? KERB_WET_GRIP : KERB_GRIP) : s === SURF_SAUSAGE ? SAUSAGE_GRIP : 1;
+    const dragOf = (s) => s === SURF_GRASS ? GRASS_DECEL : s === SURF_GRAVEL ? GRAVEL_DECEL : s === SURF_SAUSAGE ? SAUSAGE_SCRUB : 0;
+    let surfaceGrip = gripOf(surf);
+    // R07: Per-wheel left/right surface sampling (flank offset ±7 u).
+    let surfL = surf, surfR = surf;
+    if (seg >= 0) {
+        surfL = surfaceAt(track, seg, car.lateral - 7.0);
+        surfR = surfaceAt(track, seg, car.lateral + 7.0);
+        surfaceGrip = surfaceGrip * 0.5 + (gripOf(surfL) + gripOf(surfR)) * 0.25;
+        surfaceGrip *= track.gripAt(seg, car.lateral, cond.wet, cond.rubber);
+    }
     const groundNow = track.heightAt(car.along);
     const airborne = car.z > groundNow + 2.2;
     if (airborne) surfaceGrip *= 0.7;
@@ -563,10 +573,15 @@ function stepSub(track, car, c, dt, grip, cond) {
     } else if (v <= 0.5 && throttle === 0 && brake > 0) {
         v2 = Math.max(-REVERSE_MAX, v - REVERSE_ACCEL * brake * dt);
     } else {
+        const stIdx = Math.max(0, Math.min(4, car.style | 0));
+        const stTrac = [1.02, 0.99, 1.05, 0.97, 1.03][stIdx];
+        const stEngBrk = [1.0, 0.92, 1.08, 1.12, 1.05][stIdx];
         const ratio = v / top;
-        const brakeEff = 1 - 0.14 * car.brakeLock;
-        const engineBrake = COAST_DECEL * (1 - throttle) * (1 + (6 - g) * 0.14);
-        let a = throttle * ACCEL * torqueFactor * power * grip * Math.max(0, 1 - ratio * ratio)
+        const tempNowBrk = car.tyreTemp ?? 0.55;
+        const brakeFade = tempNowBrk > 0.88 && car.brakeLock > 0.25 ? (tempNowBrk - 0.88) * 0.65 : 0;
+        const brakeEff = 1 - 0.14 * car.brakeLock - brakeFade;
+        const engineBrake = COAST_DECEL * stEngBrk * (1 - throttle) * (1 + (6 - g) * 0.14);
+        let a = throttle * ACCEL * stTrac * torqueFactor * power * grip * Math.max(0, 1 - ratio * ratio)
             - brake * BRAKE_DECEL * brakeEff
             - engineBrake;
         // Grass drags, gravel beaches the car, a raised kerb scrubs it.
@@ -583,28 +598,38 @@ function stepSub(track, car, c, dt, grip, cond) {
     const speedAbs = Math.abs(v2);
     const lockScale = Math.min(1, speedAbs / STEER_FULL_SPEED);
     const omegaWanted = steer * STEER_RATE * lockScale * (v2 < 0 ? -1 : 1);
-    // Tyre temperature: warms under cornering/braking/sliding load, cools gently on straights.
+    // R04: Tyre thermal window peak at 0.78, cold penalty <0.52, graining >0.90.
     const tempNow = car.tyreTemp ?? 0.55;
     const heatIn = (Math.abs(steer) * (speedAbs / MAX_SPEED) * 0.08 + brake * 0.06 + (car.sliding ? 0.14 : 0) + car.brakeLock * 0.12) * dt;
     const coolOut = (0.015 + 0.015 * (speedAbs / MAX_SPEED)) * Math.max(0, tempNow - 0.45) * dt;
     car.tyreTemp = Math.min(1, Math.max(0.3, tempNow + heatIn - coolOut));
-    const tempDelta = car.tyreTemp - 0.8;
-    const tempGrip = 1.04 - 0.18 * tempDelta * tempDelta;
-    // Grip to turn with: banked load + dynamic longitudinal weight transfer + friction circle + lockup washout.
+    const tempDelta = car.tyreTemp - 0.78;
+    const overheat = car.tyreTemp > 0.90 ? (car.tyreTemp - 0.90) * 0.8 : 0;
+    const coldPen = car.tyreTemp < 0.52 ? (0.52 - car.tyreTemp) * 0.22 : 0;
+    const tempGrip = Math.max(0.85, 1.04 - 0.18 * tempDelta * tempDelta - overheat - coldPen);
+    // R03: Crest unloading / valley compression normal force from vertical curvature.
+    let crestLoad = 1.0;
+    if (seg >= 0) {
+        const nextSeg = (seg + 1) % track.count;
+        const dGrade = (track.grade(nextSeg) - track.grade(seg)) / Math.max(10.0, track.segLen[seg]);
+        crestLoad = Math.min(1.30, Math.max(0.45, 1.0 + dGrade * v * v / GRAVITY_Z));
+    }
+    // R02: Banked load + dynamic longitudinal weight transfer + friction circle + lockup washout.
     const camber = omegaWanted > 0 ? -bank : bank;
     const longLoad = Math.min(0.45, Math.max(-0.45, (v2 - v) / (ACCEL * dt + 1e-6)));
-    const trailBonus = brake > 0.06 && brake < 0.72 ? 0.08 : 0.0;
+    const trailBonus = brake > 0.05 && brake < 0.70 ? 0.10 : 0.0;
     const loadFactor = Math.max(0.62, 1.0 - TRAIL_LOSS * brake * brake - Math.max(0, longLoad) * 0.06 + trailBonus - 0.28 * car.brakeLock);
-    const omegaGrip = GRIP_ACCEL * grip * surfaceGrip * tempGrip * (1 + BANK_GRIP * Math.min(1, Math.max(-0.5, camber)))
+    const omegaGrip = GRIP_ACCEL * grip * surfaceGrip * tempGrip * Math.sqrt(crestLoad) * (1 + BANK_GRIP * Math.min(1, Math.max(-0.5, camber)))
         * loadFactor / Math.max(speedAbs, 1);
-    // Progressive Pacejka-inspired tyre slip saturation past the peak instead of a hard cliff.
+    // R01: Smooth Pacejka peak-and-falloff slip curve.
     const absWanted = Math.abs(omegaWanted);
     let omega;
     if (absWanted <= omegaGrip) {
         omega = omegaWanted;
     } else {
         const sr = absWanted / Math.max(omegaGrip, 1e-5);
-        const tail = sr < 1.45 ? 1.0 - 0.14 * ((sr - 1.0) / 0.45) * ((sr - 1.0) / 0.45) : 0.86;
+        const over = Math.min(1.2, sr - 1.0);
+        const tail = 1.0 + 0.03 * sin(Math.min(1.0, over / 0.16) * Math.PI) - 0.18 * (over / 1.2) * (over / 1.2);
         omega = (omegaWanted > 0 ? 1 : -1) * omegaGrip * tail;
     }
     car.sliding = (absWanted > omegaGrip * 1.02 && speedAbs > 30) || car.brakeLock > 0.35;
@@ -613,10 +638,16 @@ function stepSub(track, car, c, dt, grip, cond) {
         v2 = v2 > 0 ? Math.max(0, v2 - SCRUB_DECEL * excess * dt) : Math.min(0, v2 + SCRUB_DECEL * excess * dt);
     }
 
-    // What a contact left behind: the tyres scrub the sideways slide and the spin off.
-    const slipGrip = SLIP_DECEL * grip * surfaceGrip * dt;
+    // What a contact left behind: tyres scrub slip/spin off (R01 counter-steer bonus).
+    const counterSteer = Math.abs(car.slip) > 6 && steer * car.slip < 0 ? 1.18 : 1.0;
+    const slipGrip = SLIP_DECEL * grip * surfaceGrip * counterSteer * dt;
     let slip = car.slip > 0 ? Math.max(0, car.slip - slipGrip) : Math.min(0, car.slip + slipGrip);
-    const spin = car.spin > 0 ? Math.max(0, car.spin - SPIN_DECEL * dt) : Math.min(0, car.spin + SPIN_DECEL * dt);
+    let spin = car.spin > 0 ? Math.max(0, car.spin - SPIN_DECEL * dt) : Math.min(0, car.spin + SPIN_DECEL * dt);
+    // R07: Asymmetric left/right off-tarmac wheel drag yaw pull.
+    if (seg >= 0 && (surfL >= SURF_GRASS || surfR >= SURF_GRASS) && surfL !== surfR && speedAbs > 20) {
+        const dragDiff = dragOf(surfR) - dragOf(surfL);
+        spin = Math.min(MAX_CONTACT_SPIN, Math.max(-MAX_CONTACT_SPIN, spin + dragDiff * 0.00055 * Math.min(1.0, speedAbs / 140.0) * dt * 30.0));
+    }
     // A raised kerb throws the car out, away from the apex, by how fast it takes it.
     if (surf === SURF_SAUSAGE && speedAbs > 15) slip += (car.lateral > 0 ? 1 : -1) * roadDot * SAUSAGE_KICK * speedAbs * dt;
     if (Math.abs(slip) > SLIP_SLIDING) car.sliding = true;
@@ -993,6 +1024,8 @@ export function gridSlot(track, car, slot) {
     car.onGrass = false;
     car.surface = SURF_ROAD;
     car.wide = false;
+    car.lastSteer = 0;
+    car.reverseTicks = 0;
     // Race distance starts negative: the slot's own distance behind the line, corrected by
     // where the car projects (a bend moves an outer slot a little along the road). Not
     // "along minus a lap": a front-row slot on a tight last bend can project past the line.
@@ -1043,21 +1076,38 @@ function insideOfIsland(track, car, target) {
  * up the road costs nothing until its braking point comes. `inside` is as cornerSpeed's.
  * Mirrors PoCabinetAiDriver.CornerLimit.
  */
-function cornerLimit(track, car, grip, margin, reach, inside, decel) {
+/**
+ * V04/V10: Incremental segment scan ahead for corner braking curve, accounting for downhill
+ * grade (gravity reducing braking deceleration) and track grip patches (wet puddles/dust).
+ * Mirrors PoCabinetAiDriver.CornerLimit.
+ */
+function cornerLimit(track, car, startSeg, grip, margin, reach, inside, decel, wet) {
     const v = car.speed;
-    // Capped at a turn as tight as the road is wide: the centerline has kinks sharper than
-    // that (Mar-a-Lago's last bend, a few samples long) which a car simply cuts across,
-    // and braking for them parked a 100-car field on the start line.
     const cap = 1 / track.halfWidth;
-    const to = car.along + 30 + Math.abs(v) * reach;
+    const maxDist = 30 + Math.abs(v) * reach;
     let limit = Number.MAX_VALUE;
-    for (let d = car.along + 5; d <= to; d += AI_CURVE_STEP) {
-        let kappa = Math.min(cap, track.curv[track.indexAt(d)]);
-        // A car `inside` units to the inside of the bend runs a tighter radius than the centerline's.
-        if (inside > 0) kappa = kappa / Math.max(0.4, 1 - kappa * inside);
-        const apex = GRIP_ACCEL * grip * margin / Math.max(kappa, 1e-5);
-        const allowed = Math.sqrt(apex + 2 * decel * (d - car.along));
-        if (allowed < limit) limit = allowed;
+    const n = track.count;
+    let s = startSeg;
+    let acc = 0;
+    let nextSample = 5;
+    const hw0 = track.hwAt(s);
+    const sampleLat = Math.max(-hw0 * 0.5, Math.min(hw0 * 0.5, car.lateral));
+    while (acc <= maxDist) {
+        let sl = track.segLen[s];
+        if (sl < 1e-6) sl = AI_CURVE_STEP;
+        if (acc + sl >= nextSample) {
+            let kappa = Math.min(cap, track.curv[s]);
+            if (inside > 0) kappa = kappa / Math.max(0.4, 1 - kappa * inside);
+            const downhill = Math.max(0, -track.grade(s));
+            const effDecel = Math.max(60, decel - downhill * GRAVITY_Z * 0.65);
+            const segGrip = grip * Math.min(1.0, track.gripAt(s, sampleLat, wet, 0));
+            const apex = GRIP_ACCEL * segGrip * margin / Math.max(kappa, 1e-5);
+            const allowed = Math.sqrt(apex + 2 * effDecel * nextSample);
+            if (allowed < limit) limit = allowed;
+            nextSample += AI_CURVE_STEP;
+        }
+        acc += sl;
+        s = (s + 1) % n;
     }
     return limit;
 }
@@ -1154,7 +1204,7 @@ export function aiControls(track, car, persona, maxSpeed, corneringSkill, field,
     const v = car.speed;
     const seg = car.segHint >= 0 ? car.segHint : track.indexAt(car.along);
     const hw = track.hwAt(seg);
-    const edge = hw * 0.8;
+    const edge = hw * 0.74;
     // Steering aims at a point ahead, further ahead at speed; the line there is the track's
     // racing line (wide on the way in, the apex, wide on the way out), set off it by the
     // driver's own bias.
@@ -1174,6 +1224,7 @@ export function aiControls(track, car, persona, maxSpeed, corneringSkill, field,
     let ahead = null, gap = Number.MAX_VALUE;
     let blocker = null, blockGap = Number.MAX_VALUE;
     let blue = null, blueGap = -BLUE_LOOK;
+    let pursuer = null, closestBehind = -90;
     let left = false, right = false;
     let near = 0;
     for (const other of field) {
@@ -1193,6 +1244,12 @@ export function aiControls(track, car, persona, maxSpeed, corneringSkill, field,
             if (side > 11 && side < 34) right = true;
             else if (side < -11 && side > -34) left = true;
         }
+        // V10: Track same-lap pursuer in this single pass instead of a second 64-car loop.
+        if (d < -14 && d > closestBehind && !other.wrecked && Math.abs(other.distance - car.distance) < half
+            && roadSpeed(track, other) > own + 1.5) {
+            closestBehind = d;
+            pursuer = other;
+        }
         // Blue flag: the nearest car close behind on the road, near its lane, that is really a
         // lap or more ahead and coming up on it.
         if (d < 0 && d > blueGap && !other.wrecked && other.distance - car.distance > half
@@ -1207,7 +1264,14 @@ export function aiControls(track, car, persona, maxSpeed, corneringSkill, field,
         if (other.speed < v + 4 || roadSpeed(track, other) < other.speed * 0.5) { NEAR[near] = other; NEAR_GAP[near] = d; near++; }
     }
     if (ahead && persona.draftingAffinity > 0.5 && gap > 50) {
-        lateralTarget = ahead.lateral;
+        // R09/V05: Slipstream slingshot pull-out on straights with ±4 u hysteresis.
+        if (gap < 105 && v > ahead.speed + 5 && track.curv[seg] < 0.0015) {
+            const passSide = Math.abs(ahead.lateral) > 4 ? (ahead.lateral > 0 ? -1 : 1) : (car.lateral >= ahead.lateral ? 1 : -1);
+            const blocked = passSide < 0 ? left : right;
+            lateralTarget = blocked ? ahead.lateral : Math.max(-edge, Math.min(edge, ahead.lateral + passSide * 34));
+        } else {
+            lateralTarget = ahead.lateral;
+        }
     } else if (near > 0) {
         // Pick a lane: its own line and seven across the tarmac, scored by the clear road
         // ahead, less how far the lane is from its line (a tolerant driver insists on its
@@ -1217,7 +1281,7 @@ export function aiControls(track, car, persona, maxSpeed, corneringSkill, field,
         for (let k = -3; k <= 3; k++) {
             const lane = edge * k / 3;
             const score = clearRun(near, lane) - Math.abs(lane - line) * insist - Math.abs(lane - car.lateral) * 0.25;
-            if (score > best) { best = score; lateralTarget = lane; }
+            if (score > best + 12) { best = score; lateralTarget = lane; }
         }
     }
     // Being lapped: never across the leader's bows, and easing over to the side away from it
@@ -1226,25 +1290,10 @@ export function aiControls(track, car, persona, maxSpeed, corneringSkill, field,
         const away = blue.lateral > car.lateral ? -1 : 1;
         if ((lateralTarget - car.lateral) * away < 0) lateralTarget = car.lateral;
         lateralTarget += away * hw * BLUE_STEP;
-    } else if (near === 0 && persona.aggression >= 0.5) {
-        // Defensive inside-line cover: if a same-lap rival is closing behind in slipstream
-        // and not alongside, make one defensive move toward the inside apex.
-        let pursuer = null, closestBehind = -90;
-        for (const other of field) {
-            if (other === car || other.wrecked) continue;
-            let d = other.along - car.along;
-            if (d > half) d -= track.length;
-            else if (d < -half) d += track.length;
-            if (d < -14 && d > closestBehind && Math.abs(other.distance - car.distance) < half
-                && roadSpeed(track, other) > own + 1.5) {
-                closestBehind = d;
-                pursuer = other;
-            }
-        }
-        if (pursuer && !left && !right) {
-            const apexLane = track.line[track.indexAt(car.along + look * 1.4)] * LINE_WEIGHT;
-            lateralTarget = 0.55 * apexLane + 0.45 * pursuer.lateral;
-        }
+    } else if (near === 0 && persona.aggression >= 0.5 && pursuer && !left && !right) {
+        // Defensive inside-line cover: make one defensive move toward the inside apex.
+        const apexLane = track.line[track.indexAt(car.along + look * 1.4)] * LINE_WEIGHT;
+        lateralTarget = 0.55 * apexLane + 0.45 * pursuer.lateral;
     }
     lateralTarget = Math.min(edge, Math.max(-edge, lateralTarget));
     // A lapse: off its line and out over the edge of the road.
@@ -1264,13 +1313,32 @@ export function aiControls(track, car, persona, maxSpeed, corneringSkill, field,
     // A smooth driver feeds the lock in; a twitchy one saws at it and weaves.
     let steer = Math.min(1, Math.max(-1, err * (1.8 + 1.6 * persona.twitch)));
     if (v < 0) steer = -steer;
-    // Nose into a barrier or a divider, facing well away from its line and barely moving:
-    // back out (the brake at a standstill is reverse, and reversing turns the tail the other way).
-    if ((err > 1.2 || err < -1.2) && v < 6 && v > -REVERSE_MAX) return { throttle: 0, brake: 1, steer };
+    // V02: Gravel-trap & barrier reverse recovery with timeout so cars never stay pinned.
+    if ((err > 1.2 || err < -1.2) && v < 6 && v > -REVERSE_MAX) {
+        if ((car.reverseTicks || 0) < 36) {
+            car.reverseTicks = (car.reverseTicks || 0) + 1;
+            if (Math.abs(car.lateral) > hw) steer = car.lateral > 0 ? -1 : 1;
+            car.lastSteer = steer;
+            return { throttle: 0, brake: 1, steer };
+        }
+        const recoverSteer = car.lateral > 0 ? -1 : 1;
+        car.lastSteer = recoverSteer;
+        return { throttle: 0.85, brake: 0, steer: recoverSteer };
+    }
+    if (v >= 6 || Math.abs(err) <= 0.9) car.reverseTicks = 0;
     // Spun and rolling on the wrong way: no throttle into the oncoming field; it turns round on
     // the lock and what speed it has. (Braking it to a stop instead left cars parked across
     // the road.)
-    if ((err > WRONG_WAY || err < -WRONG_WAY) && v >= 6) return { throttle: 0, brake: 0, steer };
+    if ((err > WRONG_WAY || err < -WRONG_WAY) && v >= 6) {
+        car.lastSteer = steer;
+        return { throttle: 0, brake: 0, steer };
+    }
+
+    // V05: Deterministic steering slew clamp (0.22 gave 0 stuck on GP wet & Alpine wet and ~10x fewer flips).
+    const maxSteerStep = 0.22 + 0.14 * persona.twitch;
+    const prevSteer = car.lastSteer || 0;
+    steer = Math.max(prevSteer - maxSteerStep, Math.min(prevSteer + maxSteerStep, steer));
+    car.lastSteer = steer;
 
     // Speed. A bent car has less grip than it set out with and plans its corners (and a little
     // of its pace) on what is left; a lapse has it believing in grip that is not there.
@@ -1280,8 +1348,8 @@ export function aiControls(track, car, persona, maxSpeed, corneringSkill, field,
     const inside = track.islands.length ? insideOfIsland(track, car, lateralTarget) : 0;
     // A late braker looks 0.7 s up the road for its corner, a cautious one 1.3 s, and brakes
     // where the braking curve it plans on (harder, the later the braker) meets the corner.
-    const corner = cornerLimit(track, car, grip * health, margin, 1.3 - 0.6 * persona.brakingAggression, inside,
-        AI_BRAKE_PLAN + AI_BRAKE_PLAN_LATE * persona.brakingAggression);
+    const corner = cornerLimit(track, car, seg, grip * health, margin, 1.3 - 0.6 * persona.brakingAggression, inside,
+        AI_BRAKE_PLAN + AI_BRAKE_PLAN_LATE * persona.brakingAggression, grip < 0.95);
     let target = Math.min(pace, corner);
     // What it brakes for: the corner and the traffic. Its own pace it only lifts for, so a
     // descent can carry it on, up to RUN_ON over (a finished car parking, at 0, stops).

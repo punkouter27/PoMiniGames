@@ -51,6 +51,9 @@ export class Acoustics {
         this.stingAt = 0;
         this.finished = false;
         this.raceStartAt = 0;
+        this.faunaAt = 0;
+        this.lastSusp = 0;
+        this.suspAt = 0;
         this.zoneMixer = new AcousticZoneMixer();
         this.contactSynth = new SurfaceContactSynth(0.32);
         this.spatialMorpher = new SpatialZoneMorpher();
@@ -75,6 +78,29 @@ export class Acoustics {
 
         const z = this.zone(ear, i);
         audio.setAcoustics(z.zone, z.wet, z.occ || 0);
+
+        // P17: Zone-aware procedural bio-acoustic fauna (zero sample footprint).
+        if (racing && now - this.faunaAt > 5500) {
+            const trZone = typeof this.track.zoneAt === 'function' ? this.track.zoneAt(i) : '';
+            const pan = Math.sin(now * 0.0013) * 0.85;
+            if (trZone === 'maralago') {
+                this.faunaAt = now + (kmh > 140 ? -1500 : 1200);
+                audio.triggerFauna('gull', kmh > 140 ? 0.15 : 0.09, pan);
+            } else if (trZone === 'senate' || trZone === 'alpine') {
+                this.faunaAt = now + (trZone === 'alpine' ? 2400 : 1800);
+                audio.triggerFauna(kmh > 150 || trZone === 'alpine' ? 'hawk' : 'songbird', 0.1, pan);
+            } else if (this.track.id === 'house') {
+                this.faunaAt = now + 3500;
+                audio.triggerFauna('pet', 0.06, pan);
+            }
+        }
+        // P18: Elevation crest / compression suspension thud.
+        const susp = Math.abs(Number(b.susp) || 0);
+        if (racing && susp > 0.35 && susp - this.lastSusp > 0.22 && now - this.suspAt > 280) {
+            this.suspAt = now;
+            audio.triggerSuspension(Math.min(1, susp));
+        }
+        this.lastSusp = susp;
 
         const kind = racing ? this.surface(b, i) : 'road';
         audio.setSurface(kind, racing ? kmh : 0, this.wet, racing ? this.puddle(i, b.lateral) : 0);

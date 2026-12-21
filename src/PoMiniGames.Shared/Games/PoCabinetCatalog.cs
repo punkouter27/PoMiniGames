@@ -41,6 +41,9 @@ public static class PoCabinetCatalog
     /// <summary>The scanned house's id: a second track, solo only, with a board of its own.</summary>
     public const string HouseTrackId = PoCabinetTrackGeometry.HouseTrackId;
 
+    /// <summary>The self-crossing alpine mountain switchbacks circuit's id (1P &amp; Demo).</summary>
+    public const string AlpineTrackId = PoCabinetTrackGeometry.AlpineTrackId;
+
     /// <summary>A multiplayer seat's paint when the player sent none.</summary>
     public const string DefaultSeatColor = "#3a7d44";
 
@@ -88,6 +91,13 @@ public static class PoCabinetCatalog
         "One lap of everything: the stadium straight and its banked first turn, the climb over Senate Hill to the hairpin and the chicane, a blast across a giant scanned basketball court, the joker-lane sweeper and the beach road past the sand traps.",
         "#d4af37", 12, "Medium");
 
+    /// <summary>Alpine Switchbacks: self-crossing mountain pass with a viaduct overpass and steep hills.</summary>
+    public static PoCabinetTrackInfo Alpine { get; } = new(
+        AlpineTrackId,
+        "Alpine Switchbacks",
+        "Two laps of mountain switchbacks crossing over the start straight on a high concrete viaduct: steep climbs, blind summit crests, banked hairpins and heavy downhill braking zones.",
+        "#58a6d8", 17, "Hard");
+
     /// <summary>The house: a toy road through a scan of a real one, floor to six feet and back.</summary>
     public static PoCabinetTrackInfo House { get; } = new(
         HouseTrackId,
@@ -96,12 +106,18 @@ public static class PoCabinetCatalog
         "#e07a3f", 33, "Medium");
 
     /// <summary>Every track a solo race can be run on, the Grand Prix first (the start card's list).</summary>
-    public static IReadOnlyList<PoCabinetTrackInfo> Tracks { get; } = [Track, House];
+    public static IReadOnlyList<PoCabinetTrackInfo> Tracks { get; } = [Track, Alpine, House];
 
-    /// <summary>A track's card: the house for its id (any casing), the Grand Prix for anything
-    /// else, a retired track's id included.</summary>
-    public static PoCabinetTrackInfo GetTrack(string? id = null) =>
-        string.Equals(id?.Trim(), HouseTrackId, StringComparison.OrdinalIgnoreCase) ? House : Track;
+    /// <summary>A track's card by id (any casing), or the Grand Prix for anything unknown.</summary>
+    public static PoCabinetTrackInfo GetTrack(string? id = null)
+    {
+        var trimmed = id?.Trim();
+        foreach (var track in Tracks)
+        {
+            if (string.Equals(trimmed, track.Id, StringComparison.OrdinalIgnoreCase)) return track;
+        }
+        return Track;
+    }
 
     /// <summary>True for an id a race may be run and a lap posted on (any casing).</summary>
     public static bool IsKnownTrack(string? id) => KnownTrackId(id) is not null;

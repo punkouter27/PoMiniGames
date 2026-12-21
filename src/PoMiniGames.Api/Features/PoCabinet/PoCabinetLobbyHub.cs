@@ -40,13 +40,16 @@ public sealed class PoCabinetLobbyHub : LobbyHub<PoCabinetLobbyPlayer, PoCabinet
     /// <summary>The caller's car paint (a paint-shop name or #rrggbb).</summary>
     public Task<bool> SetColor(string color) => MutateAsync(Lobby.SetColor(Context.ConnectionId, color));
 
+    /// <summary>Host-only: pick the track for the next multiplayer race.</summary>
+    public Task<bool> SetTrack(string trackId) => MutateAsync(Lobby.SetTrack(Context.ConnectionId, trackId));
+
     /// <summary>Creates the race now, from the roster the start gate passed, so the clients' later join cannot race it.</summary>
     protected override Task OnStartingAsync(IReadOnlyList<PoCabinetLobbyPlayer> roster)
     {
         var code = Lobby.BeginRace();
         try
         {
-            _races.Create(code, Lobby.BuildGrid(roster));
+            _races.Create(code, Lobby.BuildGrid(roster), Lobby.CurrentTrackId);
         }
         catch (Exception ex)
         {

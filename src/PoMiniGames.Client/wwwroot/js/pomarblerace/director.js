@@ -148,7 +148,7 @@ export class DirectorMixin {
       const e = pool[list.length] || (pool[list.length] = { pos: new THREE.Vector3(), up: new THREE.Vector3() });
       e.m = m;
       e.pos.copy(m.mesh.position).addScaledVector(KEY_DIR, t)
-        // Lifted over the road's visual lumps (track-procedural.js bumpAt, up to 0.55 above the
+        // Lifted over the road's visual lumps (trackProcedural.js bumpAt, up to 0.55 above the
         // collider plane); at 0.09 the decal was buried under them and never showed.
         .addScaledVector(_cGround, m.radius * 1.3).addScaledVector(up, 0.6);
       e.up.copy(up);

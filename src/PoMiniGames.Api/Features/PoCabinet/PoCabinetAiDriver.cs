@@ -90,7 +90,7 @@ public static class PoCabinetAiDriver
         double v = car.Speed;
         int seg = car.SegHint >= 0 ? car.SegHint : track.IndexAt(car.Along);
         double hw = track.HalfWidthAt(seg);
-        double edge = hw * 0.8;
+        double edge = hw * 0.74;
         // Steering aims at a point ahead, further ahead at speed; the line there is the track's
         // racing line (wide on the way in, the apex, wide on the way out), set off it by the
         // driver's own bias.
@@ -114,8 +114,8 @@ public static class PoCabinetAiDriver
         double half = track.Length * 0.5;
         double hx = PoCabinetDetMath.Cos(car.Heading), hy = PoCabinetDetMath.Sin(car.Heading);
         double own = (hx * v - hy * car.Slip) * track.TangentX(seg) + (hy * v + hx * car.Slip) * track.TangentY(seg);
-        PoCabinetCarBody? ahead = null, blocker = null, blue = null;
-        double gap = double.MaxValue, blockGap = double.MaxValue, blueGap = -BlueLook;
+        PoCabinetCarBody? ahead = null, blocker = null, blue = null, pursuer = null;
+        double gap = double.MaxValue, blockGap = double.MaxValue, blueGap = -BlueLook, closestBehind = -90;
         bool left = false, right = false;
         int count = 0;
         for (int i = 0; i < field.Length; i++)
@@ -137,6 +137,13 @@ public static class PoCabinetAiDriver
             {
                 if (side > 11 && side < 34) right = true;
                 else if (side < -11 && side > -34) left = true;
+            }
+            // V10: Track same-lap pursuer in this single pass instead of a second 64-car loop.
+            if (d < -14 && d > closestBehind && !other.Wrecked && Math.Abs(other.Distance - car.Distance) < half
+                && RoadSpeed(track, other) > own + 1.5)
+            {
+                closestBehind = d;
+                pursuer = other;
             }
             // Blue flag: the nearest car close behind on the road, near its lane, that is really a
             // lap or more ahead and coming up on it.
@@ -170,7 +177,17 @@ public static class PoCabinetAiDriver
         }
         if (ahead is not null && personality.DraftingAffinity > 0.5 && gap > 50)
         {
-            lateralTarget = ahead.Lateral; // tuck in behind it
+            // R09/V05: Slipstream slingshot pull-out on straights with ±4 u hysteresis.
+            if (gap < 105 && v > ahead.Speed + 5 && track.CurvatureAt(seg) < 0.0015)
+            {
+                int passSide = Math.Abs(ahead.Lateral) > 4 ? (ahead.Lateral > 0 ? -1 : 1) : (car.Lateral >= ahead.Lateral ? 1 : -1);
+                bool blocked = passSide < 0 ? left : right;
+                lateralTarget = blocked ? ahead.Lateral : Math.Clamp(ahead.Lateral + passSide * 34, -edge, edge);
+            }
+            else
+            {
+                lateralTarget = ahead.Lateral; // tuck in behind it
+            }
         }
         else if (count > 0)
         {
@@ -183,7 +200,7 @@ public static class PoCabinetAiDriver
             {
                 double lane = edge * k / 3;
                 double score = ClearRun(near, nearGap, count, lane) - Math.Abs(lane - line) * insist - Math.Abs(lane - car.Lateral) * 0.25;
-                if (score > best)
+                if (score > best + 12)
                 {
                     best = score;
                     lateralTarget = lane;
@@ -198,31 +215,11 @@ public static class PoCabinetAiDriver
             if ((lateralTarget - car.Lateral) * away < 0) lateralTarget = car.Lateral;
             lateralTarget += away * hw * BlueStep;
         }
-        else if (count == 0 && personality.Aggression >= 0.5)
+        else if (count == 0 && personality.Aggression >= 0.5 && pursuer is not null && !left && !right)
         {
-            // Receding-horizon defensive cover (#8): if a same-lap rival is closing within 1.5 s
-            // behind and not alongside, make one legal defensive shift toward the inside apex.
-            PoCabinetCarBody? pursuer = null;
-            double closestBehind = -90;
-            for (int i = 0; i < field.Length; i++)
-            {
-                var other = field[i];
-                if (ReferenceEquals(other, car) || other.Wrecked) continue;
-                double d = other.Along - car.Along;
-                if (d > half) d -= track.Length;
-                else if (d < -half) d += track.Length;
-                if (d < -14 && d > closestBehind && Math.Abs(other.Distance - car.Distance) < half
-                    && RoadSpeed(track, other) > own + 1.5)
-                {
-                    closestBehind = d;
-                    pursuer = other;
-                }
-            }
-            if (pursuer is not null && !left && !right)
-            {
-                double apexLane = track.LineAt(track.IndexAt(car.Along + look * 1.4)) * LineWeight;
-                lateralTarget = 0.55 * apexLane + 0.45 * pursuer.Lateral;
-            }
+            // Receding-horizon defensive cover (#8): make one legal defensive shift toward the inside apex.
+            double apexLane = track.LineAt(track.IndexAt(car.Along + look * 1.4)) * LineWeight;
+            lateralTarget = 0.55 * apexLane + 0.45 * pursuer.Lateral;
         }
         lateralTarget = Math.Min(edge, Math.Max(-edge, lateralTarget));
         // A lapse: off its line and out over the edge of the road.
@@ -242,13 +239,34 @@ public static class PoCabinetAiDriver
         // A smooth driver feeds the lock in; a twitchy one saws at it and weaves.
         double steer = Math.Min(1, Math.Max(-1, err * (1.8 + 1.6 * personality.Twitch)));
         if (v < 0) steer = -steer; // rolling backwards inverts the lock (see PoCabinetPhysics.Step)
-        // Nose into a barrier or a divider, facing well away from its line and barely moving:
-        // back out (the brake at a standstill is reverse, and reversing turns the tail the other way).
-        if ((err > 1.2 || err < -1.2) && v < 6 && v > -PoCabinetPhysics.ReverseMax) return new PoCabinetControls(0, 1, steer);
+        // V02: Gravel-trap & barrier reverse recovery with timeout so cars never stay pinned.
+        if ((err > 1.2 || err < -1.2) && v < 6 && v > -PoCabinetPhysics.ReverseMax)
+        {
+            if (car.ReverseTicks < 36)
+            {
+                car.ReverseTicks++;
+                if (Math.Abs(car.Lateral) > hw) steer = car.Lateral > 0 ? -1 : 1;
+                car.LastSteer = steer;
+                return new PoCabinetControls(0, 1, steer);
+            }
+            double recoverSteer = car.Lateral > 0 ? -1 : 1;
+            car.LastSteer = recoverSteer;
+            return new PoCabinetControls(0.85, 0, recoverSteer);
+        }
+        if (v >= 6 || Math.Abs(err) <= 0.9) car.ReverseTicks = 0;
         // Spun and rolling on the wrong way: no throttle into the oncoming field; it turns round on
         // the lock and what speed it has. (Braking it to a stop instead left cars parked across
         // the road.)
-        if ((err > WrongWay || err < -WrongWay) && v >= 6) return new PoCabinetControls(0, 0, steer);
+        if ((err > WrongWay || err < -WrongWay) && v >= 6)
+        {
+            car.LastSteer = steer;
+            return new PoCabinetControls(0, 0, steer);
+        }
+
+        // V05: Deterministic steering slew clamp (0.22 gave 0 stuck on GP wet & Alpine wet and ~10x fewer flips).
+        double maxSteerStep = 0.22 + 0.14 * personality.Twitch;
+        steer = Math.Clamp(steer, car.LastSteer - maxSteerStep, car.LastSteer + maxSteerStep);
+        car.LastSteer = steer;
 
         // Speed. A bent car has less grip than it set out with and plans its corners (and a little
         // of its pace) on what is left; a lapse has it believing in grip that is not there.
@@ -258,8 +276,8 @@ public static class PoCabinetAiDriver
         double inside = track.Islands.Count > 0 ? InsideOfIsland(track, car, lateralTarget) : 0;
         // A late braker looks 0.7 s up the road for its corner, a cautious one 1.3 s, and brakes
         // where the braking curve it plans on (harder, the later the braker) meets the corner.
-        double cornerSpeed = CornerLimit(track, car, grip * health, margin, 1.3 - 0.6 * personality.BrakingAggression, inside,
-            BrakePlan + BrakePlanLate * personality.BrakingAggression);
+        double cornerSpeed = CornerLimit(track, car, seg, grip * health, margin, 1.3 - 0.6 * personality.BrakingAggression, inside,
+            BrakePlan + BrakePlanLate * personality.BrakingAggression, grip < 0.95);
         double target = Math.Min(pace, cornerSpeed);
         // What it brakes for: the corner and the traffic. Its own pace it only lifts for, so a
         // descent can carry it on, up to RunOn over (a finished car parking, at 0, stops).
@@ -411,23 +429,40 @@ public static class PoCabinetAiDriver
     /// and the lowest of them. A corner up the road costs nothing until its braking point comes.
     /// Mirrors physics.js <c>cornerLimit</c>.
     /// </summary>
-    private static double CornerLimit(PoCabinetTrack track, PoCabinetCarBody car, double grip, double margin, double reach, double inside, double decel)
+    /// <summary>
+    /// V04/V10: Incremental segment scan ahead for corner braking curve, accounting for downhill
+    /// grade (gravity reducing braking deceleration) and track grip patches (wet puddles/dust).
+    /// Mirrors physics.js <c>cornerLimit</c>.
+    /// </summary>
+    private static double CornerLimit(PoCabinetTrack track, PoCabinetCarBody car, int startSeg, double grip, double margin, double reach, double inside, double decel, bool wet)
     {
         double v = car.Speed;
-        // Capped at a turn as tight as the road is wide: the centerline has kinks sharper than
-        // that (a spline kink a few samples long) which a car simply cuts across, and
-        // braking for them parked a 100-car field on the start line.
         double cap = 1 / track.HalfWidth;
-        double to = car.Along + 30 + Math.Abs(v) * reach;
+        double maxDist = 30 + Math.Abs(v) * reach;
         double limit = double.MaxValue;
-        for (double d = car.Along + 5; d <= to; d += PoCabinetTrack.CurvatureSampleStep)
+        int n = track.Count;
+        int s = startSeg;
+        double acc = 0;
+        double nextSample = 5;
+        double sampleLat = Math.Clamp(car.Lateral, -track.HalfWidthAt(s) * 0.5, track.HalfWidthAt(s) * 0.5);
+        while (acc <= maxDist)
         {
-            double kappa = Math.Min(cap, track.CurvatureAt(track.IndexAt(d)));
-            // A car on the inside of a split runs a tighter radius than the centerline's.
-            if (inside > 0) kappa = kappa / Math.Max(0.4, 1 - kappa * inside);
-            double apex = PoCabinetPhysics.GripAccel * grip * margin / Math.Max(kappa, 1e-5);
-            double allowed = Math.Sqrt(apex + 2 * decel * (d - car.Along));
-            if (allowed < limit) limit = allowed;
+            double sl = track.SegLen(s);
+            if (sl < 1e-6) sl = PoCabinetTrack.CurvatureSampleStep;
+            if (acc + sl >= nextSample)
+            {
+                double kappa = Math.Min(cap, track.CurvatureAt(s));
+                if (inside > 0) kappa = kappa / Math.Max(0.4, 1 - kappa * inside);
+                double downhill = Math.Max(0, -track.Grade(s));
+                double effDecel = Math.Max(60, decel - downhill * PoCabinetPhysics.GravityZ * 0.65);
+                double segGrip = grip * Math.Min(1.0, track.GripAt(s, sampleLat, wet, 0));
+                double apex = PoCabinetPhysics.GripAccel * segGrip * margin / Math.Max(kappa, 1e-5);
+                double allowed = Math.Sqrt(apex + 2 * effDecel * nextSample);
+                if (allowed < limit) limit = allowed;
+                nextSample += PoCabinetTrack.CurvatureSampleStep;
+            }
+            acc += sl;
+            s = (s + 1) % n;
         }
         return limit;
     }

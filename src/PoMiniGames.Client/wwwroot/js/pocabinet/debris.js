@@ -12,7 +12,7 @@
 // off a wreck) are each their own mesh, handed over at the pose they were hanging at.
 //
 // Two solvers step the same pieces. On the medium and high tiers it is Rapier
-// (debris-rapier.js: a rigid-body engine in WASM, asked for when the race starts): real shapes
+// (debrisRapier.js: a rigid-body engine in WASM, asked for when the race starts): real shapes
 // against each other, so a bumper lies across a wheel and shards pile up against a wreck, and
 // every car is a box in its world, moved to where the car is drawn. The low tier, the first
 // seconds before Rapier has loaded and any device where it cannot load use the solver in this
@@ -57,7 +57,7 @@ import * as THREE from './three.js';
 import { wallFace } from './terrain.js';
 import { surfaceAt, SURF_GRAVEL, SURF_GRASS } from './physics.js';
 import { WORLD_SCALE as WS } from './util.js';
-import { loadRapier, RapierDebris } from './debris-rapier.js';
+import { loadRapier, RapierDebris } from './debrisRapier.js';
 import { createWorkerWorld } from '../platform/physics/workerWorld.js';
 import { debrisImpact } from './audio.js';
 import { mergeGeometries } from 'three-eco/addons/utils/BufferGeometryUtils.js';
@@ -165,7 +165,7 @@ function newBody(kind, shape, p, q, v, w) {
         pp: p.clone(), pq: q.clone().normalize(), qi: new THREE.Quaternion(),
         e: 0.35, roll: 2, metal: true, floor: p.y - 0.5, hint: -1,
         asleep: false, still: 0, age: 0, rest: 0, sink: -1, kickT: 0,
-        rb: null, col: null,   // its body and collider under Rapier (debris-rapier.js)
+        rb: null, col: null,   // its body and collider under Rapier (debrisRapier.js)
         prop: false, cone: false,   // a trackside prop (no caps, no end); a cone (a hull under Rapier, a box here)
         standing: false, stand: -1, // a prop no car has reached yet, and which stand it is part of
         grip: 1,                    // friction over a loose part's (rubber: a stack must not slide apart on a banked corner)
@@ -374,6 +374,7 @@ export function standProps(parent, track) {
         }
         b.prop = true; b.metal = false; b.asleep = true;
         b.standing = true; b.stand = p.stand;
+        b.squash = 0; b.squashVel = 0;
         b.age = 10;                // no car threw it: the cars' boxes have it from the start
         b.hint = i; b.floor = floor;
         bodies.push(b);
@@ -865,6 +866,9 @@ function collidePieces() {
                         const spinKick = Math.min(6, closing * 1.4);
                         a.w.x += nz * spinKick; a.w.z -= nx * spinKick;
                         b.w.x -= nz * spinKick; b.w.z += nx * spinKick;
+                        if (b.kind === TYRE_PROP && closing > 0.8) {
+                            b.squashVel = Math.min(3.5, (b.squashVel || 0) + closing * 0.45);
+                        }
                         if (b.asleep && closing > 1.2) { b.asleep = false; b.still = 0; b.rest = 0; }
                     }
                 }
@@ -887,11 +891,23 @@ function draw(alpha) {
     for (const b of bodies) {
         if (b.obj) { place(b, alpha, b.obj.position, b.obj.quaternion); continue; }
         if (b.prop) {
-            // Drawn at its own size: the geometry is the tyre or the cone itself.
+            // P15: Viscoelastic squash-and-stretch spring compression on roused tyre stacks.
             const pm = propKinds?.[b.kind];
             if (!pm) continue;
             place(b, alpha, _dp, _dq);
-            pm.setMatrixAt(pm.count++, _m.compose(_dp, _dq, _s.set(1, 1, 1)));
+            if (b.kind === TYRE_PROP && (b.squash || b.squashVel)) {
+                const sdt = 1 / 60;
+                const k = 120, damp = 14;
+                const acc = -k * (b.squash || 0) - damp * (b.squashVel || 0);
+                b.squashVel = (b.squashVel || 0) + acc * sdt;
+                b.squash = Math.max(-0.28, Math.min(0.28, (b.squash || 0) + b.squashVel * sdt));
+                if (Math.abs(b.squash) < 0.002 && Math.abs(b.squashVel) < 0.01) { b.squash = 0; b.squashVel = 0; }
+                const sy = 1 - Math.abs(b.squash) * 0.65;
+                const sxz = 1 + Math.abs(b.squash) * 0.32;
+                pm.setMatrixAt(pm.count++, _m.compose(_dp, _dq, _s.set(sxz, sy, sxz)));
+            } else {
+                pm.setMatrixAt(pm.count++, _m.compose(_dp, _dq, _s.set(1, 1, 1)));
+            }
             continue;
         }
         const mesh = kinds?.[b.kind];

@@ -17,9 +17,9 @@ const HALF_PI = Math.PI / 2;
 const RUBBER_SECONDS = 90;
 const RUBBER_BAND = 24;
 const RUBBER_DRY = 0.05;
-const RUBBER_WET = 0.1;
+const RUBBER_WET = 0.12;
 const MARBLES_FROM = 50;
-const MARBLES = 0.04;
+const MARBLES = 0.05;
 /** Samples over which a road divider tapers to a point at either end. MIRRORED: PoCabinetTrack. */
 const ISLAND_TAPER = 4;
 

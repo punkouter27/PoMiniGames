@@ -128,6 +128,7 @@ public static class UnifiedLeaderboardEndpoints
         var boardTasks = new[]
         {
             SafeBuildAsync(PoCabinetTitle, () => BuildPoCabinetAsync(storage, limit)),
+            SafeBuildAsync(PoCabinetBoardTitle(PoCabinetCatalog.AlpineTrackId), () => BuildPoCabinetAsync(storage, limit, PoCabinetCatalog.AlpineTrackId)),
             SafeBuildAsync(PoCabinetBoardTitle(PoCabinetCatalog.HouseTrackId), () => BuildPoCabinetAsync(storage, limit, PoCabinetCatalog.HouseTrackId)),
             SafeBuildAsync("Marble Race", () => BuildMarbleAsync(storage, limit)),
             SafeBuildAsync("Brawl", () => BuildPoBrawlAsync(storage, limit)),

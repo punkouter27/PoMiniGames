@@ -354,6 +354,7 @@ function sortWorkerBody() {
         const rx = cull ? view.right : null, ux = cull ? view.up : null;
         const tanX = cull ? view.tanX : 0, tanY = cull ? view.tanY : 0;
         const lodNear = cull && ranks && view.lodNear > 0 ? view.lodNear : 0, lodFloor = cull ? view.lodFloor : 1;
+        const fovEdge = cull && view.foveateEdge > 0 && view.foveateEdge < 1 ? view.foveateEdge : 1;
         for (let i = 0; i < n; i++) {
             const vx = centers[i * 3] - cam[0], vy = centers[i * 3 + 1] - cam[1], vz = centers[i * 3 + 2] - cam[2];
             const d = vx * dir[0] + vy * dir[1] + vz * dir[2];
@@ -365,6 +366,12 @@ function sortWorkerBody() {
                 if ((x < 0 ? -x : x) > reach * tanX + r) continue;     // off to the side
                 const y = vx * ux[0] + vy * ux[1] + vz * ux[2];
                 if ((y < 0 ? -y : y) > reach * tanY + r) continue;     // above or below
+                // P16: Velocity-foveated peripheral thinning (keeps center crisp under high turn/linear speed).
+                if (fovEdge < 1 && ranks && d > 1) {
+                    const nx = x / Math.max(1e-3, d * tanX);
+                    const ny = y / Math.max(1e-3, d * tanY);
+                    if (nx * nx + ny * ny > 0.30 && ranks[i] > fovEdge) continue;
+                }
                 // Far away, only the most important share of each neighbourhood.
                 if (lodNear && d > lodNear) {
                     const share = lodNear / d;
@@ -541,6 +548,8 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
         cam.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv);
         camera.getWorldDirection(dir).transformDirection(inv);
         if (last.has && last.dir.dot(dir) > 0.9995 && last.cam.distanceToSquared(cam) < 0.0025) return;
+        const turnDelta = last.has ? Math.max(0, 1 - last.dir.dot(dir)) : 0;
+        const moveDelta = last.has ? last.cam.distanceTo(cam) : 0;
         last.dir.copy(dir); last.cam.copy(cam); last.has = true;
         busy = true;
         const buf = (spare && spare.buffer.byteLength) ? spare.buffer : new Float32Array(n).buffer;
@@ -552,9 +561,17 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
             up.setFromMatrixColumn(camera.matrixWorld, 1).transformDirection(inv);
             const half = Math.min(1.45, camera.fov * Math.PI / 360 + CULL_MARGIN);
             const halfX = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + CULL_MARGIN);
+            const fov = opts.foveate;
+            let foveateEdge = 1;
+            if (fov) {
+                const motion = Math.min(1, (turnDelta * 18 + moveDelta * 0.08) * (Number(fov.speedScale) || 0.45));
+                const minEdge = Math.max(0.25, Math.min(1, Number(fov.minEdge) || 0.58));
+                foveateEdge = 1 - motion * (1 - minEdge);
+            }
             view = {
                 right: [right.x, right.y, right.z], up: [up.x, up.y, up.z], tanX: Math.tan(halfX), tanY: Math.tan(half),
                 lodNear: lod ? Number(lod.near) || 0 : 0, lodFloor: lod ? Number(lod.floor) || 0 : 1, maxDraw,
+                foveateEdge,
             };
         }
         worker.postMessage({ dir: [dir.x, dir.y, dir.z], cam: [cam.x, cam.y, cam.z], order: buf, view }, [buf]);

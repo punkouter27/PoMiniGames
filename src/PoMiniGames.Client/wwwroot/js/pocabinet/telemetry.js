@@ -27,6 +27,7 @@ export function lapTraces(rec) {
     return rec.laps.map(lap => {
         const speed = new Array(BINS).fill(NaN), thr = new Array(BINS).fill(NaN);
         const brk = new Array(BINS).fill(NaN), t = new Array(BINS).fill(NaN);
+        const lat = Array.isArray(rec.local.lat) ? new Array(BINS).fill(NaN) : null;
         const lapStartDist = (lap.lap - 1) * L;
         for (let i = 0; i < rec.t.length; i++) {
             const time = rec.t[i];
@@ -39,10 +40,12 @@ export function lapTraces(rec) {
                 speed[b] = rec.local.kmh[i];
                 thr[b] = rec.local.thr[i];
                 brk[b] = rec.local.brk[i];
+                if (lat) lat[b] = Number(rec.local.lat[i]) || 0;
             }
         }
         fillGaps(t); fillGaps(speed); fillGaps(thr); fillGaps(brk);
-        return { lap: lap.lap, time: lap.time, speed, thr, brk, t };
+        if (lat) fillGaps(lat);
+        return { lap: lap.lap, time: lap.time, speed, thr, brk, t, lat };
     }).filter(tr => tr.t.every(Number.isFinite));
 }
 
@@ -127,6 +130,7 @@ export function loadPbTrace(trackId) {
             speed: tr.speed.map(Number),
             thr: tr.thr.map(v => Number(v) / 100),
             brk: tr.brk.map(v => Number(v) / 100),
+            lat: Array.isArray(tr.lat) && tr.lat.length === BINS ? tr.lat.map(Number) : null,
         };
     } catch {
         return null;
@@ -147,6 +151,7 @@ export function savePbTrace(trackId, trace) {
             speed: trace.speed.map(v => Math.round(v)),
             thr: trace.thr.map(v => Math.round(v * 100)),
             brk: trace.brk.map(v => Math.round(v * 100)),
+            lat: Array.isArray(trace.lat) ? trace.lat.map(v => Math.round(v)) : undefined,
         };
         window.localStorage.setItem(TRACE_KEY, JSON.stringify(all));
         return true;
@@ -292,4 +297,46 @@ export function renderTelemetry(canvas, current, reference) {
         }
     }
     return summary.trim();
+}
+
+/**
+ * P07 — Draw a compact normalized win-probability sparkline from WinProbTracker history.
+ * @param {HTMLCanvasElement|string} canvas
+ * @param {number[]} history values in [0, 1]
+ */
+export function renderWinProbSparkline(canvas, history) {
+    if (typeof canvas === 'string') canvas = document.getElementById(canvas);
+    if (!canvas || !Array.isArray(history) || history.length < 2) return false;
+    const g = canvas.getContext('2d');
+    if (!g) return false;
+    const dpr = (typeof window !== 'undefined' && window.PoCanvasDpr?.ceiling?.(2)) || 1;
+    const cssW = Math.max(80, canvas.clientWidth || 160);
+    const cssH = Math.max(24, canvas.clientHeight || 40);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, cssW, cssH);
+
+    const accent = token('--color-accent-solid', '#6366f1');
+    const pad = 3;
+    const w = cssW - pad * 2;
+    const h = cssH - pad * 2;
+    g.strokeStyle = 'rgba(255,255,255,0.16)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(pad, pad + h * 0.5);
+    g.lineTo(pad + w, pad + h * 0.5);
+    g.stroke();
+
+    g.strokeStyle = accent;
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let i = 0; i < history.length; i++) {
+        const x = pad + (i / (history.length - 1)) * w;
+        const y = pad + (1 - Math.max(0, Math.min(1, Number(history[i]) || 0))) * h;
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+    }
+    g.stroke();
+    return true;
 }

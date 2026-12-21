@@ -33,6 +33,13 @@
     position: relative;
     z-index: 1;
 }
+
+.pocabinet-intro__options {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
 ::deep .pocabinet-muted {
     color: var(--color-text-muted);
     font-weight: 400;
@@ -443,25 +450,28 @@
 .pocabinet-telemetry__bar i {
     display: block;
     width: 100%;
+    height: 100%;
     border-radius: inherit;
-    transition: height 0.05s linear;
+    transform-origin: bottom;
+    will-change: transform;
+    transition: transform 0.05s linear;
 }
 
 .pocabinet-telemetry__bar--thr i {
-    height: calc(var(--throttle, 0) * 100%);
-    background: linear-gradient(to top, #22c55e, var(--po-green-soft));
+    transform: scaleY(var(--throttle, 0));
+    background: linear-gradient(to top, rgba(34, 197, 94, 0.9), var(--po-green-soft));
     box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
 }
 
 .pocabinet-telemetry__bar--brk i {
-    height: calc(var(--brake, 0) * 100%);
+    transform: scaleY(var(--brake, 0));
     background: linear-gradient(to top, var(--po-red), var(--po-red-pale));
     box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
 }
 
 .pocabinet-telemetry__bar--slip i {
-    height: calc(var(--slip, 0) * 100%);
-    background: linear-gradient(to top, #38bdf8, #fde047);
+    transform: scaleY(var(--slip, 0));
+    background: linear-gradient(to top, rgba(56, 189, 248, 0.95), rgba(253, 224, 71, 0.95));
     box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
 }
 
@@ -1193,6 +1203,15 @@
     width: calc(min(3.4rem, 14vw) * var(--pocabinet-hud, 1));
 }
 
+/* V01: In touch mode, keep throttle/brake/slip micro-bars inside the viewport above the dial. */
+.pocabinet-race:has(.pocabinet-touch[data-active="true"]) .pocabinet-telemetry {
+    right: auto;
+    left: 0;
+    bottom: calc(100% + 0.35rem);
+    height: 32px;
+    padding: 4px 6px;
+}
+
 /* Phones: a smaller minimap, the lap readout under the badge/minimap row, the buttons beside
    it, and the track-limits note and ping under the readout. */
 @media (max-width: 640px) {
@@ -1403,8 +1422,262 @@
 }
 
 .pocabinet-hud {
-    transform: translateX(-50%) perspective(640px) rotateY(calc(var(--g-lat, 0) * -3.5deg));
-    transition: transform 90ms linear;
+    contain: layout style paint;
+}
+
+/* V01: Scope desktop centre-translate perspective tilt so mobile max-width:640px transform:none wins. */
+@media (min-width: 641px) {
+    .pocabinet-hud {
+        transform: translateX(-50%) perspective(640px) rotateY(calc(var(--g-lat, 0) * -3.5deg));
+        transition: transform 90ms linear;
+    }
+}
+
+/* P01: Speed-adaptive peripheral dimming & layout containment (no paint clip on .pocabinet-cluster so .pocabinet-telemetry stays visible) */
+.pocabinet-cluster {
+    contain: style;
+}
+
+.pocabinet-posbadge {
+    contain: layout style paint;
+}
+
+.pocabinet-damage {
+    transition: opacity 220ms ease, transform 220ms ease;
+    will-change: transform, opacity;
+}
+
+.pocabinet-gauge[data-highspeed="1"] ~ .pocabinet-damage[data-state="ok"] {
+    opacity: 0.36;
+    transform: scale(0.96);
+}
+
+/* P02: Live delta pulse (GPU-composited only) */
+.pocabinet-delta[data-state="gain"] strong,
+.pocabinet-delta[data-state="loss"] strong {
+    animation: pocabinet-delta-pulse 260ms ease both;
+}
+
+@keyframes pocabinet-delta-pulse {
+    from { transform: scale(1.12); opacity: 0.85; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+/* P03: Single-slot rule-based race engineer alert arbiter (V08: clear of mirror + cues band) */
+.pocabinet-alert {
+    position: absolute;
+    top: calc(8.1rem * var(--pocabinet-hud, 1));
+    left: 50%;
+    transform: translate3d(-50%, 0, 0);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.32rem 0.85rem;
+    border-radius: 999px;
+    font-size: calc(0.82rem * var(--pocabinet-hud, 1));
+    color: var(--pocabinet-glass-text);
+    background: var(--pocabinet-glass-fill), rgba(6, 10, 22, 0.72);
+    border: 1px solid var(--pocabinet-glass-edge);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    pointer-events: none;
+    z-index: 5;
+    animation: pocabinet-alert-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+}
+
+.pocabinet-alert b {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.pocabinet-alert[data-urgency="critical"] {
+    border-color: var(--po-red);
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.45), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.pocabinet-alert[data-urgency="warn"] {
+    border-color: rgba(245, 197, 66, 0.85);
+}
+
+.pocabinet-alert[data-urgency="info"] {
+    border-color: rgba(127, 227, 255, 0.72);
+}
+
+@keyframes pocabinet-alert-in {
+    from { opacity: 0; transform: translate3d(-50%, -8px, 0) scale(0.96); }
+    to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+
+/* P05: Predictive braking-zone & blind-spot lane cues (GPU-composited) */
+.pocabinet-mirror-cues {
+    position: absolute;
+    top: 4.55rem;
+    left: 50%;
+    transform: translate3d(-50%, 0, 0);
+    width: 280px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.pocabinet-cue {
+    display: block;
+    border-radius: 999px;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity 110ms ease, transform 110ms ease;
+    will-change: transform, opacity;
+}
+
+.pocabinet-cue--left,
+.pocabinet-cue--right {
+    width: 12px;
+    height: 28px;
+    background: rgba(245, 197, 66, 0.9);
+    box-shadow: 0 0 12px rgba(245, 197, 66, 0.6);
+}
+
+.pocabinet-cue--brake {
+    width: 68px;
+    height: 6px;
+    align-self: flex-start;
+    background: var(--po-red);
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.75);
+}
+
+.pocabinet-mirror-cues[data-left="0"][data-right="0"][data-brake="0"] {
+    opacity: 0;
+    visibility: hidden;
+}
+
+@media (max-width: 640px) {
+    .pocabinet-mirror-cues {
+        top: calc(0.6rem + 84px * var(--pocabinet-hud, 1) + 6.4rem);
+        width: min(220px, 70vw);
+    }
+}
+
+.pocabinet-mirror-cues[data-left="1"] .pocabinet-cue--left,
+.pocabinet-mirror-cues[data-right="1"] .pocabinet-cue--right {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.pocabinet-mirror-cues[data-brake="1"] .pocabinet-cue--brake {
+    opacity: 1;
+    transform: scaleX(1.08);
+}
+
+/* P06: Lightweight episodic rival memory chip */
+.pocabinet-rivalchip {
+    position: absolute;
+    top: calc(4.1rem * var(--pocabinet-hud, 1));
+    left: 0.7rem;
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 8px;
+    background: var(--pocabinet-glass-fill), rgba(6, 10, 22, 0.64);
+    border: 1px solid rgba(255, 90, 90, 0.55);
+    color: var(--pocabinet-glass-text);
+    font-size: calc(0.72rem * var(--pocabinet-hud, 1));
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+    transition: opacity 180ms ease, transform 180ms ease;
+    will-change: transform, opacity;
+}
+
+.pocabinet-rivalchip[data-active="1"] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+}
+
+.pocabinet-rivalchip__name { font-weight: 800; }
+.pocabinet-rivalchip__tag { opacity: 0.8; font-size: 0.9em; }
+
+/* P10: Progressive splat-stream & warmup ring (V08: docked top-right under hudbar, clear of speedometer) */
+.pocabinet-loadring {
+    position: absolute;
+    top: calc(0.6rem + 120px * var(--pocabinet-hud, 1) + 3.4rem);
+    right: 0.6rem;
+    transform: translate3d(0, -6px, 0);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background: var(--pocabinet-glass-fill), rgba(6, 10, 22, 0.72);
+    border: 1px solid var(--pocabinet-glass-edge);
+    color: var(--pocabinet-glass-text);
+    font-size: 0.78rem;
+    pointer-events: none;
+    z-index: 7;
+    opacity: 0;
+    transition: opacity 220ms ease, transform 220ms ease;
+    will-change: transform, opacity;
+}
+
+.pocabinet-loadring[data-active="1"] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+}
+
+/* #9: Brief GPU-composited camera-mode switch pill */
+.pocabinet-camtoast {
+    position: absolute;
+    bottom: calc(var(--pocabinet-canvas-h) * 0.22);
+    left: 50%;
+    transform: translate3d(-50%, 6px, 0);
+    padding: 0.28rem 0.85rem;
+    border-radius: 999px;
+    background: var(--pocabinet-glass-fill), rgba(6, 10, 22, 0.72);
+    border: 1px solid var(--pocabinet-glass-edge);
+    color: var(--pocabinet-glass-text);
+    font-size: calc(0.82rem * var(--pocabinet-hud, 1));
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 0;
+    transition: opacity 160ms ease, transform 160ms ease;
+    will-change: transform, opacity;
+}
+
+.pocabinet-camtoast[data-active="1"] {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0);
+}
+
+::deep .pocabinet-telemetry__spark {
+    width: 110px;
+    height: 26px;
+    flex: none;
+    opacity: 0.9;
+}
+
+@media (max-width: 640px) {
+    .pocabinet-loadring {
+        top: calc(0.6rem + 84px * var(--pocabinet-hud, 1) + 3.4rem);
+    }
+}
+
+.pocabinet-loadring__ring {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-top-color: var(--po-white);
+    animation: pocabinet-load-spin 0.8s linear infinite;
+}
+
+@keyframes pocabinet-load-spin {
+    to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1412,4 +1685,7 @@
     .pocabinet-root ::deep button:not(:disabled) { transition: none; }
     .pocabinet-root ::deep button:not(:disabled):active { transform: none; }
     .pocabinet-hud { transform: translateX(-50%); transition: none; }
+    .pocabinet-loadring__ring,
+    .pocabinet-alert,
+    .pocabinet-delta strong { animation: none; }
 }

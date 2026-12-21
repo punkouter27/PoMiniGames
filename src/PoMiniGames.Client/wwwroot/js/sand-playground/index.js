@@ -7,20 +7,20 @@
 // All high-frequency input is handled here; Blazor only pushes tool state.
 // ===========================================================================
 
-import * as SFX from './sand-playground-audio.js';
-import { source as physicsSource } from './sand-playground-physics.glsl.js';
-import { source as renderSource } from './sand-playground-render.glsl.js';
-import { SAND_PLAYGROUND_CALIBRATION, consumePhysicsSteps } from './sand-playground-calibration.js';
+import * as SFX from './audio.js';
+import { source as physicsSource } from './physics.glsl.js';
+import { source as renderSource } from './render.glsl.js';
+import { SAND_PLAYGROUND_CALIBRATION, consumePhysicsSteps } from './calibration.js';
 import { createStage } from '../platform/stage/stage.js';
-import { createSandWebGpuSolver } from './sand-playground-webgpu.js';
+import { createSandWebGpuSolver } from './webgpu.js';
 import { MlsMpmSolver, MLS_MPM_MATERIALS } from '../platform/3d/mlsMpmSolver.js';
 import {
     W, H, AIR, SAND, CONCRETE, WATER, BEDROCK, MATBYTE, SAT_BYTE, BEDROCK_TOP, GRAVITY0, SLING_K, SLING_MAX,
     TNT_FUSE_MS, TNT_BLAST_R, TNT_SHATTER_R, BLAST_SOLID_BUDGET, BALLOON_R, LW, LH, NP, KIND, PAINT_TOOLS,
     UNDO_DEPTH, SLOT_KEY, SLOT_INDEX, UNIFORM_NAMES, CANTILEVER_LIMIT, SPAN_LIMIT, TOOL_KEYS, DAY_MS, MAT_NAMES,
-} from './sand-playground-constants.js';
-import { CHALLENGES, BEST_KEY, starsForChallenge } from './sand-playground-challenges.js';
-import { dailySeed, makeRng, gzip, toB64, fromB64, parseSections } from './sand-playground-codec.js';
+} from './constants.js';
+import { CHALLENGES, BEST_KEY, starsForChallenge } from './challenges.js';
+import { dailySeed, makeRng, gzip, toB64, fromB64, parseSections } from './codec.js';
 import { createWorldPresets, sandWetByte, sandSoilName } from './worldPresets.js';
 
 let GRAVITY = GRAVITY0;            // scaled by the Gravity setting (setEnv)
@@ -177,7 +177,7 @@ function haptic(ms, everyMs) {
 // Every GL object the engine owns. Runs at init and again after a lost context
 // is restored (the CPU mirror is the world; the GPU side is rebuilt from it).
 async function setupGl(gen) {
-    // Shader sources arrive as ES modules (see sand-playground-*.glsl.js) rather than a
+    // Shader sources arrive as ES modules (see *.glsl.js) rather than a
     // runtime fetch: this page is routed at /sandplayground, so a relative 'js/…' fetch
     // would resolve against the route and 404.
     const phys = parseSections(physicsSource);

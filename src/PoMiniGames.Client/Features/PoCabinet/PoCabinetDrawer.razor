@@ -18,6 +18,8 @@
     /// <summary>A race is mounted: the settings offer its camera cycle.</summary>
     [Parameter] public bool ShowCamera { get; set; }
     [Parameter] public EventCallback OnCycleCamera { get; set; }
+    /// <summary>V09: Notifies parent page when drawer opens or closes so Pause hides cleanly behind it.</summary>
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
     private bool _open;
 
@@ -43,12 +45,12 @@
         if (_open) Dialogs.Refresh();
     }
 
-    public Task OpenAsync()
+    public async Task OpenAsync()
     {
-        if (_open) return Task.CompletedTask;
+        if (_open) return;
         _open = true;
+        if (OpenChanged.HasDelegate) await OpenChanged.InvokeAsync(true);
         _ = RunSideDialogAsync();
-        return Task.CompletedTask;
     }
 
     private async Task RunSideDialogAsync()
@@ -71,15 +73,16 @@
         finally
         {
             _open = false;
+            if (OpenChanged.HasDelegate) await OpenChanged.InvokeAsync(false);
         }
     }
 
-    private Task CloseAsync()
+    private async Task CloseAsync()
     {
-        if (!_open) return Task.CompletedTask;
+        if (!_open) return;
         _open = false;
         Dialogs.CloseSide();
-        return Task.CompletedTask;
+        if (OpenChanged.HasDelegate) await OpenChanged.InvokeAsync(false);
     }
 
     public void Dispose()

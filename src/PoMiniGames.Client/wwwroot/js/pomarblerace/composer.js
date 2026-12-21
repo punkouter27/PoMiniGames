@@ -3,7 +3,7 @@ import { mulberry32 } from '../platform/rng.js';
 //
 // There is a single map (maps.js, slot 7), and it is never the same twice: the race seed picks a
 // THEME (sky, light, kerbs, backdrop) and a run of SET-PIECES in a random order with random gaps,
-// and track-procedural.js builds whatever this returns. A seed always deals the same course, so an
+// and trackProcedural.js builds whatever this returns. A seed always deals the same course, so an
 // online guest and the host (who share the seed the server dealt) race the identical one.
 //
 // What does NOT move, on purpose:

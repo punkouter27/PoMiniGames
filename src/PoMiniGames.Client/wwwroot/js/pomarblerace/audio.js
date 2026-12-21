@@ -972,7 +972,7 @@ export function createAudio() {
   }
 
   // ── Real-Time AudioWorklet Modal Glass Synth & Surface-Grain Engine ──
-  // Loads marble-audio-worklet.js on the dedicated Web Audio render thread when supported;
+  // Loads marbleAudioWorklet.js on the dedicated Web Audio render thread when supported;
   // transparently falls back to existing Web Audio nodes in headless/unsupported environments.
   // Two processors from the one module: the synth (impacts, rolling grain, #18 Doppler passes) on
   // the one-shot bus, stereo; and (#19) the score on the bed bus, so every duck() pulls it down too.
@@ -982,7 +982,7 @@ export function createAudio() {
   function ensureWorklet() {
     if (workletNode || workletLoading || !ctx || !ctx.audioWorklet || !sfxBus) return;
     workletLoading = true;
-    ctx.audioWorklet.addModule('/js/pomarblerace/marble-audio-worklet.js')
+    ctx.audioWorklet.addModule('/js/pomarblerace/marbleAudioWorklet.js')
       .then(() => {
         if (!ctx || !sfxBus) return;
         workletNode = new AudioWorkletNode(ctx, 'marble-synth-processor', { outputChannelCount: [2] });

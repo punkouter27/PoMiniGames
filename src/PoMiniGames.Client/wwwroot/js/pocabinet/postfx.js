@@ -96,15 +96,17 @@ export class PostFx {
             bloom: uniform(0.7), exposure: uniform(1), threshold: uniform(1), heat: uniform(0),
             // 1 on an indoor scan (the house): the frame is left as the scan was filmed (see composite).
             clean: uniform(0),
+            tvDof: uniform(0),
             // sun: x, y (screen uv, y up here), z = visibility; sunColor: linear rgb.
             sun: uniform(new Vector3()), sunColor: uniform(new Color(1, 1, 1)),
             // Dynamic point-light accumulation (brake lights, backfire flashes, wreck fires, spark bursts):
-            // up to 8 screen-projected emitters: pos = (uvX, uvY, radius, intensity), col = (r, g, b, 0).
-            lightPos: uniformArray(Array.from({ length: 8 }, () => new Vector4(0, 0, 0.08, 0))),
-            lightCol: uniformArray(Array.from({ length: 8 }, () => new Vector4(1, 0.4, 0.15, 0))),
+            // P14: scaled to 24 screen-projected emitters culled via ClusteredLightGrid.
+            lightPos: uniformArray(Array.from({ length: 24 }, () => new Vector4(0, 0, 0.08, 0))),
+            lightCol: uniformArray(Array.from({ length: 24 }, () => new Vector4(1, 0.4, 0.15, 0))),
             lightCount: uniform(0),
         };
         this._projV = new Vector3();
+        this._tmpV = new Vector3();
     }
 
     /**
@@ -208,9 +210,14 @@ export class PostFx {
         const d1 = drops(rq, 7, U.rain.mul(0.3)), d2 = drops(rq.add(vec2(0.371, 0.113)), 16, U.rain.mul(0.25));
         const dm = max(d1.z, d2.z);
         const dn = d1.xy.mul(0.035).add(d2.xy.mul(0.018));
-        const dropCol = lit(up.sub(dn.mul(1.6))).mul(1.05);
-        const rained = mix(col, dropCol, dm).mul(float(1).sub(dm.mul(float(1).sub(dm))));
-        col = mix(col, rained, step(0.001, U.rain));
+        // P11: 2-tap chromatic RGB dispersion + caustic specular rim on lens droplets (zero extra passes).
+        const dropR = lit(up.sub(dn.mul(1.45))).r;
+        const dropG = lit(up.sub(dn.mul(1.60))).g;
+        const dropB = lit(up.sub(dn.mul(1.78))).b;
+        const causticRim = pow(clamp(dm.mul(float(1).sub(dm)).mul(4), 0, 1), 2).mul(0.16);
+        const dropCol = vec3(dropR, dropG, dropB).mul(1.05).add(U.sunColor.mul(causticRim));
+        const rained = mix(col, dropCol, dm).mul(float(1).sub(dm.mul(float(1).sub(dm)).mul(0.65)));
+        col = mix(col, rained, step(0.001, U.rain).mul(dirty));
 
         // ── Bloom + depth-occluded volumetric light shafts toward the sun ──
         col = col.add(max(bloomTex.sample(at(up)).rgb, vec3(0)).mul(U.bloom).mul(float(1).sub(U.clean.mul(0.75))));
@@ -228,10 +235,10 @@ export class PostFx {
         const sunCol = U.sunColor;
         col = col.add(shafts.div(taps).mul(sunCol).mul(vis).mul(0.95));
 
-        // ── Clustered screen-space dynamic point-light accumulation (brakes, backfires, wreck fires, sparks) ──
+        // ── P14: Clustered screen-space dynamic point-light accumulation (24 emitters: brakes, backfires, fires, sparks) ──
         let dynLight = vec3(0);
         const wetBoost = float(1).add(U.rain.mul(0.65));
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 24; i++) {
             const lp = U.lightPos.element(i);
             const lc = U.lightCol.element(i);
             const lInt = lp.w.mul(step(float(i + 0.5), U.lightCount));
@@ -239,17 +246,20 @@ export class PostFx {
             const rad = max(lp.z, float(0.015));
             const att = float(1).div(float(1).add(ld.div(rad).mul(ld.div(rad)).mul(4.5)));
             const core = exp(ld.div(rad).mul(-2.2));
-            dynLight = dynLight.add(lc.xyz.mul(att.mul(0.35).add(core.mul(0.65))).mul(lInt));
+            // R20: Subtle horizontal anamorphic brake-light glare streak for red/amber emitters.
+            const dv = up.sub(lp.xy).mul(asp);
+            const anam = exp(abs(dv.y).mul(-60)).mul(exp(abs(dv.x).mul(-8))).mul(0.22).mul(step(0.6, lc.x));
+            dynLight = dynLight.add(lc.xyz.mul(att.mul(0.35).add(core.mul(0.65)).add(anam)).mul(lInt));
         }
         col = col.add(dynLight.mul(wetBoost));
 
-        // ── Subtle exhaust / wreck heat-haze shimmer (lower-center band when heat > 0) ──
-        const heatZone = smoothstep(0.45, 0.08, up.y).mul(smoothstep(0.36, 0.05, abs(up.x.sub(0.5)))).mul(U.heat).mul(U.motion).mul(dirty);
+        // ── P14: Exhaust / wreck thermal heat-haze shimmer (lower-center band when heat > 0) ──
+        const heatZone = smoothstep(0.48, 0.06, up.y).mul(smoothstep(0.38, 0.04, abs(up.x.sub(0.5)))).mul(U.heat).mul(U.motion).mul(dirty);
         const hWave = vec2(
-            sin(up.y.mul(58).sub(U.time.mul(16))).mul(0.0022),
-            cos(up.x.mul(44).add(U.time.mul(13))).mul(0.0014),
+            sin(up.y.mul(62).sub(U.time.mul(18))).mul(0.0028),
+            cos(up.x.mul(48).add(U.time.mul(14))).mul(0.0018),
         ).mul(heatZone);
-        col = mix(col, max(sceneTex.sample(at(up.add(hWave))).rgb, vec3(0)), clamp(heatZone.mul(0.55), 0, 0.55));
+        col = mix(col, max(sceneTex.sample(at(up.add(hWave))).rgb, vec3(0)), clamp(heatZone.mul(0.62), 0, 0.62));
         const ds = up.sub(sp).mul(asp);
         const glare = exp(length(ds).mul(-7)).mul(0.35).add(exp(abs(ds.y).mul(-90)).mul(exp(abs(ds.x).mul(-3))).mul(0.12));
         let ghosts = float(0);
@@ -292,26 +302,29 @@ export class PostFx {
         U.flash.value = fx.flash || 0;
         U.slow.value = fx.slow || 0;
         U.clean.value = fx.clean || 0;
+        U.tvDof.value = Math.min(1, Math.max(0, fx.tvDof || 0));
         U.bloom.value = fx.bloom ?? 0.7;
         U.exposure.value = fx.exposure || 1;
         U.threshold.value = fx.bloomThreshold || 1.0;
         U.heat.value = Math.min(1, Math.max(0, fx.heat || ((fx.speed || 0) * 0.35 + (fx.wreckNear || 0) * 0.7)));
         if (fx.sun) U.sun.value.set(fx.sun.x, 1 - fx.sun.y, fx.sun.v); else U.sun.value.set(0, 0, 0);
         if (fx.sunColor) U.sunColor.value.copy(fx.sunColor);
-        // Project up to 8 dynamic world-space point lights into screen-space UVs for TSL accumulation.
+        // P14: Project up to 24 dynamic world-space point lights into screen-space UVs (zero per-frame allocations).
         const lights = fx.lights;
         let lCount = 0;
         if (lights && lights.length && camera) {
             const v = this._projV;
-            for (let i = 0; i < lights.length && lCount < 8; i++) {
+            const tmp = this._tmpV;
+            for (let i = 0; i < lights.length && lCount < 24; i++) {
                 const L = lights[i];
                 if (!L || !(L.intensity > 0.01)) continue;
-                v.set(L.x, L.y, L.z).project(camera);
+                tmp.set(L.x, L.y, L.z);
+                v.copy(tmp).project(camera);
                 if (v.z < -1 || v.z > 1) continue;
                 const uX = v.x * 0.5 + 0.5;
                 const uY = v.y * 0.5 + 0.5;
                 if (uX < -0.25 || uX > 1.25 || uY < -0.25 || uY > 1.25) continue;
-                const dist = Math.max(2, camera.position.distanceTo(new Vector3(L.x, L.y, L.z)));
+                const dist = Math.max(2, camera.position.distanceTo(tmp));
                 const rad = Math.min(0.28, Math.max(0.025, (L.radius || 3.5) / dist));
                 U.lightPos.array[lCount].set(uX, uY, rad, Math.min(2.2, L.intensity * (10 / (dist + 6))));
                 U.lightCol.array[lCount].set(L.r ?? 1, L.g ?? 0.35, L.b ?? 0.12, 0);

@@ -61,13 +61,14 @@ import { mountCar, unmountCar, CarCrowd } from './cars.js';
 import { updateDebris, clearDebris, standProps } from './debris.js';
 import * as audio from './audio.js';
 import { currentEnvironment } from './environment.js';
-import { lapTraces, bestTrace, loadPbTrace, savePbTrace, renderTelemetry, debriefFacts, traceTimeAt } from './telemetry.js';
+import { lapTraces, bestTrace, loadPbTrace, savePbTrace, renderTelemetry, renderWinProbSparkline, debriefFacts, traceTimeAt } from './telemetry.js';
 import { createFx } from './fx.js';
 import { getRecords } from './records.js';
 import { WetReflections } from './reflections.js';
 import { Broadcast } from './broadcast.js';
 import { Acoustics } from './acoustics.js';
 import { Slipstream } from './slipstream.js';
+import { computeBrakeAndLaneCue, RivalMemoryRing } from './aiAdvisors.js';
 import { paintScene } from './paint.js';
 import { WORLD_SCALE as WS } from './util.js';
 
@@ -209,8 +210,43 @@ class Race {
         // Live delta (updateDelta): the lap to beat is the stored personal-best trace, or a
         // quicker lap of this race once there is one (adoptDeltaRef).
         this.deltaRef = this.mode === 'demo' ? null : loadPbTrace(this.track.id);
+        this.winProbHistory = [];
+        this.winSampleAt = 0;
+        this.ghostCar = null;
+        this.camToastTimer = 0;
+        this._sunBase = this.scene?.sun?.intensity ?? 2.4;
+        if (this.mode === 'solo' && this.deltaRef && this.scene?.scene) {
+            try {
+                const g = mountCar(this.scene.scene, { id: 'pb-ghost', name: 'PB Ghost', color: '#38bdf8', livery: 0, style: 0 });
+                g.group.traverse((o) => {
+                    if (o.isMesh && o.material) {
+                        o.castShadow = false;
+                        o.receiveShadow = false;
+                        const m = o.material.clone?.();
+                        if (m) { m.transparent = true; m.opacity = 0.32; m.depthWrite = false; o.material = m; }
+                    }
+                });
+                g.group.visible = false;
+                this.ghostCar = g;
+            } catch { this.ghostCar = null; }
+        }
         this.recT = 0;               // the race time of the last recorded frame
         this.dragPoints = [];
+        // P06: Lightweight episodic rival memory ring (client-only localStorage).
+        this.rivalMemory = new RivalMemoryRing(this.mode !== 'demo');
+        this.advisorAt = 0;
+        // P10: Progressive splat-stream & warmup ring listener.
+        this.onLoadProgress = (ev) => {
+            const el = this._loadRingEl ?? (this._loadRingEl = document.getElementById('pocabinetLoadRing'));
+            if (!el) return;
+            const d = ev?.detail || {};
+            const active = d.stage !== 'done' && (Number(d.progress) || 0) < 0.995;
+            el.dataset.active = active ? '1' : '0';
+            el.style.setProperty('--load-p', String(Math.max(0, Math.min(1, Number(d.progress) || 0)).toFixed(3)));
+            const lbl = el.querySelector('[data-load="label"]');
+            if (lbl && lbl.textContent !== (d.label || '')) lbl.textContent = d.label || '';
+        };
+        if (typeof window !== 'undefined') window.addEventListener('pocabinet:load-progress', this.onLoadProgress);
 
         // A solo race pauses when the tab is hidden (the frame loop stops with it anyway, and the
         // player comes back to the pause card rather than mid-corner). The page owns the pause.
@@ -435,8 +471,16 @@ class Race {
         }
         // The demo's director owns its camera: the button asks it for the next shot.
         if (this.director) { this.director.cutNow(); return; }
-        const order = ['chase', 'hood', 'bumper', 'far'];
+        const order = ['chase', 'cockpit', 'hood', 'bumper', 'far'];
         this.cameraMode = order[(order.indexOf(this.cameraMode) + 1) % order.length];
+        const labels = { chase: 'Chase', cockpit: 'Cockpit', hood: 'Hood', bumper: 'Bumper', far: 'Far Chase' };
+        const el = typeof document !== 'undefined' ? document.getElementById('pocabinetCamToast') : null;
+        if (el) {
+            el.textContent = labels[this.cameraMode] || this.cameraMode;
+            el.dataset.active = '1';
+            clearTimeout(this.camToastTimer);
+            this.camToastTimer = setTimeout(() => { if (el) el.dataset.active = '0'; }, 1200);
+        }
     }
 
     /** Rain grip from the mounted environment, until it is held for the race (see the constructor). */
@@ -1020,8 +1064,12 @@ class Race {
         if (focus) {
             const steer = focus.isLocal ? this.lastControls.steer : 0;
             const brake = focus.isLocal ? this.lastControls.brake : 0;
-            this.scene.setView({ ...focus.render, mode, dt, steer, brake });
+            this.scene.setView({ ...focus.render, mode, dt, steer, brake, susp: focus.body.susp || 0 });
             if (focus.mesh) focus.mesh.group.visible = mode !== 'bumper';
+            if (this.scene.fx) {
+                this.scene.fx.brakeDive = brake;
+                this.scene.fx.tvDof = mode === 'tv' ? 0.7 : 0;
+            }
         }
         this.drawMirror(mode, focus);
         this.director?.draw(now);
@@ -1038,6 +1086,7 @@ class Race {
                 this.minimap.update(this.cars.map(c => ({
                     x: c.render.x, y: c.render.y, color: c.color, officialId: c.officialId,
                     isPlayer: c.isLocal, finished: c.finished,
+                    wrecked: !!c.body?.wrecked, position: c.position || 0,
                 })));
             } catch { /* decorative */ }
         }
@@ -1047,7 +1096,7 @@ class Race {
     drawMirror(mode, focus) {
         const el = this._mirrorEl ?? (this._mirrorEl = document.getElementById('pocabinetMirror'));
         if (!el) return;
-        const active = !!(focus && (mode === 'hood' || mode === 'bumper'));
+        const active = !!(focus && (mode === 'cockpit' || mode === 'hood' || mode === 'bumper'));
         if (el.dataset.active !== (active ? 'true' : 'false')) el.dataset.active = active ? 'true' : 'false';
         if (!active) return;
         const ctx = this._mirrorCtx ?? (this._mirrorCtx = el.getContext('2d'));
@@ -1223,6 +1272,14 @@ class Race {
             const style = secondCar?.mesh?.style ?? firstCar?.mesh?.style ?? 0;
             if (ear && c.ids.includes(ear.id)) {
                 audio.impact(c.strength, 'car', null, { style, tag: 'local' });
+                // P06: Record car-to-car bumps with named rivals into the episodic memory ring.
+                if (this.local && c.ids.includes(this.local.id)) {
+                    const other = firstCar === this.local ? secondCar : firstCar;
+                    if (other?.officialId && other.officialId !== 'field') {
+                        const bin = Math.floor(((this.local.body?.along || 0) / Math.max(1, this.track.length)) * 16) & 15;
+                        this.rivalMemory?.record(other.officialId, 'bump', bin, 0);
+                    }
+                }
                 // Once per shunt, not per frame of a grinding side-by-side: the hitstop would chain.
                 if (performance.now() - (this.lastContactCueAt || 0) > 450) {
                     this.lastContactCueAt = performance.now();
@@ -1248,6 +1305,45 @@ class Race {
         this.updateGauge(racing || preStart);
         this.updateDelta(racing);
         this.updateDamageHud(focus);
+        this.updateAdvisors(racing);
+        // #2: Sample win-probability history for the Results sparkline.
+        if (racing && this.local) {
+            const nowSec = performance.now() * 0.001;
+            if (nowSec >= this.winSampleAt) {
+                this.winSampleAt = nowSec + 1.0;
+                const total = Math.max(2, this.cars.length);
+                const est = 1 - ((this.local.position || total) - 1) / (total - 1);
+                this.winProbHistory.push(Math.max(0, Math.min(1, est)));
+                if (this.winProbHistory.length > 120) this.winProbHistory.shift();
+            }
+        }
+        // #4: Update 1P holographic Personal-Best ghost coupe along the stored PB trace.
+        if (this.ghostCar && this.deltaRef && this.local) {
+            const lapElapsed = (this.recT || 0) - (this.local.lapStart || 0);
+            if (racing && lapElapsed >= 0 && lapElapsed <= this.deltaRef.time) {
+                const bins = this.deltaRef.t;
+                let lo = 0, hi = bins.length - 1;
+                while (lo < hi) { const mid = (lo + hi) >> 1; if (bins[mid] < lapElapsed) lo = mid + 1; else hi = mid; }
+                const frac = lo / bins.length;
+                const along = frac * this.track.lapLength;
+                const p = this.track.pointAt(along);
+                const seg = this.track.indexAt(along);
+                const lat = this.deltaRef.lat ? (this.deltaRef.lat[lo] || 0) : (this.track.line[seg] || 0);
+                const gx = p.x - p.ty * lat, gy = p.y + p.tx * lat;
+                const gz = this.track.heightAt(along);
+                this.ghostCar.group.position.set(gx / WS, gz / WS, gy / WS);
+                this.ghostCar.group.rotation.y = -Math.atan2(p.ty, p.tx);
+                this.ghostCar.group.visible = true;
+            } else {
+                this.ghostCar.group.visible = false;
+            }
+        }
+        // #6: Subtle sun-dimming under concrete viaduct decks (matches acoustics.covered).
+        if (this.scene?.sun && ear?.body && this.acoustics?.covered) {
+            const seg = ear.body.segHint;
+            const cov = seg >= 0 ? (this.acoustics.covered[seg] || 0) : 0;
+            this.scene.sun.intensity = this._sunBase * (1 - 0.36 * cov);
+        }
         if (dt > 0 && !this.paused) this.dragSparks(dt);
         this.reflections?.update(performance.now() / 1000, this.cars.map(c => c.mesh));
         this.updateAudioScene(dt, racing || preStart);
@@ -1439,6 +1535,7 @@ class Race {
         const r01 = Math.max(0, Math.min(1, (es.rpm - es.idle) / (es.redline - es.idle)));
         g.style.setProperty('--rpm', r01.toFixed(3));
         g.dataset.redline = r01 > 0.9 ? 'on' : 'off';
+        g.dataset.highspeed = kmh > 200 ? '1' : '0';
         const shiftStage = r01 >= 0.94 ? 5 : r01 >= 0.87 ? 4 : r01 >= 0.78 ? 3 : r01 >= 0.68 ? 2 : r01 >= 0.56 ? 1 : 0;
         g.dataset.shift = String(shiftStage);
         const fx = this.scene?.fx;
@@ -1454,6 +1551,44 @@ class Race {
         if (this.gaugeSpeed && this.gaugeSpeed.textContent !== speed) this.gaugeSpeed.textContent = speed;
         const gear = kmh < 1 && !live ? 'N' : String(es.gear);
         if (this.gaugeGear && this.gaugeGear.textContent !== gear) this.gaugeGear.textContent = gear;
+    }
+
+    /** P05 & P06: 10 Hz predictive braking/lane mirror cues and episodic rival chip (GPU-composited only). */
+    updateAdvisors(racing) {
+        const now = performance.now();
+        if (now - this.advisorAt < 100) return;
+        this.advisorAt = now;
+        const me = this.local;
+        const cueEl = this._cueEl?.isConnected ? this._cueEl : (this._cueEl = document.getElementById('pocabinetMirrorCues'));
+        if (cueEl && me && racing) {
+            const cue = computeBrakeAndLaneCue(this.track, me.body, this.cars, this.grip);
+            cueEl.dataset.left = cue.threatLeft > 0.35 ? '1' : '0';
+            cueEl.dataset.right = cue.threatRight > 0.35 ? '1' : '0';
+            cueEl.dataset.brake = cue.brakeUrgency > 0.4 ? '1' : '0';
+        } else if (cueEl) {
+            cueEl.dataset.left = '0';
+            cueEl.dataset.right = '0';
+            cueEl.dataset.brake = '0';
+        }
+        const chipEl = this._rivalEl?.isConnected ? this._rivalEl : (this._rivalEl = document.getElementById('pocabinetRivalChip'));
+        if (chipEl && me && racing) {
+            const nearby = [];
+            for (const c of this.cars) {
+                if (c === me || c.body.wrecked || !c.officialId || c.officialId === 'field') continue;
+                const d = Math.hypot(c.render.x - me.render.x, c.render.y - me.render.y);
+                if (d < 160) nearby.push({ id: c.officialId, name: c.name || c.officialId });
+            }
+            const top = this.rivalMemory?.topRival(nearby);
+            chipEl.dataset.active = top ? '1' : '0';
+            if (top) {
+                const nm = chipEl.querySelector('[data-rival="name"]');
+                const tg = chipEl.querySelector('[data-rival="tag"]');
+                if (nm && nm.textContent !== top.name) nm.textContent = top.name;
+                if (tg && tg.textContent !== top.tag) tg.textContent = top.tag;
+            }
+        } else if (chipEl) {
+            chipEl.dataset.active = '0';
+        }
     }
 
     /** Car poses for fx.js, in sim units. Locally simulated cars report their exact slide flag. */
@@ -1607,7 +1742,7 @@ class Race {
             cars: this.cars.map(c => ({ id: c.id, isLocal: c.isLocal })),
             t: [],
             poses: [],   // per frame: flat [x, y, heading, speed, along] × cars
-            local: { dist: [], kmh: [], thr: [], brk: [], str: [] },
+            local: { dist: [], kmh: [], thr: [], brk: [], str: [], lat: [] },
             laps: [],
         };
     }
@@ -1633,6 +1768,7 @@ class Race {
         r.local.thr.push(this.lastControls.throttle);
         r.local.brk.push(this.lastControls.brake);
         r.local.str.push(this.lastControls.steer);
+        r.local.lat.push(l ? l.body.lateral : 0);
 
         // Online lap boundaries come from the local car's own distance (the server
         // counts the official laps; this only slices the telemetry).
@@ -1666,6 +1802,7 @@ class Race {
         const { best, reference } = this.telemetryPair;
         const facts = debriefFacts(best, reference);
         if (facts) facts.wallHits = this.wallHits;
+        try { renderWinProbSparkline('pocabinetWinSpark', this.winProbHistory); } catch { /* decorative */ }
         return { summary: renderTelemetry(canvasId, best, reference), hasReference: !!reference, facts };
     }
 
@@ -1782,7 +1919,12 @@ class Race {
         this.disposed = true;
         this.scene.offFrame?.(this.frameCb);
         document.removeEventListener('visibilitychange', this.onVisibility);
+        if (typeof window !== 'undefined' && this.onLoadProgress) {
+            window.removeEventListener('pocabinet:load-progress', this.onLoadProgress);
+        }
         this.input.detach();
+        clearTimeout(this.camToastTimer);
+        if (this.ghostCar) { unmountCar(this.ghostCar); this.ghostCar = null; }
         for (const car of this.cars) if (car.mesh) unmountCar(car.mesh);
         if (this.mode !== 'net') ph.reportHits(null);
         clearDebris();

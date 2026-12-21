@@ -44,7 +44,8 @@ function encodeValueInfo(name, dims) {
     const shape = [];
     for (const d of dims) {
         const dimProto = [];
-        writeInt64(dimProto, 1, d);
+        if (typeof d === 'string') writeString(dimProto, 2, d); // dim_param
+        else writeInt64(dimProto, 1, d); // dim_value
         writeBytes(shape, 1, Uint8Array.from(dimProto));
     }
     const tensorType = [];
@@ -66,10 +67,11 @@ function encodeAttrInt(name, val) {
     return Uint8Array.from(out);
 }
 
-function encodeNode(opType, inputs, outputs, attrs = []) {
+function encodeNode(opType, inputs, outputs, attrs = [], name = '') {
     const out = [];
     for (const inp of inputs) writeString(out, 1, inp);
     for (const oup of outputs) writeString(out, 2, oup);
+    if (name) writeString(out, 3, name);
     writeString(out, 4, opType);
     for (const a of attrs) writeBytes(out, 5, a);
     return Uint8Array.from(out);
@@ -137,4 +139,71 @@ export function emitOnnxMlp(spec, opts = {}) {
     writeBytes(model, 7, Uint8Array.from(graph));
     writeBytes(model, 8, Uint8Array.from(opset));
     return Uint8Array.from(model);
+}
+
+/**
+ * Dual-head board-game ONNX opset-13 writer (consolidated from scripts/boardai/onnx.mjs).
+ * Graph: board [N, inputs] -> Gemm(transB=0)+Relu hidden layers -> policy_logits [N, outputs]
+ * and value [N, 1] (Gemm + Tanh). params: W1 b1 W2 b2 ... Wp bp Wv bv as Float32Arrays, W as [in][out].
+ */
+export async function encodeBoardAiOnnx({ inputs, hidden, outputs, params }) {
+    const sizes = [inputs, ...hidden];
+    const nodes = [];
+    const initializers = [];
+    let prev = 'board';
+
+    hidden.forEach((h, i) => {
+        const k = i + 1;
+        initializers.push(encodeTensorProto(`W${k}`, [sizes[i], h], params[`W${k}`]));
+        initializers.push(encodeTensorProto(`b${k}`, [h], params[`b${k}`]));
+        nodes.push(encodeNode('Gemm', [prev, `W${k}`, `b${k}`], [`z${k}`], [], `gemm${k}`));
+        nodes.push(encodeNode('Relu', [`z${k}`], [`h${k}`], [], `relu${k}`));
+        prev = `h${k}`;
+    });
+
+    const last = hidden[hidden.length - 1];
+    initializers.push(encodeTensorProto('Wp', [last, outputs], params.Wp));
+    initializers.push(encodeTensorProto('bp', [outputs], params.bp));
+    initializers.push(encodeTensorProto('Wv', [last, 1], params.Wv));
+    initializers.push(encodeTensorProto('bv', [1], params.bv));
+    nodes.push(encodeNode('Gemm', [prev, 'Wp', 'bp'], ['policy_logits'], [], 'policy'));
+    nodes.push(encodeNode('Gemm', [prev, 'Wv', 'bv'], ['value_raw'], [], 'valueGemm'));
+    nodes.push(encodeNode('Tanh', ['value_raw'], ['value'], [], 'valueTanh'));
+
+    const graph = [];
+    for (const n of nodes) writeBytes(graph, 1, n);
+    writeString(graph, 2, 'boardai');
+    for (const init of initializers) writeBytes(graph, 5, init);
+    writeBytes(graph, 11, encodeValueInfo('board', ['N', inputs]));
+    writeBytes(graph, 12, encodeValueInfo('policy_logits', ['N', outputs]));
+    writeBytes(graph, 12, encodeValueInfo('value', ['N', 1]));
+
+    const opset = [];
+    writeString(opset, 1, '');
+    writeInt64(opset, 2, 13);
+
+    const model = [];
+    writeInt64(model, 1, 8); // ir_version
+    writeString(model, 2, 'pominigames-boardai');
+    writeString(model, 3, '1');
+    writeBytes(model, 7, Uint8Array.from(graph));
+    writeBytes(model, 8, Uint8Array.from(opset));
+    return Buffer.from(model);
+}
+
+/** Runs a board-AI ONNX file in onnxruntime-node and returns the worst absolute error vs `reference(x)`. */
+export async function checkBoardAiOnnx(file, inputs, reference) {
+    const ort = await import('onnxruntime-node');
+    const session = await ort.InferenceSession.create(file);
+    const width = inputs[0].length;
+    const flat = new Float32Array(inputs.length * width);
+    inputs.forEach((x, i) => flat.set(x, i * width));
+    const out = await session.run({ board: new ort.Tensor('float32', flat, [inputs.length, width]) });
+    let worst = 0;
+    inputs.forEach((x, i) => {
+        const ref = reference(x);
+        ref.logits.forEach((l, c) => { worst = Math.max(worst, Math.abs(l - out.policy_logits.data[i * ref.logits.length + c])); });
+        worst = Math.max(worst, Math.abs(ref.value - out.value.data[i]));
+    });
+    return worst;
 }

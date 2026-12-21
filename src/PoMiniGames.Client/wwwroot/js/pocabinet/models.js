@@ -78,6 +78,7 @@ export const HOUSE = {
     // 6 to 7, 1M at 2 to 3 (the drop is steep), so the budget stops at the knee.
     lod: { near: 240, floor: 0.35, cell: 40 },
     draw: { high: 450000, medium: 380000, low: 250000 },
+    foveate: { speedScale: 0.45, minEdge: 0.58 },
     indoor: true,         // no terrain, sky, scenery, grass or rain; the road is a toy track
     shadow: 0.2,
     // The chase camera rides higher and further back here (cameras.js): the scan was filmed from
@@ -233,33 +234,6 @@ function disposeViewer(viewer) {
 export function disposeRoomSplat(sh) {
     disposeViewer(sh.roomSplat);
     sh.roomSplat = null;
-    sh.roomProgress?.remove();
-    sh.roomProgress = null;
-}
-
-/** A small "Loading court 42%" bar over the canvas while the splat downloads. */
-function progressBar(sh) {
-    const host = sh.canvas?.parentElement;
-    if (!host) return { set() {}, remove() {} };
-    const el = document.createElement('div');
-    el.className = 'pocabinet-room-loading';
-    el.setAttribute('role', 'status');
-    el.style.cssText = 'position:absolute;left:50%;bottom:14%;transform:translateX(-50%);z-index:5;'
-        + 'padding:6px 12px;border-radius:999px;background:rgba(10,12,16,.62);color:#f1ede6;'
-        + 'font:600 12px/1.2 system-ui,sans-serif;pointer-events:none;display:flex;gap:8px;align-items:center;';
-    el.innerHTML = '<span>Loading scan</span><span style="width:110px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden"><i style="display:block;height:100%;width:0;background:#9fd0ff;transition:width .2s"></i></span><b>0%</b>';
-    host.appendChild(el);
-    const bar = el.querySelector('i'), pct = el.querySelector('b');
-    return {
-        el,
-        set(p, label) {
-            const v = Math.max(0, Math.min(100, Math.round(p)));
-            bar.style.width = v + '%';
-            pct.textContent = v + '%';
-            if (label) el.firstChild.textContent = label;
-        },
-        remove() { el.remove(); },
-    };
 }
 
 async function makeViewer(sh, group, url, place, onProgress) {
@@ -273,6 +247,7 @@ async function makeViewer(sh, group, url, place, onProgress) {
         maxSplats: scan.cap[sh.quality] ?? scan.cap.high,
         lod: scan.lod,
         maxDraw: scan.draw ? (scan.draw[sh.quality] ?? scan.draw.high) : 0,
+        foveate: scan.foveate,
         lift: scan.splatLift,
         name: 'pocabinet-scan-splat',
         // The court: only it and a few metres round it, softly ending in the lawn; above `low`
@@ -296,7 +271,7 @@ async function makeViewer(sh, group, url, place, onProgress) {
  * The court as a Gaussian splat, in two steps: the light splat (COURT.splatLow, 100k, ~2.4 MB)
  * goes in first so the court appears within a second or two, then the full one (COURT.splat,
  * 400k) loads behind it and replaces it, unless `full` is false (on a phone or
- * a slow link), where the light one is the court. A bar over the canvas shows the downloads.
+ * a slow link), where the light one is the court. Progress is emitted via `pocabinet:load-progress`.
  * True once a splat is in the scene; false (and nothing added) if the library, the file or the
  * GPU says no, or the track changed.
  */
@@ -304,18 +279,31 @@ export async function loadScanSplat(sh, group, full = true) {
     const place = scanPlace(sh);
     if (!place) return false;
     const scan = scanOf(sh);
-    const bar = progressBar(sh);
-    sh.roomProgress = bar;
-    const done = () => { bar.remove(); if (sh.roomProgress === bar) sh.roomProgress = null; };
+    const emitLoad = (stage, progress, label) => {
+        try {
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('pocabinet:load-progress', {
+                    detail: { stage, progress: Math.max(0, Math.min(1, progress)), label },
+                }));
+            }
+        } catch { /* advisory */ }
+    };
+    const done = () => {
+        emitLoad('done', 1, '');
+    };
     try {
-        const low = await makeViewer(sh, group, scan.splatLow, place, (p) => bar.set(p * (full ? 0.25 : 1), `Loading ${scan.label}`));
+        const low = await makeViewer(sh, group, scan.splatLow, place, (p) => {
+            emitLoad('low', p * (full ? 0.55 : 1), `Loading ${scan.label}`);
+        });
         if (!low) { done(); return false; }
         low.name = 'pocabinet-scan-splat';
         group.add(low);
         sh.roomSplat = low;
         if (!full) { done(); return true; }
         // The sharp version, behind the light one; any failure just keeps the light one.
-        makeViewer(sh, group, scan.splat, place, (p) => bar.set(25 + p * 0.75, `Sharpening ${scan.label}`))
+        makeViewer(sh, group, scan.splat, place, (p) => {
+            emitLoad('sharp', 0.55 + p * 0.45, `Sharpening ${scan.label}`);
+        })
             .then((sharp) => {
                 if (!sharp) return;
                 if (sh.roomSplat !== low) { disposeViewer(sharp); return; }

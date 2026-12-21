@@ -118,6 +118,9 @@ public static class PoCabinetTrackGeometry
     /// <summary>The scanned house's id: a second track, solo only.</summary>
     public const string HouseTrackId = "house";
 
+    /// <summary>The self-crossing alpine mountain switchbacks circuit's id (1P &amp; Demo).</summary>
+    public const string AlpineTrackId = "alpine";
+
     /// <summary>
     /// Where the scanned basketball court stands (wwwroot/models/court.glb, court.ksplat): its
     /// centre in sim units, drawn at 50 sim units to the metre (a car is a ~78 cm toy; the hoops
@@ -396,10 +399,101 @@ public static class PoCabinetTrackGeometry
         Scan = House,
     };
 
-    /// <summary>A track's definition: the house for <see cref="HouseTrackId"/> (any casing), the
-    /// Grand Prix for anything else, a retired track's id included.</summary>
-    public static PoCabinetTrackDefinition Get(string? trackId = null) =>
-        string.Equals(trackId?.Trim(), HouseTrackId, StringComparison.OrdinalIgnoreCase) ? HouseDefinition : Definition;
+    /// <summary>
+    /// Alpine Switchbacks: a self-crossing, multi-level mountain circuit (figure-8 with one clean
+    /// ~90° concrete viaduct overpass at (200, 0), 95 sim units = 9.5 m clearance). Climbing SE
+    /// switchbacks rise to a 250-unit summit crest, descend across the high viaduct over the start
+    /// straight, climb the NW alpine ridge, and drop through fast banked braking zones back into
+    /// the valley straight.
+    /// </summary>
+    private static readonly PoCabinetTrackDefinition AlpineDefinition = new(
+        AlpineTrackId,
+        TrackWidth: 110,
+        Knots:
+        [
+            // 0-4: valley start straight & underpass beneath the viaduct at (200, 0).
+            (-600, 0), (-200, 0), (200, 0), (650, 0), (1150, 20),
+            // 5-17: SE mountain climb & hairpin switchbacks.
+            (1650, 160), (2060, 480), (2240, 960), (2080, 1480), (1660, 1820),
+            (1180, 1820), (820, 1560), (940, 1140), (1320, 960), (1360, 620),
+            (960, 440), (540, 640), (240, 440),
+            // 18-20: alpine viaduct bridge crossing north over K2 (200, 0).
+            (200, 240), (200, 0), (200, -240),
+            // 21-31: NW high ridge, switchbacks & downhill braking chicane back to the valley.
+            (120, -640), (-160, -1060), (-620, -1380), (-1180, -1520), (-1780, -1320),
+            (-2120, -900), (-2100, -420), (-1900, 80), (-1500, 320), (-1120, 160), (-860, 0),
+        ],
+        StepsPerSegment: 12,
+        Atmosphere: new PoCabinetAtmosphereWire
+        {
+            SkyHex = "#87b8e8",
+            FogStart = 280,
+            FogEnd = 1250,
+            FogHex = "#c6dcf0",
+            AmbientIntensity = 0.72,
+            GroundHex = "#2d4630",
+            RoadHex = "#3c414a",
+            AccentHex = "#d8e6f2",
+        })
+    {
+        Laps = 2,
+        TrackLimits = true,
+        KnotZ =
+        [
+            0, 0, 0, 0, 15,
+            45, 80, 120, 165, 205,
+            235, 250, 235, 215, 190,
+            165, 140, 115,
+            98, 95, 95,
+            115, 155, 195, 225, 215,
+            175, 140, 95, 60, 30, 8,
+        ],
+        KnotBank =
+        [
+            0, 0, 0, 0, 0.03,
+            0.08, 0.10, 0.06, 0.10, 0.08,
+            0.03, -0.08, -0.10, 0.06, 0.09,
+            0.04, -0.07, -0.02,
+            0, 0, 0,
+            -0.08, -0.09, -0.06, -0.08, -0.10,
+            -0.09, -0.06, -0.10, -0.08, 0.06, 0,
+        ],
+        KnotWidth =
+        [
+            1.0, 1.0, 1.0, 1.0, 1.0,
+            1.05, 1.08, 1.05, 1.12, 1.10,
+            1.02, 1.12, 1.12, 1.06, 1.08,
+            1.04, 1.05, 1.0,
+            0.95, 0.95, 0.95,
+            1.04, 1.08, 1.04, 1.08, 1.14,
+            1.08, 1.05, 1.14, 1.08, 1.04, 1.0,
+        ],
+        Runoff =
+        [
+            new(7.5, 10.5, -1, PoCabinetRunoff.Tarmac),
+            new(11.0, 13.5, 1, PoCabinetRunoff.Tarmac),
+            new(24.0, 27.0, 1, PoCabinetRunoff.Tarmac),
+            new(27.5, 30.0, 1, PoCabinetRunoff.Tarmac),
+        ],
+        Sausages = [(29.5, 31.2)],
+        Patches =
+        [
+            new(17.8, 20.4, -1, 1, 1.04, 0.90, "resurfaced"),
+            new(26.5, 28.5, -1, 1, 0.95, 0.82, "bumpy"),
+            new(3.0, 4.8, -0.6, 0.6, 1.0, 0.68, "puddle"),
+        ],
+        Theme = AlpineTrackId,
+        Zones = [new(0, AlpineTrackId)],
+    };
+
+    /// <summary>A track's definition: alpine or house (any casing), else the Grand Prix.</summary>
+    public static PoCabinetTrackDefinition Get(string? trackId = null)
+    {
+        var id = trackId?.Trim();
+        if (string.Equals(id, AlpineTrackId, StringComparison.OrdinalIgnoreCase)) return AlpineDefinition;
+        if (string.Equals(id, HouseTrackId, StringComparison.OrdinalIgnoreCase)) return HouseDefinition;
+        return Definition;
+    }
 
     /// <summary>
     /// Closed Catmull-Rom resample of the knots, as a flat <c>[x0, y0, x1, y1, …]</c> array.

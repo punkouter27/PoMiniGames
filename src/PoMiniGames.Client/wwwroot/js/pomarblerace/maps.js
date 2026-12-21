@@ -2,12 +2,12 @@
 // speaks to.
 //
 // Grand Circuit is ONE map whose course is dealt fresh every race from the race seed: composer.js
-// picks a theme and a shuffled run of set-pieces, track-procedural.js builds it. A seed always
+// picks a theme and a shuffled run of set-pieces, trackProcedural.js builds it. A seed always
 // deals the same course, so an online host and guest (who share the seed) race the same one.
 //
 // Slots 1-6 remain recognized on the server (MarbleRaceRunVerifier.cs) for legacy records only.
 import * as THREE from 'three-eco/webgpu';
-import { generateTrack } from './track-procedural.js';
+import { generateTrack } from './trackProcedural.js';
 import { composeCourse } from './composer.js';
 
 /**
@@ -100,7 +100,7 @@ function adaptProceduralTrack(t) {
     brakeAt: t.brakeAt ? (s) => t.brakeAt(s) : undefined,
     checkpoints: t.checkpoints,
     // Set-pieces and surfaces (composer.js deals them). Their lateral values are already in
-    // this interface's sign; see track-procedural.js.
+    // this interface's sign; see trackProcedural.js.
     trampolines: t.trampolines,
     conveyors: t.conveyors,
     magnets: t.magnets,

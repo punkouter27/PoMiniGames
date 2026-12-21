@@ -43,8 +43,9 @@ import {
 import { wrapAngle } from './track.js';
 import { throwChunks } from './debris.js';
 import { noise } from './materials.js';
-import { GpuParticleStepper, setWakeField } from './gpucompute.js';
-import { WakeField, WAKE_COUPLE, WAKE_HEAVY, WAKE_CEILING } from './wake.js';
+import { GpuParticleStepper, GpuFluidSurfaceStepper, dispatchWakeAdvect, setWakeField } from './gpucompute.js';
+import { WakeField, stepPuddleWaveField, WAKE_COUPLE, WAKE_HEAVY, WAKE_CEILING } from './wake.js';
+import { puddleFluidNormalScale } from './surfaces.js';
 import { GRIP_ACCEL, CAR_RADIUS, hullContact, wallAt, surfaceAt, SURF_ROAD, SURF_GRASS, SURF_GRAVEL, SURF_SAUSAGE } from './physics.js';
 import { WORLD_SCALE as WS } from './util.js';
 
@@ -114,12 +115,15 @@ function poolMaterial(geom, kind, blending, stretch) {
         const edge = float(0.5).sub(float(0.2).mul(float(1).sub(n.r)));
         let aPuff = smoothstep(edge.mul(0.15), edge, d).oneMinus().mul(float(0.6).add(n.g.mul(0.8).mul(float(0.5).add(mm.a))));
         aPuff = aPuff.mul(mix(0.32, 1, smoothstep(0, 0.75, vGap)));
-        const litPuff = float(0.78).add(float(0.5).sub(vUv.y).mul(0.32)).add(mm.b.sub(0.5).mul(0.18));
+        // P13: Sun-facing dual-scattering tint + depth-softened radial falloff for volumetric smoke.
+        const sunWrap = smoothstep(0.15, 0.92, float(1).sub(vUv.y).mul(0.65).add(n.r.mul(0.35)));
+        const litPuff = float(0.72).add(sunWrap.mul(0.42)).add(mm.b.sub(0.5).mul(0.2));
         const aDot = smoothstep(0.05, 0.5, d).oneMinus();
         const litDot = float(0.85).add(float(0.5).sub(vUv.y).mul(0.25));
         const solid = vSeed.lessThan(0);
         const al = select(solid, aDot, aPuff).mul(vAlpha), lit = select(solid, litDot, litPuff);
-        m.colorNode = vColor.mul(lit);
+        const scatterTint = mix(vec3(0.96, 0.97, 1.0), vec3(1.06, 1.01, 0.92), sunWrap.mul(0.5));
+        m.colorNode = vColor.mul(lit).mul(select(solid, vec3(1), scatterTint));
         m.opacityNode = select(al.lessThan(0.004), float(0), al);
     } else {
         const cc = vUv.sub(0.5).mul(2);
@@ -823,8 +827,22 @@ class CarFx {
                 } else {
                     s.mudPrev[w] = null;
                 }
-                // Skid marks.
-                if (skidsOn && slip > 0.45 && !onGrass && !onGravel) {
+                // R19: Persistent wheel tracks — dark tarmac skids, gravel furrows, and olive grass ruts.
+                if (skidsOn && (onGrass || onGravel) && v > 8) {
+                    const prev = s.skid[w];
+                    if (prev) {
+                        const d2 = (wx - prev[0]) ** 2 + (wz - prev[1]) ** 2;
+                        if (d2 > 0.35 * 0.35) {
+                            if (d2 < 9) {
+                                if (onGravel) this.decals.addStrip(prev[0], prev[1], wx, wz, up, 0.22, 0.44, 0.38, 0.30, 0.62);
+                                else this.decals.addStrip(prev[0], prev[1], wx, wz, up, 0.20, 0.16, 0.24, 0.10, 0.52);
+                            }
+                            s.skid[w] = [wx, wz];
+                        }
+                    } else {
+                        s.skid[w] = [wx, wz];
+                    }
+                } else if (skidsOn && slip > 0.45 && !onGrass && !onGravel) {
                     const prev = s.skid[w];
                     if (prev) {
                         const d2 = (wx - prev[0]) ** 2 + (wz - prev[1]) ** 2;
@@ -978,8 +996,15 @@ class CarFx {
             const cam = this.sh.camera?.position;
             if (cam) this.wake.recenter(cam.x, cam.z);
             this.wake.step(dt, cars, WS);
+            dispatchWakeAdvect(dt, this.wake);
         } else if (this.wake.peak > 0) {
             this.wake.clear();
+        }
+        // #2: Step shallow-water puddle wave field on wet tracks and scale normal ripple strength.
+        if (this.wet || (this.grip ?? 1) < 0.95) {
+            if (!this.puddleField) this.puddleField = new GpuFluidSurfaceStepper(32);
+            const energy = stepPuddleWaveField(this.puddleField, dt, cars, WS);
+            this.sh.wetNormalScale = puddleFluidNormalScale(energy);
         }
         this.smoke.wake = windy ? this.wake : null;
         this.smoke.wakeGain = windy ? 1 : 0;

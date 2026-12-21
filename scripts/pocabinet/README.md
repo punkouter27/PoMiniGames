@@ -46,7 +46,7 @@ dotnet test tests/PoMiniGames.Unit --filter-class "*PoCabinet*"
 ## Crash debris
 
 Debris is render-only (no piece ever touches the sim), and on the medium and high tiers the
-Rapier engine steps it (`wwwroot/js/pocabinet/debris-rapier.js`; the low tier and any device where
+Rapier engine steps it (`wwwroot/js/pocabinet/debrisRapier.js`; the low tier and any device where
 Rapier cannot load keep the solver in `debris.js`). The solver file imports nothing from three, so
 it also runs in node:
 
@@ -60,7 +60,7 @@ at a barrier at a car's top speed stays in, a piece dropped on a stopped car doe
 inside it, a car driven through a pile clears it, a step with the high tier's 160 pieces
 stays under 4 ms, the props stand only on run-off clear of the road, the kerbs, the barriers and
 each other, and every prop stands still once started until a car moves it. Run it after changing
-`debris-rapier.js`, `props.js` or the track's width or run-off.
+`debrisRapier.js`, `props.js` or the track's width or run-off.
 
 The props (`wwwroot/js/pocabinet/props.js`: a stack of three tyres at the apex of each bend, a
 row of cones along its exit) are the same render-only bodies. Where they stand is a pure function

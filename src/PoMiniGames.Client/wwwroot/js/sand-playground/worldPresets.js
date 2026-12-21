@@ -1,7 +1,7 @@
 // worldPresets.js — deterministic world and preset scene generators for SandPlayground.
-// Extracted from sand-playground-engine.js so terrain generation stays pure and testable.
+// Extracted from index.js so terrain generation stays pure and testable.
 
-import { W, H, AIR, SAND, WATER, BEDROCK, MATBYTE, BEDROCK_TOP } from './sand-playground-constants.js';
+import { W, H, AIR, SAND, WATER, BEDROCK, MATBYTE, BEDROCK_TOP } from './constants.js';
 
 export function surfaceHeight(x) {
     // Terrain top in texture rows (bigger = higher). Base world row 300 -> y 299.

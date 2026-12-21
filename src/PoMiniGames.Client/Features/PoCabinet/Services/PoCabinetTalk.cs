@@ -40,6 +40,38 @@ public static class PoCabinetTalk
     /// <summary>The race engineer's read: a satirical headline and up to three concrete tips.</summary>
     public sealed record Debrief(string Headline, IReadOnlyList<string> Tips);
 
+    /// <summary>P03 — Single-slot deterministic engineer alert emitted during gameplay.</summary>
+    public sealed record EngineerAlert(string Code, string Title, string Detail, int Priority, string Urgency);
+
+    /// <summary>
+    /// P03 — Rule-based priority FSM gating concurrent advisories into one calm HUD slot.
+    /// Priority order: wrecked (100) &gt; damageCritical (85) &gt; trackLimits (70) &gt; blueFlag (60)
+    /// &gt; finalLap (45, suppressed in active battle) &gt; wetLowGrip (30, suppressed in active battle).
+    /// </summary>
+    public static EngineerAlert? EvaluateAlert(
+        bool wrecked,
+        bool damageCritical,
+        bool trackLimits,
+        bool blueFlag = false,
+        bool wetLowGrip = false,
+        bool finalLap = false,
+        bool inBattle = false)
+    {
+        if (wrecked)
+            return new EngineerAlert("wrecked", "Box — Out", "Car wrecked · Race over", 100, "critical");
+        if (damageCritical)
+            return new EngineerAlert("damage", "Critical Damage", "Lift & protect the chassis", 85, "critical");
+        if (trackLimits)
+            return new EngineerAlert("limits", "Track Limits", "This lap won't count", 70, "warn");
+        if (blueFlag)
+            return new EngineerAlert("blue", "Blue Flag", "Leader approaching · Hold line", 60, "warn");
+        if (finalLap && !inBattle)
+            return new EngineerAlert("final", "Final Lap", "Push to the flag", 45, "info");
+        if (wetLowGrip && !inBattle)
+            return new EngineerAlert("wet", "Wet Track", "Brake earlier for grip", 30, "info");
+        return null;
+    }
+
     public static Debrief DebriefFor(Facts f)
     {
         var inv = CultureInfo.InvariantCulture;
