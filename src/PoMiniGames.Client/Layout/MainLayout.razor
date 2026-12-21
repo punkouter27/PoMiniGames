@@ -12,6 +12,7 @@
 @inject OnlineStatusService OnlineStatus
 @inject AppUpdateService AppUpdate
 @inject PlaySessionService PlaySessions
+@inject DialogService Dialogs
 @inject NavigationManager NavigationManager
 
 <div class="po-page">
@@ -80,6 +81,10 @@
             <PoButton class="po-header__initials" data-no-press-sound
                     aria-label="@($"{InitialsLabel}: change initials")" title="Change initials" Click="OpenInitials">
                 @InitialsLabel
+            </PoButton>
+            <PoButton class="po-header__settings" data-no-press-sound
+                    aria-label="Settings" title="Settings" Click="OpenSettingsAsync">
+                <span class="material-symbols-outlined" aria-hidden="true">settings</span>
             </PoButton>
         </div>
     </header>
@@ -338,6 +343,18 @@
     {
         await Feedback.TapAsync();
         PlayerNames.RequestOpenPrompt();
+    }
+
+    private async Task OpenSettingsAsync()
+    {
+        await Feedback.TapAsync();
+        await Dialogs.OpenAsync<AppSettingsDialog>("Settings", options: new DialogOptions
+        {
+            Width = "min(360px, 92vw)",
+            CloseDialogOnOverlayClick = true,
+            CloseDialogOnEsc = true,
+            ShowClose = true
+        });
     }
 
     private void OnPlayerNamesChanged() => _ = InvokeAsync(StateHasChanged);

@@ -62,6 +62,14 @@ public sealed class SettingsService : IAsyncDisposable
         await InvokeAsync("applyMuted", muted);
     }
 
+    public async Task SetReducedMotionAsync(bool reduce)
+    {
+        ReducedMotion = reduce;
+        try { LocalStorageService.SetItem(ReducedMotionKey, reduce ? "1" : "0"); } catch { }
+        Changed?.Invoke();
+        await InvokeAsync("applyReducedMotion", reduce);
+    }
+
     /// <summary>
     /// True when the OS itself asks for reduced motion, in which case the app is
     /// already calmer regardless of <see cref="ReducedMotion"/>.

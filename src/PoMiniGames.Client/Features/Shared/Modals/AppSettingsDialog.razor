@@ -1,0 +1,63 @@
+@namespace PoMiniGames.Client.Features.Shared
+@using Radzen
+@using Radzen.Blazor
+@inject SettingsService Settings
+@inject PlayerNameService PlayerNames
+@inject DialogService Dialogs
+@implements IDisposable
+
+<RadzenStack Gap="1rem" class="po-settings-dialog">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+        <div>
+            <div style="font-weight:600;">Player initials</div>
+            <div style="font-size:0.82rem;opacity:0.75;">Shown on leaderboards (@InitialsLabel)</div>
+        </div>
+        <PoButton Click="ChangeInitialsAsync" AriaLabel="Change player initials">Change</PoButton>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+        <div>
+            <div style="font-weight:600;">Mute audio</div>
+            <div style="font-size:0.82rem;opacity:0.75;">Silence sound effects and music</div>
+        </div>
+        <RadzenSwitch Value="@Settings.Muted"
+                      Change="@((bool v) => Settings.SetMutedAsync(v))"
+                      InputAttributes="@(new Dictionary<string, object> { ["aria-label"] = "Mute audio" })" />
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+        <div>
+            <div style="font-weight:600;">Reduced motion</div>
+            <div style="font-size:0.82rem;opacity:0.75;">Tone down screen transitions and effects</div>
+        </div>
+        <RadzenSwitch Value="@Settings.ReducedMotion"
+                      Change="@((bool v) => Settings.SetReducedMotionAsync(v))"
+                      InputAttributes="@(new Dictionary<string, object> { ["aria-label"] = "Reduced motion" })" />
+    </div>
+</RadzenStack>
+
+@code {
+    private string InitialsLabel =>
+        string.IsNullOrWhiteSpace(PlayerNames.Initials) ? "AAA" : PlayerNames.Initials.Trim();
+
+    protected override void OnInitialized()
+    {
+        Settings.Changed += OnStateChanged;
+        PlayerNames.StateChanged += OnStateChanged;
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private Task ChangeInitialsAsync()
+    {
+        Dialogs.Close();
+        PlayerNames.RequestOpenPrompt();
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        Settings.Changed -= OnStateChanged;
+        PlayerNames.StateChanged -= OnStateChanged;
+    }
+}
