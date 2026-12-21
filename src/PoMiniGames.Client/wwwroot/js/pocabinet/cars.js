@@ -760,11 +760,18 @@ class CarHandle {
         this.group.rotation.set(-(Number(snap.roll) || 0), -snap.heading, Number(snap.pitch) || 0, 'YZX');
 
         if (this.last) {
-            const dt = Math.min(0.1, Math.max(1e-3, (now - this.last.t) / 1000));
+            const dt = Number(snap.dt) > 0
+                ? Math.min(0.05, Math.max(1 / 240, Number(snap.dt)))
+                : Math.min(0.05, Math.max(1e-3, (now - this.last.t) / 1000));
             let dh = snap.heading - this.last.h;
             dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-            const yawRate = dh / dt;
-            const accel = (speed - this.last.v) / dt;
+            const rawYaw = Math.max(-4.5, Math.min(4.5, dh / dt));
+            const rawAccel = Math.max(-22, Math.min(18, (speed - this.last.v) / dt));
+            const fFilt = 1 - Math.exp(-dt * 14);
+            this._yawRate = (this._yawRate ?? 0) + (rawYaw - (this._yawRate ?? 0)) * fFilt;
+            this._accel = (this._accel ?? 0) + (rawAccel - (this._accel ?? 0)) * fFilt;
+            const yawRate = this._yawRate;
+            const accel = this._accel;
             const k = 1 - Math.exp(-dt * 10);
             const rawSteer = Number(snap.steer) || 0;
             const steerTarget = Math.max(-0.48, Math.min(0.48,
@@ -798,6 +805,8 @@ class CarHandle {
             const kerbHit = (surf === 1 || surf === 2) && speed > 1.5 ? (surf === 2 ? 0.085 : 0.032) : 0;
             const suspBase = Math.max(-0.1, Math.min(0.1, Number(snap.susp) || 0)) * 0.11;
             const tSec = now * 0.001;
+            const subSteps = dt > 0.025 ? 2 : 1;
+            const sdt = dt / subSteps;
             for (let wi = 0; wi < this.wheels.length; wi++) {
                 const w = this.wheels[wi];
                 if (w.baseY === undefined) { w.baseY = w.pivot.position.y; w.comp = 0; w.compV = 0; }
@@ -805,9 +814,11 @@ class CarHandle {
                 const endSign = w.front ? 1 : -1;
                 const bump = kerbHit > 0 ? Math.sin(tSec * (28 + speed * 2.2) + wi * 1.9) * kerbHit : 0;
                 const targetComp = suspBase + (-longLoad * endSign * 0.045) + (latLoad * sideSign * 0.04) + bump;
-                const fSpring = (targetComp - w.comp) * 95 - w.compV * 14;
-                w.compV += fSpring * dt;
-                w.comp = Math.max(-0.11, Math.min(0.11, w.comp + w.compV * dt));
+                for (let ss = 0; ss < subSteps; ss++) {
+                    const fSpring = (targetComp - w.comp) * 95 - w.compV * 14;
+                    w.compV += fSpring * sdt;
+                    w.comp = Math.max(-0.11, Math.min(0.11, w.comp + w.compV * sdt));
+                }
                 w.pivot.position.y = w.baseY + w.comp;
             }
         }
@@ -1041,6 +1052,9 @@ export class CarCrowd {
             };
         });
         this.max = max;
+        this.slotCount = STYLES.map(() => 0);
+        this.active = STYLES.map(() => new Uint8Array(max));
+        this._zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
         this.meshes = STYLES.map((_, style) => {
             const g = geometry(style);
             const parts = [shaded(g.paint, 1), shaded(g.glass, 0.04), shaded(g.trim, 0.07)];
@@ -1066,16 +1080,18 @@ export class CarCrowd {
     }
 
     begin() {
-        for (const m of this.meshes) {
-            m.count = 0;
+        for (let s = 0; s < this.active.length; s++) {
+            this.active[s].fill(0);
         }
     }
 
     /** Draw `handle`'s car here this frame (its own group should be hidden). */
     add(handle) {
-        const mesh = this.meshes[handle.style];
-        if (handle.disposed || mesh.count >= this.max) return;
-        const idx = mesh.count;
+        const style = handle.style;
+        const mesh = this.meshes[style];
+        if (handle.disposed) return;
+        const idx = handle._crowdSlot !== undefined ? handle._crowdSlot : (handle._crowdSlot = this.slotCount[style]++);
+        if (idx >= this.max) return;
         handle.group.updateMatrix();
         mesh.setMatrixAt(idx, handle.group.matrix);
         const pm = handle._prevCrowdM || (handle._prevCrowdM = new THREE.Matrix4().copy(handle.group.matrix));
@@ -1085,11 +1101,18 @@ export class CarCrowd {
         const wear = mesh.geometry.attributes.aWear.array;
         wear[idx * 2] = handle.lost;
         wear[idx * 2 + 1] = handle.scorch;
-        mesh.count++;
+        this.active[style][idx] = 1;
     }
 
     end() {
-        for (const m of this.meshes) {
+        for (let s = 0; s < this.meshes.length; s++) {
+            const m = this.meshes[s];
+            const count = this.slotCount[s];
+            const act = this.active[s];
+            for (let i = 0; i < count; i++) {
+                if (!act[i]) m.setMatrixAt(i, this._zeroMatrix);
+            }
+            m.count = count;
             m.instanceMatrix.needsUpdate = true;
             if (m.instanceColor) m.instanceColor.needsUpdate = true;
             m.geometry.attributes.aWear.needsUpdate = true;

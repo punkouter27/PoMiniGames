@@ -447,8 +447,8 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
         uStreak.value = reduceFlashing() ? 0.3 : 1;
 
         if (!m) return;
-        // Kick a readback every 6th frame unless one is already in flight.
-        if (!m.busy && (m.frame++ % 6) === 0) {
+        // Kick a readback every 20th frame (~3 Hz at 60 FPS) unless one is already in flight.
+        if (!m.busy && (m.frame++ % 20) === 0) {
             m.busy = true;
             renderer.readRenderTargetPixelsAsync(m.target.renderTarget, 0, 0, m.W, m.H).then((px) => {
                 let sum = 0, n = 0;

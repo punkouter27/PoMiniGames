@@ -34,7 +34,7 @@
         <Picker>
             @if (IsHost && !InRace)
             {
-                <PoSelect TValue="string" Value="@SelectedTrackId" ValueChanged="SetTrackAsync"
+                <PoSelect Value="@SelectedTrackId" ValueChanged="SetTrackAsync"
                           Options="@TrackOptions" AriaLabel="Track" />
             }
         </Picker>

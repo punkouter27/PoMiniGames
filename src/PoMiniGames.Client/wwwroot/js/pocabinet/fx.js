@@ -43,7 +43,7 @@ import {
 import { wrapAngle } from './track.js';
 import { throwChunks } from './debris.js';
 import { noise } from './materials.js';
-import { GpuParticleStepper, GpuFluidSurfaceStepper, dispatchWakeAdvect, setWakeField } from './gpucompute.js';
+import { GpuParticleStepper, GpuFluidSurfaceStepper, dispatchWakeAdvect, setWakeField, getComputeMode } from './gpucompute.js';
 import { WakeField, stepPuddleWaveField, WAKE_COUPLE, WAKE_HEAVY, WAKE_CEILING } from './wake.js';
 import { puddleFluidNormalScale } from './surfaces.js';
 import { GRIP_ACCEL, CAR_RADIUS, hullContact, wallAt, surfaceAt, SURF_ROAD, SURF_GRASS, SURF_GRAVEL, SURF_SAUSAGE } from './physics.js';
@@ -989,7 +989,7 @@ class CarFx {
             try { this.publishOrder(cars); } catch { /* the board is decoration */ }
         }
 
-        const useGpu = this.sh.quality === 'high';
+        const useGpu = this.sh.quality === 'high' && getComputeMode() === 'webgpu';
         // Stir the air with this frame's cars, round the camera, before the smoke moves on it.
         const windy = this.sh.quality === 'high' || this.sh.quality === 'medium';
         if (windy) {

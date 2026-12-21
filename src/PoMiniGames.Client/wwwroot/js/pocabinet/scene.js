@@ -162,7 +162,7 @@ class SceneHandle {
         this.fx = {
             speed: 0, rain: 0, flash: 0, slow: 0,
             shake: 0, rumble: 0, latG: 0, susp: 0, reduced: false, focus: null,
-            exposure: 1, bloom: 0.7, bloomThreshold: 1, sun: null, sunDir: this.sunDir,
+            exposure: 1, bloom: 0.22, bloomThreshold: 2.1, sun: null, sunDir: this.sunDir,
             sunColor: new THREE.Color(1, 0.9, 0.75), lights: null,
         };
         this.baseAtmosphere = null;
@@ -228,7 +228,7 @@ class SceneHandle {
             this.lightRig.setOverlay('emergency', Math.min(0.6, this.wreckNear || 0));
             const rig = this.lightRig.update(dt);
             this.fx.exposure = (e0 || 1) * a.exposure * rig.exposure;
-            this.fx.bloom = (b0 ?? 0.7) + a.bloom;
+            this.fx.bloom = (b0 ?? 0.22) + (a.bloom || 0) * 0.35;
         } catch { /* decoration never kills the frame */ }
         if (this.post) this.post.render(this.scene, this.camera, this.fx, now / 1000);
         else this.renderer.render(this.scene, this.camera);
@@ -420,7 +420,7 @@ class SceneHandle {
         this.scene.environmentIntensity = ENV_BASE * (0.25 + 0.75 * day);
         this.sunVisibility = this.sky && !this.indoor ? this.sky.preset.sunSize > 0 ? day * (rain ? 0 : 1) : 0 : 0;
         this.fx.exposure = 1;
-        this.fx.bloomThreshold = 1.1;
+        this.fx.bloomThreshold = 2.1;
         this.sky?.setRain(rain);
         this.fx.rain = rain ? 1 : 0;   // lens drops (postfx.js)
         this.wetRoad(rain);
@@ -621,7 +621,7 @@ class SceneHandle {
 
         // Edge lines on the tarmac, then the barriers where physics puts the wall.
         const lineMat = new THREE.MeshStandardMaterial({
-            color: 0xe8e8e8, roughness: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+            color: 0xd4d6dc, roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
         });
         for (const [a, b] of [[(i) => -t.hw[i], (i) => -t.hw[i] + 2.2], [(i) => t.hw[i] - 2.2, (i) => t.hw[i]]]) {
             const line = new THREE.Mesh(ribbon(t, a, b, 0.03, 45), lineMat);
@@ -904,7 +904,7 @@ export async function mount(canvas, world) {
             maxFar: 185,
             splits: [0.22],
             lightMargin: 45,
-            pcss: { lightAngle: 0.055, blockerSamples: 8, filterSamples: 12, searchTexels: 7, maxTexels: 9 },
+            pcss: { lightAngle: 0.055, blockerSamples: 6, filterSamples: 8, searchTexels: 6, maxTexels: 8 },
             renderer,
         });
     } catch (e) {

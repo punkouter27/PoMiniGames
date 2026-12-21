@@ -379,7 +379,8 @@ class Race {
         const car = {
             ...meta,
             body,
-            prev: { x: 0, y: 0, heading: 0, along: 0 },
+            prev: { x: 0, y: 0, heading: 0, along: 0, z: 0, speed: 0, susp: 0 },
+            visOff: { x: 0, y: 0 },
             render: { x: 0, y: 0, heading: 0, speed: 0, along: 0, h: 0, pitch: 0, roll: 0 },
             persona: null, maxSpeed: ph.MAX_SPEED, corneringSkill: 0.7,
             lapsDone: 0, lapStart: 0, lastLap: 0, bestLap: 0, lapInvalid: false, lastLapValid: true,
@@ -426,6 +427,9 @@ class Race {
         car.prev.y = car.body.y;
         car.prev.heading = car.body.heading;
         car.prev.along = car.body.along;
+        car.prev.z = car.body.z || 0;
+        car.prev.speed = car.body.speed || 0;
+        car.prev.susp = car.body.susp || 0;
     }
 
     /**
@@ -512,7 +516,7 @@ class Race {
                 this.acc -= TICK;
                 steps++;
             }
-            if (steps === 5) this.acc = 0;
+            if (steps === 5) this.acc = Math.min(this.acc, TICK * 0.5);
         }
         this.render(dt, now);
     }
@@ -549,7 +553,9 @@ class Race {
         if (!this.weatherHeld) { this.syncWeather(); this.weatherHeld = true; }
         const tickStart = Math.max(0, elapsed - TICK);
         const stepDt = elapsed - tickStart;
-        const bodies = this.cars.map(c => c.body);
+        const bodies = this._bodies || (this._bodies = []);
+        bodies.length = this.cars.length;
+        for (let i = 0; i < this.cars.length; i++) bodies[i] = this.cars[i].body;
         // MIRRORED by PoCabinetLapVerifier.Replay: the rubber at this tick's race time.
         this.cond.rubber = rubberAt(elapsed);
         // A wrecked player is out: the log ends there, and the car is driven off the line
@@ -575,6 +581,17 @@ class Race {
             ph.step(this.track, car.body, c, stepDt, this.grip, this.cond);
         }
         ph.resolveContacts(this.track, bodies);
+        for (const car of this.cars) {
+            const b = car.body, p = car.prev;
+            const dx = b.x - p.x, dy = b.y - p.y;
+            const d = Math.hypot(dx, dy);
+            const maxStep = Math.max(7.0, ((Math.abs(p.speed) + Math.abs(b.speed)) * 0.5 + Math.abs(b.slip || 0)) * stepDt * 1.45);
+            if (d > maxStep && d < 80) {
+                const excess = (d - maxStep) / d;
+                car.visOff.x = Math.max(-18, Math.min(18, car.visOff.x - dx * excess));
+                car.visOff.y = Math.max(-18, Math.min(18, car.visOff.y - dy * excess));
+            }
+        }
         this.applyHits();
         this.lapBookkeeping(tickStart, stepDt, elapsed);
         this.director?.tick(elapsed);
@@ -1003,26 +1020,41 @@ class Race {
             const o = this.net.renderOffset;
             o.x *= k; o.y *= k; o.h *= k;
         }
+        const visDecay = dt > 0 ? Math.exp(-dt * 18) : 1;
         paintScene(this.scene, this.track);
 
         for (const car of this.cars) {
             let pose;
+            let susp = car.body.susp || 0;
             if (isNet && !car.isLocal) {
                 pose = this.remotePose(car, renderMs);
                 if (!pose) continue;
             } else {
                 const b = car.body;
+                const speed = car.prev.speed + (b.speed - car.prev.speed) * alpha;
+                const z = car.prev.z + ((b.z || 0) - car.prev.z) * alpha;
+                susp = car.prev.susp + ((b.susp || 0) - car.prev.susp) * alpha;
                 pose = {
                     x: car.prev.x + (b.x - car.prev.x) * alpha,
                     y: car.prev.y + (b.y - car.prev.y) * alpha,
                     heading: car.prev.heading + wrapAngle(b.heading - car.prev.heading) * alpha,
-                    speed: b.speed,
+                    speed,
+                    z,
                     along: car.prev.along + wrapHalf(b.along - car.prev.along, this.track.length) * alpha,
                 };
                 if (isNet && car.isLocal) {
                     pose.x += this.net.renderOffset.x;
                     pose.y += this.net.renderOffset.y;
                     pose.heading += this.net.renderOffset.h;
+                } else {
+                    if (car.visOff.x !== 0 || car.visOff.y !== 0) {
+                        car.visOff.x *= visDecay;
+                        car.visOff.y *= visDecay;
+                        if (Math.abs(car.visOff.x) < 0.02) car.visOff.x = 0;
+                        if (Math.abs(car.visOff.y) < 0.02) car.visOff.y = 0;
+                        pose.x += car.visOff.x;
+                        pose.y += car.visOff.y;
+                    }
                 }
             }
             car.render.x = pose.x;
@@ -1033,12 +1065,13 @@ class Race {
             this.place(car.render);
             if (!isNet || car.isLocal) {
                 const groundZ = this.track.z ? this.track.heightAt(pose.along) : 0;
-                const air = Math.max(0, (car.body.z || 0) - groundZ);
+                const air = Math.max(0, pose.z - groundZ - 0.35);
                 if (air > 0) car.render.h += air / WS;
             }
             car.mesh?.update({
                 x: pose.x, y: pose.y, heading: pose.heading, speedKmh: pose.speed * ph.KMH_PER_UNIT,
-                h: car.render.h, pitch: car.render.pitch, roll: car.render.roll, susp: car.body.susp || 0,
+                h: car.render.h, pitch: car.render.pitch, roll: car.render.roll, susp,
+                dt: this.paused ? 0 : dt,
                 surface: car.body.surface || 0,
                 steer: car.isLocal ? this.lastControls.steer : (car.lastSteer || 0),
                 brake: car.isLocal ? this.lastControls.brake : (car.lastBrake || 0),
@@ -1064,7 +1097,14 @@ class Race {
         if (focus) {
             const steer = focus.isLocal ? this.lastControls.steer : 0;
             const brake = focus.isLocal ? this.lastControls.brake : 0;
-            this.scene.setView({ ...focus.render, mode, dt, steer, brake, susp: focus.body.susp || 0 });
+            const vb = this._viewBag || (this._viewBag = {});
+            const fr = focus.render;
+            vb.x = fr.x; vb.y = fr.y; vb.heading = fr.heading; vb.speed = fr.speed;
+            vb.along = fr.along; vb.h = fr.h; vb.pitch = fr.pitch; vb.roll = fr.roll;
+            vb.mode = mode; vb.dt = dt; vb.steer = steer; vb.brake = brake;
+            vb.susp = focus.prev.susp + ((focus.body.susp || 0) - focus.prev.susp) * alpha;
+            vb.carId = focus.id;
+            this.scene.setView(vb);
             if (focus.mesh) focus.mesh.group.visible = mode !== 'bumper';
             if (this.scene.fx) {
                 this.scene.fx.brakeDive = brake;
@@ -1083,11 +1123,17 @@ class Race {
         if (this.minimap && now - this.minimapAt > 66) {
             this.minimapAt = now;
             try {
-                this.minimap.update(this.cars.map(c => ({
-                    x: c.render.x, y: c.render.y, color: c.color, officialId: c.officialId,
-                    isPlayer: c.isLocal, finished: c.finished,
-                    wrecked: !!c.body?.wrecked, position: c.position || 0,
-                })));
+                const items = this._minimapItems || (this._minimapItems = []);
+                items.length = this.cars.length;
+                for (let i = 0; i < this.cars.length; i++) {
+                    const c = this.cars[i];
+                    let m = items[i];
+                    if (!m) m = items[i] = {};
+                    m.x = c.render.x; m.y = c.render.y; m.color = c.color; m.officialId = c.officialId;
+                    m.isPlayer = c.isLocal; m.finished = c.finished;
+                    m.wrecked = !!c.body?.wrecked; m.position = c.position || 0;
+                }
+                this.minimap.update(items);
             } catch { /* decorative */ }
         }
     }
@@ -1160,7 +1206,7 @@ class Race {
                 continue;
             }
             const dx = car.render.x - focus.render.x, dy = car.render.y - focus.render.y;
-            car.range = dx * dx + dy * dy;
+            car.range = (dx * dx + dy * dy) * (car.mesh.group.visible ? 0.85 : 1);
             order.push(car);
         }
         order.sort((a, b) => a.range - b.range);
@@ -1200,7 +1246,9 @@ class Race {
         const movers = fx.movers || (fx.movers = []);
         movers.length = 0;
         for (const car of this.cars) if (car.mesh?.group.visible) movers.push(car.mesh.group);
-        if (this.crowd?.mesh?.count > 0) movers.push(this.crowd.mesh);
+        if (this.crowd?.meshes) {
+            for (const m of this.crowd.meshes) if (m.count > 0) movers.push(m);
+        }
         if (focus && racing) {
             let dh = focus.render.heading - (this.lastFocusHeading ?? focus.render.heading);
             dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -1345,7 +1393,17 @@ class Race {
             this.scene.sun.intensity = this._sunBase * (1 - 0.36 * cov);
         }
         if (dt > 0 && !this.paused) this.dragSparks(dt);
-        this.reflections?.update(performance.now() / 1000, this.cars.map(c => c.mesh));
+        if (this.reflections) {
+            const reflOn = !!this.scene.raining && (this.scene.quality === 'low' || !this.scene.post);
+            if (reflOn) {
+                const meshes = this._carMeshes || (this._carMeshes = []);
+                meshes.length = 0;
+                for (let i = 0; i < this.cars.length; i++) meshes.push(this.cars[i].mesh);
+                this.reflections.update(performance.now() / 1000, meshes);
+            } else if (this.reflections.mesh?.visible) {
+                this.reflections.mesh.visible = false;
+            }
+        }
         this.updateAudioScene(dt, racing || preStart);
     }
 
@@ -1594,23 +1652,38 @@ class Race {
     /** Car poses for fx.js, in sim units. Locally simulated cars report their exact slide flag. */
     fxCars() {
         const exact = this.mode !== 'net';
-        return this.cars.map(c => ({
-            id: c.id, x: c.render.x, y: c.render.y, h: c.render.h, heading: c.render.heading, speed: c.render.speed,
+        const out = this._fxCars || (this._fxCars = []);
+        const cars = this.cars;
+        out.length = cars.length;
+        for (let i = 0; i < cars.length; i++) {
+            const c = cars[i];
+            let o = out[i];
+            if (!o) o = out[i] = {};
+            o.id = c.id;
+            o.x = c.render.x;
+            o.y = c.render.y;
+            o.h = c.render.h;
+            o.heading = c.render.heading;
+            o.speed = c.render.speed;
             // For the in-world race-order board (fx.publishOrder).
             // The demo's autopilot car is local too, but nobody is driving it: never "YOU" there.
-            name: c.name, isLocal: !!c.isLocal && this.mode !== 'demo',
-            position: c.position || 0, dist: c.body?.distance,
-            sliding: (exact || c.isLocal) ? !!c.body.sliding : false,
-            braking: !!(c.mesh?.braking || (c.isLocal && this.lastControls.brake > 0.15)),
-            color: c.mesh?.paintHex || null,
+            o.name = c.name;
+            o.isLocal = !!c.isLocal && this.mode !== 'demo';
+            o.position = c.position || 0;
+            o.dist = c.body?.distance;
+            o.sliding = (exact || c.isLocal) ? !!c.body.sliding : false;
+            o.braking = !!(c.mesh?.braking || (c.isLocal && this.lastControls.brake > 0.15));
+            o.color = c.mesh?.paintHex || null;
             // Where the sim has the car on the road, when it knows (fx.js would otherwise
             // search blind, and on a course that crosses itself find the wrong level).
-            hint: (exact || c.isLocal) ? c.body.segHint : -1,
+            o.hint = (exact || c.isLocal) ? c.body.segHint : -1;
             // What the hits have done, for the engine smoke and the fire of a wreck.
-            engine: c.body.engine, wrecked: !!c.body.wrecked,
+            o.engine = c.body.engine;
+            o.wrecked = !!c.body.wrecked;
             // What it is on (physics SURF_*): gravel throws stones, grass dust, a raised kerb a jolt.
-            surface: (exact || c.isLocal) ? c.body.surface : -1,
-        }));
+            o.surface = (exact || c.isLocal) ? c.body.surface : -1;
+        }
+        return out;
     }
 
     /** Listener on the camera (with its velocity, for Doppler) and every rival's engine. */

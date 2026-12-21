@@ -50,7 +50,7 @@ import { bloom } from 'three-eco/addons/tsl/display/BloomNode.js';
 import { ao } from 'three-eco/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three-eco/addons/tsl/display/FXAANode.js';
 
-const SHAFT_TAPS = { low: 10, medium: 14, high: 24 };
+const SHAFT_TAPS = { low: 8, medium: 10, high: 14 };
 const AO_STRENGTH = 0.9;
 
 const hash12 = (p) => {
@@ -93,16 +93,16 @@ export class PostFx {
         // The values scene.js's fx bag writes each frame (same meaning as the GLSL uniforms).
         this.u = {
             time: uniform(0), speed: uniform(0), motion: uniform(1), rain: uniform(0), flash: uniform(0), slow: uniform(0),
-            bloom: uniform(0.7), exposure: uniform(1), threshold: uniform(1), heat: uniform(0),
+            bloom: uniform(0.22), exposure: uniform(1), threshold: uniform(2.1), heat: uniform(0),
             // 1 on an indoor scan (the house): the frame is left as the scan was filmed (see composite).
             clean: uniform(0),
             tvDof: uniform(0),
             // sun: x, y (screen uv, y up here), z = visibility; sunColor: linear rgb.
             sun: uniform(new Vector3()), sunColor: uniform(new Color(1, 1, 1)),
             // Dynamic point-light accumulation (brake lights, backfire flashes, wreck fires, spark bursts):
-            // P14: scaled to 24 screen-projected emitters culled via ClusteredLightGrid.
-            lightPos: uniformArray(Array.from({ length: 24 }, () => new Vector4(0, 0, 0.08, 0))),
-            lightCol: uniformArray(Array.from({ length: 24 }, () => new Vector4(1, 0.4, 0.15, 0))),
+            // 12 screen-projected emitters matching race.js collectLights(..., 12).
+            lightPos: uniformArray(Array.from({ length: 12 }, () => new Vector4(0, 0, 0.08, 0))),
+            lightCol: uniformArray(Array.from({ length: 12 }, () => new Vector4(1, 0.4, 0.15, 0))),
             lightCount: uniform(0),
         };
         this._projV = new Vector3();
@@ -137,7 +137,7 @@ export class PostFx {
             // program (about 350 instead of 165 here, ~15 s of boot compile on a slow GPU), so only the high tier on
             // WebGPU pays it; WebGL2 fallback and medium reproject from the camera alone ('camera' velocity: no MRT).
             velocity: q === 'high' && !!this.renderer?.backend?.isWebGPUBackend ? 'mrt' : 'camera',
-            tier: q, features: { dynres: false, flare: false, streak: false }, samples: 0,   // GTAO below needs a sampleable (single-sample) depth
+            tier: q, features: { dynres: false, flare: false, streak: false, ssgi: false }, samples: 0,   // GTAO below needs a sampleable (single-sample) depth
             reflections: { enabled: false, intensity: 0.9, maxDistance: 80 },
             exposure: { strength: 0.3, min: 0.9, max: 1.12 },
         });
@@ -149,17 +149,17 @@ export class PostFx {
         if (useAo) {
             aoNode = ao(stack.depthNode, null, camera);
             aoNode.radius.value = 1.6 * 0.5;
-            aoNode.samples.value = q === 'high' ? 12 : 8;
+            aoNode.samples.value = q === 'high' ? 8 : 6;
             aoNode.resolutionScale = 0.5;
         }
-        const bloomNode = bloom(sceneTex, 1, 0.55, U.threshold);
+        const bloomNode = bloom(sceneTex, 0.65, 0.35, U.threshold);
         const bloomTex = bloomNode.getTextureNode();
         const aoTex = aoNode ? aoNode.getTextureNode() : null;
         const depthTex = stack.depthNode ? convertToTexture(stack.depthNode) : null;
         const out = this.composite(sceneTex, bloomTex, aoTex, depthTex, SHAFT_TAPS[q] ?? 14);
         const pipeline = new RenderPipeline(this.renderer);
         pipeline.outputColorTransform = false;
-        pipeline.outputNode = fxaa(renderOutput(out));
+        pipeline.outputNode = stack.antialiased ? renderOutput(out) : fxaa(renderOutput(out));
         this.pipeline = pipeline;
         this.nodes = { scenePass, aoNode, bloomNode, sceneTex, depthTex };
     }
@@ -183,9 +183,10 @@ export class PostFx {
         const dirty = U.clean.oneMinus();
         const bmask = smoothstep(0.18, 0.66, length(toC.mul(asp))).mul(dirty);
         const amt = U.speed.mul(U.speed).mul(0.032).mul(U.motion).mul(bmask);
+        const aoFactor = aoTex ? mix(float(1), clamp(max(aoTex.sample(at(up)).r, float(0)), 0, 1), dirty.mul(AO_STRENGTH)) : float(1);
         let col = vec3(0);
-        for (let i = 0; i < 8; i++) col = col.add(lit(up.sub(toC.mul(amt).mul(i / 7))));
-        col = col.div(8);
+        for (let i = 0; i < 5; i++) col = col.add(max(sceneTex.sample(at(up.sub(toC.mul(amt).mul(i / 4)))).rgb, vec3(0)));
+        col = col.div(5).mul(aoFactor);
         const ca = float(0.0004).add(U.speed.mul(0.0018)).mul(U.motion).mul(bmask);
         col = vec3(
             mix(col.r, sceneTex.sample(at(up.add(toC.mul(ca)))).r, 0.7),
@@ -233,12 +234,12 @@ export class PostFx {
             decay = decay.mul(0.95 ** (28 / taps));
         }
         const sunCol = U.sunColor;
-        col = col.add(shafts.div(taps).mul(sunCol).mul(vis).mul(0.95));
+        col = col.add(shafts.div(taps).mul(sunCol).mul(vis).mul(0.45));
 
-        // ── P14: Clustered screen-space dynamic point-light accumulation (24 emitters: brakes, backfires, fires, sparks) ──
+        // ── P14: Clustered screen-space dynamic point-light accumulation (12 emitters: brakes, backfires, fires, sparks) ──
         let dynLight = vec3(0);
         const wetBoost = float(1).add(U.rain.mul(0.65));
-        for (let i = 0; i < 24; i++) {
+        for (let i = 0; i < 12; i++) {
             const lp = U.lightPos.element(i);
             const lc = U.lightCol.element(i);
             const lInt = lp.w.mul(step(float(i + 0.5), U.lightCount));
@@ -254,14 +255,14 @@ export class PostFx {
         col = col.add(dynLight.mul(wetBoost));
 
         // ── P14: Exhaust / wreck thermal heat-haze shimmer (lower-center band when heat > 0) ──
-        const heatZone = smoothstep(0.48, 0.06, up.y).mul(smoothstep(0.38, 0.04, abs(up.x.sub(0.5)))).mul(U.heat).mul(U.motion).mul(dirty);
+        const heatZone = smoothstep(0.06, 0.48, up.y).oneMinus().mul(smoothstep(0.04, 0.38, abs(up.x.sub(0.5))).oneMinus()).mul(U.heat).mul(U.motion).mul(dirty);
         const hWave = vec2(
             sin(up.y.mul(62).sub(U.time.mul(18))).mul(0.0028),
             cos(up.x.mul(48).add(U.time.mul(14))).mul(0.0018),
         ).mul(heatZone);
         col = mix(col, max(sceneTex.sample(at(up.add(hWave))).rgb, vec3(0)), clamp(heatZone.mul(0.62), 0, 0.62));
         const ds = up.sub(sp).mul(asp);
-        const glare = exp(length(ds).mul(-7)).mul(0.35).add(exp(abs(ds.y).mul(-90)).mul(exp(abs(ds.x).mul(-3))).mul(0.12));
+        const glare = exp(length(ds).mul(-7)).mul(0.22).add(exp(abs(ds.y).mul(-90)).mul(exp(abs(ds.x).mul(-3))).mul(0.12));
         let ghosts = float(0);
         const axis = center.sub(sp);
         for (let g = 1; g <= 3; g++) {
@@ -303,19 +304,19 @@ export class PostFx {
         U.slow.value = fx.slow || 0;
         U.clean.value = fx.clean || 0;
         U.tvDof.value = Math.min(1, Math.max(0, fx.tvDof || 0));
-        U.bloom.value = fx.bloom ?? 0.7;
+        U.bloom.value = fx.bloom ?? 0.22;
         U.exposure.value = fx.exposure || 1;
-        U.threshold.value = fx.bloomThreshold || 1.0;
+        U.threshold.value = fx.bloomThreshold || 2.1;
         U.heat.value = Math.min(1, Math.max(0, fx.heat || ((fx.speed || 0) * 0.35 + (fx.wreckNear || 0) * 0.7)));
         if (fx.sun) U.sun.value.set(fx.sun.x, 1 - fx.sun.y, fx.sun.v); else U.sun.value.set(0, 0, 0);
         if (fx.sunColor) U.sunColor.value.copy(fx.sunColor);
-        // P14: Project up to 24 dynamic world-space point lights into screen-space UVs (zero per-frame allocations).
+        // P14: Project up to 12 dynamic world-space point lights into screen-space UVs (zero per-frame allocations).
         const lights = fx.lights;
         let lCount = 0;
         if (lights && lights.length && camera) {
             const v = this._projV;
             const tmp = this._tmpV;
-            for (let i = 0; i < lights.length && lCount < 24; i++) {
+            for (let i = 0; i < lights.length && lCount < 12; i++) {
                 const L = lights[i];
                 if (!L || !(L.intensity > 0.01)) continue;
                 tmp.set(L.x, L.y, L.z);

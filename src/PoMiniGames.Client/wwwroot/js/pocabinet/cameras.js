@@ -69,11 +69,13 @@ export function setView(sh, p) {
         const ahead = far ? 6 : 4.5;
         const steerLat = (Number(p.steer) || 0) * 0.65 * s01;
         const sx = -fz * steerLat, sz = fx * steerLat;
-        const look = new THREE.Vector3(x + fx * ahead + sx, h + rise * ahead + (far ? 0.6 : room ? room.look : 1.0), z + fz * ahead + sz);
-        if (!sh._chaseInit || p.snap) {
+        const look = (sh._lookTmp || (sh._lookTmp = new THREE.Vector3())).set(x + fx * ahead + sx, h + rise * ahead + (far ? 0.6 : room ? room.look : 1.0), z + fz * ahead + sz);
+        const carChanged = p.carId !== undefined && p.carId !== sh._chaseCarId;
+        if (!sh._chaseInit || p.snap || carChanged) {
             sh._chase.copy(target);
             sh._chaseLook.copy(look);
             sh._chaseInit = true;
+            sh._chaseCarId = p.carId;
         } else {
             sh._chase.lerp(target, k);
             sh._chaseLook.lerp(look, 1 - Math.exp(-(dt || 0.016) * 14));

@@ -70,7 +70,7 @@ function skyMaterial(p, baseZenith) {
     const c = smoothstep(float(1).sub(cover), float(1).sub(cover).add(0.32), n).mul(smoothstep(0, 0.22, h)).mul(step(0, h));
     let lit = mix(U.uCloudColor.mul(0.55), U.uCloudColor.mul(1.12), smoothstep(0.3, 1, n));
     // Silver-lining forward scatter along thinner cloud edges toward the sun.
-    const edgeRim = smoothstep(0.2, 0.55, n).mul(smoothstep(0.92, 0.55, n));
+    const edgeRim = smoothstep(0.2, 0.55, n).mul(smoothstep(0.55, 0.92, n).oneMinus());
     lit = lit.add(U.uSunColor.mul(pow(s, 6).mul(0.45).add(pow(s, 18).mul(edgeRim).mul(0.9))).mul(day));
     lit = mix(lit, vec3(0.28, 0.3, 0.33), U.uRain.mul(0.7));
     col = mix(col, lit, c.mul(0.88));

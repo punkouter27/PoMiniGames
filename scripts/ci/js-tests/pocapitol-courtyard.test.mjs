@@ -3,15 +3,24 @@
 // not depend on the scan. Also checks that borrowing the engine leaves Capitol's own geometry intact.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { register, registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '../../../src/PoMiniGames.Client/wwwroot');
 const yuka = pathToFileURL(path.join(root, 'lib/yuka/yuka.module.js')).href;
 // The browser maps `yuka` with an import map; Node needs the same mapping before world.js loads.
-register('data:text/javascript,' + encodeURIComponent(
-    `export async function resolve(s, c, next) { if (s === 'yuka') return { url: ${JSON.stringify(yuka)}, shortCircuit: true }; return next(s, c); }`));
+if (typeof registerHooks === 'function') {
+    registerHooks({
+        resolve(s, c, next) {
+            if (s === 'yuka') return { url: yuka, shortCircuit: true };
+            return next(s, c);
+        },
+    });
+} else {
+    register('data:text/javascript,' + encodeURIComponent(
+        `export async function resolve(s, c, next) { if (s === 'yuka') return { url: ${JSON.stringify(yuka)}, shortCircuit: true }; return next(s, c); }`));
+}
 const js = name => import(pathToFileURL(path.join(root, 'js/pocapitol', name)).href);
 const [{ createNav, syntheticNav }, { buildCourtyardMap, WAVE_COUNT, WAVE_SIZES, CROWD }, sim, world] =
     await Promise.all([js('courtyard/nav.js'), js('courtyard/map.js'), js('courtyard/sim.js'), js('world.js')]);

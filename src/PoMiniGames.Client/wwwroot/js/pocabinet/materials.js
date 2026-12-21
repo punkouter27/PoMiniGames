@@ -186,7 +186,7 @@ export function puddlePorosity(material, uWet) {
             const rnd = fract(sin(dot(cell, vec2(127.1, 311.7)).add(phaseOff)).mul(43758.5453));
             const life = fract(clock.mul(speed).add(rnd));
             const d = length(f);
-            const ring = sin(d.mul(26).sub(life.mul(14))).mul(smoothstep(0.48, 0.06, d)).mul(float(1).sub(life));
+            const ring = sin(d.mul(26).sub(life.mul(14))).mul(smoothstep(0.06, 0.48, d).oneMinus()).mul(float(1).sub(life));
             return f.div(max(d, float(0.01))).mul(ring);
         };
         const rip = rippleLayer(0.65, 1.35, 0).add(rippleLayer(1.15, 1.85, 19.7).mul(0.65)).mul(pool).mul(0.22);
@@ -196,9 +196,8 @@ export function puddlePorosity(material, uWet) {
                 const viewDir = normalize(positionView.negate());
                 const graze = pow(float(1).sub(clamp(abs(dot(normalView, viewDir)), 0, 1)), 2.2);
                 const wetR = r.mul(float(1).sub(uWet.mul(0.45))).mul(float(1).sub(graze.mul(uWet).mul(0.25)));
-                return mix(wetR, float(0.035), pool);
+                return mix(wetR, clamp(float(0.04).add(length(rip).mul(0.25)), 0.03, 0.28), pool);
             },
-            normal: (n) => normalize(n.add(cameraViewMatrix.transformDirection(vec3(rip.x, 0, rip.y)))),
         };
     });
 }

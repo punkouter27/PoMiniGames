@@ -55,7 +55,7 @@ export const COURT = {
     crop: true,
     // How many splats each quality tier can sort and blend: the whole 400k scan on high, half on
     // medium, a quarter (the light file's size) on low. The loader strides the file down to the cap.
-    cap: { high: 400000, medium: 200000, low: 100000 },
+    cap: { high: 200000, medium: 200000, low: 100000 },
     shadow: 0.32,         // the floor's shadow catcher
 };
 
