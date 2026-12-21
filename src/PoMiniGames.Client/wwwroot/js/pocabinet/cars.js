@@ -938,21 +938,21 @@ export function mountCar(parent, opts) {
     const chassis = new THREE.Group();
     group.add(chassis);
 
-    const add = (geom, mat, parentObj = chassis, cast = true) => {
+    const add = (geom, mat, parentObj = chassis, cast = true, receive = cast) => {
         const mesh = new THREE.Mesh(geom, mat);
         // The hooks (damageable, livingPaint) read their per-car values off the rendered OBJECT: the
         // shadow pass draws with a derived material that carries no userData of ours.
         Object.assign(mesh.userData, { pcDmg: mat.userData.pcDmg, lamp: mat.userData.lamp, pcPaint: mat.userData.pcPaint });
         mesh.castShadow = cast;
-        mesh.receiveShadow = cast;
+        mesh.receiveShadow = receive;
         parentObj.add(mesh);
         return mesh;
     };
-    add(g.fine.paint, mats.paint);
-    add(g.fine.glass, mats.glass);
-    add(g.fine.trim, mats.trim);
-    add(g.head, mats.head, chassis, false);
-    add(g.tail, mats.tail, chassis, false);
+    add(g.fine.paint, mats.paint, chassis, true, true);
+    add(g.fine.glass, mats.glass, chassis, false, true);
+    add(g.fine.trim, mats.trim, chassis, false, true);
+    add(g.head, mats.head, chassis, false, false);
+    add(g.tail, mats.tail, chassis, false, false);
 
     const wheels = [];
     // R13: Inner brake rotor discs that glow incandescent orange under heavy braking.
@@ -965,8 +965,8 @@ export function mountCar(parent, opts) {
         const pivot = new THREE.Group();
         pivot.position.set(x, WHEEL_R, z);
         group.add(pivot);
-        const tyre = add(g.tyre, m.tyre, pivot);
-        const rim = add(g.rim, m.rim, pivot);
+        const tyre = add(g.tyre, m.tyre, pivot, false, true);
+        const rim = add(g.rim, m.rim, pivot, false, true);
         const rotor = new THREE.Mesh(rotorGeo, rotorMat);
         rotor.position.z = z > 0 ? -0.05 : 0.05;
         pivot.add(rotor);

@@ -204,10 +204,10 @@ class SceneHandle {
     /** One frame (the stage's onFrame): dt is already clamped to 0.1 s. */
     _frame(dt) {
         if (this.disposed) return;
-        const now = performance.now();
+        const now = this.stage.now || performance.now();
         clock.value = now / 1000;
         for (const cb of this._frameCbs) {
-            try { cb(now); } catch { /* one bad effect never kills the frame */ }
+            try { cb(now, dt); } catch { /* one bad effect never kills the frame */ }
         }
         try {
             this.applyFx(dt);

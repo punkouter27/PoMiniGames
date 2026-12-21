@@ -159,7 +159,7 @@ export async function loadScan(sh, group) {
     const place = scanPlace(sh);
     if (!place) return;
     const scan = scanOf(sh);
-    if (await loadScanSplat(sh, group, true)) return;
+    if (await loadScanSplat(sh, group, !!scan.indoor)) return;
     if (sh.disposed || sh.trackGroup !== group || !scan.url) return;
     await loadScanMesh(sh, group, place);
 }

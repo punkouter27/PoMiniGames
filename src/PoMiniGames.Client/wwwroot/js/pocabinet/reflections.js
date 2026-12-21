@@ -88,7 +88,7 @@ export class WetReflections {
     update(timeSeconds, cars) {
         if (this.disposed) return;
         const sh = this.sh;
-        const on = !!sh.raining && (sh.quality === 'low' || !sh.post);
+        const on = !!sh.raining && (sh.quality === 'low' || !sh.post || !sh.post.stack?.features?.ssr);
         this.mesh.visible = on;
         if (!on) return;
         const L = this.light.array, C = this.color.array, G = this.ground.array;

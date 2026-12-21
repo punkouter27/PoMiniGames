@@ -78,7 +78,7 @@ const FINISH_GRACE = 15;
 const MAX_RECORD_FRAMES = 30 * 60 * 8;
 const INTERP_DELAY_MS = 100;
 const SNAP_DISTANCE = 40;
-const FULL_CARS = 10;             // rivals drawn in full (the nearest); the rest are the instanced crowd
+const FULL_CARS = 6;              // rivals drawn in full (the nearest); the rest are the instanced crowd
 const RIVAL_VOICES = 6;          // engines heard at once (each is an oscillator through an HRTF panner)
 const SLOW_MO_SCALE = 0.28;
 const GANTRY_PODS = 5;
@@ -311,7 +311,7 @@ class Race {
         this.moments = { lastPos: this.local?.position ?? 0, overtakeAt: 0, standAt: 0, finished: false, raceStart: 0 };
         this.gauge = null;
 
-        this.frameCb = (now) => this.frame(now);
+        this.frameCb = (now, dt) => this.frame(now, dt);
         this.scene.onFrame(this.frameCb);
     }
 
@@ -380,7 +380,7 @@ class Race {
             ...meta,
             body,
             prev: { x: 0, y: 0, heading: 0, along: 0, z: 0, speed: 0, susp: 0 },
-            visOff: { x: 0, y: 0 },
+            visOff: { x: 0, y: 0, h: 0 },
             render: { x: 0, y: 0, heading: 0, speed: 0, along: 0, h: 0, pitch: 0, roll: 0 },
             persona: null, maxSpeed: ph.MAX_SPEED, corneringSkill: 0.7,
             lapsDone: 0, lapStart: 0, lastLap: 0, bestLap: 0, lapInvalid: false, lastLapValid: true,
@@ -498,10 +498,12 @@ class Race {
 
     // ── Frame loop ───────────────────────────────────────────────────────
 
-    frame(now) {
+    frame(now, frameDt) {
         if (this.disposed) return;
         this.syncWeather();
-        const dt = this.lastFrame === null ? 0 : Math.min(0.1, (now - this.lastFrame) / 1000);
+        const dt = Number.isFinite(frameDt)
+            ? Math.min(0.05, Math.max(0, frameDt))
+            : (this.lastFrame === null ? 0 : Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000)));
         this.lastFrame = now;
 
         if (this.replay) {
@@ -511,12 +513,12 @@ class Race {
         if (!this.paused) {
             this.acc += dt * this.timeScale * this.hitstopScale();
             let steps = 0;
-            while (this.acc >= TICK && steps < 5) {
+            while (this.acc >= TICK && steps < 3) {
                 this.tick();
                 this.acc -= TICK;
                 steps++;
             }
-            if (steps === 5) this.acc = Math.min(this.acc, TICK * 0.5);
+            if (steps === 3) this.acc = Math.min(this.acc, TICK * 0.5);
         }
         this.render(dt, now);
     }
@@ -590,6 +592,11 @@ class Race {
                 const excess = (d - maxStep) / d;
                 car.visOff.x = Math.max(-18, Math.min(18, car.visOff.x - dx * excess));
                 car.visOff.y = Math.max(-18, Math.min(18, car.visOff.y - dy * excess));
+            }
+            const dH = wrapAngle(b.heading - p.heading);
+            if (Math.abs(dH) > 0.22 && Math.abs(dH) < 1.5) {
+                const excessH = dH - Math.sign(dH) * 0.22;
+                car.visOff.h = Math.max(-0.45, Math.min(0.45, car.visOff.h - excessH));
             }
         }
         this.applyHits();
@@ -1055,6 +1062,11 @@ class Race {
                         pose.x += car.visOff.x;
                         pose.y += car.visOff.y;
                     }
+                    if (car.visOff.h !== 0) {
+                        car.visOff.h *= visDecay;
+                        if (Math.abs(car.visOff.h) < 0.002) car.visOff.h = 0;
+                        pose.heading += car.visOff.h;
+                    }
                 }
             }
             car.render.x = pose.x;
@@ -1394,7 +1406,7 @@ class Race {
         }
         if (dt > 0 && !this.paused) this.dragSparks(dt);
         if (this.reflections) {
-            const reflOn = !!this.scene.raining && (this.scene.quality === 'low' || !this.scene.post);
+            const reflOn = !!this.scene.raining && (this.scene.quality === 'low' || !this.scene.post || !this.scene.post.stack?.features?.ssr);
             if (reflOn) {
                 const meshes = this._carMeshes || (this._carMeshes = []);
                 meshes.length = 0;
@@ -1767,10 +1779,19 @@ class Race {
         const countdown = elapsed < 0 ? Math.ceil(-elapsed) : 0;
         const bestLap = local && local.bestLap > 0 ? local.bestLap : 0;
         if (!whole) {
+            const line = this.line;
+            // Demo mode renders its timing tower, caption and callouts straight in broadcast.js DOM,
+            // so skip routine 30 Hz WASM interop unless countdown, lap, or radio dialogue changes.
+            if (this.mode === 'demo') {
+                const lineTick = line ? line.raceTick : 0;
+                if (countdown === this._lastDemoCd && lineTick === this._lastDemoLine && local.lapsDone === this._lastDemoLap) return;
+                this._lastDemoCd = countdown;
+                this._lastDemoLine = lineTick;
+                this._lastDemoLap = local.lapsDone;
+            }
             // The per-tick path: positional primitives only, no nested object for .NET to
             // reflect over. Flags: 1 started, 2 lap invalid, 4 wrecked, 8 car finished.
             const flags = (started ? 1 : 0) | (local.lapInvalid ? 2 : 0) | (local.body.wrecked ? 4 : 0) | (local.finished ? 8 : 0);
-            const line = this.line;
             try {
                 this.dotnet.invokeMethodAsync('OnSoloTickAsync', Math.max(0, elapsed), countdown,
                     local.id, local.lapsDone + 1, local.position, flags, bestLap,

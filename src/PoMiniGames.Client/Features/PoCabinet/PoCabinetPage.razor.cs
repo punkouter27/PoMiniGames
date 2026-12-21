@@ -921,7 +921,11 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
         }
 
         var now = Environment.TickCount64;
-        if (forceRender || now - _lastHudRender >= 66)
+        if (Mode == GameMode.Demo)
+        {
+            if (forceRender) _ = InvokeAsync(StateHasChanged);
+        }
+        else if (forceRender || now - _lastHudRender >= 66)
         {
             _lastHudRender = now;
             // A routine tick moves only the lap strip and the place badge; anything else
