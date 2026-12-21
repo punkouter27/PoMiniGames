@@ -283,7 +283,7 @@ h3[tabindex="0"]:focus-visible {
 /* â”€â”€ Skeleton Loading â”€â”€
    The base class only: the shared stage is the shimmer block below. The old
    .skeleton--card / --text / --text-short / --btn / --search shapes belonged to the
-   home-page skeleton that GameSkeleton replaced; nothing rendered them. */
+   home-page skeleton that LoadingState (Overlay="true") replaced; nothing rendered them. */
 .skeleton {
   background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-hover) 50%, var(--color-surface) 75%);
   background-size: 200% 100%;
