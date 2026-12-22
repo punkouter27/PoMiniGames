@@ -73,7 +73,10 @@ export function scoreGoals(e, i, ctx) {
     // Reproduction must beat wandering for a comfortably fed adult (≈0.48 at hunger 0.4)
     // and lose to eating once hunger passes ~0.7 — that is what keeps a population going.
     const scarceMul = sp.carnivore && !sp.builds && ctx.preyScarce ? 0.2 : 1.0;
-    s[GOAL.MATE] = (0.45 + 0.25 * near(ctx.mateDist, 30) + 0.1 * social) * (1 - 0.8 * Math.max(h, t)) * scarceMul;
+    const crowdMul = !sp.carnivore && !sp.builds && (ctx.herbCrowding ?? 0) > 0
+      ? Math.max(0.08, 1 - 0.92 * ctx.herbCrowding)
+      : 1.0;
+    s[GOAL.MATE] = (0.45 + 0.25 * near(ctx.mateDist, 30) + 0.1 * social) * (1 - 0.8 * Math.max(h, t)) * scarceMul * crowdMul;
   }
   if (e.lifeStage[i] === LIFE_STAGE.JUVENILE && ctx.parentDist !== Infinity) {
     // Low enough that a thirsty or hungry juvenile breaks off to drink or eat.
