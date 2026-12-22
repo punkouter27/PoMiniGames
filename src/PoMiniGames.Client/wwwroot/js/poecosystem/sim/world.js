@@ -856,7 +856,7 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
             if (ph === MICRO_STATE.FREEZE) chaseSpeed = sp.runSpeed * 0.15;
             else if (ph === MICRO_STATE.STALK) chaseSpeed = sp.runSpeed * 0.48;
             else if (ph === MICRO_STATE.PANT) chaseSpeed = sp.runSpeed * 0.35;
-            else if (ph === MICRO_STATE.SPRINT) chaseSpeed = sp.runSpeed * 1.22;
+            else if (ph === MICRO_STATE.SPRINT) chaseSpeed = sp.runSpeed * 1.08;
           }
           seekTo(e, i, e.x[prey], e.z[prey], chaseSpeed);
         }

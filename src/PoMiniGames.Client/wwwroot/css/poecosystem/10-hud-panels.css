@@ -1233,9 +1233,15 @@
 }
 
 .poeco-narrow .poeco-menu-panel {
-    right: 0;
-    left: auto;
-    min-width: min(240px, calc(100vw - 24px));
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 232px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: min(48vh, 390px);
+    overflow-y: auto;
 }
 
 .poeco-overlay-card {

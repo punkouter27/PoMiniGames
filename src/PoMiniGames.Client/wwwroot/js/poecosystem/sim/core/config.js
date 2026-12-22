@@ -102,7 +102,7 @@ export const BEHAVIOR = Object.freeze({
 });
 
 // ── World composition (start population, interaction rules) ──
-export const POPULATION = Object.freeze({ rabbits: 40, deer: 20, wolves: 6, humans: 18, huts: 3, initialAgeFraction: 0.6 });
+export const POPULATION = Object.freeze({ rabbits: 44, deer: 28, wolves: 5, humans: 18, huts: 3, initialAgeFraction: 0.6 });
 export const TRIBES = Object.freeze({
   count: 3,
   humansPerTribe: 6,
