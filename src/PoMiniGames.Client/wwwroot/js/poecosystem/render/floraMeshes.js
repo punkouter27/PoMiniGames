@@ -32,9 +32,8 @@ const PINE_LINE = 10.5;        // metres up: above this the forest is pine
 const PALM_REACH = 3;          // tiles from a beach within which a tree is a palm
 const hash01 = (a, b = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
-/** `?ecoFlora=cones`: draw the plants as the cones they were (for comparing). */
 function conesForced() {
-  try { return new URLSearchParams(window.location.search).get('ecoFlora') === 'cones'; } catch { return false; }
+  return false;
 }
 
 /** The plant models, loaded once per page: name -> { geometry, height, foliageFrom }. Null if they cannot load. */
@@ -194,11 +193,11 @@ export function createFloraMeshes(scene, terrain, { trees = [], bushes = [], tie
         built.set(name, entry);
         all.push(entry);
       };
-      const tree = (m) => ({ rim: 0.26, mottle: 0.2, mottleScale: 1.1, sway: 0.13, swayHeight: Math.max(1, m.height - m.foliageFrom), swayFloor: m.foliageFrom });
+      const tree = (m) => ({ rim: 0.28, sss: 0.42, roughness: 0.88, mottle: 0.2, mottleScale: 1.1, sway: 0.13, swayHeight: Math.max(1, m.height - m.foliageFrom), swayFloor: m.foliageFrom });
       for (const names of Object.values(TREE_KINDS)) for (const name of names) make(name, counts.get(name) ?? 0, tree);
       // Any tree may burn, and any one of them may be the snag: sized for the lot.
       for (const name of SNAGS) make(name, trees.length, () => ({ rim: 0.15, mottle: 0.25, mottleScale: 0.5 }));
-      for (const name of [...BUSHES, ...BERRIES]) make(name, bushCap, () => ({ rim: 0.28, mottle: 0.18, mottleScale: 0.7, sway: 0.04, swayHeight: 0.9, swayFloor: 0.1 }));
+      for (const name of [...BUSHES, ...BERRIES]) make(name, bushCap, () => ({ rim: 0.30, sss: 0.28, mottle: 0.18, mottleScale: 0.7, sway: 0.04, swayHeight: 0.9, swayFloor: 0.1 }));
       // Every tree variety has to be there for the trees to change over; bushes likewise.
       const treesReady = Object.values(TREE_KINDS).flat().every(n => built.has(n) || !(counts.get(n) > 0));
       models = { built, trees: treesReady, snags: SNAGS.every(n => built.has(n)), bushes: [...BUSHES, ...BERRIES].every(n => built.has(n)) };

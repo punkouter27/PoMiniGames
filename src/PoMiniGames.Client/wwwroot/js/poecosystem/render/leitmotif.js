@@ -69,6 +69,35 @@ export function composeMotif(species, traits) {
   return { notes, legato: 0.35 + diligent * 0.6, bright: 900 + greed * 3200, harmony: social > 0.6 };
 }
 
+/**
+ * #13 Compose an adaptive tribal pentatonic/percussive motif from tech tier, diplomacy state,
+ * and decaying cultural mood ('calm' | 'tense' | 'grief' | 'triumph').
+ */
+export function composeTribeMotif(tribeId = 0, techTier = 0, mood = 'calm', atWar = false) {
+  const pentatonic = mood === 'grief' ? [0, 2, 3, 7, 9]
+    : mood === 'tense' || atWar ? [0, 1, 5, 7, 8]
+      : mood === 'triumph' ? [0, 2, 4, 7, 9]
+        : [0, 2, 4, 7, 11];
+  const tempoBpm = atWar ? 116 : mood === 'triumph' ? 98 : mood === 'grief' ? 58 : 74 + techTier * 5;
+  const rootHz = ROOT_HZ * Math.pow(2, ((tribeId % 3) * 2) / 12);
+  const notes = pentatonic.map((semi, idx) => ({
+    hz: Math.round(rootHz * Math.pow(2, semi / 12) * 10) / 10,
+    drum: atWar || idx === 0 || (techTier >= 2 && idx === 3),
+    accent: idx === 0 || mood === 'triumph',
+  }));
+  return { tribeId, mood, tempoBpm, notes, scaleSemis: pentatonic };
+}
+
+/** #13 Generate 6 normalized CSS scaleY() mood-waveform bars for TribePanel.razor. */
+export function getTribeWaveformBars(tribeId = 0, mood = 'calm', atWar = false, phaseSec = 0) {
+  const energy = atWar ? 0.92 : mood === 'triumph' ? 0.78 : mood === 'tense' ? 0.62 : mood === 'grief' ? 0.34 : 0.48;
+  const speed = atWar ? 6.4 : mood === 'triumph' ? 4.2 : mood === 'grief' ? 1.5 : 2.6;
+  return Array.from({ length: 6 }, (_, i) => {
+    const wave = 0.5 + 0.5 * Math.sin(phaseSec * speed + i * 0.9 + tribeId * 1.4);
+    return Math.round(Math.max(0.14, Math.min(1, energy * (0.45 + 0.55 * wave))) * 100) / 100;
+  });
+}
+
 export function createLeitmotif(audio, music) {
   let timer = null;
   let subject = null;         // { handle, species, traits, x, y, z }

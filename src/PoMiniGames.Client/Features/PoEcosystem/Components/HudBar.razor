@@ -1,12 +1,6 @@
-@* Top-left of the HUD. The status chip is the one standing summary and the one way into
-   the dashboard (click it, or Tab) — the separate dashboard pill it used to sit beside did
-   the same thing and is gone. Speed lives here now rather than three taps deep in Settings:
-   it is the control most used, and on a phone the 0–3 keys do not exist.
-
-   Everything else is an icon. The two that are a choice rather than a switch open a small
-   menu: the lens (what the creatures are coloured by) and "more" (pop-out, photos, ambient
-   mode, the key legend). The menus are plain component state — no popover API, because a
-   top-layer element escapes .poeco-hud's idle fade and would hang over a hidden HUD. *@
+@* Top-left HUD strip: 4 core controls so the living island dominates the viewport.
+   1. Status chip (opens dashboard)  2. Speed (Pause / 1× / 4× / +1y)
+   3. Drama camera toggle            4. ⋯ Menu (Sound, Find, 4 Lenses, Camera, Pop-out, Ambient, Keys) *@
 <div class="poeco-hudbar">
     <PoButton class="poeco-chip" title="Island status — click for the dashboard (I)"
             aria-label="@($"Island status: year {(Stats?.Year ?? 0)}, day {(Stats?.Day ?? 1)}, {(Stats?.Alive ?? 0)} creatures alive{(Stats?.Tech is { } t ? $", {t.Tribe} tribe at {t.Name}" : "")}. Open the dashboard.")"
@@ -30,65 +24,51 @@
             <span class="poeco-chip-sep" aria-hidden="true">·</span>
             <span class="poeco-chip-tech" title="The tribe's ladder: Camp → Fire → Palisade → Farming → Watchtower">@tech.Name</span>
         }
+        @if (Stats?.Fields is { } f && f.VisibilityPct < 96)
+        {
+            <span class="poeco-chip-sep" aria-hidden="true">·</span>
+            <span class="poeco-chip-air" title="Air visibility reduced by wildfire smoke">🌫 @f.VisibilityPct%</span>
+        }
     </PoButton>
 
     <div class="poeco-speed" role="group" aria-label="Simulation speed">
         @foreach (var s in Speeds)
         {
             <PoButton class="@($"poeco-pill {(Stats?.Speed == s ? "poeco-pill--on" : "")}")" aria-pressed="@(Stats?.Speed == s ? "true" : "false")"
-                    title="@(s == 0 ? "Pause (0)" : $"{s}× speed ({(s == 4 ? 3 : s)})")" aria-label="@(s == 0 ? "Pause" : $"{s} times speed")"
+                    title="@(s == 0 ? "Pause (0)" : $"{s}× speed")" aria-label="@(s == 0 ? "Pause" : $"{s} times speed")"
                     Click="() => OnSpeed.InvokeAsync(s)">@if (s == 0) { <span class="material-symbols-outlined" aria-hidden="true">pause</span> } else { @($"{s}×") }</PoButton>
         }
-        <RadzenSplitButton Text="+1y" Size="ButtonSize.ExtraSmall" class="poeco-ff-split"
-                           title="Fast-forward the island (click for +1 year, menu for +5 years)"
-                           aria-label="Fast-forward 1 year"
-                           Click="@(item => OnFastForward.InvokeAsync(item?.Value == "5" ? 5 : 1))">
-            <ChildContent>
-                <RadzenSplitButtonItem Text="+5 years" Value="5" />
-            </ChildContent>
-        </RadzenSplitButton>
+        <PoButton class="poeco-pill" title="Fast-forward 1 year" aria-label="Fast-forward 1 year"
+                  Click="() => OnFastForward.InvokeAsync(1)">+1y</PoButton>
     </div>
-
-    <PoButton class="poeco-pill poeco-sound-btn" aria-pressed="@(Sound ? "true" : "false")"
-            aria-label="@(Sound ? "Mute ambience" : "Unmute ambience")"
-            title="@(Sound ? "Mute ambience" : "Unmute ambience")"
-            Click="() => OnSound.InvokeAsync(!Sound)">@if (Sound) { <span class="material-symbols-outlined" aria-hidden="true">volume_up</span> } else { <span class="material-symbols-outlined" aria-hidden="true">volume_off</span> }</PoButton>
 
     <PoButton class="@($"poeco-pill {(Director ? "poeco-pill--on" : "")}")" aria-pressed="@(Director ? "true" : "false")"
             title="Follow Drama — track the island's highest-drama hunt, birth, or village build (C)" aria-label="Follow Drama cinematic camera"
             Click="OnDirector">🎬 Drama</PoButton>
 
-    <PoButton class="poeco-pill" title="Find a creature or a clan (/)" aria-label="Find a creature or a clan"
-            Click="Find">🔍</PoButton>
-
     <div class="poeco-menu">
-        <PoButton class="@($"poeco-pill {(Lens != EcoLens.None ? "poeco-pill--on" : "")}")" aria-haspopup="true" aria-expanded="@(_menu == "lens" ? "true" : "false")"
-                title="Lens — colour every creature by a trait, hunger, health, heat or kinship (L)" aria-label="@($"Lens: {(EcoLens.LabelOf(Lens))}")"
-                Click="@(() => Toggle("lens"))">👁@(Lens != EcoLens.None ? $" {EcoLens.LabelOf(Lens)}" : "")</PoButton>
-        @if (_menu == "lens")
+        <PoButton class="@($"poeco-pill poeco-reel-btn {(Pip || Ambient || Lens != EcoLens.None ? "poeco-pill--on" : "")}")"
+                  aria-haspopup="true" aria-expanded="@(_menuOpen ? "true" : "false")"
+                  title="Tools — sound, find, lenses, camera, pop-out, ambient, keys" aria-label="More views"
+                  Click="ToggleMenu">⋯</PoButton>
+        @if (_menuOpen)
         {
-            <div class="poeco-menu-panel" role="menu" aria-label="Lens">
+            <div class="poeco-menu-backdrop" aria-hidden="true" @onclick="() => _menuOpen = false"></div>
+            <div class="poeco-menu-panel" role="menu" aria-label="Island tools" tabindex="-1" @onkeydown="OnMenuKeyDown">
+                <PoButton role="menuitemcheckbox" aria-checked="@(Sound ? "true" : "false")" class="@($"poeco-menu-item {(Sound ? "poeco-menu-item--on" : "")}")"
+                          Click="@(() => Run(() => OnSound.InvokeAsync(!Sound)))">@(Sound ? "🔊 Sound on" : "🔇 Sound muted")</PoButton>
+                <PoButton role="menuitem" class="poeco-menu-item" Click="@(() => Run(OnFind.InvokeAsync))">🔍 Find creature or clan <kbd>/</kbd></PoButton>
+                <PoButton role="menuitem" class="poeco-menu-item" Click="@(() => Run(OnReel.InvokeAsync))">📷 Camera <span class="poeco-menu-hint">photo · postcard · time-lapse</span></PoButton>
+                <PoButton role="menuitemcheckbox" aria-checked="@(Pip ? "true" : "false")" class="@($"poeco-menu-item {(Pip ? "poeco-menu-item--on" : "")}")" Click="@(() => Run(OnPip.InvokeAsync))">⧉ Pop out <kbd>P</kbd></PoButton>
+                <PoButton role="menuitemcheckbox" aria-checked="@(Ambient ? "true" : "false")" class="@($"poeco-menu-item {(Ambient ? "poeco-menu-item--on" : "")}")" Click="@(() => Run(OnAmbient.InvokeAsync))">🌙 Ambient mode</PoButton>
+                <PoButton role="menuitemcheckbox" aria-checked="@(Keys ? "true" : "false")" class="@($"poeco-menu-item {(Keys ? "poeco-menu-item--on" : "")}")" Click="@(() => Run(OnKeys.InvokeAsync))">⌨ Keys <kbd>H</kbd></PoButton>
+                <div class="poeco-menu-sep" role="separator"></div>
                 @foreach (var (id, label, _, _) in EcoLens.All)
                 {
                     <PoButton role="menuitemradio" aria-checked="@(Lens == id ? "true" : "false")"
-                            class="@($"poeco-menu-item {(Lens == id ? "poeco-menu-item--on" : "")}")" Click="() => PickLens(id)">@label</PoButton>
+                              class="@($"poeco-menu-item {(Lens == id ? "poeco-menu-item--on" : "")}")"
+                              Click="@(() => PickLens(id))">👁 @label</PoButton>
                 }
-            </div>
-        }
-    </div>
-
-    <div class="poeco-menu">
-        <PoButton class="@($"poeco-pill poeco-reel-btn {(Pip || Ambient ? "poeco-pill--on" : "")}")" aria-haspopup="true" aria-expanded="@(_menu == "more" ? "true" : "false")"
-                title="More — pop-out window, photos, ambient mode, keys" aria-label="More views"
-                Click="@(() => Toggle("more"))">⋯</PoButton>
-        @if (_menu == "more")
-        {
-            <div class="poeco-menu-panel" role="menu" aria-label="More views">
-                <PoButton role="menuitemcheckbox" aria-checked="@(PhotoMode ? "true" : "false")" class="@($"poeco-menu-item {(PhotoMode ? "poeco-menu-item--on" : "")}")" Click="@(() => Run(OnPhotoMode))">📷 Photo mode <span class="poeco-menu-hint">FOV slider · stamped postcard PNG</span></PoButton>
-                <PoButton role="menuitem" class="poeco-menu-item" Click="@(() => Run(OnReel))">📷 Photos <span class="poeco-menu-hint">stills · miniature · long exposure</span></PoButton>
-                <PoButton role="menuitemcheckbox" aria-checked="@(Pip ? "true" : "false")" class="@($"poeco-menu-item {(Pip ? "poeco-menu-item--on" : "")}")" Click="@(() => Run(OnPip))">⧉ Pop out <kbd>P</kbd> <span class="poeco-menu-hint">a small always-on-top window</span></PoButton>
-                <PoButton role="menuitemcheckbox" aria-checked="@(Ambient ? "true" : "false")" class="@($"poeco-menu-item {(Ambient ? "poeco-menu-item--on" : "")}")" Click="@(() => Run(OnAmbient))">🌙 Ambient mode <span class="poeco-menu-hint">director on, HUD off, screen kept awake</span></PoButton>
-                <PoButton role="menuitemcheckbox" aria-checked="@(Keys ? "true" : "false")" class="@($"poeco-menu-item {(Keys ? "poeco-menu-item--on" : "")}")" Click="@(() => Run(OnKeys))">⌨ Keys <kbd>H</kbd></PoButton>
             </div>
         }
     </div>
@@ -116,24 +96,21 @@
 }
 
 @code {
-    private static readonly int[] Speeds = [0, 1, 2, 4];
+    private static readonly int[] Speeds = [0, 1, 4];
 
     [Parameter] public EcoStats? Stats { get; set; }
     [Parameter] public bool Sound { get; set; } = true;
     [Parameter] public bool Director { get; set; }
     [Parameter] public bool Pip { get; set; }
     [Parameter] public bool Ambient { get; set; }
-    [Parameter] public bool PhotoMode { get; set; }
     [Parameter] public bool Keys { get; set; }
     [Parameter] public int Lens { get; set; } = EcoLens.None;
-    /// <summary>Is a creature inspected or followed? The kin lens has nothing to show without one.</summary>
     [Parameter] public bool HasSubject { get; set; }
     [Parameter] public EventCallback<bool> OnSound { get; set; }
     [Parameter] public EventCallback OnDashboard { get; set; }
     [Parameter] public EventCallback OnDirector { get; set; }
     [Parameter] public EventCallback OnPip { get; set; }
     [Parameter] public EventCallback OnReel { get; set; }
-    [Parameter] public EventCallback OnPhotoMode { get; set; }
     [Parameter] public EventCallback OnAmbient { get; set; }
     [Parameter] public EventCallback OnKeys { get; set; }
     [Parameter] public EventCallback OnFind { get; set; }
@@ -141,26 +118,27 @@
     [Parameter] public EventCallback<double> OnFastForward { get; set; }
     [Parameter] public EventCallback<int> OnLens { get; set; }
 
-    private string? _menu;
+    private bool _menuOpen;
 
-    /// <summary>Esc, or anything else that should put the menus away.</summary>
     public bool CloseMenu()
     {
-        if (_menu is null) return false;
-        _menu = null;
+        if (!_menuOpen) return false;
+        _menuOpen = false;
         StateHasChanged();
         return true;
     }
 
-    private void Toggle(string menu) => _menu = _menu == menu ? null : menu;
-
-    private Task Find() { _menu = null; return OnFind.InvokeAsync(); }
-    private Task PickLens(int id) { _menu = null; return OnLens.InvokeAsync(id); }
-    private Task Run(EventCallback action) { _menu = null; return action.InvokeAsync(); }
+    private void ToggleMenu() => _menuOpen = !_menuOpen;
+    private void OnMenuKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _menuOpen = false;
+    }
+    private Task PickLens(int id) { _menuOpen = false; return OnLens.InvokeAsync(id); }
+    private Task Run(Func<Task> action) { _menuOpen = false; return action(); }
 
     private static string RampOf(int lens) => lens switch
     {
-        EcoLens.Hunger => "hunger", EcoLens.Health => "health", EcoLens.Thermal => "thermal", _ => "trait",
+        EcoLens.Health => "health", EcoLens.Thermal => "thermal", _ => "trait",
     };
 
     private static string WeatherIcon(int kind) => kind switch { 1 => "🌧️", 2 => "⛈️", 3 => "🌵", 4 => "🌨️", _ => "" };

@@ -157,11 +157,13 @@ function domeMaterial(u) {
     // The dome rides the camera, so its own vertex direction is the view ray.
     const d = normalize(positionLocal);
     const up = clamp(d.y, -1, 1);
-    // Gradient: the horizon band is wider at dusk, when the warm light sits low.
-    const h = pow(float(1).sub(clamp(up, 0, 1)), mix(2.6, 1.6, u.uDusk));
+    // #3 Rayleigh zenith scattering & Mie forward-scattering horizon glow.
+    const h = pow(float(1).sub(clamp(up, 0, 1)), mix(2.6, 1.55, u.uDusk));
     const col = mix(u.uZenith, u.uHorizon, h).toVar();
-    // A brighter haze line right on the horizon, the way thick air glows edge-on.
-    col.addAssign(u.uHorizon.mul(exp(abs(up).mul(-18))).mul(0.12).mul(float(1).sub(u.uNight.mul(0.7))));
+    const cosSunEarly = dot(d, normalize(u.uSunDir));
+    const miePhase = pow(max(cosSunEarly, 0), 8).mul(0.18).mul(float(1).sub(u.uNight.mul(0.85)));
+    col.addAssign(u.uSunColor.mul(miePhase).mul(smoothstep(-0.08, 0.15, up)));
+    col.addAssign(u.uHorizon.mul(exp(abs(up).mul(-18))).mul(0.14).mul(float(1).sub(u.uNight.mul(0.7))));
     // Below the horizon there is only sea; keep the horizon colour so the dome never shows
     // a seam where the water plane ends.
     col.assign(mix(col, u.uHorizon.mul(0.92), smoothstep(0, -0.08, up)));
@@ -225,15 +227,18 @@ function cloudMaterial(c) {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, alphaTest: 0.003 });
   const P = positionWorld;
   const p = P.xz.mul(0.006).add(vec2(c.uTime.mul(0.0045), c.uTime.mul(0.0018)));
-  const n = vnoise(p).mul(0.55).add(vnoise(p.mul(2.3).add(7.1)).mul(0.3)).add(vnoise(p.mul(5.1).sub(3.3)).mul(0.15));
-  const edge = mix(0.72, 0.42, c.uCover);
+  // #7 Dual-layer parallax cumulus deck with silver-lining sunlit tops & storm darkening.
+  const n1 = vnoise(p).mul(0.55).add(vnoise(p.mul(2.3).add(7.1)).mul(0.3)).add(vnoise(p.mul(5.1).sub(3.3)).mul(0.15));
+  const p2 = p.mul(1.65).add(vec2(c.uTime.mul(0.0022), c.uTime.mul(-0.0014)));
+  const n2 = vnoise(p2).mul(0.6).add(vnoise(p2.mul(3.1)).mul(0.4));
+  const n = n1.mul(0.72).add(n2.mul(0.28));
+  const edge = mix(0.72, 0.40, c.uCover);
   const body = smoothstep(edge, edge.add(0.22), n);
-  // The sun side of a cloud is where the noise slopes toward the sun: a gradient of the
-  // same noise is a cheap normal, and enough to give the tops a lit rim.
+  const stormDark = mix(float(1.0), float(0.62), smoothstep(0.55, 0.95, c.uCover));
   const e = 0.02;
   const g = vec2(vnoise(p.add(vec2(e, 0))).sub(vnoise(p.sub(vec2(e, 0)))), vnoise(p.add(vec2(0, e))).sub(vnoise(p.sub(vec2(0, e)))));
   const lit = clamp(dot(normalize(g.add(1e-5)), normalize(c.uSunDir.xz.add(1e-5))).mul(0.6).add(0.5), 0, 1);
-  material.colorNode = mix(c.uShade, c.uLit, lit).mul(float(1).sub(c.uNight.mul(0.75)));
+  material.colorNode = mix(c.uShade.mul(stormDark), c.uLit, lit).mul(float(1).sub(c.uNight.mul(0.75)));
   const far = float(1).sub(smoothstep(380, 640, length(cameraPosition.xz.sub(P.xz))));
   material.opacityNode = body.mul(0.86).mul(far);
   return material;

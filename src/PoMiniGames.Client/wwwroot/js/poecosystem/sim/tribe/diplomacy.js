@@ -7,6 +7,26 @@ import { TRIBES } from '../core/config.js';
 // Every chance below draws from the `tribes` stream (passed in by the store), never
 // Math.random, which sim/core/prng.js forbids. The caravan timer and id are saved too, so a
 // restored world dispatches its caravans on the same beat it was saved on.
+export function scoreDiplomacyRelation(tribeA, tribeB, friction = 0, culturalMem = null) {
+  const scarcityA = (tribeA.food < 35 ? 0.35 : 0) + (tribeA.wood < 20 ? 0.2 : 0);
+  const techGap = ((tribeA.tech ?? 0) - (tribeB.tech ?? 0)) * 0.08;
+  const mem = culturalMem?.relationMemory ? culturalMem.relationMemory(tribeA.id, tribeB.id) : { trust: 0, grudge: 0 };
+  const surplusTrade = ((tribeA.wood >= 40 && tribeB.food >= 60) || (tribeA.stone >= 35 && tribeB.wood >= 50)) ? 0.45 : 0.08;
+  const warScore = Math.max(0, Math.min(1.5, friction * TRIBES.frictionBorderOverlapWeight + scarcityA + mem.grudge * 0.45 + Math.max(0, techGap) - mem.trust * 0.35));
+  const peaceScore = Math.max(0, Math.min(1.5, (1 - Math.min(1, friction)) * 0.4 + mem.trust * 0.55 + (tribeA.casualtyCount > 0 ? 0.35 : 0) - mem.grudge * 0.3));
+  const tradeScore = Math.max(0, Math.min(1.5, surplusTrade + mem.trust * 0.45 - friction * 0.25 - mem.grudge * 0.3));
+  return {
+    warScore: Math.round(warScore * 100) / 100,
+    peaceScore: Math.round(peaceScore * 100) / 100,
+    tradeScore: Math.round(tradeScore * 100) / 100,
+    factors: [
+      friction > 0.35 ? 'Border friction' : 'Open borders',
+      scarcityA > 0.2 ? 'Resource scarcity' : 'Surplus stores',
+      mem.grudge > 0.2 ? 'Old grudge' : mem.trust > 0.2 ? 'Trade trust' : 'Neutral memory',
+    ],
+  };
+}
+
 export function createDiplomacyManager(rng = null) {
   const caravans = [];
   let nextCaravanId = 1;
@@ -16,7 +36,7 @@ export function createDiplomacyManager(rng = null) {
   return {
     caravans,
 
-    step(tribes, territory, log = null, tick = 0) {
+    step(tribes, territory, log = null, tick = 0, culturalMem = null) {
       const events = [];
 
       for (let i = 0; i < tribes.length; i++) {
@@ -29,13 +49,14 @@ export function createDiplomacyManager(rng = null) {
           const tribeB = tribes[j];
           const currentRelation = tribeA.relations[tribeB.id];
           const friction = territory.computeBorderFriction(tribeA, tribeB);
+          const scores = scoreDiplomacyRelation(tribeA, tribeB, friction, culturalMem);
 
           // 1. If at WAR: check casualty/peace thresholds
           if (currentRelation === TRIBE_DIPLOMACY.WAR) {
             const highCasualtiesA = tribeA.casualtyCount >= Math.max(1, tribeA.population * TRIBES.warCasualtyThreshold);
             const highCasualtiesB = tribeB.casualtyCount >= Math.max(1, tribeB.population * TRIBES.warCasualtyThreshold);
 
-            if (highCasualtiesA || highCasualtiesB || (tribeA.warCooldownTicks === 0 && chance() < 0.005)) {
+            if (highCasualtiesA || highCasualtiesB || (tribeA.warCooldownTicks === 0 && (chance() < 0.005 || scores.peaceScore > 0.85))) {
               // Conclude peace treaty
               tribeA.relations[tribeB.id] = TRIBE_DIPLOMACY.NEUTRAL;
               tribeB.relations[tribeA.id] = TRIBE_DIPLOMACY.NEUTRAL;
@@ -43,6 +64,8 @@ export function createDiplomacyManager(rng = null) {
               tribeB.warCooldownTicks = TRIBES.peaceCooldownTicks;
               tribeA.casualtyCount = 0;
               tribeB.casualtyCount = 0;
+              culturalMem?.recordEvent(tribeA.id, 'peace', tribeB.id, 0.35);
+              culturalMem?.recordEvent(tribeB.id, 'peace', tribeA.id, 0.35);
 
               const event = {
                 kind: 'peace_treaty',
@@ -59,8 +82,7 @@ export function createDiplomacyManager(rng = null) {
           }
           // 2. If NEUTRAL or RIVAL: check if war triggers
           else if (currentRelation !== TRIBE_DIPLOMACY.ALLIED && tribeA.warCooldownTicks === 0 && tribeB.warCooldownTicks === 0) {
-            const scarcityA = tribeA.food < 30 || tribeA.wood < 20;
-            const tension = friction * TRIBES.frictionBorderOverlapWeight + (scarcityA ? 0.3 : 0);
+            const tension = scores.warScore;
 
             if (tension > 0.45 && currentRelation !== TRIBE_DIPLOMACY.RIVAL) {
               tribeA.relations[tribeB.id] = TRIBE_DIPLOMACY.RIVAL;
@@ -71,6 +93,8 @@ export function createDiplomacyManager(rng = null) {
               tribeB.relations[tribeA.id] = TRIBE_DIPLOMACY.WAR;
               tribeA.warCooldownTicks = 800; // Minimum war engagement window
               tribeB.warCooldownTicks = 800;
+              culturalMem?.recordEvent(tribeA.id, 'war', tribeB.id, 0.4);
+              culturalMem?.recordEvent(tribeB.id, 'war', tribeA.id, 0.4);
 
               const event = {
                 kind: 'war_declared',

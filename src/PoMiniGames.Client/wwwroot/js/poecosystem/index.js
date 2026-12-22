@@ -22,7 +22,13 @@ import { BIOME, MAP_LAYERS, rgb } from './render/minimap.js';
 import { generateIsland } from './sim/terrain/island.js';
 import { unpackSnapshot } from './sim/persistence/codec.js';
 import { fetchGeoHeightmap } from './geoTerrain.js';
+import { fetchGeoTwinProfile } from './host/geoTwin.js';
+import { createBrowserRlLab } from './host/rlLab.js';
+import { detectEcologicalAnomalies, selectTimelapseHighlights } from './host/anomalyReplay.js';
+import { synthesizeLocalDispatch } from './host/naturalistChronicler.js';
 import { debugHooksOn } from '../platform/debugHooks.js';
+
+let rlLab = null;
 
 let engine = null;
 
@@ -37,7 +43,7 @@ const STYLE_ID = 'poecosystem-css';
 const MOOD_HUE = { ionian: 150, dorian: 200, aeolian: 268, phrygian: 352 };
 const BLOOM_BIRTHS = 3;   // births in one stats interval that make the HUD bloom
 // The minimap layers the sim's heat book feeds (the other two are computed render-side).
-const HEAT_LAYERS = ['deaths', 'predation', 'sickness'];
+const HEAT_LAYERS = ['deaths', 'predation', 'sickness', 'scent', 'flow', 'corridors'];
 // css/poecosystem/*.css is consolidated into 2 ordered sheets (core + hud-panels) to cut HTTP requests on F1.
 const STYLE_PARTS = ['00-core', '10-hud-panels'];
 function ensureStyles() {
@@ -505,7 +511,11 @@ function createEngine(container, dotnetRef, opts) {
     reelState: () => state.reel?.snapshot?.() ?? { photos: [], exposing: false, canShare: false },
     reelTakePhoto: (miniature) => state.reel?.takePhoto?.(!!miniature) ?? Promise.resolve({ photos: [], exposing: false, canShare: false }),
     reelLongExposure: () => state.reel?.longExposure?.() ?? { photos: [], exposing: false, canShare: false },
+    reelToggleTimelapse: (start) => (start ? state.reel?.startTimelapse?.() : state.reel?.stopTimelapse?.()) ?? { photos: [], clips: [], exposing: false, recording: false, canShare: false, canRecord: false },
     reelSharePhoto: (index) => state.reel?.sharePhoto?.(index | 0) ?? Promise.resolve(false),
+    setPolicyMode: (mode) => state.host?.send({ type: 'setPolicyMode', mode: String(mode || 'hybrid') }),
+    hotSwapPolicy: (bytes) => state.host?.send({ type: 'hotSwapPolicy', bytes }),
+    newGeoWorld: (seed, geoProfile) => state.host?.send({ type: 'newGeoWorld', seed: seed | 0, geoProfile }),
     setBinding(action, code) {
       if (!BINDABLE.includes(action) || typeof code !== 'string' || !code) return settingsSnapshot();
       const current = mergeBindings(state.prefs?.get('bindings'));
@@ -595,6 +605,7 @@ function createEngine(container, dotnetRef, opts) {
     setSpeed: (speed) => state.host?.send({ type: 'setSpeed', speed }),
     select(handle) {
       state.selected = handle ?? NONE;
+      if (state.selected !== NONE) state.renderer?.setDirector(false);
       state.host?.send({ type: 'select', handle: state.selected });
       state.renderer?.select(state.selected);
       if (state.selected === NONE) state.renderer?.follow(NONE);
@@ -889,6 +900,50 @@ const PoEcosystem = {
     engine?.newWorld(seed);
     return geo;
   },
+  setPolicyMode: (mode) => engine?.setPolicyMode?.(mode),
+  evolvePolicy() {
+    rlLab ??= createBrowserRlLab();
+    const res = rlLab.evolveGeneration({ candidates: 6, sigma: 8 });
+    if (res.bytes) engine?.hotSwapPolicy?.(res.bytes);
+    return JSON.stringify({
+      generation: res.generation,
+      improved: res.improved,
+      policyId: res.policyId,
+      baselineReward: res.baselineReward,
+      bestReward: res.bestReward,
+      deltaPct: res.deltaPct,
+      survivalCurve: res.survivalCurve,
+    });
+  },
+  async loadGeoTwin(presetId) {
+    const profile = await fetchGeoTwinProfile({ presetId });
+    const seed = hashString(`twin:${profile.id}:${Math.round(profile.lat * 100)}`);
+    engine?.newGeoWorld?.(seed, profile);
+    return profile.id;
+  },
+  toggleTimelapse: (start) => JSON.stringify(engine?.reelToggleTimelapse?.(!!start) ?? { photos: [], clips: [], exposing: false, recording: false, canShare: false, canRecord: false }),
+  generateDispatch: (eventsJson, statsJson) => {
+    try {
+      const ev = eventsJson ? JSON.parse(eventsJson) : [];
+      const st = statsJson ? JSON.parse(statsJson) : engine?.state?.stats ?? null;
+      return JSON.stringify(synthesizeLocalDispatch(ev, st));
+    } catch { return JSON.stringify(synthesizeLocalDispatch([], engine?.state?.stats ?? null)); }
+  },
+  detectAnomalies: (yearsJson, landmarksJson) => {
+    try {
+      const ys = yearsJson ? JSON.parse(yearsJson) : [];
+      const lms = landmarksJson ? JSON.parse(landmarksJson) : [];
+      const all = detectEcologicalAnomalies(ys, lms);
+      return JSON.stringify({ anomalies: all, highlights: selectTimelapseHighlights(all, 5) });
+    } catch { return JSON.stringify({ anomalies: [], highlights: [] }); }
+  },
+  getRenderBudget: () => JSON.stringify({
+    smokeSteps: 12,
+    lightClusters: engine?.state?.renderer?.lightClusters ?? 0,
+    maxLightsPerCluster: 16,
+    activePlumes: engine?.state?.renderer?.activePlumes ?? 0,
+    backend: (typeof window !== 'undefined' && window.PoEcoBackend?.backend) || 'webgl2',
+  }),
 };
 
 if (typeof window !== 'undefined') {

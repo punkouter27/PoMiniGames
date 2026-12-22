@@ -16,10 +16,11 @@
 // HIGH TIER ON WEBGPU (`twoMaps`): the sun casts through two maps instead of one
 // (shadows.js): a sharp one for the ground in front of the camera and this module's
 // whole-island one for the rest.
-import { AmbientLight, ClampToEdgeWrapping, Color, DataTexture, DirectionalLight, HemisphereLight, LinearFilter, RedFormat, UnsignedByteType, Vector3 } from 'three-eco/webgpu';
+import { AmbientLight, ClampToEdgeWrapping, Color, DataTexture, DirectionalLight, HemisphereLight, LinearFilter, RGBAFormat, RedFormat, UnsignedByteType, Vector3 } from 'three-eco/webgpu';
 import { cameraPosition, clamp, densityFogFactor, exp, float, fog as sceneFog, length, max, mix, positionWorld, smoothstep, texture, uniform } from 'three-eco/tsl';
 import { createIslandShadow } from './shadows.js';
 import { VIEW_ONLY_LAYER, materialWind, vnoise } from './materials.js';
+import { ClusteredLightGrid } from '../../platform/3d/clusteredLights.js';
 
 const SHADOW_HALF = 120; // Encloses the full 200m island (plus margins) to eliminate frustum clipping lines
 // Night is deliberately mild — the sky darkens slightly and the
@@ -86,6 +87,13 @@ export function createLighting(scene, { shadows = true, shadowMapSize = 2048, tw
   let mistTex = new DataTexture(new Uint8Array([0]), 1, 1, RedFormat, UnsignedByteType);
   mistTex.needsUpdate = true;
   const mistMap = texture(mistTex);
+  // #3 Real-time 32x32 SH-inspired irradiance bounce texture + clustered hearth light grid.
+  const IRRAD_SIZE = 32;
+  const irradBytes = new Uint8Array(IRRAD_SIZE * IRRAD_SIZE * 4);
+  const irradTex = new DataTexture(irradBytes, IRRAD_SIZE, IRRAD_SIZE, RGBAFormat, UnsignedByteType);
+  irradTex.minFilter = LinearFilter; irradTex.magFilter = LinearFilter;
+  irradTex.wrapS = ClampToEdgeWrapping; irradTex.wrapT = ClampToEdgeWrapping;
+  const lightGrid = new ClusteredLightGrid({ tier: 'high', maxLights: 64 });
   const haze = densityFogFactor(uFogDensity);
   if (mist) {
     const P = positionWorld;
@@ -226,12 +234,51 @@ export function createLighting(scene, { shadows = true, shadowMapSize = 2048, tw
       return info;
     },
 
+    /** #3 Incrementally update 32x32 fire/lava/sky irradiance probe map & clustered lights. */
+    updateIrradiance(fires = [], worldSize = 200) {
+      lightGrid.clear?.();
+      for (let i = 0; i < Math.min(32, fires.length); i++) {
+        const f = fires[i];
+        lightGrid.addLight?.(f.x, f.y ?? 1, f.z, 18, 1.0, 0.55, 0.2, Math.min(2, f.power ?? 1));
+      }
+      const stats = lightGrid.assignClusters?.() ?? { lights: fires.length, maxPerCluster: 16 };
+      const rBase = Math.round(sky.r * 90);
+      const gBase = Math.round(sky.g * 90);
+      const bBase = Math.round(sky.b * 90);
+      for (let gz = 0; gz < IRRAD_SIZE; gz++) {
+        const wz = (gz + 0.5) * worldSize / IRRAD_SIZE;
+        for (let gx = 0; gx < IRRAD_SIZE; gx++) {
+          const wx = (gx + 0.5) * worldSize / IRRAD_SIZE;
+          let rf = rBase; let gf = gBase; let bf = bBase;
+          for (let i = 0; i < Math.min(8, fires.length); i++) {
+            const f = fires[i];
+            const d2 = (wx - f.x) ** 2 + (wz - f.z) ** 2 + 16;
+            const bounce = Math.min(1.0, 80 / d2) * Math.min(1.5, f.power ?? 1);
+            rf += Math.round(255 * bounce * 0.65);
+            gf += Math.round(140 * bounce * 0.65);
+            bf += Math.round(50 * bounce * 0.65);
+          }
+          const o = (gz * IRRAD_SIZE + gx) * 4;
+          irradBytes[o] = Math.min(255, rf);
+          irradBytes[o + 1] = Math.min(255, gf);
+          irradBytes[o + 2] = Math.min(255, bf);
+          irradBytes[o + 3] = 255;
+        }
+      }
+      irradTex.needsUpdate = true;
+      return { clusters: stats, irradTexture: irradTex };
+    },
+
+    get irradianceTexture() { return irradTex; },
+    get lightGrid() { return lightGrid; },
+
     dispose() {
       csm?.dispose();
       scene.remove(hemi, ambient, sun, sun.target);
       sun.dispose?.();
       scene.fogNode = null;
       mistTex.dispose();
+      irradTex.dispose();
     },
   };
 }

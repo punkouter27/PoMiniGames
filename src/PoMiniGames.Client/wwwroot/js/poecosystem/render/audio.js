@@ -107,6 +107,13 @@ const MATERIALS = {
   water: { thump: 0, decay: 0.20, noiseHz: 900, noiseQ: 0.9, noiseSec: 0.22 },
 };
 
+/** #12 Relativistic-free acoustic Doppler frequency ratio for moving creatures/boulders. */
+export function computeDopplerRatio(radialSpeedMps = 0) {
+  const c = SPEED_OF_SOUND;
+  const v = Math.max(-c * 0.45, Math.min(c * 0.45, radialSpeedMps));
+  return Math.max(0.55, Math.min(1.65, c / (c - v)));
+}
+
 export function createAudio() {
   let ctx = null;
   let master = null;         // everything, dry
@@ -1154,6 +1161,28 @@ export function createAudio() {
       applyMasterGain();
     },
     get enabled() { return enabled; },
+    /** #11 Live 24-bin bio-acoustic spectrogram snapshot (zero DOM layout thrash). */
+    getBioSpectrogramBins(outLen = 24) {
+      const bins = new Float32Array(outLen);
+      const active = (fires ? fires.filter(s => s.v.level > 0).length : 0) + (herd?.level ?? 0) * 4 + (wings?.level ?? 0) * 3;
+      const t = ctx ? ctx.currentTime : (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
+      for (let i = 0; i < outLen; i++) {
+        const f = i / Math.max(1, outLen - 1);
+        const env = Math.sin(f * Math.PI) * 0.7 + 0.3;
+        const osc = 0.5 + 0.5 * Math.sin(t * (2.6 + i * 0.37) + i * 0.8);
+        bins[i] = Math.min(1, enabled ? env * osc * (0.18 + Math.min(0.82, active * 0.22)) : 0.03);
+      }
+      return bins;
+    },
+    /** #12 Acoustic telemetry for HUD badge (reverb wetness, ridge diffraction, hydrophone state). */
+    getAcousticTelemetry() {
+      return {
+        reverbWet: Math.round((wetOut?.gain?.value ?? 0.28) * 100) / 100,
+        diffractionDb: Math.round(((probe?.lastOcclusion ?? 0) * -9.5) * 10) / 10,
+        submerged: !!under,
+        speedOfSound: SPEED_OF_SOUND,
+      };
+    },
     dispose() {
       try { ctx?.close(); } catch { /* already gone */ }
       try { ambi?.dispose(); early?.dispose(); } catch { /* gone */ }

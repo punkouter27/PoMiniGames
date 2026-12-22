@@ -1,23 +1,12 @@
 @using PoMiniGames.Shared.Games.PoEcosystem
-@* The Tab overlay. Releases pointer lock while open (the engine does that); Esc closes it.
-
-   Four tabs and a gear:
-     Island  the timeline (the one population chart), the world log, the almanac, field
-             notes, wagers
-     Life    thoughts, the watch-list and its alerts, evolution
-     Tribes  the clans side by side, their territories, the ladder, diplomacy, the journal
-     Worlds  which island this is: seed and new world, cloud slots and the gallery
-     ⚙       the tour, live sky, accessibility, controls
-   There is no header row (the HUD chip already shows year, day, alive); Close sits on the
-   tab row, and speed lives in the HUD. The active tab is component state — the dashboard is
-   reopened often and remembers where it was. *@
+@* Streamlined 3-tab Dashboard: Island (Timeline, Log, Almanac, Evolution/RL) · Tribes · Worlds (+ Settings). *@
 <div class="poeco-overlay" role="dialog" aria-modal="true" aria-label="Dashboard — year @(Stats?.Year ?? 0), @(Stats?.Alive ?? 0) alive" @onkeydown="OnKeyDown" tabindex="-1" @ref="_root">
     <div class="poeco-overlay-card">
         <nav class="poeco-tabs" role="tablist" aria-label="Dashboard sections">
             @foreach (var (id, label) in Tabs)
             {
                 <PoButton role="tab" class="@($"poeco-tab {(_tab == id ? "poeco-tab--on" : "")}")" aria-selected="@(_tab == id ? "true" : "false")"
-                        aria-label="@(id == "settings" ? "Settings" : label)" title="@(id == "settings" ? "Settings" : null)" Click="() => SelectTab(id)">@label</PoButton>
+                          Click="() => SelectTab(id)">@label</PoButton>
             }
             <span class="poeco-spacer"></span>
             <PoButton class="poeco-pill" Click="OnClose" aria-label="Close the dashboard">Close <kbd>Esc</kbd></PoButton>
@@ -30,7 +19,6 @@
                     <TimelinePanel History="@History" Stats="@Stats" OnFly="@OnFlyToTile" Keyframes="@Keyframes" Past="@Past"
                                    OnOpenKeyframe="@OnOpenKeyframe" OnReturn="@OnReturn" OnSonify="@OnSonify" />
                 </section>
-
                 <section class="poeco-panel poeco-panel--log">
                     <h3>World log</h3>
                     <ol class="poeco-log">
@@ -40,36 +28,13 @@
                         }
                     </ol>
                 </section>
-
                 <section class="poeco-panel poeco-panel--almanac">
                     <h3>Almanac</h3>
                     <AlmanacPanel Stats="@Stats" Cards="@Cards" OnExportTelemetry="@OnExportTelemetry" />
                 </section>
-
                 <section class="poeco-panel">
-                    <h3>Wagers</h3>
-                    <WagerPanel Book="@Wagers" Years="@(History?.Years ?? [])" Year="@(Stats?.Year ?? 0)" Enabled="@(!ReadOnly)" />
-                    <h3>Field notes · @Milestones.Count of @EcoMilestones.All.Length</h3>
-                    <MilestonesPanel Unlocked="@Milestones" />
-                </section>
-            </div>
-        }
-        else if (_tab == "life")
-        {
-            <div class="poeco-overlay-grid">
-                <section class="poeco-panel poeco-panel--thoughts">
-                    <h3>Thoughts</h3>
-                    <ThoughtsFeed Thoughts="@Thoughts" OnSelect="@OnSelectThought" />
-                </section>
-                <section class="poeco-panel">
-                    <h3>Watching</h3>
-                    <WatchPanel Watched="@(Stats?.Watched ?? [])" OnSelect="@OnSelectKin" OnUnwatch="@OnUnwatch" />
-                    <h3>Alerts</h3>
-                    <AlertsPanel Book="@Alerts" Stats="@Stats" />
-                </section>
-                <section class="poeco-panel">
-                    <h3>Evolution</h3>
-                    <EvolutionPanel Stats="@Stats" Tint="@Tint" OnTint="@OnTint" />
+                    <h3>Evolution &amp; Brain Lab</h3>
+                    <EvolutionPanel Stats="@Stats" LastRl="@LastRl" OnPolicyMode="@OnPolicyMode" OnEvolvePolicy="@OnEvolvePolicy" />
                 </section>
             </div>
         }
@@ -77,60 +42,47 @@
         {
             <TribePanel Stats="@Stats" Thumb="@CurrentThumb" OnPrint="@OnPrintJournal" OnFocusTribe="@OnFocusTribe" />
         }
-        else if (_tab == "worlds")
-        {
-            <WorldsPanel Stats="@Stats" Worlds="@Worlds" Gallery="@Gallery" Busy="@CloudBusy" Message="@CloudMessage"
-                         Visiting="@ReadOnly" CurrentSeed="@CurrentSeed" Seed="@Seed" SeedChanged="@SeedChanged" DailySeed="@DailySeed"
-                         LocalPersist="@LocalPersist" OnLocalPersistChanged="@OnLocalPersistChanged"
-                         Thumbs="@Thumbs" MyYears="@(History?.Years ?? [])" Compare="@Compare"
-                         OnNewWorld="@OnNewWorld" OnTodaysIsland="@OnTodaysIsland" OnReturn="@OnReturn"
-                         OnRefresh="@OnCloudRefresh" OnSave="@OnCloudSave" OnLoad="@OnCloudLoad" OnDelete="@OnCloudDelete" OnShare="@OnCloudShare"
-                         OnVisit="@OnVisit" OnCompare="@OnCompare" OnLink="@OnLink" OnNeedThumbs="@OnNeedThumbs" />
-        }
         else
         {
-            <div class="poeco-overlay-grid">
-                <section class="poeco-panel poeco-panel--settings">
-                    <h3>Getting started</h3>
-                    <PoButton class="poeco-btn poeco-btn--sm" Click="OnReplayTour">Show the getting-started tour again</PoButton>
-                </section>
-                <section class="poeco-panel poeco-panel--chart">
+            <div class="poeco-worlds-layout">
+                <WorldsPanel Stats="@Stats" Worlds="@Worlds" Gallery="@Gallery" Busy="@CloudBusy" Message="@CloudMessage"
+                             Visiting="@ReadOnly" CurrentSeed="@CurrentSeed" Seed="@Seed" SeedChanged="@SeedChanged" DailySeed="@DailySeed"
+                             LocalPersist="@LocalPersist" OnLocalPersistChanged="@OnLocalPersistChanged"
+                             Thumbs="@Thumbs"
+                             OnNewWorld="@OnNewWorld" OnTodaysIsland="@OnTodaysIsland" OnReturn="@OnReturn"
+                             OnRefresh="@OnCloudRefresh" OnSave="@OnCloudSave" OnLoad="@OnCloudLoad" OnDelete="@OnCloudDelete" OnShare="@OnCloudShare"
+                             OnVisit="@OnVisit" OnLink="@OnLink" OnNeedThumbs="@OnNeedThumbs"
+                             OnLoadGeoTwin="@OnLoadGeoTwin" />
+                <details class="poeco-panel poeco-settings-fold" open>
+                    <summary class="poeco-settings-summary">Display, weather &amp; keys</summary>
                     <ViewSettingsPanel Settings="@ViewSettings" Capturing="@Capturing"
                                        LiveCity="@LiveCity" LiveWeatherLabel="@LiveWeatherLabel"
+                                       RenderBudget="@RenderBudget"
                                        OnLiveCity="@OnLiveCity"
                                        OnRebind="@OnRebind" OnResetBindings="@OnResetBindings" />
-                </section>
+                </details>
             </div>
         }
     </div>
 </div>
 
 @code {
-    private static readonly (string Id, string Label)[] Tabs =
-    [
-        ("island", "Island"), ("life", "Life"), ("tribe", "Tribes"), ("worlds", "Worlds"), ("settings", "⚙"),
-    ];
+    private static readonly (string Id, string Label)[] Tabs = [("island", "Island"), ("tribe", "Tribes"), ("worlds", "Worlds")];
 
     private ElementReference _root;
     private string _tab = "island";
 
-    /// <summary>The tab to open on. The overlay is rebuilt every time it opens, so the viewer
-    /// holds the last tab and hands it back — that is what makes "remembers where it was" true.</summary>
     [Parameter] public string InitialTab { get; set; } = "island";
-
     protected override void OnInitialized() => _tab = Tabs.Any(t => t.Id == InitialTab) ? InitialTab : "island";
 
     [Parameter] public EcoStats? Stats { get; set; }
     [Parameter] public IReadOnlyList<EcoEvent> Events { get; set; } = [];
-    [Parameter] public IReadOnlyList<EcoThought> Thoughts { get; set; } = [];
     [Parameter] public EcoWorldMeta[] Worlds { get; set; } = [];
     [Parameter] public EcoSharedWorld[] Gallery { get; set; } = [];
     [Parameter] public bool CloudBusy { get; set; }
     [Parameter] public string? CloudMessage { get; set; }
-    [Parameter] public int Tint { get; set; } = -1;
     [Parameter] public string Seed { get; set; } = "";
     [Parameter] public int CurrentSeed { get; set; }
-    /// <summary>A visited island or a past decade: nothing is saved or wagered.</summary>
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public bool LocalPersist { get; set; }
     [Parameter] public EventCallback<bool> OnLocalPersistChanged { get; set; }
@@ -138,10 +90,6 @@
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<int> OnFocusTribe { get; set; }
     [Parameter] public EventCallback OnExportTelemetry { get; set; }
-    [Parameter] public EventCallback<int> OnSelectThought { get; set; }
-    [Parameter] public EventCallback<int> OnSelectKin { get; set; }
-    [Parameter] public EventCallback<int> OnUnwatch { get; set; }
-    [Parameter] public EventCallback<int> OnTint { get; set; }
     [Parameter] public EventCallback<string?> OnNewWorld { get; set; }
     [Parameter] public EventCallback OnPrintJournal { get; set; }
     [Parameter] public EventCallback OnCloudRefresh { get; set; }
@@ -150,11 +98,9 @@
     [Parameter] public EventCallback<string> OnCloudDelete { get; set; }
     [Parameter] public EventCallback<(string Slot, bool Public)> OnCloudShare { get; set; }
     [Parameter] public EventCallback<string> OnVisit { get; set; }
-    [Parameter] public EventCallback<EcoSharedWorld> OnCompare { get; set; }
     [Parameter] public EventCallback<(string Code, string Name)> OnLink { get; set; }
     [Parameter] public EventCallback<int[]> OnNeedThumbs { get; set; }
     [Parameter] public IReadOnlyDictionary<int, string> Thumbs { get; set; } = new Dictionary<int, string>();
-    [Parameter] public (string Code, string Name, int[][] Years)? Compare { get; set; }
     [Parameter] public EcoHistory? History { get; set; }
     [Parameter] public EventCallback<int> OnFlyToTile { get; set; }
     [Parameter] public IReadOnlyList<EcoKeyframe> Keyframes { get; set; } = [];
@@ -162,9 +108,6 @@
     [Parameter] public EventCallback<int> OnOpenKeyframe { get; set; }
     [Parameter] public EventCallback OnReturn { get; set; }
     [Parameter] public EventCallback<(int[][] Rows, int Peak)> OnSonify { get; set; }
-    [Parameter] public IReadOnlyDictionary<string, string> Milestones { get; set; } = new Dictionary<string, string>();
-    [Parameter, EditorRequired] public EcoWagerBook Wagers { get; set; } = default!;
-    [Parameter, EditorRequired] public EcoAlertBook Alerts { get; set; } = default!;
     [Parameter] public IReadOnlyList<EcoSpeciesCard> Cards { get; set; } = [];
     [Parameter] public EcoSettings? ViewSettings { get; set; }
     [Parameter] public string? Capturing { get; set; }
@@ -172,32 +115,25 @@
     [Parameter] public string? LiveWeatherLabel { get; set; }
     [Parameter] public string DailySeed { get; set; } = "";
     [Parameter] public EventCallback OnTodaysIsland { get; set; }
-    [Parameter] public EventCallback OnReplayTour { get; set; }
     [Parameter] public EventCallback<string> OnLiveCity { get; set; }
     [Parameter] public EventCallback<string> OnRebind { get; set; }
     [Parameter] public EventCallback OnResetBindings { get; set; }
-    /// <summary>Raised when a tab opens, so the viewer can load what that tab needs (field guide, cloud).</summary>
+    [Parameter] public EcoRlGeneration? LastRl { get; set; }
+    [Parameter] public EventCallback<string> OnPolicyMode { get; set; }
+    [Parameter] public EventCallback OnEvolvePolicy { get; set; }
+    [Parameter] public EventCallback<string> OnLoadGeoTwin { get; set; }
+    [Parameter] public EcoRenderBudget? RenderBudget { get; set; }
     [Parameter] public EventCallback<string> OnTab { get; set; }
 
     private string? CurrentThumb => Thumbs.TryGetValue(CurrentSeed, out var url) && url.Length > 0 ? url : null;
-
-    // The log carries the tick; the year it fell in is derived from the sim's own clock
-    // constants rather than a hardcoded ticks-per-year in the markup.
     private int Year(EcoEvent ev) => Stats is null || Stats.Tick <= 0 ? 0 : (int)((long)ev.Tick * Stats.Year / Math.Max(1, Stats.Tick));
-
     private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" && Capturing is null ? OnClose.InvokeAsync() : Task.CompletedTask;
-
-    private Task SelectTab(string id)
-    {
-        _tab = id;
-        return OnTab.InvokeAsync(id);
-    }
+    private Task SelectTab(string id) { _tab = id; return OnTab.InvokeAsync(id); }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        try { await _root.FocusAsync(); } catch { /* the overlay may already be gone */ }
-        // The first tab needs what any tab needs when it opens (the field guide for Island).
+        try { await _root.FocusAsync(); } catch { /* gone */ }
         await OnTab.InvokeAsync(_tab);
     }
 }

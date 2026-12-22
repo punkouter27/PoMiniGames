@@ -4,6 +4,20 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, Object3D, PlaneGeometry } from 'three-eco/webgpu';
 import { clamp, length, modelWorldMatrixInverse, normalize, positionGeometry, sin, vec3, vec4 } from 'three-eco/tsl';
 import { materialClock, materialWind } from './materials.js';
+import { ClothBody } from '../../platform/3d/clothSolver.js';
+import { PcgBiomeScatter } from '../../platform/3d/pcgScatter.js';
+
+/** #9 Shared XPBD banner cloth solver instance (Chaos Cloth equivalent on low-tier safe budget). */
+export function createBannerCloth(tier = 'medium') {
+  return new ClothBody({ tier, cols: 8, rows: 5, width: 1.0, height: 0.65, pinTopRow: true });
+}
+
+/** #19 Deterministic PCG architectural/prop scatter plan around a settlement center. */
+export function generateSettlementScatter(seed, centerX, centerZ, radius = 14) {
+  const scatter = new PcgBiomeScatter({ seed, tier: 'medium' });
+  const res = scatter.generate({ areaSize: radius * 2, count: 18, minSpacing: 2.2 });
+  return { ...res, offsetX: centerX - radius, offsetZ: centerZ - radius };
+}
 
 /**
  * A banner is cloth on a pole: a strip that streams downwind from its hoist, hangs when

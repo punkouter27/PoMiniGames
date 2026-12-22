@@ -11,8 +11,8 @@ import { BoxGeometry, Color, ConeGeometry, DynamicDrawUsage, InstancedBufferAttr
 import { FRAME } from '../sim/frame.js';
 import { PROP_BASE } from '../sim/core/config.js';
 import { SPECIES_ID } from '../sim/creatures/species.js';
-import { ecoLambert, materialLens } from './materials.js';
-import { createCreatureModels } from './creatureModels.js';
+import { ecoLambert, materialLens, materialSeason } from './materials.js';
+import { computeCoatTint, createCreatureModels } from './creatureModels.js';
 import { lyingPose } from '../sim/physics/ragdoll.js';
 
 // Part = box or cone offset from the creature's origin (feet), forward = +Z.
@@ -90,9 +90,9 @@ const TINT_HIGH = new Color(0xfbbf24);
 // The naturalist lenses. 0–4 are the five traits (the evolution tint); the rest
 // read what the frame carries: hunger, health and the sick flag, how fast the creature
 // is moving, and — given the kin of whoever the camera is on — who is family.
-export const LENS = Object.freeze({ NONE: -1, HUNGER: 5, HEALTH: 6, THERMAL: 7, KIN: 8, COUNT: 9 });
+export const LENS = Object.freeze({ NONE: -1, HUNGER: 5, HEALTH: 6, THERMAL: 7, KIN: 8, SMOKE: 9, POLICY: 10, COUNT: 11 });
 // How far the lens colour replaces the lit colour (materials.js materialLens).
-const LENS_GLOW = { [LENS.HUNGER]: 0.7, [LENS.HEALTH]: 0.7, [LENS.THERMAL]: 1, [LENS.KIN]: 0.85 };
+const LENS_GLOW = { [LENS.HUNGER]: 0.7, [LENS.HEALTH]: 0.7, [LENS.THERMAL]: 1, [LENS.KIN]: 0.85, [LENS.SMOKE]: 0.75, [LENS.POLICY]: 0.85 };
 const FED = new Color(0x22c55e); const STARVING = new Color(0xef4444);
 const DYING = new Color(0xdc2626); const HEALTHY = new Color(0x34d399); const SICK = new Color(0xc026d3);
 // Thermal ramp: cold violet → magenta → orange → near white.
@@ -228,15 +228,18 @@ export function createCreatureMeshes(scene, cap) {
         const flags = view[o + FRAME.STATE] | 0;
         const isSickFlag = (flags & FRAME.C_SICK) !== 0;
         const isTamedFlag = (flags & FRAME.C_TAMED) !== 0;
+        const gazeBin = (flags >> FRAME.GAZE_SHIFT) & FRAME.GAZE_MASK;
+        const gazeRad = ((gazeBin / 15) * 2 - 1) * 0.85;
+        const microState = (flags >> FRAME.MICRO_SHIFT) & FRAME.MICRO_MASK;
         const asModel = models.ready(species);
         const i = asModel ? -1 : g.count++;
-        const tinted = paint || isSickFlag || isTamedFlag;
+        const tinted = paint || isSickFlag || isTamedFlag || asModel;
         if (tinted) {
           if (tint < 0) {
-            tintColour.setRGB(1, 1, 1);
-            if (isSickFlag) tintColour.lerp(SICK, 0.55);
-            else if (isTamedFlag) tintColour.setRGB(1.08, 0.96, 0.72);
-            sickPainted = true;
+            const coat = computeCoatTint(species, handles ? handles[k] : k, view[o + 7] | 0, Math.round(materialSeason.value) & 3);
+            tintColour.setRGB(coat.r, coat.g, coat.b);
+            if (isSickFlag) { tintColour.lerp(SICK, 0.55); sickPainted = true; }
+            else if (isTamedFlag) { tintColour.multiplyScalar(1.06); sickPainted = true; }
           }
           else if (tint < 5) tintColour.copy(TINT_LOW).lerp(TINT_HIGH, Math.max(0, Math.min(1, view[o + FRAME.TRAIT_OFFSET + tint])));
           else if (tint === LENS.HUNGER) tintColour.copy(FED).lerp(STARVING, Math.max(0, Math.min(1, view[o + FRAME.HUNGER])));
@@ -249,7 +252,7 @@ export function createCreatureMeshes(scene, cap) {
             const rel = kin.get(h);
             tintColour.copy(h === kinSelf ? KIN_SELF : rel === undefined ? KIN_OTHER : KIN_REL[rel] ?? KIN_OTHER);
           }
-          if (!asModel) for (const part of g.parts) part.mesh.setColorAt(i, tintColour);
+          if (!asModel && (paint || isSickFlag || isTamedFlag)) for (const part of g.parts) part.mesh.setColorAt(i, tintColour);
         }
         let pitch = isSickFlag ? 0.14 : 0; let roll = 0;
         const feet = g.rig.feet;
@@ -269,7 +272,7 @@ export function createCreatureMeshes(scene, cap) {
         }
         if (asModel) {
           models.put(species, handles ? handles[k] : k, view[o], view[o + 1], view[o + 2], view[o + 3], pitch, roll, scale,
-            tinted ? tintColour : null, view[o + 6] | 0, speeds?.[k] ?? 0, dt);
+            tinted ? tintColour : null, view[o + 6] | 0, speeds?.[k] ?? 0, dt, gazeRad, microState);
           continue;
         }
         dummy.position.set(view[o], view[o + 1], view[o + 2]);

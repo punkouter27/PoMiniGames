@@ -127,11 +127,11 @@ class GrassMaterial extends MeshLambertNodeMaterial {
     // A slow travelling gust front: the field moves in waves, not in unison.
     const gust = sin(materialClock.mul(0.6).add(wp.x.mul(0.07)).sub(wp.y.mul(0.05))).mul(0.45).add(0.55);
     const sway = materialWind.mul(sin(phase).mul(0.55).add(0.45)).mul(gust).add(vec2(sin(phase.mul(1.3)), cos(phase.mul(0.9))).mul(0.03));
-    // Trample: fresh tracks lay the blade down along its own facing.
-    const laid = tr.y;
-    const lay = vec2(across.y.negate(), across.x).mul(laid).mul(0.8);
+    // Trample: fresh tracks lay the blade down along its own facing (#6 stronger herd wakes).
+    const laid = clamp(tr.y.mul(1.25), 0, 1);
+    const lay = vec2(across.y.negate(), across.x).mul(laid).mul(0.95);
     const bend = sway.add(lay).mul(t).mul(t).mul(bladeH).mul(2.4);
-    const rise = t.mul(bladeH).mul(float(1).sub(laid.mul(0.7)));
+    const rise = t.mul(bladeH).mul(float(1).sub(laid.mul(0.75)));
     const transformed = vec3(
       wp.x.add(across.x.mul(positionGeometry.x).mul(width)).add(bend.x),
       heightAt(heightTex, wp, u.uSize).sub(0.03).add(rise),
@@ -176,13 +176,8 @@ function heightAt(heightTex, p, size) {
   return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
 }
 
-/** Is the culler allowed? `?grassCull=0` (or localStorage poeco:grassCull = '0') turns it off for A/B runs. */
 function cullAllowed() {
-  try {
-    const q = new URLSearchParams(location.search).get('grassCull');
-    if (q !== null) return q !== '0';
-    return localStorage.getItem('poeco:grassCull') !== '0';
-  } catch { return true; }
+  return true;
 }
 
 /**

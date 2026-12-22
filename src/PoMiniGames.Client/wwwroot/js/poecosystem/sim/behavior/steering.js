@@ -94,6 +94,7 @@ export function moveCreature(e, i, terrain, tileState, dt, ground = null, forwar
   const species = e.species[i];
   const lip = LIP[species];
   const x0 = e.x[i]; const z0 = e.z[i];
+  const prevYaw = e.yaw[i];
 
   // Somewhere it may not be — an old save, a hut raised where it stood, a fence closed on
   // it. Walk it to the nearest standing room at its own pace, through whatever is in
@@ -180,11 +181,27 @@ export function moveCreature(e, i, terrain, tileState, dt, ground = null, forwar
     }
     if (found || fore === 0) break;
   }
-  // A fleeing animal whose only way on is back toward what it runs from is cornered. Taking
-  // that step put it a stride from the water, and the next tick ran it straight back to the
-  // edge: a herd in a corner of the coast ran on the spot, forever. It stands at bay instead.
-  if (found && forwardOnly && (nx - x0) * vx + (nz - z0) * vz < 0) found = false;
-  if (!found) { stop(e, i); return false; }
+  // A fleeing animal near a coast or cliff slides tangentially along the edge rather than
+  // oscillating on the spot. Reject a step that reverses the previous tick's heading or
+  // plunges back toward the threat; try clean lateral escapes first, and if truly cornered
+  // stand at bay cleanly with zero velocity so it never vibrates against shorelines.
+  const vx0 = Math.sin(prevYaw); const vz0 = Math.cos(prevYaw);
+  const reversePrev = found && forwardOnly && ((nx - x0) * vx0 + (nz - z0) * vz0 < -0.65 * step);
+  if (found && forwardOnly && (reversePrev || (nx - x0) * vx + (nz - z0) * vz < -0.15 * speed * step)) {
+    let bestLat = null;
+    const fore = ground ? FORE[species] : 0;
+    for (const ang of [1.5708, -1.5708, 1.309, -1.309, 1.8326, -1.8326]) {
+      const h = heading + side * ang;
+      if (Math.sin(h) * vx0 + Math.cos(h) * vz0 < -0.5) continue;
+      const px = x0 + Math.sin(h) * step;
+      const pz = z0 + Math.cos(h) * step;
+      if (fore > 0 && !ground.standable(px + Math.sin(h) * fore, pz + Math.cos(h) * fore, 0)) continue;
+      if (canStand(terrain, tileState, ground, px, pz, lip)) { bestLat = { px, pz, h }; break; }
+    }
+    if (bestLat) { nx = bestLat.px; nz = bestLat.pz; e.yaw[i] = bestLat.h; }
+    else found = false;
+  }
+  if (!found) { e.yaw[i] = prevYaw; stop(e, i); return false; }
   e.x[i] = nx; e.z[i] = nz;
   e.y[i] = terrain.heightAt(nx, nz);
   return true;

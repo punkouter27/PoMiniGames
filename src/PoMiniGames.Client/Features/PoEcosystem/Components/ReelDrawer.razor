@@ -1,27 +1,34 @@
 @using PoMiniGames.Client.Features.PoEcosystem.Models
 
-<aside class="poeco-reel" aria-label="Photos"
+<aside class="poeco-reel" aria-label="Camera"
        @onclick:stopPropagation="true"
        @onpointerdown:stopPropagation="true"
        @onkeydown:stopPropagation="true"
        @onwheel:stopPropagation="true">
     <div class="poeco-reel-head">
-        <h2 class="poeco-reel-title">Photos</h2>
-        <PoButton class="poeco-reel-close" aria-label="Close photos" Click="OnClose">✕</PoButton>
+        <h2 class="poeco-reel-title">Camera</h2>
+        <PoButton class="poeco-reel-close" aria-label="Close camera" Click="OnClose">✕</PoButton>
     </div>
     <div class="poeco-reel-actions">
         <PoButton class="poeco-btn" Click="() => OnTakePhoto.InvokeAsync(false)">📷 Photo</PoButton>
+        <PoButton class="poeco-btn" Click="OnPostcard" title="Download a stamped postcard PNG">🖼 Postcard</PoButton>
         <PoButton class="poeco-btn" Click="() => OnTakePhoto.InvokeAsync(true)">🔍 Miniature</PoButton>
-        <PoButton class="poeco-btn" title="Four seconds of light on one frame: star trails, firelight, lava" Click="OnLongExposure">🌠 Long exposure</PoButton>
+        <PoButton class="poeco-btn" title="Four seconds of light on one frame" Click="OnLongExposure">🌠 Long exposure</PoButton>
+        @if (State.CanRecord)
+        {
+            <PoButton class="@($"poeco-btn {(State.Recording ? "poeco-pill--on" : "")}")"
+                      title="Record a WebM time-lapse clip locally"
+                      Click="() => OnToggleTimelapse.InvokeAsync(!State.Recording)">@(State.Recording ? "⏹ Stop clip" : "⏺ Time-lapse")</PoButton>
+        }
     </div>
     <p class="poeco-reel-note">
         @if (State.Exposing)
         {
             <span>Exposing — four seconds. Best after dark, with the camera still.</span>
         }
-        else if (State.Photos.Count == 0)
+        else if (State.Photos.Count == 0 && State.Clips.Count == 0)
         {
-            <span>Take a still of the island. Nothing leaves this device unless you save or share it.</span>
+            <span>Capture stills, postcards, or time-lapse clips locally on this device.</span>
         }
     </p>
     <ol class="poeco-reel-list">
@@ -41,6 +48,16 @@
                 </div>
             </li>
         }
+        @foreach (var clip in State.Clips)
+        {
+            <li class="poeco-reel-item">
+                <video src="@clip.Url" controls muted playsinline class="poeco-reel-video"></video>
+                <p class="poeco-reel-caption">@clip.Caption</p>
+                <div class="poeco-reel-row">
+                    <a class="poeco-btn" href="@clip.Url" download="@clip.Filename">Save WebM</a>
+                </div>
+            </li>
+        }
     </ol>
 </aside>
 
@@ -48,6 +65,8 @@
     [Parameter, EditorRequired] public EcoReelState State { get; set; } = new();
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<bool> OnTakePhoto { get; set; }
+    [Parameter] public EventCallback OnPostcard { get; set; }
     [Parameter] public EventCallback OnLongExposure { get; set; }
+    [Parameter] public EventCallback<bool> OnToggleTimelapse { get; set; }
     [Parameter] public EventCallback<int> OnShare { get; set; }
 }

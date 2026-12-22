@@ -118,7 +118,60 @@ export function scoreGoals(e, i, ctx) {
     // Tamed hounds patrol around their bonded settlement (#9)
     s[GOAL.PATROL] = 0.42 + 0.15 * near(ctx.homeDist, 40);
   }
+
+  // ── Top-20 ecological augmentations (all optional, default 0/false) ──
+  // #1 Smoke occlusion evacuation rule & #4 shallow-water flood hazard rule
+  if (ctx.smokeEvac) s[GOAL.FLEE] += 0.65;
+  if (ctx.floodHazard) s[GOAL.FLEE] += 0.55;
+  // #5 Wind-advected scent gradient priority boosts
+  if (ctx.predatorScent > 0) s[GOAL.FLEE] += Math.min(0.45, ctx.predatorScent * 0.42);
+  if (sp.carnivore && ctx.preyScent > 0) s[GOAL.HUNT] += Math.min(0.35, ctx.preyScent * 0.35) * (0.4 + h);
+  if (ctx.foodScent > 0 && h > 0.25) s[GOAL.EAT] += Math.min(0.28, ctx.foodScent * 0.28) * h;
+  // #8 Biomechanical slope fatigue & injury rules
+  const stamina = ctx.stamina ?? 1;
+  if (ctx.injured || stamina < 0.25) {
+    s[GOAL.REST] += ctx.injured ? 0.38 : 0.26;
+    s[GOAL.HUNT] *= 0.6;
+  }
+  if ((ctx.slopeGrade ?? 0) > 0.45 && sp.carnivore) s[GOAL.HUNT] *= 0.85;
+  // #9 Wind exposure shelter-seeking boost
+  if ((ctx.windExposure ?? 0) > 0.55) {
+    const shelter = (ctx.windExposure - 0.5) * 0.5;
+    if (sp.builds && ctx.hasHome) s[GOAL.RETURN_HOME] += shelter;
+    else s[GOAL.REST] += shelter * 0.7;
+  }
+  // #11 Acoustic alarm propagation rule
+  if (ctx.alarmHeard) {
+    if (sp.carnivore || e.role?.[i] === ROLE.WARRIOR) s[GOAL.PATROL] += 0.32;
+    else s[GOAL.FLEE] += 0.52 * (1.1 - 0.45 * bold);
+  }
+  // #12 Acoustic-shadow stalking advantage for predators
+  if (sp.carnivore && (ctx.acousticShadow ?? 0) > 0 && ctx.preyDist !== Infinity) {
+    s[GOAL.HUNT] += Math.min(0.22, ctx.acousticShadow * 0.22);
+  }
+  // #14 Bounded local neural micro-policy deltas: [FLEE, HUNT, EAT, DRINK, REST, WANDER]
+  if (ctx.policyDeltas) {
+    s[GOAL.FLEE] += ctx.policyDeltas[0] ?? 0;
+    s[GOAL.HUNT] += ctx.policyDeltas[1] ?? 0;
+    s[GOAL.EAT] += ctx.policyDeltas[2] ?? 0;
+    s[GOAL.DRINK] += ctx.policyDeltas[3] ?? 0;
+    s[GOAL.REST] += ctx.policyDeltas[4] ?? 0;
+    s[GOAL.WANDER] += ctx.policyDeltas[5] ?? 0;
+  }
   return s;
+}
+
+/** #8 Compute biomechanical locomotion telemetry for Inspector & IK posture. */
+export function computeBiomechanicalState(speed = 0, slopeGrade = 0, health = 1, hunger = 0, thirst = 0) {
+  const injured = health < 0.45;
+  const energyDrain = Math.min(0.8, speed * 0.06 + Math.max(0, slopeGrade) * 0.45 + hunger * 0.25 + thirst * 0.25);
+  const stamina = Math.max(0.05, Math.min(1, 1 - energyDrain));
+  let gait = 'idle';
+  if (injured && speed > 0.3) gait = 'limp';
+  else if (slopeGrade > 0.35 && speed > 0.5) gait = 'climb';
+  else if (speed > 3.6) gait = 'run';
+  else if (speed > 0.35) gait = 'walk';
+  return { stamina: Math.round(stamina * 100) / 100, gait, injured };
 }
 
 /** Pick a goal with hysteresis, record it on the creature, and return it. */

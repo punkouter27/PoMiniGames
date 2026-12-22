@@ -4,35 +4,25 @@
 
 <div class="poeco-root @(_narrow ? "poeco-narrow" : "")">
 
-    @* The three.js canvas is created by the engine inside this host. Nothing is wired to a
-       click here: a click on the world looks, locks or inspects (input.js), and the god-power
-       "shockwave" cue that used to hang off it went with the rest of the powers. *@
     <div id="poeco-world" class="poeco-world" role="img" aria-label="First-person view of the living island"></div>
 
     @if (_booted)
     {
-        @* NOT a glass panel. This element covers the whole view, so data-glass on it would
-           make glassFx paint a blurred 128-pixel capture of the scene across it, and on every
-           machine above the low tier the island would be seen through a smear. The chip, the
-           minimap and the panels are the glass. *@
-        <div class="poeco-hud @(_directorOn ? "poeco-hud--cinematic" : "") @(_photoMode ? "poeco-hud--photo" : "")" aria-hidden="@(_dashboardOpen ? "true" : "false")">
+        <div class="poeco-hud @(_directorOn ? "poeco-hud--cinematic" : "")" aria-hidden="@(_dashboardOpen ? "true" : "false")">
             <div class="poeco-crosshair" aria-hidden="true">
                 <svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="1.5" fill="currentColor"></circle><path d="M10 2v4M10 14v4M2 10h4M14 10h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
             </div>
 
             <div class="poeco-hud-top">
-                @* Its own render region: the stats tick re-renders this strip, not the whole viewer
-                   (see RenderStats). *@
                 <HudRegion @ref="_hudRegion">
-                <HudBar @ref="_hudBar" Stats="_stats" Sound="_sound" Director="_directorOn" Pip="_pipOn" Ambient="_ambient" PhotoMode="_photoMode" Keys="_showKeys"
+                <HudBar @ref="_hudBar" Stats="_stats" Sound="_sound" Director="_directorOn" Pip="_pipOn" Ambient="_ambient" Keys="_showKeys"
                         Lens="_lens" HasSubject="@(_selected >= 0)"
                         OnSound="ToggleSoundAsync" OnDashboard="ToggleDashboard" OnDirector="ToggleDirectorAsync" OnPip="TogglePipAsync"
-                        OnReel="ToggleReelAsync" OnPhotoMode="TogglePhotoModeAsync" OnAmbient="ToggleAmbientAsync" OnKeys="ToggleKeys" OnFind="OpenFinder"
+                        OnReel="ToggleReelAsync" OnAmbient="ToggleAmbientAsync" OnKeys="ToggleKeys" OnFind="OpenFinder"
                         OnSpeed="SetSpeedAsync" OnFastForward="FastForwardAsync" OnLens="SetLensAsync" />
                 </HudRegion>
             </div>
 
-            @* Polite live region: field notes and the viewer's own alerts, spoken once each. *@
             <p class="gps-sr-only" role="status" aria-live="polite" aria-atomic="true">@_liveNote</p>
 
             @if (_directorOn)
@@ -93,9 +83,6 @@
             <FinderPanel Results="_found" Tribes="@_stats?.Tribes" OnQuery="FindAsync" OnPick="PickFoundAsync" OnPickTribe="PickTribeAsync" OnClose="CloseFinder" />
         }
 
-        @* The inspector never rides over an auto-director shot: the director is a camera,
-           not a readout, and a panel left open from an earlier inspection would sit on top
-           of every cut that followed. *@
         @if (_detail is not null && !_dashboardOpen && !_directorOn)
         {
             <InspectorPopover @ref="_inspector"
@@ -110,33 +97,15 @@
                               OnSelectKin="SelectKinAsync" />
         }
 
-        @* The ending is the shared GameOverModal on the page, not a lower-third banner:
-           one end-of-game surface in every game. *@
-
         @if (_reelOpen && !_dashboardOpen)
         {
             <ReelDrawer State="_reelState"
                         OnClose="CloseReel"
                         OnTakePhoto="TakeReelPhotoAsync"
+                        OnPostcard="CapturePostcardAsync"
                         OnLongExposure="StartReelLongExposureAsync"
+                        OnToggleTimelapse="ToggleTimelapseAsync"
                         OnShare="ShareReelPhotoAsync" />
-        }
-
-        @if (_tourActive && !_dashboardOpen)
-        {
-            <TourOverlay Step="_tourStep" Done="_tourStepDone" OnNext="NextTourStepAsync" OnSkip="EndTourAsync" />
-        }
-
-        @if (_photoMode && !_dashboardOpen)
-        {
-            <div class="poeco-photo-bar" role="toolbar" aria-label="Naturalist photo mode">
-                <PoButton class="poeco-btn poeco-btn--primary" Click="CapturePostcardAsync">📷 Capture Postcard</PoButton>
-                <div class="poeco-photo-fov">
-                    <span>FOV @((int)_photoFov)°</span>
-                    <RadzenSlider TValue="double" Min="30" Max="95" Value="@_photoFov" Change="@OnPhotoFovInputAsync" HandleLabel="Camera field of view" />
-                </div>
-                <PoButton class="poeco-pill" Click="TogglePhotoModeAsync"><span class="material-symbols-outlined" aria-hidden="true">close</span> Exit</PoButton>
-            </div>
         }
 
         @if (_dashboardOpen)
@@ -144,12 +113,10 @@
             <DashboardOverlay InitialTab="@_dashTab"
                               Stats="_stats"
                               Events="_log"
-                              Thoughts="_thoughts"
                               Worlds="_worlds"
                               Gallery="_gallery"
                               CloudBusy="_cloudBusy"
                               CloudMessage="@_cloudMessage"
-                              Tint="_lens"
                               Seed="@_seedInput"
                               SeedChanged="v => _seedInput = v"
                               CurrentSeed="_seed"
@@ -159,10 +126,6 @@
                               OnClose="ToggleDashboard"
                               OnFocusTribe="FocusTribeFromDashboardAsync"
                               OnExportTelemetry="ExportTelemetryAsync"
-                              OnSelectThought="SelectThoughtAsync"
-                              OnSelectKin="SelectKinAsync"
-                              OnUnwatch="UnwatchAsync"
-                              OnTint="SetLensAsync"
                               OnNewWorld="NewWorldAsync"
                               OnPrintJournal="PrintJournalAsync"
                               OnCloudRefresh="() => RefreshCloudAsync()"
@@ -171,11 +134,9 @@
                               OnCloudDelete="DeleteFromCloudAsync"
                               OnCloudShare="t => ShareAsync(t.Slot, t.Public)"
                               OnVisit="VisitAsync"
-                              OnCompare="CompareAsync"
                               OnLink="t => ShareLinkAsync(t.Code, t.Name)"
                               OnNeedThumbs="LoadThumbsAsync"
                               Thumbs="_thumbs"
-                              Compare="_compare"
                               History="_history"
                               OnFlyToTile="FlyToTileAsync"
                               Keyframes="_keyframes"
@@ -183,9 +144,6 @@
                               OnOpenKeyframe="OpenKeyframeAsync"
                               OnReturn="ReturnHomeAsync"
                               OnSonify="t => Interop.SonifyAsync(t.Rows, t.Peak).AsTask()"
-                              Milestones="_milestones.Unlocked"
-                              Wagers="_wagers"
-                              Alerts="_alerts"
                               Cards="_cards"
                               ViewSettings="_viewSettings"
                               Capturing="@_capturing"
@@ -193,17 +151,18 @@
                               LiveWeatherLabel="@_liveWeatherLabel"
                               DailySeed="@DailySeed"
                               OnTodaysIsland="TodaysIslandAsync"
-                              OnReplayTour="ReplayTourAsync"
                               OnLiveCity="SetLiveCityAsync"
                               OnRebind="RebindAsync"
                               OnResetBindings="ResetBindingsAsync"
+                              LastRl="_lastRl"
+                              OnPolicyMode="SetPolicyModeAsync"
+                              OnEvolvePolicy="EvolvePolicyAsync"
+                              OnLoadGeoTwin="LoadGeoTwinAsync"
+                              RenderBudget="_renderBudget"
                               OnTab="OnDashboardTabAsync" />
         }
     }
 
-    @* The engine not starting at all is a page failure (the shared ErrorState, no retry: a
-       browser without WebGL2 will not grow one). A fault while the island runs is a card-level
-       failure on a world that is still on screen: the shared inline strip. *@
     @if (_startFailed)
     {
         <div class="poeco-error poeco-error--page">

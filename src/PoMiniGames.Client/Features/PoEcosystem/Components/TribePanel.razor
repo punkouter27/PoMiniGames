@@ -38,6 +38,33 @@
 
     <TribeComparisonGrid Tribes="@Stats?.Tribes" Buildings="@Stats?.Buildings" OnSelectTribe="@OnFocusTribe" />
 
+    @if (Stats?.TribePlans is { Length: > 0 } plans)
+    {
+        <section class="poeco-goap-strip" aria-label="Tribal expedition plans and cultural mood">
+            @foreach (var plan in plans)
+            {
+                var tName = Stats.Tribes?.FirstOrDefault(t => t.Id == plan.TribeId)?.Name ?? $"Tribe {plan.TribeId}";
+                var mood = plan.CulturalMood?.Mood ?? "calm";
+                <article class="poeco-goap-card">
+                    <div class="poeco-goap-head">
+                        <strong>@tName</strong>
+                        <span class="poeco-badge">@mood</span>
+                    </div>
+                    <p class="poeco-note">Plan: <strong>@plan.ActiveStep</strong> · bottleneck: @plan.Bottleneck</p>
+                    <div class="poeco-gpu-bar">
+                        <span class="poeco-gpu-fill" style="transform: scaleX(@Math.Clamp(plan.Progress, 0.05, 1).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></span>
+                    </div>
+                    <div class="poeco-mood-wave poeco-mood-wave--@mood" aria-hidden="true">
+                        @for (var b = 0; b < 6; b++)
+                        {
+                            <span class="poeco-mood-bar"></span>
+                        }
+                    </div>
+                </article>
+            }
+        </section>
+    }
+
     <div class="poeco-tribe-record">
         <section>
             @if (Stats?.Tribes is not null && Stats.Tribes.Length >= 2)

@@ -117,6 +117,47 @@ public sealed class PoEcosystemInteropService : IAsyncDisposable
     public ValueTask TouchMoveAsync(double x, double z) => SafeInvokeAsync("PoEcosystem.touchMove", x, z);
     public ValueTask TouchReleaseAsync() => SafeInvokeAsync("PoEcosystem.touchRelease");
 
+    // ── Top-20 neural policy, RL lab, geo digital-twin & timelapse ───────
+    public ValueTask SetPolicyModeAsync(string mode) => SafeInvokeAsync("PoEcosystem.setPolicyMode", mode);
+
+    public async ValueTask<EcoRlGeneration?> EvolvePolicyAsync()
+    {
+        if (!_started) return null;
+        try
+        {
+            var json = await _js.InvokeAsync<string>("PoEcosystem.evolvePolicy");
+            return string.IsNullOrEmpty(json) ? null : Deserialize(json, EcoJsonContext.Default.EcoRlGeneration);
+        }
+        catch (JSException) { return null; }
+        catch (JSDisconnectedException) { return null; }
+    }
+
+    public ValueTask LoadGeoTwinAsync(string presetId) => SafeInvokeAsync("PoEcosystem.loadGeoTwin", presetId);
+
+    public async ValueTask<EcoRenderBudget?> GetRenderBudgetAsync()
+    {
+        if (!_started) return null;
+        try
+        {
+            var json = await _js.InvokeAsync<string>("PoEcosystem.getRenderBudget");
+            return string.IsNullOrEmpty(json) ? null : Deserialize(json, EcoJsonContext.Default.EcoRenderBudget);
+        }
+        catch (JSException) { return null; }
+        catch (JSDisconnectedException) { return null; }
+    }
+
+    public async ValueTask<EcoReelState> ToggleTimelapseAsync(bool start)
+    {
+        if (!_started) return new EcoReelState();
+        try
+        {
+            var json = await _js.InvokeAsync<string>("PoEcosystem.toggleTimelapse", start);
+            return Deserialize(json, EcoJsonContext.Default.EcoReelState) ?? new EcoReelState();
+        }
+        catch (JSException) { return new EcoReelState(); }
+        catch (JSDisconnectedException) { return new EcoReelState(); }
+    }
+
     // ── lineage · watch-list · naming ────────────────────────────────────
     public ValueTask RequestLineageAsync(int handle) => SafeInvokeAsync("PoEcosystem.lineage", handle);
     public ValueTask RenameAsync(int handle, string name) => SafeInvokeAsync("PoEcosystem.rename", handle, name);

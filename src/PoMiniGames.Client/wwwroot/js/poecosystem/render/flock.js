@@ -243,3 +243,42 @@ export function createFlock(renderer, scene, terrainApi, { groups = 3, perGroup 
     },
   };
 }
+
+/**
+ * #7 Lightweight 4-slot decaying disturbance ring-buffer for flocks & fish schools.
+ * Remembers recent splashes, fires, predator dives, or safe roosts so swarms steer clear.
+ */
+export function createDisturbanceMemory(slots = 4, decaySec = 24) {
+  const cap = Math.max(1, slots | 0);
+  const ring = [];
+  let cursor = 0;
+
+  function record(x, y, z, kind = 'splash', nowSec = 0) {
+    const entry = { x, y, z, kind, time: nowSec };
+    if (ring.length < cap) ring.push(entry);
+    else ring[cursor] = entry;
+    cursor = (cursor + 1) % cap;
+  }
+
+  function active(nowSec = 0) {
+    return ring.filter((e) => nowSec - e.time <= decaySec);
+  }
+
+  function avoidanceAt(x, z, nowSec = 0, radius = 18) {
+    let ax = 0; let az = 0;
+    for (const e of ring) {
+      const age = nowSec - e.time;
+      if (age > decaySec || age < 0) continue;
+      const dx = x - e.x; const dz = z - e.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.01 && d < radius) {
+        const w = (1 - age / decaySec) * (1 - d / radius);
+        ax += (dx / d) * w;
+        az += (dz / d) * w;
+      }
+    }
+    return { ax, az };
+  }
+
+  return { record, active, avoidanceAt, get capacity() { return cap; }, get count() { return ring.length; } };
+}

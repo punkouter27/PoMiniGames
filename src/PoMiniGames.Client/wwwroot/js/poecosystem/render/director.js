@@ -25,11 +25,11 @@ export const DIRECTOR = Object.freeze({
   canopyClearance: 12,      // metres above the ground when every orbit spot is wooded (trees stand ~5–7 m)
 });
 
-// What makes a creature worth watching (#13 story-aware weights).
+// What makes a creature worth watching (#2 salience-ranked telemetry + #13 story weights).
 const PRIORITY = {
-  [GOAL.FIGHT_RIVAL]: 8, [GOAL.HUNT]: 6.5, [GOAL.BUILD]: 5.5, [GOAL.FLEE]: 5.2,
-  [GOAL.MATE]: 5.0, [GOAL.PATROL]: 2.8, [GOAL.CHOP]: 2.5, [GOAL.TEND_FIELD]: 2.2,
-  [GOAL.FOLLOW_PARENT]: 2, [GOAL.EAT]: 1, [GOAL.DRINK]: 1,
+  [GOAL.FIGHT_RIVAL]: 8.5, [GOAL.HUNT]: 6.8, [GOAL.BUILD]: 5.6, [GOAL.FLEE]: 5.5,
+  [GOAL.MATE]: 5.0, [GOAL.DRINK]: 3.2, [GOAL.PATROL]: 2.9, [GOAL.CHOP]: 2.5,
+  [GOAL.TEND_FIELD]: 2.3, [GOAL.FOLLOW_PARENT]: 2.1, [GOAL.EAT]: 1.4,
 };
 
 

@@ -1,88 +1,27 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using PoMiniGames.Shared.Validation
 @inject FluentValidation.IValidator<CreatureRenameInput> RenameValidator
-@* The creature under the crosshair. Anchored beside the crosshair, never over it.
-
-   The family lives here: a section of this panel, with cards for the six relatives, that
-   Family toggles. Every action sits on one row — follow, watch, family, rename, close. *@
+@* Streamlined wildlife card: essential facts visible immediately, secondary telemetry inside Details. *@
 <aside class="poeco-inspector @(FamilyOpen ? "poeco-inspector--family" : "")" data-testid="poeco-inspector" role="dialog" aria-label="Creature details">
     <header class="poeco-inspector-head">
         <i class="poeco-species-chip" style="background: @Colour" aria-hidden="true"></i>
         <div class="poeco-inspector-title">
-            @if (_renaming)
-            {
-                @* Validated with the shared CreatureRenameInputValidator; the error shows inline
-                   and Name is disabled while the rename is in flight (forms standard, 2026-11-17). *@
-                <EditForm EditContext="_renameContext" OnValidSubmit="SubmitRename" class="poeco-rename" novalidate>
-                    <FluentValidationValidator TModel="CreatureRenameInput" Validator="RenameValidator" />
-                    @* Focused from code (OnAfterRenderAsync): `autofocus` does nothing on an input
-                       Blazor inserts after load, and the keys typed then steered the camera. *@
-                    <PoTextBox @ref="_renameInput" Immediate="true" @bind-Value="_rename.Name" MaxLength="@CreatureRenameInput.MaxLength"
-                               Placeholder="@($"A name for {Detail.Name}")" aria-label="New name"
-                               @onkeydown="RenameKey" aria-describedby="poeco-rename-error" />
-                    <PoButton ButtonType="ButtonType.Submit" class="poeco-pill poeco-pill--on" Disabled="@_renameSubmitting">Name</PoButton>
-                    <PoButton class="poeco-pill" Disabled="@_renameSubmitting" Click="() => _renaming = false">Cancel</PoButton>
-                    <div id="poeco-rename-error" class="poeco-field-error" aria-live="polite">
-                        <ValidationMessage For="() => _rename.Name" />
-                    </div>
-                </EditForm>
-            }
-            else
-            {
-                <h2>@Detail.Name</h2>
-            }
-            <p>@Detail.SpeciesName · @Detail.AgeYears.ToString("0.0") y · @Stage @Sex@if (Detail.Sick) { <span class="poeco-badge poeco-badge--sick" title="Sick: losing health while it lasts, then immune for a while">sick</span> }</p>
+            <h2>@Detail.Name</h2>
+            <p>@Detail.SpeciesName · @Detail.AgeYears.ToString("0.0") y · @Stage @Sex@if (Detail.Sick) { <span class="poeco-badge poeco-badge--sick">sick</span> }</p>
         </div>
         <PoButton class="poeco-icon-btn" Click="OnClose" aria-label="Close" title="Close (Esc)"><span class="material-symbols-outlined" aria-hidden="true">close</span></PoButton>
     </header>
 
-    <div class="poeco-inspector-actions">
-        <PoButton class="poeco-pill" Click="OnFollow" title="The camera stays behind this creature">Follow <kbd>T</kbd></PoButton>
-        <PoButton class="@($"poeco-pill {(Detail.Watched ? "poeco-pill--on" : "")}")" aria-pressed="@(Detail.Watched ? "true" : "false")"
-                title="Get a toast when this creature dies or has young" Click="OnWatch">
-            @(Detail.Watched ? "★ Watching" : "☆ Watch")
-        </PoButton>
-        <PoButton class="@($"poeco-pill {(FamilyOpen ? "poeco-pill--on" : "")}")" aria-expanded="@(FamilyOpen ? "true" : "false")"
-                title="@($"Parents, grandparents and young — {(Detail.Children)} young, {(Detail.Descendants)} descendants")" Click="OnFamily">
-            Family · gen @Detail.Generation
-        </PoButton>
-        <PoButton class="poeco-pill" title="Give this creature a name" aria-label="Rename" Click="BeginRename">✎</PoButton>
+    <div class="poeco-bio-strip" role="group" aria-label="Biomechanics">
+        <span class="poeco-gait-badge @(Detail.Injured ? "poeco-gait-badge--injured" : "")">@(Detail.Gait ?? "idle")</span>
+        @if (!string.IsNullOrWhiteSpace(Detail.MicroState))
+        {
+            <span class="poeco-badge" title="Live ethology behavior (gaze @Detail.GazeDeg°)">@Detail.MicroState</span>
+        }
+        <span class="poeco-gpu-bar" title="Stamina @($"{Detail.Stamina * 100:0}%")">
+            <span class="poeco-gpu-fill" style="transform: scaleX(@Detail.Stamina.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></span>
+        </span>
     </div>
-
-    @if (FamilyOpen && Family is { } tree && tree.Self.Handle == Detail.Handle)
-    {
-        <section class="poeco-tree" aria-label="Family of @Detail.Name">
-            <p class="poeco-note">@tree.Siblings siblings · @tree.Children.Length young · @tree.Descendants descendants</p>
-            <div class="poeco-tree-row poeco-tree-row--grand">
-                @for (var k = 0; k < 4; k++)
-                {
-                    var g = tree.Grandparents.Length > k ? tree.Grandparents[k] : null;
-                    @Kin(g, k switch { 0 => "mother's mother", 1 => "mother's father", 2 => "father's mother", _ => "father's father" })
-                }
-            </div>
-            <div class="poeco-tree-row">
-                @Kin(tree.Mother, "mother")
-                @Kin(tree.Father, "father")
-            </div>
-            <div class="poeco-tree-row poeco-tree-row--kids">
-                @if (tree.Children.Length == 0)
-                {
-                    <span class="poeco-note">No young yet.</span>
-                }
-                else
-                {
-                    @foreach (var c in tree.Children.Take(8))
-                    {
-                        @Kin(c, c.Sex == 1 ? "daughter" : "son")
-                    }
-                    @if (tree.Children.Length > 8)
-                    {
-                        <span class="poeco-note">+@(tree.Children.Length - 8) more</span>
-                    }
-                }
-            </div>
-        </section>
-    }
 
     <div class="poeco-bars">
         @Bar("Hunger", Detail.Hunger, "var(--accent-warning)")
@@ -90,30 +29,107 @@
         @Bar("Health", Detail.Health, "var(--accent-success)")
     </div>
 
-    <h3 class="poeco-sub">Personality</h3>
-    <div class="poeco-traits">
-        @for (var k = 0; k < TraitNames.Length; k++)
-        {
-            <div class="poeco-trait">
-                <span class="poeco-trait-name">@TraitNames[k]</span>
-                <span class="poeco-trait-track"><span class="poeco-trait-fill" style="width: @Pct(Detail.Traits[k])"></span></span>
-                <span class="poeco-trait-value">@Detail.Traits[k].ToString("0.00")</span>
-            </div>
-        }
-    </div>
-
     <p class="poeco-goal"><span>Goal</span> @Detail.Goal</p>
+
+    <p class="poeco-trait-summary" aria-label="Temperament summary">
+        <span>Boldness @Detail.Traits[0].ToString("0.00")</span>
+        <span aria-hidden="true">·</span>
+        <span>@DominantTraitSummary</span>
+    </p>
 
     @if (!string.IsNullOrWhiteSpace(Detail.LastThought))
     {
-        <blockquote class="poeco-thought">
-            “@Detail.LastThought”
-        </blockquote>
+        <blockquote class="poeco-thought">“@Detail.LastThought”</blockquote>
     }
 
-    @if (!FamilyOpen)
+    <div class="poeco-inspector-actions">
+        <PoButton class="poeco-pill" Click="OnFollow" title="Follow this creature">Follow <kbd>T</kbd></PoButton>
+        <PoButton class="@($"poeco-pill {(_detailsOpen ? "poeco-pill--on" : "")}")" aria-expanded="@(_detailsOpen ? "true" : "false")"
+                  Click="() => _detailsOpen = !_detailsOpen">Details</PoButton>
+    </div>
+
+    @if (_detailsOpen)
     {
-        <p class="poeco-parents">@Parents</p>
+        <div class="poeco-inspector-details">
+            <div class="poeco-inspector-actions">
+                <PoButton class="@($"poeco-pill {(Detail.Watched ? "poeco-pill--on" : "")}")" aria-pressed="@(Detail.Watched ? "true" : "false")" Click="OnWatch">
+                    @(Detail.Watched ? "★ Watching" : "☆ Watch")
+                </PoButton>
+                <PoButton class="@($"poeco-pill {(FamilyOpen ? "poeco-pill--on" : "")}")" aria-expanded="@(FamilyOpen ? "true" : "false")" Click="OnFamily">
+                    Family · gen @Detail.Generation
+                </PoButton>
+                <PoButton class="poeco-pill" Click="BeginRename" aria-label="Rename">✎ Rename</PoButton>
+            </div>
+
+            @if (_renaming)
+            {
+                <EditForm EditContext="_renameContext" OnValidSubmit="SubmitRename" class="poeco-rename" novalidate>
+                    <FluentValidationValidator TModel="CreatureRenameInput" Validator="RenameValidator" />
+                    <PoTextBox @ref="_renameInput" Immediate="true" @bind-Value="_rename.Name" MaxLength="@CreatureRenameInput.MaxLength"
+                               Placeholder="@($"Name for {Detail.Name}")" aria-label="New name"
+                               @onkeydown="RenameKey" aria-describedby="poeco-rename-error" />
+                    <PoButton ButtonType="ButtonType.Submit" class="poeco-pill poeco-pill--on" Disabled="@_renameSubmitting">Save</PoButton>
+                    <PoButton class="poeco-pill" Disabled="@_renameSubmitting" Click="() => _renaming = false">Cancel</PoButton>
+                    <div id="poeco-rename-error" class="poeco-field-error" aria-live="polite">
+                        <ValidationMessage For="() => _rename.Name" />
+                    </div>
+                </EditForm>
+            }
+
+            @if (FamilyOpen && Family is { } tree && tree.Self.Handle == Detail.Handle)
+            {
+                <section class="poeco-tree" aria-label="Family of @Detail.Name">
+                    <p class="poeco-note">@tree.Siblings siblings · @tree.Children.Length young · @tree.Descendants descendants</p>
+                    <div class="poeco-tree-row">
+                        @Kin(tree.Mother, "mother")
+                        @Kin(tree.Father, "father")
+                    </div>
+                    <div class="poeco-tree-row poeco-tree-row--kids">
+                        @foreach (var c in tree.Children.Take(6))
+                        {
+                            @Kin(c, c.Sex == 1 ? "daughter" : "son")
+                        }
+                    </div>
+                </section>
+            }
+
+            <h3 class="poeco-sub">Personality</h3>
+            <div class="poeco-traits">
+                @for (var k = 0; k < TraitNames.Length; k++)
+                {
+                    <div class="poeco-trait">
+                        <span class="poeco-trait-name">@TraitNames[k]</span>
+                        <span class="poeco-trait-track"><span class="poeco-trait-fill" style="width: @Pct(Detail.Traits[k])"></span></span>
+                        <span class="poeco-trait-value">@Detail.Traits[k].ToString("0.00")</span>
+                    </div>
+                }
+            </div>
+
+            @if (Detail.PolicyProbs is { Length: 6 } probs)
+            {
+                <div class="poeco-policy-probs" aria-label="Neural policy action probabilities">
+                    <span class="poeco-note">Policy (@(Detail.PolicyMode ?? "hybrid"))</span>
+                    @for (var pIdx = 0; pIdx < 6; pIdx++)
+                    {
+                        var pLabel = pIdx switch { 0 => "Flee", 1 => "Hunt", 2 => "Eat", 3 => "Drink", 4 => "Rest", _ => "Wander" };
+                        <div class="poeco-prob-row">
+                            <span>@pLabel</span>
+                            <span class="poeco-gpu-bar"><span class="poeco-gpu-fill poeco-gpu-fill--accent" style="transform: scaleX(@Math.Clamp(probs[pIdx], 0, 1).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture))"></span></span>
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (Detail.Memories is { Length: > 0 } mems)
+            {
+                <div class="poeco-memory-chips" aria-label="Spatial memories">
+                    @foreach (var m in mems)
+                    {
+                        <span class="poeco-badge">@m</span>
+                    }
+                </div>
+            }
+        </div>
     }
 </aside>
 
@@ -121,51 +137,51 @@
     private static readonly string[] TraitNames = EcoSpeciesInfo.Traits;
 
     [Parameter, EditorRequired] public EcoDetail Detail { get; set; } = default!;
-    /// <summary>The family tree last asked for (it may be another creature's until the answer lands).</summary>
     [Parameter] public EcoLineage? Family { get; set; }
     [Parameter] public bool FamilyOpen { get; set; }
     [Parameter] public EventCallback OnFollow { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnWatch { get; set; }
-    [Parameter] public EventCallback OnFamily { get; set; }
     [Parameter] public EventCallback<string> OnRename { get; set; }
-    /// <summary>A relative was clicked: inspect it and walk the tree there.</summary>
+    [Parameter] public EventCallback OnFamily { get; set; }
     [Parameter] public EventCallback<int> OnSelectKin { get; set; }
 
+    private bool _detailsOpen;
     private bool _renaming;
     private bool _renameSubmitting;
-    private CreatureRenameInput _rename = new();
-    private EditContext _renameContext = new(new CreatureRenameInput());
-
-    private PoTextBox? _renameInput;
     private bool _focusRename;
+    private int _lastHandle = -1;
+    private readonly CreatureRenameInput _rename = new();
+    private EditContext _renameContext = default!;
+    private PoTextBox? _renameInput;
+
+    protected override void OnInitialized() => _renameContext = new EditContext(_rename);
+
+    protected override void OnParametersSet()
+    {
+        if (Detail.Handle != _lastHandle) { _lastHandle = Detail.Handle; _renaming = false; _detailsOpen = false; }
+    }
 
     private void BeginRename()
     {
-        _rename = new CreatureRenameInput { Name = Detail.Name };
+        _rename.Name = Detail.Name;
         _renameContext = new EditContext(_rename);
         _renaming = true;
         _focusRename = true;
     }
 
-    // Esc in the box cancels the rename (the game's own Esc ignores keys typed into a field).
     private void RenameKey(KeyboardEventArgs e)
     {
-        if (e.Key == "Escape" && !_renameSubmitting) _renaming = false;
+        if (e.Key == "Escape") _renaming = false;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_focusRename || _renameInput?.Element is not { } input) return;
+        if (!_focusRename || _renameInput is null) return;
         _focusRename = false;
-        await input.FocusAsync();
+        await _renameInput.FocusAsync();
     }
 
-    /// <summary>
-    /// A followed creature's detail lands up to sixteen times a second at 4×. The viewer pushes
-    /// it here so only this popover re-renders, not the viewer and its HUD; the viewer still
-    /// re-renders (and passes <see cref="Detail"/>) when the popover appears or goes.
-    /// </summary>
     public void Push(EcoDetail detail)
     {
         Detail = detail;
@@ -175,16 +191,20 @@
     private string Colour => EcoSpeciesInfo.ColourOf(Detail.Species);
     private string Stage => Detail.LifeStage switch { 0 => "young", 2 => "old", _ => "adult" };
     private string Sex => Detail.Sex == 1 ? "♀" : "♂";
-
-    private string Parents => (string.IsNullOrEmpty(Detail.Mother), string.IsNullOrEmpty(Detail.Father)) switch
+    private string DominantTraitSummary
     {
-        (true, true) => "No known parents",
-        (false, true) => $"Mother: {Detail.Mother}",
-        (true, false) => $"Father: {Detail.Father}",
-        _ => $"Parents: {Detail.Mother} · {Detail.Father}",
-    };
+        get
+        {
+            if (Detail.Traits is null || Detail.Traits.Length == 0) return "balanced";
+            var bestIdx = 0;
+            for (var k = 1; k < Math.Min(Detail.Traits.Length, TraitNames.Length); k++)
+            {
+                if (Detail.Traits[k] > Detail.Traits[bestIdx]) bestIdx = k;
+            }
+            return $"{TraitNames[bestIdx]} {Detail.Traits[bestIdx]:0.00}";
+        }
+    }
 
-    // Only reached through OnValidSubmit, so the name has already passed the validator.
     private async Task SubmitRename()
     {
         if (_renameSubmitting) return;
@@ -194,10 +214,7 @@
             await OnRename.InvokeAsync(_rename.Name.Trim());
             _renaming = false;
         }
-        finally
-        {
-            _renameSubmitting = false;
-        }
+        finally { _renameSubmitting = false; }
     }
 
     private static string Pct(double v) => $"{Math.Clamp(v, 0, 1) * 100:0}%";
@@ -208,9 +225,6 @@
         <span class="poeco-bar-value">@($"{value * 100:0}%")</span>
     </div>;
 
-    // Every named relative is a button: clicking one inspects it and walks the tree there,
-    // so a dynasty can be followed back to its founder or forward to the living. The dead
-    // stay listed, greyed, with what killed them.
     private RenderFragment Kin(EcoKin? kin, string role) => @<div class="poeco-kin @(kin is null ? "poeco-kin--unknown" : "") @(kin is { Alive: false } ? "poeco-kin--dead" : "")">
         @if (kin is null)
         {
@@ -218,14 +232,10 @@
         }
         else
         {
-            <PoButton class="poeco-kin-name" Disabled="@(!kin.Alive)" title="@(kin.Alive ? $"Inspect {kin.Name}" : $"{kin.Name} died: {kin.Cause.Replace('_', ' ')}")" Click="() => OnSelectKin.InvokeAsync(kin.Handle)">
+            <PoButton class="poeco-kin-name" Disabled="@(!kin.Alive)" Click="() => OnSelectKin.InvokeAsync(kin.Handle)">
                 <i class="poeco-species-chip" style="background: @EcoSpeciesInfo.ColourOf(kin.Species)" aria-hidden="true"></i>
                 @kin.Name @(kin.Sex == 1 ? "♀" : "♂")
             </PoButton>
-            @if (!kin.Alive)
-            {
-                <span class="poeco-kin-fate">† @kin.Cause.Replace('_', ' ')</span>
-            }
         }
         <span class="poeco-kin-role">@role</span>
     </div>;

@@ -76,9 +76,8 @@ function partOfJoint(name, rig) {
   return find('torso');
 }
 
-/** `?ecoCreatures=boxes`: no models, the box rigs for every species. */
 function modelsWanted() {
-  try { return new URLSearchParams(window.location.search).get('ecoCreatures') !== 'boxes'; } catch { return true; }
+  return true;
 }
 
 /**
@@ -201,12 +200,14 @@ class CreatureMaterial extends EcoLambertMaterial {
   }
 }
 
-/** Which clip a creature is in, from its goal and its speed. */
-function clipFor(species, goal, speed, current) {
+/** Which clip a creature is in, from its goal, speed, and ethology microState. */
+function clipFor(species, goal, speed, current, microState = 0) {
   const walk = SPECIES[species]?.walkSpeed ?? 3;
+  // Micro-state rest overrides when stationary (basking, burrow shelter, indoor shelter).
+  if (speed <= 0.3 && (microState === 9 || microState === 23 || microState === 24)) return 'rest';
   // A little hysteresis on the run threshold: a creature at exactly walking pace stays walking.
   if (speed > walk * (current === 'run' ? 1.12 : 1.3)) return 'run';
-  if (speed > 0.3) return 'walk';
+  if (speed > 0.3 || microState === 2) return 'walk';
   switch (goal) {
     case GOAL.EAT: case GOAL.DRINK: return 'feed';
     case GOAL.REST: return 'rest';
@@ -411,7 +412,7 @@ export function createCreatureModels(scene, cap, { loader = null } = {}) {
      * One creature this frame. `handle` is what its animation state is remembered by, so it
      * must be the sim's handle, not the row it happens to be in.
      */
-    put(id, handle, x, y, z, yaw, pitch, roll, scale, tint, goal, speed, dt) {
+    put(id, handle, x, y, z, yaw, pitch, roll, scale, tint, goal, speed, dt, gazeYaw = 0, microState = 0) {
       const s = species[id];
       const i = s.count++;
       if (i >= cap) { s.count = cap; return; }
@@ -424,7 +425,7 @@ export function createCreatureModels(scene, cap, { loader = null } = {}) {
       }
       a.seen = clock;
       a.species = id;
-      let want = force ?? clipFor(id, goal, speed, a.clip);
+      let want = force ?? clipFor(id, goal, speed, a.clip, microState);
       if (!s.clips[want]) want = want === 'work' ? 'feed' : 'idle';
       a.held += dt;
       if (want !== a.clip && (a.held >= HOLD_SECONDS || want === 'run' || force)) {
@@ -436,12 +437,14 @@ export function createCreatureModels(scene, cap, { loader = null } = {}) {
       }
       const c = s.clips[a.clip];
       // Cycles a second: the ground covered over the stride, between a shuffle and the clip's top cadence.
-      const rate = c.stride ? Math.min(c.cadence ?? 3, Math.max(0.7, speed / (c.stride * scale))) : 1 / c.seconds;
+      const stalkScale = microState === 2 ? 0.62 : 1.0;
+      const rate = (c.stride ? Math.min(c.cadence ?? 3, Math.max(0.7, speed / (c.stride * scale))) : 1 / c.seconds) * stalkScale;
       a.phase += rate * dt;
       if (a.fade > 0) a.fade = Math.max(0, a.fade - dt / FADE_SECONDS);
 
       s.pose.array.set([x, y, z, scale], i * 4);
-      quat.setFromEuler(euler.set(pitch, yaw, roll));
+      const gazeLead = speed < 0.4 ? gazeYaw * 0.22 : gazeYaw * 0.08;
+      quat.setFromEuler(euler.set(pitch, yaw + gazeLead, roll));
       s.rot.array.set([quat.x, quat.y, quat.z, quat.w], i * 4);
       // Where it was last drawn, in case the next thing drawn there is its body.
       a.x = x; a.y = y; a.z = z; a.scale = scale; a.qx = quat.x; a.qy = quat.y; a.qz = quat.z; a.qw = quat.w;
@@ -481,4 +484,51 @@ export function createCreatureModels(scene, cap, { loader = null } = {}) {
       species.length = 0; state.clear(); bodies.clear();
     },
   };
+}
+
+/**
+ * #8 Pure analytical terrain posture / foot-planting helper.
+ * Computes slope pitch, turn banking roll, ground seating offset, and injury limp factor.
+ */
+export function computeTerrainPosture(heightAt, x, z, yaw, speed = 0, health = 1, wheelbase = 0.65) {
+  const sinY = Math.sin(yaw);
+  const cosY = Math.cos(yaw);
+  const hf = heightAt(x + sinY * wheelbase, z + cosY * wheelbase);
+  const hb = heightAt(x - sinY * wheelbase, z - cosY * wheelbase);
+  const hl = heightAt(x - cosY * (wheelbase * 0.6), z + sinY * (wheelbase * 0.6));
+  const hr = heightAt(x + cosY * (wheelbase * 0.6), z - sinY * (wheelbase * 0.6));
+  const pitch = Math.max(-0.55, Math.min(0.55, Math.atan2(hb - hf, wheelbase * 2)));
+  const rollBank = Math.max(-0.35, Math.min(0.35, Math.atan2(hr - hl, wheelbase * 1.2)));
+  const turnBank = Math.min(0.18, speed * 0.025) * (sinY >= 0 ? 1 : -1);
+  const injured = health < 0.45;
+  const footPlantY = Math.min(hf, hb, hl, hr);
+  return {
+    pitch,
+    roll: Math.max(-0.4, Math.min(0.4, rollBank + turnBank * 0.25)),
+    footPlantY,
+    cadenceMul: injured ? 0.62 : 1.0,
+    limpBob: injured ? 0.08 : 0,
+    injured,
+  };
+}
+
+/**
+ * #5 Per-individual organic coat tint & seasonal molting.
+ * Rabbits molt pale in winter (season === 3); juvenile deer get warm fawn tone; elder wolves silver slightly.
+ */
+export function computeCoatTint(speciesId, handle = 0, lifeStage = 1, season = 0) {
+  const hash = Math.abs(Math.sin((handle * 12.9898) + speciesId * 78.233) * 43758.5453) % 1;
+  const jitter = 0.88 + hash * 0.24;
+  let r = jitter; let g = jitter; let b = jitter;
+  if (speciesId === 0 && season === 3) {
+    // Winter-white rabbit molt
+    r = 1.18; g = 1.18; b = 1.22;
+  } else if (speciesId === 1 && lifeStage === 0) {
+    // Warm dappled fawn
+    r *= 1.12; g *= 1.02; b *= 0.86;
+  } else if (speciesId === 2 && lifeStage === 2) {
+    // Silver-muzzled elder wolf
+    r = 1.06; g = 1.07; b = 1.10;
+  }
+  return { r: Math.round(r * 100) / 100, g: Math.round(g * 100) / 100, b: Math.round(b * 100) / 100 };
 }

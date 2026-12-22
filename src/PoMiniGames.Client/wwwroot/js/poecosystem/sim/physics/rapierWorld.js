@@ -482,6 +482,44 @@ export function createRapierPhysics(R, terrain, opts = {}) {
     settledCount() { return props.filter(p => p.settled).length; },
     get propCount() { return props.length; },
 
+    /** #10 Write-only carcass/log drag impulse helper (never read back by sim rules). */
+    applyCarcassDrag(owner, targetX, targetZ, force = 2.5) {
+      let moved = 0;
+      for (const p of props) {
+        if ((p.owner ?? 0) !== owner || p.fixedShape) continue;
+        const t = p.body.translation();
+        const dx = targetX - t.x; const dz = targetZ - t.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const k = Math.min(force, d * 1.4);
+        try {
+          p.body.wakeUp?.();
+          p.body.applyImpulse?.({ x: (dx / d) * k, y: 0.25, z: (dz / d) * k }, true);
+          moved++;
+        } catch { /* body may be asleep/removed */ }
+      }
+      return moved;
+    },
+
+    /** #10 Write-only structural collapse scatter impulse for huts/palisades under blasts or slides. */
+    triggerStructureCollapse(x, y, z, radius = 8, strength = 6) {
+      let affected = 0;
+      for (const p of props) {
+        if (p.fixedShape) continue;
+        const t = p.body.translation();
+        const dx = t.x - x; const dy = t.y - y; const dz = t.z - z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d > 0.05 && d <= radius) {
+          const f = (1 - d / radius) * strength;
+          try {
+            p.body.wakeUp?.();
+            p.body.applyImpulse?.({ x: (dx / d) * f, y: Math.max(0.8, f * 0.6), z: (dz / d) * f }, true);
+            affected++;
+          } catch { /* ignore */ }
+        }
+      }
+      return affected;
+    },
+
     /**
      * Save-file view, the same shape world.js writes: settled props with their remaining
      * lifetime, and unsettled ragdolls as static lying poses. Bodies in flight are dropped.

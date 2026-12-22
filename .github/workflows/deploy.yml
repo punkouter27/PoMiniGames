@@ -18,17 +18,9 @@ on:
       - '*.md'
       - 'docs/**'
       - 'SCREENSHOTS/**'
-      - 'scripts/pobrawl/**'
-      - 'scripts/dev/**'
-      - 'scripts/ml/**'
-      - 'scripts/blender/**'
-      - 'scripts/pocabinet/**'
-      - 'scripts/pocapitol/**'
-      - 'scripts/poecosystem/**'
-      - 'scripts/pofighter/**'
-      - 'scripts/pomarblerace/**'
-      - 'scripts/screenshots/**'
-      - 'scripts/README.md'
+      - 'scripts/**'
+      - '!scripts/ci/**'
+      - '!scripts/pre-deploy.ps1'
   workflow_dispatch:
 
 concurrency:

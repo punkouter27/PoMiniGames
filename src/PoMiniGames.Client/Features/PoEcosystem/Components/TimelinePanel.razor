@@ -143,6 +143,24 @@
             }
         </div>
     }
+
+    @if (Stats is not null)
+    {
+        <div class="poeco-dispatch-card" role="note" aria-label="Naturalist field dispatch">
+            <strong>Field Dispatch · Y@(Stats.Year)</strong>
+            <p class="poeco-note">
+                @(Stats.Alive) living (@string.Join(" / ", (Stats.Counts ?? []).Select((c, i) => $"{c} {EcoSpeciesInfo.PluralOf(i).ToLowerInvariant()}")))
+                @if (Stats.Fields is { } f)
+                {
+                    <span> · visibility @f.VisibilityPct% · surge @f.PeakFlood.ToString("0.00") m</span>
+                }
+                @if (Stats.Policy is { } p)
+                {
+                    <span> · AI: @p.Mode (@p.PolicyId)</span>
+                }
+            </p>
+        </div>
+    }
 </div>
 
 @code {

@@ -46,15 +46,55 @@ export function createReel(host, { photo = null } = {}) {
 
   let source = null;
   const photos = [];
+  const clips = [];
+  let recorder = null;
+  let recordingChunks = [];
   let disposed = false;
   let exposure = null;
 
   function snapshot() {
     return {
       photos: photos.map((c) => ({ url: c.url, caption: c.caption, filename: c.filename })),
+      clips: clips.map((c) => ({ url: c.url, caption: c.caption, filename: c.filename })),
       exposing: !!exposure,
+      recording: !!recorder && recorder.state === 'recording',
       canShare: !!(navigator.canShare && navigator.share),
+      canRecord: typeof MediaRecorder !== 'undefined',
     };
+  }
+
+  /** #20 Start WebM time-lapse capture from the WebGL/WebGPU canvas (MediaRecorder / captureStream). */
+  function startTimelapse() {
+    if (recorder || !source || typeof source.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+      return snapshot();
+    }
+    try {
+      const stream = source.captureStream(30);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9'
+        : MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '';
+      recorder = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_500_000 }) : new MediaRecorder(stream);
+      recordingChunks = [];
+      recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) recordingChunks.push(ev.data); };
+      recorder.onstop = () => {
+        if (!disposed && recordingChunks.length > 0) {
+          const blob = new Blob(recordingChunks, { type: mime || 'video/webm' });
+          const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+          clips.unshift({ blob, url: URL.createObjectURL(blob), caption: 'Island time-lapse', filename: `poecosystem-timelapse-${stamp}.webm` });
+          while (clips.length > 3) URL.revokeObjectURL(clips.pop().url);
+        }
+        recordingChunks = [];
+        recorder = null;
+      };
+      recorder.start(250);
+    } catch { recorder = null; }
+    return snapshot();
+  }
+
+  function stopTimelapse() {
+    if (recorder && recorder.state !== 'inactive') {
+      try { recorder.stop(); } catch { recorder = null; }
+    }
+    return snapshot();
   }
 
   function addPhoto(blob, caption) {
@@ -118,14 +158,19 @@ export function createReel(host, { photo = null } = {}) {
     },
     takePhoto,
     longExposure: startExposure,
+    startTimelapse,
+    stopTimelapse,
     sharePhoto,
     snapshot,
     get photos() { return photos.map(c => ({ caption: c.caption, bytes: c.blob.size })); },
     get exposing() { return !!exposure; },
     dispose() {
       disposed = true;
+      stopTimelapse();
       for (const c of photos) URL.revokeObjectURL(c.url);
+      for (const c of clips) URL.revokeObjectURL(c.url);
       photos.length = 0;
+      clips.length = 0;
     },
   };
 }

@@ -63,7 +63,32 @@ public sealed record EcoStats(
     int[]? Sick = null,
     EcoVariety[]? Varieties = null,
     int MaxGeneration = 0,
-    EcoBiodiversity? Biodiversity = null);
+    EcoBiodiversity? Biodiversity = null,
+    EcoFieldTelemetry? Fields = null,
+    EcoPolicyTelemetry? Policy = null,
+    EcoTribePlan[]? TribePlans = null,
+    EcoGeoMeta? GeoMeta = null);
+
+/// <summary>#1/#4 Ecological field telemetry (smoke visibility, flood surge, flow speed).</summary>
+public sealed record EcoFieldTelemetry(double PeakSmoke, double PeakFlood, double PeakFlow, int VisibilityPct);
+
+/// <summary>#14/#17 Local browser-only neural micro-policy telemetry.</summary>
+public sealed record EcoPolicyTelemetry(string Mode, string PolicyId, int ByteSize, int InDim = 10, int HidDim = 12, int OutDim = 6);
+
+/// <summary>#13 Decaying tribal cultural mood.</summary>
+public sealed record EcoCulturalMood(string Mood, double Grief, double Triumph, double Valence);
+
+/// <summary>#16 GOAP expedition plan and #13 cultural mood per tribe.</summary>
+public sealed record EcoTribePlan(int TribeId, string[] Steps, string ActiveStep, string Bottleneck, double Progress, int Cost, EcoCulturalMood? CulturalMood = null);
+
+/// <summary>#18 Real-world digital-twin terrain metadata.</summary>
+public sealed record EcoGeoMeta(string Id, string Name, double Lat, double Lon, string Source, string[]? Landmarks = null);
+
+/// <summary>#17 Browser RL Lab evolution result.</summary>
+public sealed record EcoRlGeneration(int Generation, bool Improved, string PolicyId, double BaselineReward, double BestReward, double DeltaPct, double[] SurvivalCurve);
+
+/// <summary>#19 GPU shader/light/LOD budget telemetry.</summary>
+public sealed record EcoRenderBudget(int SmokeSteps, int LightClusters, int MaxLightsPerCluster, int ActivePlumes, string Backend);
 
 /// <summary>The island's weather (sim/events/weather.js). Kind: 0 clear · 1 rain · 2 storm · 3 drought · 4 snow.</summary>
 public sealed record EcoWeather(int Kind, string Name, double Intensity, double Wetness, int[]? Counts);
@@ -105,17 +130,13 @@ public static class EcoLens
     public const int Health = 6;
     public const int Thermal = 7;
     public const int Kin = 8;
+    public const int Smoke = 9;
+    public const int Policy = 10;
 
-    /// <summary>Every lens in the order the L key steps through them (traits first).</summary>
+    /// <summary>Core naturalist lenses shown in the streamlined HUD menu.</summary>
     public static readonly (int Id, string Label, string Low, string High)[] All =
     [
         (None, "Species", "", ""),
-        (0, "Boldness", "timid", "bold"),
-        (1, "Sociability", "solitary", "gregarious"),
-        (2, "Curiosity", "wary", "curious"),
-        (3, "Greed", "frugal", "greedy"),
-        (4, "Diligence", "idle", "diligent"),
-        (Hunger, "Hunger", "fed", "starving"),
         (Health, "Health", "dying", "healthy · purple = sick"),
         (Thermal, "Thermal", "at rest", "running"),
         (Kin, "Kinship", "strangers", "family of the creature on camera"),
@@ -134,10 +155,8 @@ public static class EcoMapLayer
     [
         ("none", "Map", "The island as it is"),
         ("deaths", "Deaths", "Where creatures have died"),
-        ("predation", "Predation", "Where a predator made the kill"),
-        ("sickness", "Sickness", "Where the sick have spent their time"),
-        ("grazing", "Grazing", "Where the grass is eaten down right now"),
-        ("traffic", "Traffic", "The routes feet have worn this session"),
+        ("scent", "Scent", "Wind-advected prey, predator, food and smoke plumes"),
+        ("flow", "Flow", "Shallow-water storm surges and surface advection"),
     ];
 }
 
@@ -211,7 +230,15 @@ public sealed record EcoDetail(
     int Children = 0,
     int Descendants = 0,
     int Generation = 0,
-    bool Sick = false);
+    bool Sick = false,
+    double Stamina = 1.0,
+    string? Gait = null,
+    bool Injured = false,
+    string? PolicyMode = null,
+    double[]? PolicyProbs = null,
+    string[]? Memories = null,
+    string? MicroState = null,
+    int GazeDeg = 0);
 
 /// <summary>One node of a family tree (sim/creatures/lineage.js).</summary>
 public sealed record EcoKin(int Handle, string Name, int Species, int Sex, bool Alive, string Cause, int BornTick, int DiedTick);
@@ -247,6 +274,14 @@ public sealed record EcoLineage(
 [JsonSerializable(typeof(EcoIslandPeek))]
 [JsonSerializable(typeof(EcoJournalPrint))]
 [JsonSerializable(typeof(EcoReelState))]
+[JsonSerializable(typeof(EcoFieldTelemetry))]
+[JsonSerializable(typeof(EcoPolicyTelemetry))]
+[JsonSerializable(typeof(EcoCulturalMood))]
+[JsonSerializable(typeof(EcoTribePlan))]
+[JsonSerializable(typeof(EcoTribePlan[]))]
+[JsonSerializable(typeof(EcoGeoMeta))]
+[JsonSerializable(typeof(EcoRlGeneration))]
+[JsonSerializable(typeof(EcoRenderBudget))]
 [JsonSerializable(typeof(int[][]))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true)]
 internal sealed partial class EcoJsonContext : System.Text.Json.Serialization.JsonSerializerContext;

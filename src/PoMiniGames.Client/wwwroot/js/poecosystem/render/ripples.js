@@ -143,6 +143,12 @@ export function createRipples(renderer, terrain, { grid = 512 } = {}) {
       if (queue.length < SPLASHES) queue.push(x, z, Math.max(cell * 1.5, radius), push);
     },
 
+    /** #4 Inject a volcanic ash slick / surface disturbance burst at world coordinates. */
+    injectAshSlick(x, z, amount = 0.45) {
+      if (x < 0 || z < 0 || x > size || z > size) return;
+      if (queue.length < SPLASHES) queue.push(x, z, Math.max(cell * 3.0, 2.2), Math.min(1.2, amount));
+    },
+
     update(dt) {
       const n = queue.length / 4;
       for (let i = 0; i < SPLASHES; i++) {

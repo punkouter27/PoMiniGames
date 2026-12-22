@@ -131,13 +131,24 @@ class TerrainMaterial extends MeshLambertNodeMaterial {
       // against the 1 m tile grid.
       const g = vnoise(xz.mul(0.65)).mul(0.62).add(vnoise(xz.mul(2.7)).mul(0.38)).toVar('tGrain');
       c.mulAssign(g.mul(0.28).add(0.86));
-      // Strata: no vertical term in the sample, so on a cliff this smears into bands.
-      const bands = vnoise(vec2(P.y.mul(3.1), P.x.add(P.z).mul(0.18)));
-      c.assign(mix(c, vec3(0.36, 0.34, 0.32).mul(bands.mul(0.5).add(0.72)), steep.mul(0.72)));
-      // Wet margin: darker where the tide would reach.
-      c.mulAssign(float(1).sub(float(1).sub(smoothstep(-0.15, 1.1, P.y)).mul(0.34)));
-      // Snow: a noise-jittered line, held only where the face is gentle enough.
-      const snowLine = u.uSnowLine.add(vnoise(xz.mul(0.21)).mul(4));
+      // #2 Triplanar cliff strata + crevice darkening (eliminates UV stretch on steep faces).
+      const txW = abs(wn.x);
+      const tzW = abs(wn.z);
+      const triSum = max(txW.add(tzW), float(0.001));
+      const strataX = vnoise(vec2(P.y.mul(3.1), P.z.mul(0.24)));
+      const strataZ = vnoise(vec2(P.y.mul(3.1), P.x.mul(0.24)));
+      const bands = strataX.mul(txW).add(strataZ.mul(tzW)).div(triSum);
+      const gully = smoothstep(0.32, 0.72, vnoise(xz.mul(0.95)));
+      c.assign(mix(c, vec3(0.36, 0.34, 0.32).mul(bands.mul(0.5).add(0.72)).mul(float(1).sub(gully.mul(0.14))), steep.mul(0.76)));
+      // #2 North-facing damp moss accumulation on cool rocky slopes.
+      const northFace = smoothstep(0.12, 0.65, wn.z.negate()).mul(smoothstep(2.0, 8.0, P.y)).mul(float(1).sub(steep.mul(0.35)));
+      c.assign(mix(c, vec3(0.22, 0.36, 0.18).mul(g.mul(0.25).add(0.82)), northFace.mul(0.28)));
+      // #2 Wave-synchronized wet tide margin.
+      const tideLine = float(1.05).add(sin(u.uTerrainTime.mul(1.1)).mul(0.14));
+      c.mulAssign(float(1).sub(float(1).sub(smoothstep(-0.15, tideLine, P.y)).mul(0.36)));
+      // #8 Aspect-aware snow line: south-facing slopes thaw higher than shaded north hollows.
+      const aspectShift = wn.z.mul(2.4);
+      const snowLine = u.uSnowLine.add(aspectShift).add(vnoise(xz.mul(0.21)).mul(4));
       const snow = smoothstep(snowLine, snowLine.add(3.5), P.y).mul(float(1).sub(steep.mul(0.85)));
       c.assign(mix(c, vec3(0.93, 0.95, 0.98).mul(g.mul(0.1).add(0.9)), snow));
       // Sand ripples: wind lines on the flat of the beach, bent by the same noise.
@@ -155,7 +166,7 @@ class TerrainMaterial extends MeshLambertNodeMaterial {
     const veg = smoothstep(0, 0.08, c.g.sub(c.r));
     const worn = smoothstep(0.06, 0.55, trail.x).mul(veg).mul(float(1).sub(steep)).mul(dry).toVar('tWorn');
     c.assign(mix(c, vec3(0.31, 0.24, 0.16).mul(vnoise(xz.mul(3)).mul(0.2).add(0.9)), worn.mul(0.78)));
-    c.mulAssign(float(1).sub(trail.y.mul(0.16).mul(dry)));
+    c.mulAssign(float(1).sub(trail.y.mul(0.24).mul(dry)));
 
     const snowCov = float(0).toVar('tSnowCov');
     If(u.uSnowCover.greaterThan(0.01), () => {

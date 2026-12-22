@@ -1,13 +1,5 @@
-@* Visible evolution. Each species' mean of every heritable trait over time, one small chart
-   per trait, plus the tint picker that colours creatures in the world by that trait so
-   selection pressure is something you can see from the air, not only read here. *@
+@* Evolution sparklines + browser-local Brain Lab RL policy controls. *@
 <div class="poeco-evolution">
-    <div class="poeco-field poeco-field--row" title="The same lenses as the 👁 menu on the HUD (L steps through them)">
-        <span>Lens</span>
-        <PoSelect AriaLabel="Lens" Options="@LensOptions" Value="@Tint.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                  ValueChanged="@((string v) => OnTint.InvokeAsync(int.TryParse(v, out var t) ? t : -1))" />
-    </div>
-
     <div class="poeco-evo-grid">
         @for (var t = 0; t < EcoSpeciesInfo.Traits.Length; t++)
         {
@@ -28,19 +20,40 @@
             </figure>
         }
     </div>
-    <p class="poeco-note">@(Samples < 2 ? "Sampled every ten seconds; the drift shows after a few minutes." : "Offspring inherit the mean of their parents plus a little noise. A line that climbs is a trait the island is selecting for.")</p>
+
+    <section class="poeco-rl-lab" aria-label="Neural policy and RL lab">
+        <div class="poeco-cloud-head">
+            <h4>Brain Lab · @(Stats?.Policy?.PolicyId ?? "eco-int8-v1")</h4>
+            <div class="poeco-speed" role="group" aria-label="Policy mode">
+                @foreach (var m in PolicyModes)
+                {
+                    <PoButton class="@($"poeco-pill {(ActiveMode == m ? "poeco-pill--on" : "")}")"
+                              aria-pressed="@(ActiveMode == m ? "true" : "false")"
+                              Click="() => OnPolicyMode.InvokeAsync(m)">@m</PoButton>
+                }
+            </div>
+        </div>
+        <div class="poeco-rl-actions">
+            <PoButton class="poeco-btn poeco-btn--sm" Click="OnEvolvePolicy">Evolve RL generation</PoButton>
+            @if (LastRl is not null)
+            {
+                <span class="poeco-note">Gen @LastRl.Generation · reward @LastRl.BestReward.ToString("0.00") (@(LastRl.DeltaPct >= 0 ? "+" : "")@LastRl.DeltaPct.ToString("0.0")%)</span>
+            }
+        </div>
+    </section>
 </div>
 
 @code {
-    private static readonly IReadOnlyList<(string Value, string Text)> LensOptions =
-        [.. EcoLens.All.Select(l => (l.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), l.Label))];
+    private static readonly string[] PolicyModes = ["classic", "hybrid", "neural"];
+    private string ActiveMode => Stats?.Policy?.Mode ?? "hybrid";
 
     private const int TraitCount = 5;
     private const double Width = 160, Height = 60;
 
     [Parameter] public EcoStats? Stats { get; set; }
-    [Parameter] public int Tint { get; set; } = -1;
-    [Parameter] public EventCallback<int> OnTint { get; set; }
+    [Parameter] public EcoRlGeneration? LastRl { get; set; }
+    [Parameter] public EventCallback<string> OnPolicyMode { get; set; }
+    [Parameter] public EventCallback OnEvolvePolicy { get; set; }
 
     private double[] History => Stats?.TraitHistory ?? [];
     private int Samples => History.Length / (EcoSpeciesInfo.Count * TraitCount);
@@ -51,7 +64,6 @@
         return v < 0 ? null : v;
     }
 
-    /// <summary>Polyline for one species × trait. The y axis is the full 0–1 trait range; gaps (extinct spans) break the line.</summary>
     private string Points(int species, int trait)
     {
         var n = Samples;
@@ -70,7 +82,6 @@
         return sb.ToString();
     }
 
-    /// <summary>The biggest first-to-last drift of any species on this trait, as a sign of pressure.</summary>
     private string Delta(int trait)
     {
         var n = Samples;

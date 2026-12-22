@@ -39,6 +39,18 @@
         <PoButton class="poeco-btn poeco-btn--sm" Click="OnResetBindings">Reset to defaults</PoButton>
     }
     <p class="poeco-note">Fixed: <kbd>I</kbd> dashboard · <kbd>Esc</kbd> close · <kbd>0</kbd>–<kbd>3</kbd> speed · <kbd>/</kbd> find · <kbd>L</kbd> lens · <kbd>H</kbd> keys</p>
+
+    @if (RenderBudget is not null)
+    {
+        <h3>GPU &amp; Shader Budget</h3>
+        <div class="poeco-budget-grid">
+            <span class="poeco-note">Backend: <strong>@RenderBudget.Backend</strong></span>
+            <span class="poeco-note">Smoke steps: @RenderBudget.SmokeSteps / 12</span>
+            <span class="poeco-gpu-bar"><span class="poeco-gpu-fill" style="transform: scaleX(@Math.Clamp(RenderBudget.SmokeSteps / 12.0, 0.05, 1).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></span></span>
+            <span class="poeco-note">Light clusters: @RenderBudget.LightClusters (cap @RenderBudget.MaxLightsPerCluster)</span>
+            <span class="poeco-gpu-bar"><span class="poeco-gpu-fill poeco-gpu-fill--accent" style="transform: scaleX(@Math.Clamp(RenderBudget.LightClusters / 32.0, 0.05, 1).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></span></span>
+        </div>
+    }
 </div>
 
 @code {
@@ -56,6 +68,7 @@
     [Parameter] public EventCallback<string> OnLiveCity { get; set; }
     [Parameter] public EventCallback<string> OnRebind { get; set; }
     [Parameter] public EventCallback OnResetBindings { get; set; }
+    [Parameter] public EcoRenderBudget? RenderBudget { get; set; }
 
     private static string Label(string action) => Labels.GetValueOrDefault(action, action);
     private static readonly IReadOnlyList<(string Value, string Text)> CityOptions =

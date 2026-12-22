@@ -120,13 +120,13 @@ export function weatherColour(base, up) {
  * materialLens (only meshes that carry instanceColor — the creatures).
  */
 export class EcoLambertMaterial extends MeshLambertNodeMaterial {
-  constructor(params = {}, { rim = 0.35, rimColor = 0xbfd4ff, sss = 0, mottle = 0.18, mottleScale = 1.6, sway = 0, swayHeight = 3, swayFloor = null, lens = false } = {}) {
+  constructor(params = {}, { rim = 0.35, rimColor = 0xbfd4ff, sss = 0, roughness = 0.86, sheen = 0, mottle = 0.18, mottleScale = 1.6, sway = 0, swayHeight = 3, swayFloor = null, lens = false } = {}) {
     super(params);
     this.detail = materialDetail.value > 0.5;
-    this.eco = { rim, rimColor: new Color(rimColor), sss, mottle, mottleInv: 1 / Math.max(0.05, mottleScale), lens };
+    this.eco = { rim, rimColor: new Color(rimColor), sss, roughness, sheen, mottle, mottleInv: 1 / Math.max(0.05, mottleScale), lens };
     // three keys a compiled program on the material's node graph and its plain properties;
     // the constants baked in by the overrides below are neither, so they go in the key.
-    this.ecoKey = `eco:${this.detail ? 1 : 0}:${rim}:${rimColor}:${sss}:${mottle}:${mottleScale}:${sway}:${swayHeight}:${swayFloor}:${lens ? 1 : 0}`;
+    this.ecoKey = `eco:${this.detail ? 1 : 0}:${rim}:${rimColor}:${sss}:${roughness}:${sheen}:${mottle}:${mottleScale}:${sway}:${swayHeight}:${swayFloor}:${lens ? 1 : 0}`;
     if (sway > 0) {
       // positionLocal is already instance-transformed here; positionGeometry is the mesh's
       // own vertex, which is what the lift ramps over. The phase is per instance.
@@ -174,6 +174,18 @@ export class EcoLambertMaterial extends MeshLambertNodeMaterial {
     if (this.detail && this.eco.sss > 0) {
       const sunDot = pow(clamp(dot(positionViewDirection.negate(), materialCloud.uCloudSun), 0, 1), 2.5);
       out = out.add(diffuseColor.rgb.mul(vec3(1.18, 1.05, 0.58)).mul(sunDot).mul(this.eco.sss));
+    }
+    // #1 PBR micro-roughness specular highlight (rain lowers roughness for crisp wet gleam).
+    if (this.detail && this.eco.roughness < 0.92) {
+      const effGloss = mix(float(1 - this.eco.roughness).mul(42).add(8), float(96), materialWet);
+      const halfV = positionViewDirection.add(materialCloud.uCloudSun).normalize();
+      const spec = pow(clamp(dot(normalView, halfV), 0, 1), effGloss);
+      out = out.add(materialSky.mul(spec).mul(materialWet.mul(0.22).add(0.08)));
+    }
+    // #1/#5 Velvet coat-sheen Fresnel rim for organic creature fur & clothing.
+    if (this.detail && this.eco.sheen > 0) {
+      const shF = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 2.2);
+      out = out.add(diffuseColor.rgb.mul(shF).mul(this.eco.sheen));
     }
     if (this.eco.lens && builder.object?.instanceColor) out = mix(out, instanceColor, materialLens);
     return out;

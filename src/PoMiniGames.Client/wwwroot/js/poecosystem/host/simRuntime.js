@@ -13,7 +13,7 @@ import { NONE } from '../sim/core/entities.js';
 import { createFrameBuffer, encodeFrame } from '../sim/frame.js';
 import { createWorld } from '../sim/world.js';
 import { createPhysics } from '../sim/physics/world.js';
-import { generateIsland } from '../sim/terrain/island.js';
+import { generateIsland, generateIslandFromGeo } from '../sim/terrain/island.js';
 import { restoreWorld, snapshotWorld } from '../sim/persistence/snapshot.js';
 import { clearKeyframes, deleteWorld, listKeyframes, loadKeyframe, loadWorld, loadWorldMeta, saveKeyframe, saveWorld } from '../sim/persistence/idb.js';
 import { packSnapshot, unpackSnapshot } from '../sim/persistence/codec.js';
@@ -245,6 +245,35 @@ export function createSimRuntime(post, deps = {}) {
           world = buildWorld(msg.seed | 0);
           announce(false);
           return;
+        case 'newGeoWorld': {
+          past = -1;
+          world?.physics.dispose();
+          const geoTerrain = generateIslandFromGeo(msg.seed | 0, msg.geoProfile ?? null);
+          let phys = null;
+          if (physicsLib) {
+            try { phys = createPhysics(physicsLib, geoTerrain, { substeps: caps.substeps ?? 2 }); }
+            catch (err) { post({ type: 'error', where: 'physics', message: String(err?.message ?? err) }); }
+          }
+          world = createWorld({ seed: msg.seed | 0, caps, physics: phys, terrain: geoTerrain });
+          announce(false);
+          return;
+        }
+        case 'setPolicyMode':
+          if (world?.setPolicyMode) {
+            const mode = world.setPolicyMode(msg.mode);
+            postStats();
+            if (selected !== NONE) postDetail();
+            post({ type: 'policyChanged', mode, ...(world.neuralPolicy?.getMetadata?.() ?? {}) });
+          }
+          return;
+        case 'hotSwapPolicy':
+          if (world?.hotSwapPolicy) {
+            const meta = world.hotSwapPolicy(msg.bytes ?? msg.spec);
+            postStats();
+            if (selected !== NONE) postDetail();
+            post({ type: 'policyChanged', ...meta });
+          }
+          return;
         case 'exportSnapshot':
           if (!world) return;
           packSnapshot(snapshotWorld(world))
@@ -298,7 +327,11 @@ export function createSimRuntime(post, deps = {}) {
         case 'heat': {
           if (!world) return;
           const h = world.heatmap();
-          post({ type: 'heat', ...h }, [h.deaths.buffer, h.kills.buffer, h.sick.buffer]);
+          const transfer = [h.deaths.buffer, h.kills.buffer, h.sick.buffer];
+          if (h.scent) transfer.push(h.scent.buffer);
+          if (h.flow) transfer.push(h.flow.buffer);
+          if (h.corridors) transfer.push(h.corridors.buffer);
+          post({ type: 'heat', ...h }, transfer);
           return;
         }
         case 'keyframes': postKeyframes(); return;

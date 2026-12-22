@@ -172,4 +172,75 @@ function distanceFromWater(size, tileH, lake) {
   return dist;
 }
 
+/**
+ * #18 Real-world geospatial digital-twin island generator.
+ * Blends a normalized DEM heightmap (geoProfile.heights) into generateIsland() without
+ * modifying generateIsland()'s deterministic output or hashes.
+ */
+export function generateIslandFromGeo(seed, geoProfile, size = WORLD_SIZE) {
+  const terrain = generateIsland(seed, size);
+  if (!geoProfile?.heights || geoProfile.heights.length === 0) return terrain;
+
+  const cs = size + 1;
+  const gSize = Math.max(2, geoProfile.size ?? Math.round(Math.sqrt(geoProfile.heights.length)));
+  const blend = Math.max(0.2, Math.min(0.85, geoProfile.blend ?? 0.65));
+  const aridity = Math.max(0, Math.min(1, geoProfile.aridity ?? 0.25));
+  const half = size / 2;
+
+  for (let cz = 0; cz < cs; cz++) {
+    const gz = Math.min(gSize - 1, Math.floor((cz / size) * (gSize - 1)));
+    for (let cx = 0; cx < cs; cx++) {
+      const nx = (cx - half) / half; const nz = (cz - half) / half;
+      const d = Math.hypot(nx, nz);
+      if (cx === 0 || cz === 0 || cx === size || cz === size || d > 1.02) continue;
+      const gx = Math.min(gSize - 1, Math.floor((cx / size) * (gSize - 1)));
+      const dem = geoProfile.heights[gz * gSize + gx] ?? 0;
+      const mask = 1 - smoothstep(0.66, 1.0, d);
+      const geoH = (dem * 26 - 3.5) * mask - (1 - mask) * 4;
+      const o = cz * cs + cx;
+      terrain.height[o] = terrain.height[o] * (1 - blend) + geoH * blend;
+    }
+  }
+
+  let volcanoTile = 0;
+  let maxHeight = -Infinity;
+  for (let i = 0; i < terrain.tileH.length; i++) {
+    const x = tileX(i, size); const z = tileZ(i, size);
+    const o = z * cs + x;
+    const h = (terrain.height[o] + terrain.height[o + 1] + terrain.height[o + cs] + terrain.height[o + cs + 1]) * 0.25;
+    terrain.tileH[i] = h;
+    if (h > maxHeight) { maxHeight = h; volcanoTile = i; }
+  }
+  const forestCutoff = P.forestThreshold + aridity * 0.22;
+  for (let i = 0; i < terrain.type.length; i++) {
+    if (terrain.type[i] === TILE.LAKE) continue;
+    const h = terrain.tileH[i];
+    if (h < 0) terrain.type[i] = TILE.OCEAN;
+    else if (h < P.beachMax) terrain.type[i] = TILE.BEACH;
+    else if (h < P.grassMax) {
+      const x = tileX(i, size); const z = tileZ(i, size);
+      terrain.type[i] = fbm(x * 0.045 + 3, z * 0.045 + 9, seed ^ 0xf0e5, 3) > forestCutoff ? TILE.FOREST : TILE.GRASS;
+    } else if (h < P.hillMax) terrain.type[i] = TILE.HILL;
+    else terrain.type[i] = TILE.MOUNTAIN;
+  }
+  terrain.type[volcanoTile] = TILE.VOLCANO;
+  terrain.volcanoTile = volcanoTile;
+  terrain.maxHeight = maxHeight;
+  terrain.geoMeta = {
+    id: geoProfile.id ?? 'custom',
+    name: geoProfile.name ?? 'Custom Region',
+    lat: geoProfile.lat ?? 0,
+    lon: geoProfile.lon ?? 0,
+    source: geoProfile.source ?? 'synthetic',
+    landmarks: Array.isArray(geoProfile.landmarks) ? geoProfile.landmarks.slice(0, 8) : [],
+  };
+
+  let hash = 0x811C9DC5;
+  const mix = (v) => { hash ^= v & 0xff; hash = Math.imul(hash, 0x01000193); };
+  for (let i = 0; i < terrain.type.length; i++) mix(terrain.type[i]);
+  for (let i = 0; i < terrain.height.length; i++) { const q = Math.round(terrain.height[i] * 100) | 0; mix(q); mix(q >> 8); mix(q >> 16); }
+  terrain.hash = hash >>> 0;
+  return terrain;
+}
+
 export { isWalkable, isWater };

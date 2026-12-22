@@ -25,9 +25,25 @@ import { TRAIT, baseTrait, randomTraits } from './creatures/traits.js';
 import { canMate, chooseSex, inheritTraits, litterSize } from './creatures/genetics.js';
 import { createNamer } from './creatures/names.js';
 import { createLineage } from './creatures/lineage.js';
-import { MEMORY_KIND, forget, recall, remember } from './behavior/memory.js';
+import { MEMORY_KIND, EXTRA_MEMORY_KIND, createExtendedMemory, createTribeCulturalMemory, forget, recall, remember } from './behavior/memory.js';
+import { createEcologicalFields, SCENT_CHANNEL, buildHazardFlowField } from './environment/fields.js';
+import { createNeuralPolicyController } from './behavior/neuralPolicy.js';
+import { createTribeGoapPlanner } from './tribe/goapPlanner.js';
+import {
+  MICRO_STATE,
+  createEthologyTracker,
+  computeGazeTarget,
+  stepPredationPhase,
+  selectIdleMicroBehavior,
+  evaluateParentalCare,
+  evaluateDominanceDisplay,
+  evaluateHumanDailyRhythm,
+  evaluateWeatherShelter,
+  needsFirefighting,
+  carcassStage,
+} from './behavior/ethology.js';
 import { canStand, fleeFrom, lipOf, moveCreature, refuge, seekTo, stop, wander } from './behavior/steering.js';
-import { GOAL, GOAL_NAMES, chooseGoal } from './behavior/utility.js';
+import { GOAL, GOAL_NAMES, chooseGoal, computeBiomechanicalState } from './behavior/utility.js';
 import { herdCohesion, isAlerted, isOrphan, packLeader, raiseAlarm, scatterDirection, shareKill } from './behavior/social.js';
 import { addHut, buildHut, chooseHutSite, createSettlement, giveLogs, isNight, nearestHut, needsHut } from './behavior/humans.js';
 import { TECH_NAMES, advanceTech, campfireDistance, hasTower, maintainWorks, syncTechFromTribes, tribeName } from './behavior/tech.js';
@@ -80,6 +96,12 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
   const trees = createTrees(terrain, streams.terrain);
   const settlement = createSettlement(cap);
   const tribeStore = createTribeStore(terrain, streams);
+  const fields = createEcologicalFields(terrain, { grid: 64 });
+  const extMemory = createExtendedMemory();
+  const culturalMemory = createTribeCulturalMemory();
+  const goapPlanner = createTribeGoapPlanner();
+  const neuralPolicy = createNeuralPolicyController({ mode: 'hybrid' });
+  const ethology = createEthologyTracker(cap);
   const e = createEntities(cap);
   const clock = createClock();
   const log = createEventLog(200);
@@ -139,7 +161,7 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
     'threatDist', 'threatX', 'threatZ', 'parentDist', 'homeDist', 'treeIdx',
     'hasTribeProject', 'projectDist', 'tribeProjectId',
     'rivalDist', 'rivalHandle', 'hostileBuildingDist', 'hostileBuildingId',
-    'fieldDist', 'fieldTile', 'chill',
+    'fieldDist', 'fieldTile', 'chill', 'interceptX', 'interceptZ',
   ];
   function commitPlan(i, c) {
     const p = plans[i];
@@ -151,6 +173,7 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
     dirty[i] = 0;
   }
   const carcassIndex = (id) => { for (let k = 0; k < carcasses.length; k++) if (carcasses[k].id === id) return k; return -1; };
+  const ctxHasHome = (i) => settlement.huts.length > 0 || e.tribeId[i] !== NONE;
   const counts = [0, 0, 0, 0];
   const extinct = [false, false, false, false];
   let lastFullTick = -1e9;
@@ -510,6 +533,8 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
     ctx.preyDist = Infinity; ctx.preyIdx = NONE;
     ctx.mateDist = Infinity; ctx.mateIdx = NONE;
     ctx.parentDist = Infinity; ctx.parentIdx = NONE;
+    ctx.childDist = Infinity; ctx.childIdx = NONE;
+    ctx.interceptX = undefined; ctx.interceptZ = undefined;
     ctx.foodDist = Infinity; ctx.foodKind = ''; ctx.foodTile = NONE; ctx.foodIdx = NONE;
     ctx.carcassDist = Infinity; ctx.carcassId = NONE;
     ctx.waterDist = Infinity; ctx.homeDist = Infinity; ctx.hasHome = false; ctx.needsHut = false; ctx.logsCarried = 0;
@@ -552,9 +577,12 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
       } else if (prey.includes(sj) && d < ctx.preyDist && e.role[j] !== ROLE.TAMED_HOUND) {
         ctx.preyDist = d; ctx.preyIdx = j;
       }
-      if (sp.builds && sj === SPECIES_ID.HUMAN && myTribeId !== NONE && e.tribeId[j] !== NONE
+      if (sp.id === SPECIES_ID.HUMAN && myTribeId !== NONE && e.tribeId[j] !== NONE
         && tribeStore?.isAtWar?.(myTribeId, e.tribeId[j]) && d < ctx.rivalDist) {
         ctx.rivalDist = d; ctx.rivalHandle = e.handle(j);
+      }
+      if (!juvenile && e.sex[i] === 1 && e.lifeStage[j] === LIFE_STAGE.JUVENILE && e.mother[j] === e.handle(i) && d < ctx.childDist) {
+        ctx.childDist = d; ctx.childIdx = j;
       }
       if (sj === sp.id && e.sex[j] !== e.sex[i] && d < ctx.mateDist && !juvenile && canMate(e, i, j, tick)) { ctx.mateDist = d; ctx.mateIdx = j; }
       if ((j === mother || j === father) && d < ctx.parentDist) { ctx.parentDist = d; ctx.parentIdx = j; }
@@ -821,7 +849,17 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
           e.target[i] = NONE;
           dirty[i] = 1;
           stop(e, i);
-        } else seekTo(e, i, e.x[prey], e.z[prey], sp.runSpeed);
+        } else {
+          let chaseSpeed = sp.runSpeed;
+          if (sp.id === SPECIES_ID.WOLF) {
+            const ph = ethology.huntPhase[i];
+            if (ph === MICRO_STATE.FREEZE) chaseSpeed = sp.runSpeed * 0.15;
+            else if (ph === MICRO_STATE.STALK) chaseSpeed = sp.runSpeed * 0.48;
+            else if (ph === MICRO_STATE.PANT) chaseSpeed = sp.runSpeed * 0.35;
+            else if (ph === MICRO_STATE.SPRINT) chaseSpeed = sp.runSpeed * 1.22;
+          }
+          seekTo(e, i, e.x[prey], e.z[prey], chaseSpeed);
+        }
         return;
       }
       case GOAL.FLEE: {
@@ -1058,11 +1096,97 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
 
       if (dirty[i] || (tick + i) % BEHAVIOR.rescoreEveryTicks === 0) {
         const c = perceive(i);
+        // Augment perception context with Top-20 ecological fields, biomechanics & local neural policy.
+        const spId = e.species[i];
+        c.smokeEvac = fields.needsSmokeEvacuation(e.x[i], e.z[i]);
+        c.floodHazard = fields.isFloodHazard(e.x[i], e.z[i], spId);
+        c.predatorScent = spId === SPECIES_ID.WOLF ? 0 : fields.sampleScent(e.x[i], e.z[i], SCENT_CHANNEL.PREDATOR);
+        c.preyScent = spId === SPECIES_ID.WOLF ? fields.sampleScent(e.x[i], e.z[i], SCENT_CHANNEL.PREY) : 0;
+        c.foodScent = fields.sampleScent(e.x[i], e.z[i], SCENT_CHANNEL.FOOD);
+        const speedNow = Math.hypot(e.vx[i], e.vz[i]);
+        const hx1 = terrain.heightAt(e.x[i] + 0.8, e.z[i]) - terrain.heightAt(e.x[i] - 0.8, e.z[i]);
+        const hz1 = terrain.heightAt(e.x[i], e.z[i] + 0.8) - terrain.heightAt(e.x[i], e.z[i] - 0.8);
+        const slopeGrade = Math.hypot(hx1, hz1) / 1.6;
+        const bio = computeBiomechanicalState(speedNow, slopeGrade, e.health[i], e.hunger[i], e.thirst[i]);
+        c.slopeGrade = slopeGrade;
+        c.stamina = bio.stamina;
+        c.injured = bio.injured;
+        c.windExposure = weather.kind === 2 ? 0.85 : weather.kind === 4 ? 0.65 : 0.2;
+        c.alarmHeard = tick - (e.alertTick[i] ?? -9999) < 80;
+        c.acousticShadow = (weather.kind === 1 || weather.kind === 2) ? 0.75 : slopeGrade > 0.35 ? 0.45 : 0;
+        if (neuralPolicy.mode !== 'classic') {
+          const ev = neuralPolicy.evaluate({
+            hunger: e.hunger[i],
+            thirst: e.thirst[i],
+            health: e.health[i],
+            threatNear: c.threatDist < 20 ? 1 - c.threatDist / 20 : 0,
+            preyNear: c.preyDist < 25 ? 1 - c.preyDist / 25 : 0,
+            foodNear: c.foodDist < 25 ? 1 - c.foodDist / 25 : 0,
+            waterNear: c.waterDist < 25 ? 1 - c.waterDist / 25 : 0,
+            smoke: fields.sampleScent(e.x[i], e.z[i], SCENT_CHANNEL.SMOKE),
+            flood: fields.floodDepthAt(e.x[i], e.z[i]),
+            stamina: bio.stamina,
+          });
+          c.policyDeltas = ev.deltas;
+        }
+        // Deposit species scent for downwind advection (#5) and remember shade/danger refuges (#3).
+        if (spId === SPECIES_ID.WOLF) fields.depositScent(e.x[i], e.z[i], SCENT_CHANNEL.PREDATOR, 0.08);
+        else if (spId === SPECIES_ID.RABBIT || spId === SPECIES_ID.DEER) fields.depositScent(e.x[i], e.z[i], SCENT_CHANNEL.PREY, 0.06);
+        if (c.threatDist < 12) extMemory.rememberExtra(i, EXTRA_MEMORY_KIND.DANGER_SITE, tileOf(i), tick, 'predator');
+        if (terrain.type[tileOf(i)] === TILE.FOREST && (weather.kind === 3 || chill > 0.35)) {
+          extMemory.rememberExtra(i, EXTRA_MEMORY_KIND.SHADE_REFUGE, tileOf(i), tick, weather.kind === 3 ? 'cool canopy' : 'windbreak');
+        }
         chooseGoal(e, i, c);
+        // Update live lifelike ethology micro-state & head-look gaze (#11–#20).
+        const gaze = computeGazeTarget(
+          { x: e.x[i], z: e.z[i], yaw: e.yaw[i] },
+          c.threatDist !== Infinity ? { x: c.threatX, z: c.threatZ } : null,
+        );
+        let micro = MICRO_STATE.NONE;
+        const shelter = evaluateWeatherShelter(spId, weather.kind, weather.intensity, ctxHasHome(i));
+        if (c.childIdx !== NONE && c.threatDist < 16 && e.sex[i] === 1) {
+          const care = evaluateParentalCare(
+            { x: e.x[i], z: e.z[i] },
+            { x: e.x[c.childIdx], z: e.z[c.childIdx] },
+            e.hunger[c.childIdx],
+            { x: c.threatX, z: c.threatZ },
+          );
+          if (care.protectInterpose) {
+            micro = care.microState;
+            c.interceptX = care.interceptPoint.x;
+            c.interceptZ = care.interceptPoint.z;
+          }
+        }
+        if (micro === MICRO_STATE.NONE && shelter.sheltered) {
+          micro = shelter.microState;
+        } else if (micro === MICRO_STATE.NONE && spId === SPECIES_ID.WOLF && e.goal[i] === GOAL.HUNT && c.preyDist !== Infinity) {
+          const ph = stepPredationPhase(ethology.huntPhase[i], c.preyDist, false, bio.stamina);
+          ethology.huntPhase[i] = ph.phase;
+          micro = ph.phase;
+        } else if (micro === MICRO_STATE.NONE && spId === SPECIES_ID.HUMAN) {
+          const fireDist = campfireDistance(world, e.x[i], e.z[i]);
+          if (needsFirefighting(fireDist, e.lifeStage[i] !== LIFE_STAGE.JUVENILE) && tileState[tileOf(i)] === TILE_STATE.FIRE) {
+            micro = MICRO_STATE.EXTINGUISH_FIRE;
+          } else {
+            const rhythm = evaluateHumanDailyRhythm(clock.dayFraction(), fireDist, settlement.tech, e.lifeStage[i] === LIFE_STAGE.ELDER);
+            micro = rhythm.microState;
+          }
+        } else if (micro === MICRO_STATE.NONE && (e.goal[i] === GOAL.WANDER || e.goal[i] === GOAL.REST)) {
+          const dom = evaluateDominanceDisplay(spId, clock.season(), c.rivalDist ?? Infinity, baseTrait(e, i, TRAIT.BOLDNESS));
+          micro = dom.active
+            ? dom.microState
+            : selectIdleMicroBehavior(spId, e.lifeStage[i], e.hunger[i], e.thirst[i], clock.dayFraction(), streams.behavior.next());
+        }
+        ethology.set(i, micro, gaze.gazeYaw);
         commitPlan(i, c);
       }
       const px0 = e.x[i]; const pz0 = e.z[i];
-      act(i, e.goal[i], plans[i], dt);
+      if (ethology.microState[i] === MICRO_STATE.PROTECT_YOUNG && plans[i].interceptX !== undefined) {
+        if (dist(i, plans[i].interceptX, plans[i].interceptZ) <= 0.45) stop(e, i);
+        else seekTo(e, i, plans[i].interceptX, plans[i].interceptZ, SPECIES[e.species[i]].runSpeed * 0.9);
+      } else {
+        act(i, e.goal[i], plans[i], dt);
+      }
       moveCreature(e, i, terrain, tileState, dt, ground, e.goal[i] === GOAL.FLEE);
       e.dist[i] += Math.hypot(e.x[i] - px0, e.z[i] - pz0);   // lifetime metres (telemetry)
     }
@@ -1075,7 +1199,18 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
     if (stepCorridors(world)) rebuildShoreField();
     stepFire(world);
     if (stepLava(world)) rebuildShoreField();
+    if (tick % 4 === 2) {
+      fields.step({
+        dt: dt * 4,
+        windX: weather.kind === 2 ? 0.65 : 0.22,
+        windZ: weather.kind === 2 ? 0.25 : 0.06,
+        rain: (weather.kind === 1 || weather.kind === 2) ? weather.intensity : 0,
+        storm: weather.kind === 2 ? weather.intensity : 0,
+        tileState,
+      });
+    }
     if (tick % 20 === 0) {
+      culturalMemory.decay(0.008);
       const decay = EVENTS.fearDecayPerSecond;
       for (let t = 0; t < fear.length; t++) if (fear[t] > 0) fear[t] = fear[t] > decay ? fear[t] - decay : 0;
     }
@@ -1145,8 +1280,9 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
         yearHistory.push([year, counts[0], counts[1], counts[2], counts[3], settlement.tech, Math.round(biodiversity().shannon * 1000)]);
         if (yearHistory.length > HISTORY.yearsMax) yearHistory.shift();
       }
+    }
 
-      if (tribeStore) {
+    if (tick % 20 === 7 && tribeStore) {
         // Unify tribe counts, elders (#4), war/diplomacy, tech (#2), physical building (#3) & tamed hounds (#9).
         const tCount = tribeStore.tribes.length;
         const popCounts = new Array(tCount).fill(0);
@@ -1179,7 +1315,7 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
         if (tribeStore.stepCaravans) tribeStore.stepCaravans(log, tick);
 
         // Occasional wolf taming for Agrarian+ tribes (#9).
-        if (tick % 100 === 0) {
+        if (tick % 100 === 7) {
           for (const tr of tribeStore.tribes) {
             if (tr.tech < 2 || popCounts[tr.id] <= 0 || houndCounts[tr.id] >= 2) continue;
             let tamed = false;
@@ -1195,7 +1331,9 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
             });
           }
         }
-      }
+    }
+
+    if (tick % 20 === 13) {
       // A tier's works, a planted field, a tribe's new building: the footprints follow,
       // and the shore field with them when a building closed a tile it routed through.
       if (refreshGround()) rebuildShoreField();
@@ -1215,6 +1353,7 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
       season: clock.season(), seasonProgress: clock.seasonProgress(),
       counts: counts.slice(), alive: e.count, huts: settlement.huts.length,
       extinct: extinct.slice(), lastStanding, silent, ended, popHistory, carcasses: carcasses.length,
+      carcassStages: carcasses.map(c => carcassStage(1 - Math.max(0, c.expires - clock.tick) / Math.max(1, c.ttl ?? 600))).slice(0, 8),
       naturalEvents: { ...naturalEvents },
       almanac: {
         born: almanac.born.slice(), died: almanac.died.slice(), byCause: { ...almanac.byCause }, stages: almanac.stages.slice(),
@@ -1235,6 +1374,17 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
       maxGeneration: lineage.maxGeneration,
       biodiversity: biodiversity(),
       landmarkCount: landmarks.count, landmarkLastId: landmarks.recent(1)[0]?.id ?? 0, yearCount: yearHistory.length,
+      fields: fields.summary(),
+      policy: neuralPolicy.getMetadata(),
+      tribePlans: tribeStore?.tribes ? tribeStore.tribes.map(tr => ({
+        ...goapPlanner.planForTribe(tr, {
+          buildingCount: tribeStore.construction?.buildings?.filter(b => b.tribeId === tr.id).length ?? 0,
+          activeCaravans: tribeStore.diplomacy?.caravans?.filter(c => c.fromTribeId === tr.id).length ?? 0,
+          atWar: tr.relations?.some(r => r === 2) ?? false,
+        }),
+        culturalMood: culturalMemory.moodOf(tr.id),
+      })) : [],
+      geoMeta: terrain.geoMeta ?? null,
     };
   }
 
@@ -1243,15 +1393,21 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
     return { landmarks: landmarks.all(), years: yearHistory.map(r => r.slice()) };
   }
 
-  /** The per-creature STATE word of the render frame (sim/frame.js): sick, watched, tamed, tribe, role. */
+  /** The per-creature STATE word of the render frame (sim/frame.js): sick, watched, tamed, tribe, role, gaze, microState. */
   function frameState(i) {
     const tribeBits = e.tribeId[i] >= 0 ? ((e.tribeId[i] + 1) & FRAME.TRIBE_MASK) << FRAME.TRIBE_SHIFT : 0;
     const roleBits = ((e.role[i] ?? 0) & FRAME.ROLE_MASK) << FRAME.ROLE_SHIFT;
+    const gazeNorm = Math.max(-0.85, Math.min(0.85, ethology.gazeYaw[i] ?? 0));
+    const gazeBin = Math.max(0, Math.min(15, Math.round(((gazeNorm / 0.85) * 0.5 + 0.5) * 15)));
+    const gazeBits = (gazeBin & FRAME.GAZE_MASK) << FRAME.GAZE_SHIFT;
+    const microBits = ((ethology.microState[i] ?? 0) & FRAME.MICRO_MASK) << FRAME.MICRO_SHIFT;
     return (isSick(e, i, clock.tick) ? FRAME.C_SICK : 0)
       | (watched.has(e.handle(i)) ? FRAME.C_WATCHED : 0)
       | (e.role[i] === ROLE.TAMED_HOUND ? FRAME.C_TAMED : 0)
       | tribeBits
-      | roleBits;
+      | roleBits
+      | gazeBits
+      | microBits;
   }
 
   /**
@@ -1290,9 +1446,19 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
     return out.slice(0, 48);
   }
 
-  /** Copies of the heat grids (the minimap's data layers). */
+  /** Copies of the heat grids (the minimap's data layers), plus Top-20 scent/flow/corridor grids. */
   function heatmap() {
-    return { side: heatSide, cell: HEAT_CELL, deaths: heat.deaths.slice(), kills: heat.kills.slice(), sick: heat.sick.slice() };
+    const scentL = fields.getLayerGrid('scent');
+    const flowL = fields.getLayerGrid('flow');
+    const corrL = fields.getLayerGrid('corridors');
+    return {
+      side: heatSide, cell: HEAT_CELL,
+      deaths: heat.deaths.slice(), kills: heat.kills.slice(), sick: heat.sick.slice(),
+      fieldSide: fields.grid,
+      scent: scentL ? scentL.values : null,
+      flow: flowL ? flowL.values : null,
+      corridors: corrL ? corrL.values : null,
+    };
   }
 
   /** The watch-list as the HUD shows it: living entries first, then the fallen. */
@@ -1350,6 +1516,17 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
     // the inspector instead of vanishing the moment it dies.
     const parentName = (h) => { const p = e.resolve(h); if (p !== NONE) return nameOf(p); return lineage.get(h)?.name ?? ''; };
     const family = lineage.tree(handle);
+    const speedNow = Math.hypot(e.vx[i], e.vz[i]);
+    const hx1 = terrain.heightAt(e.x[i] + 0.8, e.z[i]) - terrain.heightAt(e.x[i] - 0.8, e.z[i]);
+    const hz1 = terrain.heightAt(e.x[i], e.z[i] + 0.8) - terrain.heightAt(e.x[i], e.z[i] - 0.8);
+    const slopeGrade = Math.hypot(hx1, hz1) / 1.6;
+    const bio = computeBiomechanicalState(speedNow, slopeGrade, e.health[i], e.hunger[i], e.thirst[i]);
+    const pol = neuralPolicy.evaluate({
+      hunger: e.hunger[i], thirst: e.thirst[i], health: e.health[i],
+      threatNear: 0, preyNear: 0, foodNear: 0, waterNear: 0,
+      smoke: fields.sampleScent(e.x[i], e.z[i], SCENT_CHANNEL.SMOKE),
+      flood: fields.floodDepthAt(e.x[i], e.z[i]), stamina: bio.stamina,
+    });
     return {
       handle, name: nameOf(i), species: sp.id, speciesName: sp.name, sex: e.sex[i],
       watched: watched.has(handle), children: family?.children.length ?? 0, descendants: family?.descendants ?? 0, generation: family?.generation ?? 0,
@@ -1362,6 +1539,14 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
       tribeName: e.tribeId[i] !== NONE ? (tribeStore?.getTribe?.(e.tribeId[i])?.name ?? '') : '',
       role: e.role[i] ?? ROLE.NORMAL,
       tamed: e.role[i] === ROLE.TAMED_HOUND,
+      stamina: bio.stamina,
+      gait: bio.gait,
+      injured: bio.injured,
+      policyMode: neuralPolicy.mode,
+      policyProbs: Array.from(pol.probs, p => Math.round(p * 1000) / 1000),
+      memories: extMemory.summarizeFor(i, tick),
+      microState: ethology.labelOf(i),
+      gazeDeg: ethology.gazeDegOf(i),
     };
   }
 
@@ -1435,6 +1620,11 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
       landmarks: landmarks.getState(), yearHistory: yearHistory.map(r => r.slice()), lastYearSampled,
       heat: { deaths: heat.deaths.slice(), kills: heat.kills.slice(), sick: heat.sick.slice() },
       lava: world.lava ? { front: world.lava.front.slice(), tiles: world.lava.tiles.slice(), endTick: world.lava.endTick, nextCreep: world.lava.nextCreep } : null,
+      culturalMemory: culturalMemory.snapshot(),
+      policyMode: neuralPolicy.mode,
+      geoMeta: terrain.geoMeta ?? null,
+      ethology: ethology.snapshot(),
+      fields: fields.snapshot(),
     };
   }
   function setState(s) {
@@ -1508,6 +1698,10 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
     spatial.rebuild(e);
     // A world saved before lineages existed: seed records for the living so trees start
     // from here rather than from nothing.
+    if (s.culturalMemory) culturalMemory.restore(s.culturalMemory);
+    if (s.policyMode) neuralPolicy.setMode(s.policyMode);
+    if (s.ethology) ethology.restore(s.ethology);
+    if (s.fields) fields.restore(s.fields);
     if (lineage.count === 0) e.forEachAlive((i) => lineage.born({ handle: e.handle(i), name: e.names[i], species: e.species[i], sex: e.sex[i], mother: e.mother[i], father: e.father[i], tick: e.birthTick[i] }));
     if (traitHistory.length === 0) sampleTraits();
   }
@@ -1524,6 +1718,14 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
     lineageOf, rename, setWatched, tribeStore,
     weather, history, biodiversity,
     frameState, find, kinOf, heatmap,
+    fields, extMemory, culturalMemory, goapPlanner, neuralPolicy, ethology,
+    setPolicyMode: (mode) => neuralPolicy.setMode(mode),
+    hotSwapPolicy: (specOrBytes) => neuralPolicy.hotSwap(specOrBytes),
+    buildHazardCorridors: (goals) => {
+      const ff = buildHazardFlowField(terrain, goals, { tileState, floodSize: fields.grid });
+      fields.setCorridorPreview(ff);
+      return ff;
+    },
   };
   return world;
 }

@@ -60,9 +60,10 @@
 // once, in `at()`, where it reads a texture.
 import { Color, Layers, RenderPipeline, Vector2, Vector4 } from 'three-eco/webgpu';
 import {
-  Fn, If, Loop, abs, clamp, cos, dot, exp, float, fract, length, luminance, max, mix, pass, sin, smoothstep,
+  Fn, If, Loop, abs, clamp, cos, dot, exp, float, floor, fract, length, luminance, max, mix, pass, sin, smoothstep, step,
   screenUV, uniform, vec2, vec3, vec4,
 } from 'three-eco/tsl';
+import { hash21 } from './materials.js';
 import { bloom } from 'three-eco/addons/tsl/display/BloomNode.js';
 import { ao } from 'three-eco/addons/tsl/display/GTAONode.js';
 import { punchAberration, punchRadial } from './impact.js';
@@ -80,14 +81,8 @@ const AO_RADIUS = 1.1;
 const AO_SAMPLES = 12;
 const AO_SCALE = 0.5;
 
-/** `?ecoAo=off|<samples>`: the high tier without ambient occlusion, or with that many samples. */
 function aoSamples() {
-  try {
-    const v = new URLSearchParams(window.location.search).get('ecoAo');
-    if (v === 'off') return 0;
-    const n = Number(v);
-    return n >= 2 && n <= 32 ? Math.round(n) : AO_SAMPLES;
-  } catch { return AO_SAMPLES; }
+  return AO_SAMPLES;
 }
 
 function atmosphere(u, sceneTex, bloomTex, taps, aoTex = null) {
@@ -171,6 +166,16 @@ function atmosphere(u, sceneTex, bloomTex, taps, aoTex = null) {
       col.addAssign(shaft.mul(u.uShaftTint).mul(u.uShaft.div(taps)));
     });
 
+    // #10 Documentary optics: peripheral telephoto softness & subtle rain-lens vignette.
+    If(u.uRainLens.greaterThan(0.01), () => {
+      const dropSeed = floor(up.mul(vec2(14, 9)));
+      const dropLocal = fract(up.mul(vec2(14, 9))).sub(0.5);
+      const dh = hash21(dropSeed);
+      const fall = fract(u.uTime.mul(0.28).add(dh.mul(5)));
+      const dDist = length(dropLocal.sub(vec2(0, float(0.4).sub(fall.mul(0.8)))));
+      const bead = smoothstep(0.18, 0.04, dDist).mul(step(0.68, dh)).mul(u.uRainLens);
+      col.addAssign(vec3(0.28, 0.34, 0.42).mul(bead).mul(0.4));
+    });
     col.mulAssign(float(1).sub(u.uVignette.mul(smoothstep(0.34, 0.92, r))));
 
     // Grade, then grain. Curated #20 ecosystem_golden split-tone (cool shadows, warm sunlit highlights).
@@ -208,7 +213,7 @@ export function createPostProcess(renderer, scene, camera, { tier = 'high', occl
       setSize: () => {}, setPixelRatio: () => {}, update: () => {},
       setSun: () => {}, setNight: () => {}, rack: () => {}, dispose: () => {},
       setHeat: () => {}, setHaze: () => {}, shockwave: () => {},
-      setMood: () => {}, dip: () => {}, setUnderwater: () => {},
+      setMood: () => {}, dip: () => {}, setUnderwater: () => {}, setDocumentaryOptics: () => {},
     };
   }
 
@@ -231,6 +236,7 @@ export function createPostProcess(renderer, scene, camera, { tier = 'high', occl
     uSaturation: uniform(1),
     uUnder: uniform(0),
     uAo: uniform(AO_BLEND),
+    uRainLens: uniform(0),
   };
 
   // MSAA in the scene pass on the high tier only (the renderer's samples: 4 with antialias,
@@ -311,6 +317,8 @@ export function createPostProcess(renderer, scene, camera, { tier = 'high', occl
       }
     },
     setHaze(v) { u.uHaze.value = Math.max(0, Math.min(1, v)); },
+    /** #10 Documentary lens optics (raindrop droplets on lens during storms). */
+    setDocumentaryOptics({ rainDrops = 0 } = {}) { u.uRainLens.value = Math.max(0, Math.min(1, rainDrops)); },
     /** A refracting ring from a screen-UV point (y up); strength 0..1. */
     shockwave(x, y, strength) {
       if (strength <= 0.02) return;

@@ -57,6 +57,7 @@ import { connectedPads, rumble as padRumble } from '../../platform/gamepadBus.js
 import { TREE_STATE } from '../sim/flora/trees.js';
 import { clusterFires } from './fireClusters.js';
 import { createFireLights } from './fireLights.js';
+import { createVolumetrics } from './volumetrics.js';
 import { createBolts } from './bolt.js';
 import { createSoundscape } from './soundscape.js';
 import { smoothstep } from '../../platform/math.js';
@@ -272,14 +273,13 @@ export function createRenderer(container, {
   // and the ground has a sound map (soundscape.js). `fireGroups` is where the island is
   // burning, as the few places the lights and the fire's voice are parked on.
   const fireLights = createFireLights(scene, { tier });
+  const volumetrics = createVolumetrics(scene, { tier });
+  let irradFrame = 0;
   const bolts = createBolts(scene);
   let soundscape = null; let treeTiles = null; let lastTileState = null;
   let mirrorAsked = false; let mirrorReady = false;
-  // OFF by default: measured 2026-11-20, the mirror pass rebuilds ~25 GPU pipelines a frame
-  // for the instanced trees and creature models (about 850 ms a frame). `?ecoMirror=on`
-  // turns it on for working on that; the lakes keep the sky's reflection meanwhile.
-  let mirrorWanted = false;
-  try { mirrorWanted = new URLSearchParams(window.location.search).get('ecoMirror') === 'on'; } catch { /* no location */ }
+  // Lake mirror pass stays off by default to avoid per-frame pipeline rebuilds.
+  const mirrorWanted = false;
   let fireGroups = [];
   let placeAt = 0; let windNow = 0.12; let padHerdAt = 0;
   const steppers = [];
@@ -576,6 +576,9 @@ export function createRenderer(container, {
     if (layer === 'deaths' && heat) minimap.setLayer(layer, heat.deaths, heat.side);
     else if (layer === 'predation' && heat) minimap.setLayer(layer, heat.kills, heat.side);
     else if (layer === 'sickness' && heat) minimap.setLayer(layer, heat.sick, heat.side);
+    else if (layer === 'scent' && heat?.scent) minimap.setLayer(layer, heat.scent, heat.fieldSide ?? 64);
+    else if (layer === 'flow' && heat?.flow) minimap.setLayer(layer, heat.flow, heat.fieldSide ?? 64);
+    else if (layer === 'corridors' && heat?.corridors) minimap.setLayer(layer, heat.corridors, heat.fieldSide ?? 64);
     else if (layer === 'grazing' && lastGrass && terrainApi) {
       const size = terrainApi.size; const side = Math.ceil(size / GRAZE_CELL);
       const out = new Float32Array(side * side); const n = new Uint16Array(side * side);
@@ -1052,6 +1055,13 @@ export function createRenderer(container, {
     lighting.setMist?.(mistWant);
     updatePlace(timeSec, sky.night ?? 0);
     fireLights.update(dt, timeSec, sky.night ?? 0);
+    volumetrics.update(timeSec, fireGroups, camera, {
+      sunColor: sky.sunColour,
+      mist: lighting.mist,
+      windX: materialWind.value.x,
+      windZ: materialWind.value.y,
+    });
+    if ((++irradFrame % 15) === 0) lighting.updateIrradiance?.(fireGroups, terrainApi?.size ?? 200);
     bolts.update(dt);
     if (campfireAt) {
       campfireLight.position.set(campfireAt.x, campfireAt.y + 1.1, campfireAt.z);
@@ -1071,6 +1081,7 @@ export function createRenderer(container, {
     updateShafts(sky, dir);
     updateHeat();
     post.setHaze(effWeatherKind === WEATHER_DROUGHT && !motionReduced ? effWeatherIntensity * (sky.day ?? 1) : 0);
+    post.setDocumentaryOptics?.({ rainDrops: (effWeatherKind === WEATHER_RAIN || effWeatherKind === WEATHER_STORM) && !motionReduced ? effWeatherIntensity * 0.65 : 0 });
     updateVoices(timeSec, sky.night ?? 0);
     post.update(dt);
     // Shake LAST, after everything that reads the camera has read it: applyCameraShake
@@ -1266,6 +1277,8 @@ export function createRenderer(container, {
     /** Harness: the fire lights, the bolts and the island's sound map. */
     get fireLights() { return fireLights; },
     get fireGroups() { return fireGroups; },
+    get activePlumes() { return volumetrics.activePlumes; },
+    get lightClusters() { return fireGroups.length; },
     get bolts() { return bolts; },
     get soundscape() { return soundscape; },
     get flora() { return flora; },
@@ -1324,7 +1337,7 @@ export function createRenderer(container, {
       input.dispose();
       pip.dispose();
       scene.remove(campfireLight);
-      fireLights.dispose(); bolts.dispose();
+      fireLights.dispose(); volumetrics.dispose(); bolts.dispose();
       audio?.setFires?.([]); audio?.setHerd?.(null, 0); audio?.setRolls?.([]); audio?.setBirds?.(null, 0);
       settlementMeshes?.dispose();
       audio?.setUnderwater?.(false);

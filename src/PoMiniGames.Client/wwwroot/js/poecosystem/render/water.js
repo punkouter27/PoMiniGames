@@ -57,6 +57,10 @@ import {
   positionGeometry, positionLocal, positionWorld, pow, reflect, reflector, screenUV, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4,
 } from 'three-eco/tsl';
 import { MAIN_ONLY_LAYER, hash21, vnoise } from './materials.js';
+import { createGlassRefractionShader, computeFoamCrest } from '../../platform/polish/shaderVfxSuite.js';
+
+export const WATER_GLASS_SHADER = createGlassRefractionShader('high', 'water');
+export { computeFoamCrest };
 
 const MIRROR_SCALE = 0.5;        // the mirror pass's share of the frame's resolution
 const MIRROR_BEND = 0.035;       // how far a wave's slope pushes the mirrored image, in screen widths
@@ -144,15 +148,26 @@ function buildMaterial(u, depthTex, size, ripples = null, mirror = null) {
     // Fresnel (Schlick). F0 for water is ~0.02: almost perfectly transparent head-on and
     // almost perfectly reflective at the horizon, which is the whole look.
     const fres = pow(float(1).sub(clamp(dot(n, view), 0, 1)), 5).mul(0.98).add(0.02).toVar();
-    const body = mix(u.uShallow, u.uDeep, smoothstep(0.02, 0.55, depth)).toVar();
+    // #2 Beer-Lambert depth absorption tint for clearer turquoise shallows & darker indigo depths.
+    const absorb = vec3(exp(depth.mul(-3.2)), exp(depth.mul(-1.35)), exp(depth.mul(-0.65)));
+    const body = mix(u.uShallow, u.uDeep, float(1).sub(absorb.g)).toVar();
     body.mulAssign(ringShade.add(1));
 
     // Caustics: two counter-drifting noise fields multiplied. Strongest where the bed is
-    // closest to the surface, and by day only.
+    // closest to the surface, and by day only. Subtle inland lake caustics included (#2).
     const c1 = vnoise(P.xz.mul(2.4).add(vec2(u.uTime.mul(0.31), u.uTime.mul(0.17))));
     const c2 = vnoise(P.xz.mul(2.1).sub(vec2(u.uTime.mul(0.23), u.uTime.mul(-0.29))));
-    const caustic = pow(c1.mul(c2), 1.45).mul(float(1).sub(smoothstep(0, 0.38, depth))).mul(inside).mul(open);
-    body.addAssign(u.uSunColor.mul(vec3(0.75, 1.0, 1.05)).mul(caustic).mul(1.15).mul(float(1).sub(u.uNight)));
+    const lakeCausticMask = mix(float(0.35), float(1.0), open);
+    const caustic = pow(c1.mul(c2), 1.45).mul(float(1).sub(smoothstep(0, 0.42, depth))).mul(inside).mul(lakeCausticMask);
+    body.addAssign(u.uSunColor.mul(vec3(0.75, 1.0, 1.05)).mul(caustic).mul(1.25).mul(float(1).sub(u.uNight)));
+
+    // Thin-film chromatic dispersion rim at grazing angles (#2).
+    const dispTint = vec3(
+      float(0.5).add(sin(fres.mul(5.8)).mul(0.5)),
+      float(0.5).add(sin(fres.mul(5.8).add(2.094)).mul(0.5)),
+      float(0.5).add(sin(fres.mul(5.8).add(4.188)).mul(0.5)),
+    );
+    body.addAssign(dispTint.mul(fres).mul(0.06).mul(float(1).sub(u.uNight)));
 
     // The reflection is the sky along the reflected ray: horizon colour low, zenith high.
     const refl = reflect(view.negate(), n);
@@ -198,6 +213,13 @@ function buildMaterial(u, depthTex, size, ripples = null, mirror = null) {
       const glow = foam.mul(spark.mul(0.8).add(0.6)).add(crest.mul(0.25).mul(spark)).mul(pulse);
       col.assign(mix(col, col.mul(0.4), u.uBio.mul(u.uNight).mul(foam).mul(0.5)));
       col.addAssign(vec3(0.1, 0.75, 0.95).mul(glow).mul(u.uBio).mul(smoothstep(0.05, 0.6, u.uNight)).mul(1.6));
+    });
+
+    // Winter shoreline ice sheen (#2)
+    If(u.uIce.greaterThan(0.02), () => {
+      const iceBand = float(1).sub(smoothstep(0, 0.16, depth)).mul(u.uIce).mul(inside);
+      const crystal = vnoise(P.xz.mul(4.5));
+      col.assign(mix(col, vec3(0.82, 0.93, 1.0), iceBand.mul(crystal.mul(0.45).add(0.45))));
     });
 
     // Alpha: see the bed in the shallows, opaque in the deep, and never fully transparent
@@ -257,6 +279,7 @@ export function createWater(terrain, { tier = 'high' } = {}) {
     uNight: uniform(0),
     uRain: uniform(0),
     uBio: uniform(0),
+    uIce: uniform(0),
     uTrain: uniform(new Vector3(1, 1, 1)),
   };
   const train = new Vector3(1, 1, 1);
@@ -283,7 +306,7 @@ export function createWater(terrain, { tier = 'high' } = {}) {
     update(time, sky, surface = null) {
       u.uTime.value = time;
       if (surface) {
-        u.uRain.value = surface.rain; u.uBio.value = surface.bio ?? 0;
+        u.uRain.value = surface.rain; u.uBio.value = surface.bio ?? 0; u.uIce.value = surface.ice ?? 0;
         // A train's phase is k.x + wt, so it travels against its DIR: the ones heading
         // downwind stand taller. `swell` scales the lot (a calm sea 0.5, a gale past 1.5).
         const wl = Math.hypot(surface.windX ?? 0, surface.windZ ?? 0);

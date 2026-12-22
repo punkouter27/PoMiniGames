@@ -33,6 +33,9 @@ const LAYER_RAMP = {
   sickness: { lo: [192, 38, 211], hi: [250, 232, 255], curve: 0.5 },
   grazing: { lo: [161, 98, 7], hi: [254, 240, 138], curve: 1.4 },
   traffic: { lo: [8, 145, 178], hi: [236, 254, 255], curve: 0.85 },
+  scent: { lo: [16, 185, 129], hi: [254, 240, 138], curve: 0.65 },
+  flow: { lo: [37, 99, 235], hi: [186, 230, 253], curve: 0.75 },
+  corridors: { lo: [139, 92, 246], hi: [253, 224, 71], curve: 0.8 },
 };
 export const MAP_LAYERS = Object.freeze(Object.keys(LAYER_RAMP));
 
