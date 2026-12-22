@@ -64,12 +64,16 @@ export function scoreGoals(e, i, ctx) {
   if (foodDist !== Infinity) s[GOAL.EAT] = h * (0.45 + 0.55 * near(foodDist, 30)) * (1 + 0.1 * greed) + urge(h);
   // Thirst is convex so a half-thirsty animal keeps foraging instead of living on the shore.
   if (ctx.waterDist !== Infinity) s[GOAL.DRINK] = Math.pow(t, 1.5) * (0.45 + 0.55 * near(ctx.waterDist, 30)) + urge(t);
-  if (sp.carnivore && ctx.preyDist !== Infinity) s[GOAL.HUNT] = h * (0.5 + 0.5 * near(ctx.preyDist, 40)) + 0.1 * bold * h;
+  const huntHungerMin = sp.builds ? 0.42 : 0.28;
+  if (sp.carnivore && ctx.preyDist !== Infinity && h >= huntHungerMin) {
+    s[GOAL.HUNT] = h * (0.5 + 0.5 * near(ctx.preyDist, 40)) + 0.1 * bold * h;
+  }
 
   if (ctx.mateDist !== Infinity && fitToMate(e, i, tick)) {
     // Reproduction must beat wandering for a comfortably fed adult (≈0.48 at hunger 0.4)
     // and lose to eating once hunger passes ~0.7 — that is what keeps a population going.
-    s[GOAL.MATE] = (0.45 + 0.25 * near(ctx.mateDist, 30) + 0.1 * social) * (1 - 0.8 * Math.max(h, t));
+    const scarceMul = sp.carnivore && !sp.builds && ctx.preyScarce ? 0.2 : 1.0;
+    s[GOAL.MATE] = (0.45 + 0.25 * near(ctx.mateDist, 30) + 0.1 * social) * (1 - 0.8 * Math.max(h, t)) * scarceMul;
   }
   if (e.lifeStage[i] === LIFE_STAGE.JUVENILE && ctx.parentDist !== Infinity) {
     // Low enough that a thirsty or hungry juvenile breaks off to drink or eat.
@@ -125,7 +129,7 @@ export function scoreGoals(e, i, ctx) {
   if (ctx.floodHazard) s[GOAL.FLEE] += 0.55;
   // #5 Wind-advected scent gradient priority boosts
   if (ctx.predatorScent > 0) s[GOAL.FLEE] += Math.min(0.45, ctx.predatorScent * 0.42);
-  if (sp.carnivore && ctx.preyScent > 0) s[GOAL.HUNT] += Math.min(0.35, ctx.preyScent * 0.35) * (0.4 + h);
+  if (sp.carnivore && ctx.preyScent > 0 && h >= huntHungerMin) s[GOAL.HUNT] += Math.min(0.35, ctx.preyScent * 0.35) * (0.4 + h);
   if (ctx.foodScent > 0 && h > 0.25) s[GOAL.EAT] += Math.min(0.28, ctx.foodScent * 0.28) * h;
   // #8 Biomechanical slope fatigue & injury rules
   const stamina = ctx.stamina ?? 1;
@@ -146,13 +150,14 @@ export function scoreGoals(e, i, ctx) {
     else s[GOAL.FLEE] += 0.52 * (1.1 - 0.45 * bold);
   }
   // #12 Acoustic-shadow stalking advantage for predators
-  if (sp.carnivore && (ctx.acousticShadow ?? 0) > 0 && ctx.preyDist !== Infinity) {
+  if (sp.carnivore && (ctx.acousticShadow ?? 0) > 0 && ctx.preyDist !== Infinity && h >= huntHungerMin) {
     s[GOAL.HUNT] += Math.min(0.22, ctx.acousticShadow * 0.22);
   }
   // #14 Bounded local neural micro-policy deltas: [FLEE, HUNT, EAT, DRINK, REST, WANDER]
   if (ctx.policyDeltas) {
     s[GOAL.FLEE] += ctx.policyDeltas[0] ?? 0;
-    s[GOAL.HUNT] += ctx.policyDeltas[1] ?? 0;
+    const huntDelta = ctx.policyDeltas[1] ?? 0;
+    s[GOAL.HUNT] += h < huntHungerMin && huntDelta > 0 ? 0 : huntDelta;
     s[GOAL.EAT] += ctx.policyDeltas[2] ?? 0;
     s[GOAL.DRINK] += ctx.policyDeltas[3] ?? 0;
     s[GOAL.REST] += ctx.policyDeltas[4] ?? 0;

@@ -1103,6 +1103,7 @@ export function createWorld({ seed = 1, caps = {}, physics = null, terrain: supp
         c.predatorScent = spId === SPECIES_ID.WOLF ? 0 : fields.sampleScent(e.x[i], e.z[i], SCENT_CHANNEL.PREDATOR);
         c.preyScent = spId === SPECIES_ID.WOLF ? fields.sampleScent(e.x[i], e.z[i], SCENT_CHANNEL.PREY) : 0;
         c.foodScent = fields.sampleScent(e.x[i], e.z[i], SCENT_CHANNEL.FOOD);
+        c.preyScarce = (counts[SPECIES_ID.RABBIT] + counts[SPECIES_ID.DEER]) < Math.max(24, counts[SPECIES_ID.WOLF] * 5);
         const speedNow = Math.hypot(e.vx[i], e.vz[i]);
         const hx1 = terrain.heightAt(e.x[i] + 0.8, e.z[i]) - terrain.heightAt(e.x[i] - 0.8, e.z[i]);
         const hz1 = terrain.heightAt(e.x[i], e.z[i] + 0.8) - terrain.heightAt(e.x[i], e.z[i] - 0.8);
