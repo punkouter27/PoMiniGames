@@ -7,6 +7,10 @@ $DeployResourceGroups = @('PoMiniGames')
 $DeployRoles = @(
     'Storage Blob Data Contributor|/resourceGroups/PoMiniGames/providers/Microsoft.Storage/storageAccounts/st5ln5hfdrvof5u2'
 )
+$DevRoles = @(
+    'Storage Table Data Contributor|/resourceGroups/PoMiniGames/providers/Microsoft.Storage/storageAccounts/st5ln5hfdrvof5u2'
+    'Storage Blob Data Contributor|/resourceGroups/PoMiniGames/providers/Microsoft.Storage/storageAccounts/st5ln5hfdrvof5u2'
+)
 $MonthlyBudgetUsd = 5            # resource-group budget; alerts email at 50%, 100% and a 100% forecast
 $AppRoles = @(                  # role | scope under the subscription ('' = the subscription itself)
     'Storage Table Data Contributor|/resourceGroups/PoMiniGames/providers/Microsoft.Storage/storageAccounts/st5ln5hfdrvof5u2'
@@ -30,6 +34,15 @@ foreach ($g in $AppRoles) {
     az role assignment create --assignee-object-id $mi --assignee-principal-type ServicePrincipal --role $role --scope "/subscriptions/$Sub$scope" -o none; Step "app: $role @ $(if ($scope) { $scope } else { 'subscription' })"
 }
 if ($KeyVaultAccess) { az keyvault set-policy -n $Vault --object-id $mi --secret-permissions get list -o none; Step "app: $Vault get/list" }
+
+# 1b. The signed-in developer (local dev via AzureCliCredential): data-plane roles on storage (Owner alone gives 403 on Table/Blob data).
+$me = az ad signed-in-user show --query id -o tsv 2>$null
+if ($me) {
+    foreach ($g in $DevRoles) {
+        $role, $scope = $g -split '\|', 2
+        az role assignment create --assignee-object-id $me --assignee-principal-type User --role $role --scope "/subscriptions/$Sub$scope" -o none; Step "dev: $role @ $(if ($scope) { $scope } else { 'subscription' })"
+    }
+}
 
 # 2. The CI deploy identity: GitHub OIDC, no secret, Contributor on its own resource group(s) only.
 $name = "gh-$($Repo.ToLower())-deploy"
