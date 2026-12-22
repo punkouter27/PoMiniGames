@@ -1,11 +1,14 @@
 // PoCapitol's Courtyard map: the nav grid, the map built from it, and the wave sim on top of the
 // shared engine. Runs on a made-up courtyard in the real file format (syntheticNav), so it does
 // not depend on the scan. Also checks that borrowing the engine leaves Capitol's own geometry intact.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { register, registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+import os from 'node:os';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 
 const root = path.resolve(import.meta.dirname, '../../../src/PoMiniGames.Client/wwwroot');
 const yuka = pathToFileURL(path.join(root, 'lib/yuka/yuka.module.js')).href;
@@ -44,6 +47,8 @@ const run = (state, seconds, each = () => {}) => {
 const nearest = (state, from) => state.enemies.filter(e => e.health > 0)
     .reduce((best, e) => { const d = Math.hypot(e.x - from.x, e.z - from.z); return d < best.d ? { e, d } : best; }, { e: null, d: Infinity });
 
+if (isMainThread) {
+after(() => stopBalancePool());
 test('nav grid: parses the bit-packed mask and walking surface', () => {
     assert.equal(nav.cols * nav.cell, 60);
     assert.ok(nav.walkable(0, 5), 'open floor');
@@ -305,6 +310,7 @@ test('scan nav (when shipped): spawn, enemy zones and waves are playable', async
         for (const b of [state.player, ...state.companions, ...state.enemies]) assert.ok(realMap.nav.walkable(b.x, b.z), 'no body inside scan geometry');
     } finally { world.useMap(null); }
 });
+}
 
 // ---- balance on the scan's own nav grid. The raider here is a competent player, not a stand-in for
 // careless fire: it shoots only down a lane with no crowd member on it (a machine-gun round takes
@@ -366,10 +372,88 @@ const playScan = (scan, difficulty, role, bot, seedValue) => {
     } finally { Math.random = originalRandom; world.useMap(null); }
 };
 
-test('balance (scan): a raider who picks clear lanes wins standard with most of the crowd left, on every seed', async t => {
+// Canonical 22 unique balance simulations, ordered longest-first so slow observer/idle runs
+// start immediately and finish without tail latency (standard/raider/lanes seed 1 is shared).
+const BALANCE_JOBS = [
+    ...[1, 2, 3, 4, 5, 6].map(seed => ({ key: `observer-idle-${seed}`, difficulty: 'standard', role: 'observer', bot: 'idle', seed })),
+    ...[1, 2, 3, 4, 5, 6].map(seed => ({ key: `raider-idle-${seed}`, difficulty: 'standard', role: 'raider', bot: 'idle', seed })),
+    { key: 'story-idle-1', difficulty: 'story', role: 'raider', bot: 'idle', seed: 1 },
+    { key: 'story-lanes-1', difficulty: 'story', role: 'raider', bot: 'lanes', seed: 1 },
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map(seed => ({ key: `raider-lanes-${seed}`, difficulty: 'standard', role: 'raider', bot: 'lanes', seed })),
+];
+
+let balancePromise = null;
+let balanceWorkers = [];
+
+function stopBalancePool() {
+    const active = balanceWorkers;
+    balanceWorkers = [];
+    return Promise.all(active.map(w => w.terminate().catch(() => {})));
+}
+
+function startBalancePool() {
+    if (balancePromise) return balancePromise;
+    balancePromise = (async () => {
+        if (!fs.existsSync(path.join(root, 'models/pocapitol/courtyard/courtyard-nav.json'))) return null;
+        const results = new Map();
+        const workerCount = Math.max(1, Math.min((os.availableParallelism?.() ?? 4) - 1, BALANCE_JOBS.length));
+        const selfUrl = new URL(import.meta.url);
+        let nextIdx = 0;
+        let doneCount = 0;
+        let settled = false;
+
+        await new Promise((resolve, reject) => {
+            const fail = err => {
+                if (settled) return;
+                settled = true;
+                stopBalancePool().finally(() => reject(err));
+            };
+            const finishIfDone = () => {
+                if (settled || doneCount < BALANCE_JOBS.length) return;
+                settled = true;
+                stopBalancePool().finally(resolve);
+            };
+            for (let i = 0; i < workerCount; i++) {
+                const w = new Worker(selfUrl);
+                balanceWorkers.push(w);
+                w.on('message', msg => {
+                    if (settled) return;
+                    if (msg.key !== undefined) {
+                        results.set(msg.key, msg.result);
+                        doneCount++;
+                        finishIfDone();
+                    }
+                    if (!settled) {
+                        if (nextIdx < BALANCE_JOBS.length) w.postMessage(BALANCE_JOBS[nextIdx++]);
+                        else w.postMessage(null);
+                    }
+                });
+                w.on('error', fail);
+                w.on('exit', code => {
+                    if (!settled && code !== 0) fail(new Error(`balance worker exited ${code}`));
+                });
+            }
+        });
+        return results;
+    })();
+    return balancePromise;
+}
+
+if (!isMainThread) {
     const scan = await scanMap();
-    if (!scan) return t.skip('courtyard-nav.json not present');
-    const results = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => playScan(scan, 'standard', 'raider', 'lanes', seed));
+    parentPort.on('message', job => {
+        if (job === null) process.exit(0);
+        const result = playScan(scan, job.difficulty, job.role, job.bot, job.seed);
+        parentPort.postMessage({ key: job.key, result });
+    });
+    parentPort.postMessage({ ready: true });
+} else {
+const filtered = process.argv.some(a => a.startsWith('--test-name-pattern'));
+if (!filtered && fs.existsSync(shippedNav)) startBalancePool();
+test('balance (scan): a raider who picks clear lanes wins standard with most of the crowd left, on every seed', async t => {
+    const pool = await startBalancePool();
+    if (!pool) return t.skip('courtyard-nav.json not present');
+    const results = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => pool.get(`raider-lanes-${seed}`));
     assert.ok(results.every(r => r.outcome === 'repelled'), `every attempt is won: ${JSON.stringify(results)}`);
     const left = results.map(r => r.crowd).sort((x, y) => x - y);
     assert.ok((left[3] + left[4]) / 2 >= (CROWD - 1) / 3, `the median attempt keeps at least a third of the crowd: ${left}`);
@@ -377,24 +461,25 @@ test('balance (scan): a raider who picks clear lanes wins standard with most of 
 });
 
 test('balance (scan): a raider who stands still loses standard, on every seed', async t => {
-    const scan = await scanMap();
-    if (!scan) return t.skip('courtyard-nav.json not present');
-    const results = [1, 2, 3, 4, 5, 6].map(seed => playScan(scan, 'standard', 'raider', 'idle', seed).outcome);
+    const pool = await startBalancePool();
+    if (!pool) return t.skip('courtyard-nav.json not present');
+    const results = [1, 2, 3, 4, 5, 6].map(seed => pool.get(`raider-idle-${seed}`).outcome);
     assert.deepEqual(results, results.map(() => 'overcome'), 'an idle raider is overcome');
 });
 
 test('balance (scan): an observer of an unled crowd sees it lose standard, on every seed', async t => {
-    const scan = await scanMap();
-    if (!scan) return t.skip('courtyard-nav.json not present');
-    const results = [1, 2, 3, 4, 5, 6].map(seed => playScan(scan, 'standard', 'observer', 'idle', seed).outcome);
+    const pool = await startBalancePool();
+    if (!pool) return t.skip('courtyard-nav.json not present');
+    const results = [1, 2, 3, 4, 5, 6].map(seed => pool.get(`observer-idle-${seed}`).outcome);
     assert.deepEqual(results, results.map(() => 'dispersed'), 'the crowd is dispersed');
 });
 
 test('balance (scan): story is easier than standard', async t => {
-    const scan = await scanMap();
-    if (!scan) return t.skip('courtyard-nav.json not present');
-    const story = playScan(scan, 'story', 'raider', 'lanes', 1), standard = playScan(scan, 'standard', 'raider', 'lanes', 1);
+    const pool = await startBalancePool();
+    if (!pool) return t.skip('courtyard-nav.json not present');
+    const story = pool.get('story-lanes-1'), standard = pool.get('raider-lanes-1');
     assert.equal(story.outcome, 'repelled');
     assert.ok(story.crowd > standard.crowd + 40, `story keeps far more of the crowd: ${story.crowd} against ${standard.crowd}`);
-    assert.equal(playScan(scan, 'story', 'raider', 'idle', 1).outcome, 'repelled', 'story forgives a raider who does nothing');
+    assert.equal(pool.get('story-idle-1').outcome, 'repelled', 'story forgives a raider who does nothing');
 });
+}
