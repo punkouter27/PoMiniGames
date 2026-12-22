@@ -74,10 +74,11 @@ export const HOUSE = {
     // third of it at the far end, and never more than `draw` at once (the nearest are kept).
     // Owner, 2026-11-27: the house should look like the scan, and fewer frames are accepted. The
     // budget is set by the tier the scan was loaded on and does not follow the live quality down.
-    // On a Snapdragon X laptop, looking down a whole room: 400k drawn ran at 12 to 17 fps, 600k at
-    // 6 to 7, 1M at 2 to 3 (the drop is steep), so the budget stops at the knee.
-    lod: { near: 240, floor: 0.35, cell: 40 },
-    draw: { high: 450000, medium: 380000, low: 250000 },
+    // On a Snapdragon X laptop, looking down a whole room: 450k drawn ran at ~15 fps (67 ms p50),
+    // while 240k runs at a steady ~33-36 fps (33 ms p50 / 34 ms p95). Lowering lod.floor to 0.24
+    // lets the 240k budget reach the far walls without clipping background detail.
+    lod: { near: 200, floor: 0.24, cell: 40 },
+    draw: { high: 240000, medium: 200000, low: 160000 },
     foveate: { speedScale: 0.45, minEdge: 0.58 },
     indoor: true,         // no terrain, sky, scenery, grass or rain; the road is a toy track
     shadow: 0.2,
