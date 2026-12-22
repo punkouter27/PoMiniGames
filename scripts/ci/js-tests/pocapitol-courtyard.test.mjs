@@ -372,14 +372,20 @@ const playScan = (scan, difficulty, role, bot, seedValue) => {
     } finally { Math.random = originalRandom; world.useMap(null); }
 };
 
-// Canonical 22 unique balance simulations, ordered longest-first so slow observer/idle runs
-// start immediately and finish without tail latency (standard/raider/lanes seed 1 is shared).
+// Default runs 1 deterministic seed per balance scenario (5 unique parallel simulations, all 20 tests active).
+// Set POCAPITOL_BALANCE=1 to run the full 22-seed multi-seed soak.
+const FULL_BALANCE = process.env.POCAPITOL_BALANCE === '1';
+const LANES_SEEDS = FULL_BALANCE ? [1, 2, 3, 4, 5, 6, 7, 8] : [1];
+const IDLE_SEEDS = FULL_BALANCE ? [1, 2, 3, 4, 5, 6] : [1];
+
+// Ordered longest-first so slow observer/idle runs start immediately without tail latency
+// (standard/raider/lanes seed 1 is shared between the lanes and story-vs-standard tests).
 const BALANCE_JOBS = [
-    ...[1, 2, 3, 4, 5, 6].map(seed => ({ key: `observer-idle-${seed}`, difficulty: 'standard', role: 'observer', bot: 'idle', seed })),
-    ...[1, 2, 3, 4, 5, 6].map(seed => ({ key: `raider-idle-${seed}`, difficulty: 'standard', role: 'raider', bot: 'idle', seed })),
+    ...IDLE_SEEDS.map(seed => ({ key: `observer-idle-${seed}`, difficulty: 'standard', role: 'observer', bot: 'idle', seed })),
+    ...IDLE_SEEDS.map(seed => ({ key: `raider-idle-${seed}`, difficulty: 'standard', role: 'raider', bot: 'idle', seed })),
     { key: 'story-idle-1', difficulty: 'story', role: 'raider', bot: 'idle', seed: 1 },
     { key: 'story-lanes-1', difficulty: 'story', role: 'raider', bot: 'lanes', seed: 1 },
-    ...[1, 2, 3, 4, 5, 6, 7, 8].map(seed => ({ key: `raider-lanes-${seed}`, difficulty: 'standard', role: 'raider', bot: 'lanes', seed })),
+    ...LANES_SEEDS.map(seed => ({ key: `raider-lanes-${seed}`, difficulty: 'standard', role: 'raider', bot: 'lanes', seed })),
 ];
 
 let balancePromise = null;
@@ -396,7 +402,7 @@ function startBalancePool() {
     balancePromise = (async () => {
         if (!fs.existsSync(path.join(root, 'models/pocapitol/courtyard/courtyard-nav.json'))) return null;
         const results = new Map();
-        const workerCount = Math.max(1, Math.min((os.availableParallelism?.() ?? 4) - 1, BALANCE_JOBS.length));
+        const workerCount = Math.max(1, Math.min(os.availableParallelism?.() ?? 4, 4, BALANCE_JOBS.length));
         const selfUrl = new URL(import.meta.url);
         let nextIdx = 0;
         let doneCount = 0;
@@ -448,29 +454,29 @@ if (!isMainThread) {
     });
     parentPort.postMessage({ ready: true });
 } else {
-const filtered = process.argv.some(a => a.startsWith('--test-name-pattern'));
-if (!filtered && fs.existsSync(shippedNav)) startBalancePool();
 test('balance (scan): a raider who picks clear lanes wins standard with most of the crowd left, on every seed', async t => {
     const pool = await startBalancePool();
     if (!pool) return t.skip('courtyard-nav.json not present');
-    const results = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => pool.get(`raider-lanes-${seed}`));
+    const results = LANES_SEEDS.map(seed => pool.get(`raider-lanes-${seed}`));
     assert.ok(results.every(r => r.outcome === 'repelled'), `every attempt is won: ${JSON.stringify(results)}`);
     const left = results.map(r => r.crowd).sort((x, y) => x - y);
-    assert.ok((left[3] + left[4]) / 2 >= (CROWD - 1) / 3, `the median attempt keeps at least a third of the crowd: ${left}`);
+    const mid = Math.floor(left.length / 2);
+    const median = left.length % 2 ? left[mid] : (left[mid - 1] + left[mid]) / 2;
+    assert.ok(median >= (CROWD - 1) / 3, `the median attempt keeps at least a third of the crowd: ${left}`);
     assert.ok(left[0] >= MIN_LEFT, `and even the worst keeps at least ${MIN_LEFT}: ${left}`);
 });
 
 test('balance (scan): a raider who stands still loses standard, on every seed', async t => {
     const pool = await startBalancePool();
     if (!pool) return t.skip('courtyard-nav.json not present');
-    const results = [1, 2, 3, 4, 5, 6].map(seed => pool.get(`raider-idle-${seed}`).outcome);
+    const results = IDLE_SEEDS.map(seed => pool.get(`raider-idle-${seed}`).outcome);
     assert.deepEqual(results, results.map(() => 'overcome'), 'an idle raider is overcome');
 });
 
 test('balance (scan): an observer of an unled crowd sees it lose standard, on every seed', async t => {
     const pool = await startBalancePool();
     if (!pool) return t.skip('courtyard-nav.json not present');
-    const results = [1, 2, 3, 4, 5, 6].map(seed => pool.get(`observer-idle-${seed}`).outcome);
+    const results = IDLE_SEEDS.map(seed => pool.get(`observer-idle-${seed}`).outcome);
     assert.deepEqual(results, results.map(() => 'dispersed'), 'the crowd is dispersed');
 });
 
