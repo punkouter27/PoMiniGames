@@ -402,7 +402,7 @@ function sortWorkerBody() {
 export function createSplatCloud(THREE, TSL, packed, opts = {}) {
     const { float, vec2, vec3, vec4, int, ivec2, uniform, textureLoad, instancedBufferAttribute, positionGeometry,
         modelViewMatrix, cameraProjectionMatrix, screenSize, varying, exp, sqrt, max, min, dot, normalize, smoothstep,
-        abs, pow, mix, select, mod, floor, clamp, cameraPosition } = TSL;
+        step, abs, pow, mix, select, mod, floor, clamp, cameraPosition } = TSL;
     const n = packed.n;
     const mk = (arr, type, fmt) => {
         const t = new THREE.DataTexture(arr, TEX_W, packed.rows, fmt ?? THREE.RGBAFormat, type ?? THREE.FloatType);
@@ -472,11 +472,14 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
     const drop = tiny.or(clip.w.lessThanEqual(0.01)).or(abs(ndc.x).greaterThan(1.4)).or(abs(ndc.y).greaterThan(1.4))
         .or(U.cropOn.greaterThan(0.5).and(edge.lessThan(0)))
         .or(U.hideOn.greaterThan(0.5).and(high));
-    const fade = select(U.cropOn.greaterThan(0.5), smoothstep(0, U.fade, edge), float(1));
+    // Branchless mix+step (never TSL select/ConditionalNode): r186 emits select() as an if/else and hoists
+    // first-referenced shared nodes (modelViewMatrix, view, d, edge) into the branch, zeroing them when false.
+    const fade = mix(float(1), smoothstep(0, max(U.fade, 1e-4), edge), step(0.5, U.cropOn));
     // A camera that rides inside or against the scan (a third-person camera in a doorway) sees the nearest
     // gaussians as huge soft sheets: opt-in `nearFade` = { from, to } fades what is closer than `to` metres
     // (view depth) out entirely by `from`.
-    const near = select(U.nearFade.y.greaterThan(U.nearFade.x), smoothstep(U.nearFade.x, U.nearFade.y, d), float(1));
+    const nearHi = max(U.nearFade.y, U.nearFade.x.add(1e-4));
+    const near = mix(float(1), smoothstep(U.nearFade.x, nearHi, d), step(U.nearFade.x.add(1e-5), U.nearFade.y));
     const pk = c.z, cb = pk.div(65536).floor(), cg = pk.sub(cb.mul(65536)).div(256).floor(), cr = pk.sub(cb.mul(65536)).sub(cg.mul(256));
     const base = vec3(cr, cg, cb).div(255);
     // View-dependent colour (degree-1 SH): three world vectors, 8 bits a component, one float each.
@@ -488,7 +491,7 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
     const viewDir = normalize(center.sub(cameraPosition));
     const shCol = vec3(dot(viewDir, unpack(dsh.x)), dot(viewDir, unpack(dsh.y)), dot(viewDir, unpack(dsh.z))).mul(0.4886025119029199);
     const rgb = clamp(base.add(shCol.mul(U.shOn)), 0, 1);
-    const lin = mix(rgb, pow(max(rgb, 0), vec3(2.2)).mul(U.lift), U.linear);
+    const lin = mix(rgb, pow(max(rgb, 1e-5), vec3(2.2)).mul(U.lift), U.linear);
     const lit = lin.mul(U.ambientTint).add(vec3(U.flash));
     const vColor = varying(lit, 'vSplatColor'), vAlpha = varying(a.w.mul(fade).mul(near).mul(U.opacity), 'vSplatAlpha'), vQuad = varying(q, 'vSplatQuad');
 

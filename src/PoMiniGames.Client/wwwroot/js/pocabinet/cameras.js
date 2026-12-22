@@ -59,17 +59,17 @@ export function setView(sh, p) {
         // An indoor scan (the house) sets its own chase: higher, so the camera sits nearer where
         // the scan was filmed from.
         const room = !far && sh.indoor ? sh.chaseLook : null;
-        const back = (far ? 13 : room ? room.back : 7.4) + s01 * (far ? 2 : 1.6);
-        const up = (far ? 5.2 : room ? room.up : 2.35) + s01 * 0.25;
+        const back = (far ? 9.2 : room ? room.back : 5.4) + s01 * (far ? 1.3 : 0.85);
+        const up = (far ? 3.8 : room ? room.up : 2.25) + s01 * (far ? 0.2 : 0.15);
         const target = sh._v.set(x - fx * back, h - rise * back + up, z - fz * back);
         // Lagged follow so the car swings in frame through corners; time-based so
         // the lag is the same at 30 fps as at 144.
         const dt = Number(p.dt) || 0;
-        const k = dt > 0 ? 1 - Math.exp(-dt * (far ? 5 : 8)) : 0.18;
-        const ahead = far ? 6 : 4.5;
+        const k = dt > 0 ? 1 - Math.exp(-dt * (far ? 8 : 14)) : 0.25;
+        const ahead = far ? 6 : 5.0;
         const steerLat = (Number(p.steer) || 0) * 0.65 * s01;
         const sx = -fz * steerLat, sz = fx * steerLat;
-        const look = (sh._lookTmp || (sh._lookTmp = new THREE.Vector3())).set(x + fx * ahead + sx, h + rise * ahead + (far ? 0.6 : room ? room.look : 1.0), z + fz * ahead + sz);
+        const look = (sh._lookTmp || (sh._lookTmp = new THREE.Vector3())).set(x + fx * ahead + sx, h + rise * ahead + (far ? 0.65 : room ? room.look : 0.45), z + fz * ahead + sz);
         const carChanged = p.carId !== undefined && p.carId !== sh._chaseCarId;
         if (!sh._chaseInit || p.snap || (carChanged && sh._chase.distanceTo(target) > 35)) {
             sh._chase.copy(target);
@@ -77,7 +77,7 @@ export function setView(sh, p) {
             sh._chaseInit = true;
         } else {
             sh._chase.lerp(target, k);
-            sh._chaseLook.lerp(look, 1 - Math.exp(-(dt || 0.016) * 14));
+            sh._chaseLook.lerp(look, 1 - Math.exp(-(dt || 0.016) * 18));
         }
         if (p.carId !== undefined) sh._chaseCarId = p.carId;
         sh._chase.y = Math.max(sh._chase.y, h + 0.7);

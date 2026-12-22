@@ -84,7 +84,7 @@ export const HOUSE = {
     // The chase camera rides higher and further back here (cameras.js): the scan was filmed from
     // standing height, and the closer the camera gets to the floor the more it sees what the
     // capture never did (smears and floaters).
-    chase: { back: 10.5, up: 5.2, look: 1.4 },
+    chase: { back: 7.2, up: 3.6, look: 0.55 },
     groundY: -110,        // world units: a dark floor under the house, below the stairwell's foot
     deckFrom: 40,         // sim units (5 cm): past this the road is off the floor, on stilts
     stiltEvery: 8,        // samples between pairs of stilts (~25 cm of road)
