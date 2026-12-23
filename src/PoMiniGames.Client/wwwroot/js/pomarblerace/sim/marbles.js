@@ -12,8 +12,9 @@
 // become a silent no-op in two systems that were written to use it: game.js divides the kicker
 // impulse and the steering force by it, so with a uniform field a kicker shoved all 101 marbles
 // by precisely the same amount and the scramble it is supposed to cause was the same scramble
-// every time. Radius is deliberately NOT varied: the pack is one InstancedMesh over a shared
-// SphereGeometry, and the collision radius would then disagree with what is drawn.
+// every time. Radius now varies too (PACK_RADIUS_SPREAD): the pack is one InstancedMesh over a
+// shared unit SphereGeometry, so each instance carries its own scale and its collider is built
+// from the same number — what is drawn and what collides stay in step.
 //
 // The player may pick a WEIGHT (see WEIGHTS) inside that same spread, and a SKIN (see SKINS) that
 // changes the finish but never the colour — yours is always the one red marble.
@@ -36,27 +37,7 @@ import * as TSL from 'three-eco/tsl';
 import * as CANNON from '../../platform/physics/cannonCompat.js';
 import { newProjection } from './maps.js';
 import { readPref } from '../store.js';
-import { createJellyShell } from '../../platform/3d/softBody.js';
 import { calibratePbrMetal } from '../../platform/3d/r188Features.js';
-
-// The jelly shell is decoration: skipped on the low tier and when the user asks for less motion.
-function jellyAllowed() {
-  try {
-    const q = typeof window !== 'undefined' ? window.PoQuality : null;
-    if (q && typeof q.tier === 'function' && q.tier() === 'low') return false;
-    const de = typeof document !== 'undefined' ? document.documentElement : null;
-    if (de && de.dataset && de.dataset.motion === 'reduce') return false;
-    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  } catch { /* gate open */ }
-  return true;
-}
-
-// #23 chromatic dispersion on the glass marbles (heavy tier only, where they transmit at all): the
-// refraction through the player and the glass top three splits into colour fringes, the way real
-// soda-lime glass does at a sphere's rim. Dispersion > 0 is a shader define, so turning Effects to
-// Lite recompiles those few materials once; it is never animated.
-const DISPERSION_LEADERS = 0.45;
-const DISPERSION_PLAYER = 0.3;
 
 export const MARBLE_COUNT = 101;    // 1 red player + 100 AI rivals
 export const PLAYER_INDEX = 0;      // index 0 is the red marble the player controls
@@ -124,11 +105,23 @@ const packMass = (i) => {
   return 1.0 + (2 * (h - Math.floor(h)) - 1) * PACK_MASS_SPREAD;
 };
 
+// Half-width of the pack's SIZE spread, as a fraction of the baseline radius. Real marbles out of
+// one bag are not identical, and a field of 100 identical spheres reads as a copy-paste. The
+// PLAYER is pinned to exactly 1.0 so the ghost, the online stream and the start grid keep their
+// geometry. Deterministic per index, like the mass.
+export const PACK_RADIUS_SPREAD = 0.08;
+
+const packRadius = (i) => {
+  if (i === PLAYER_INDEX) return 1.0;
+  const h = Math.sin(i * 78.233) * 43758.5453;
+  return 1.0 + (2 * (h - Math.floor(h)) - 1) * PACK_RADIUS_SPREAD;
+};
+
 export const MARBLE_ROSTER = Array.from({ length: MARBLE_COUNT }, (_, i) => ({
   name: i === PLAYER_INDEX ? 'You' : 'Marble',
   color: marbleColor(i),
   // No linear damping: air drag (∝ v²) and rolling resistance are applied as forces (course.js _applyAir).
-  radius: 1.0, mass: packMass(i), linDamp: 0, angDamp: 0.002,
+  radius: packRadius(i), mass: packMass(i), linDamp: 0, angDamp: 0.002,
 }));
 
 // Hard ceiling on marble speed, world units/s. This is a SAFETY interlock, not a game feel knob.
@@ -189,6 +182,7 @@ const LEADERS = 3;
 const ATLAS_COLS = 4, ATLAS_ROWS = 4;
 const ATLAS_CELLS = ATLAS_COLS * ATLAS_ROWS;
 const ATLAS_CELL = 256;                       // px per cell → 1024×1024 sheet
+const INTERIOR_SHIFT = 0.07;                  // how far the deep glass sample sits below the surface, in cells
 
 let _atlasTex = null;
 function marbleAtlas() {
@@ -394,13 +388,21 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
     // bottom-hemisphere grounding AO & subtle pack neighbor contact darkening (zero neon iridescence).
     const cellUv = TSL.uv().mul(TSL.vec2(cellU, cellV)).add(TSL.attribute('aUvOffset', 'vec2'));
     const surf = TSL.attribute('aSurfaceState', 'vec3'); // x=wet, y=mud, z=packAO
+    const viewN = TSL.normalize(TSL.normalView);
+    const ndotv = TSL.max(TSL.dot(viewN, TSL.normalize(TSL.positionViewDirection)), 0.0);
     const texCol = TSL.texture(atlas, cellUv);
+    // The pattern is not printed on the surface: a second, deeper sample is taken along the
+    // refracted view ray, so the swirl reads as sitting inside the glass and slides against the
+    // highlights as the marble rolls. Clamped inside the cell so a neighbour's pattern never bleeds.
+    const deepUv = TSL.min(TSL.max(TSL.uv().add(viewN.xy.mul(INTERIOR_SHIFT)), TSL.vec2(0.02, 0.02)), TSL.vec2(0.98, 0.98));
+    const texDeep = TSL.texture(atlas, deepUv.mul(TSL.vec2(cellU, cellV)).add(TSL.attribute('aUvOffset', 'vec2')));
+    const deepK = TSL.smoothstep(0.1, 0.85, ndotv).mul(0.6);
+    const bodyCol = TSL.mix(texCol.rgb, texDeep.rgb.mul(TSL.vec3(0.84, 0.9, 0.97)), deepK);
     const hemiAo = TSL.smoothstep(-0.85, 0.35, TSL.normalWorld.y).mul(0.28).add(0.72);
-    const ndotv = TSL.max(TSL.dot(TSL.normalize(TSL.normalView), TSL.normalize(TSL.positionViewDirection)), 0.0);
     const fres = TSL.pow(ndotv.oneMinus(), 4.0);
     const glassCore = TSL.mix(TSL.vec3(0.76, 0.80, 0.86), TSL.vec3(1.0, 1.0, 1.0), ndotv);
     const mudTint = TSL.vec3(0.32, 0.24, 0.16);
-    const baseCol = TSL.mix(texCol.rgb.mul(glassCore), mudTint, surf.y.mul(0.42));
+    const baseCol = TSL.mix(bodyCol.mul(glassCore), mudTint, surf.y.mul(0.42));
     packMat.colorNode = baseCol.mul(hemiAo).mul(surf.z);
     packMat.roughnessNode = TSL.mix(TSL.mix(TSL.float(0.14), TSL.float(0.04), surf.x), TSL.float(0.58), surf.y);
     // Clean warm-white optical glass Fresnel rim (max 0.08, no rainbow neon)
@@ -432,9 +434,8 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
     glassMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff, roughness: 0.05, metalness: 0.02,
       transmission: 0.78, thickness: 2.0, ior: 1.54,
-      dispersion: DISPERSION_LEADERS,
       attenuationColor: new THREE.Color(0xdbeafe), attenuationDistance: 4.5,
-      clearcoat: 1, clearcoatRoughness: 0.04, iridescence: 0.55,
+      clearcoat: 1, clearcoatRoughness: 0.04,
       envMap: envMap || null, envMapIntensity: envMap ? 1.5 : 0,
     });
     glassMesh = new THREE.InstancedMesh(glassGeo, glassMat, LEADERS);
@@ -450,6 +451,7 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
   // every marble. sync() runs 100 times a frame; allocating here would be 6000 objects/second.
   const _m4 = new THREE.Matrix4();
   const _scale = new THREE.Vector3(1, 1, 1);
+  const _rs = new THREE.Vector3(1, 1, 1);   // per-marble instance scale (the pack geometry is a unit sphere)
   const _zero = new THREE.Vector3(0, 0, 0);
   const _col = new THREE.Color();
 
@@ -497,10 +499,8 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
           transmission: chrome ? 0 : 0.62,
           thickness: chrome ? 0 : 1.8,
           ior: 1.52,
-          dispersion: chrome ? 0 : DISPERSION_PLAYER,
           attenuationColor: new THREE.Color(0xfca5a5),
           attenuationDistance: 3.5,
-          iridescence: skin === 'galaxy' ? 1 : 0.45,
         } : {}),
       });
       if (chrome) calibratePbrMetal(mat, { metalness: 0.96, roughness: 0.12, clearcoat: glass ? 0.6 : 0 });
@@ -565,15 +565,6 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
     }
     world.addBody(body);
 
-    // Soft-body squash-and-stretch (platform/3d/softBody.js, XPBD on the GPU): the player's marble
-    // wears a translucent jelly shell that is pressed flat by landings and knocks, bulges sideways
-    // (volume constraint) and wobbles back. Medium/high tiers only, and not under reduced motion.
-    let jelly = null;
-    if (isPlayer && jellyAllowed()) {
-      jelly = createJellyShell({ radius: radius * 1.18, subdiv: 3, color: 0xff8a8a, opacity: 0.42, emissive: 0x7a1818 });
-      group.add(jelly.mesh);
-    }
-
     // #4 Wet-track darkening trail ribbon behind the player marble after exiting the Water Flume.
     let wetPoints = null;
     if (isPlayer) {
@@ -590,9 +581,9 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
       wetPoints.userData = { buf: wPos, head: 0, count: 0, accum: 0, geo: wGeo, mat: wMat, noAO: true };
     }
 
-    marbles.push({
+    const marble = {
       index: i, body, mesh, packIndex,
-      blob, jelly, wetPoints, _wetTimer: 0,
+      blob, wetPoints, _wetTimer: 0,
       spec, radius, sphereGeo, blobGeo,
       finished: false, finishOrder: -1, place: -1, finishTime: 0,
       // prevPlace lets the director spot an overtake without re-deriving standings.
@@ -608,7 +599,10 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
       pathIndex: -1,
       // Owned and reused, never reallocated — updateProgress() writes into it in place.
       proj: newProjection(),
-    });
+    };
+    marbles.push(marble);
+    // World-level collision events arrive as collider metadata: this is how one maps back to its marble.
+    body.userData = marble;
   }
 
   // ── Subtle translucent wake wisps (no neon additive beams) ──
@@ -687,7 +681,7 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
   // marble's whole life, so they cost nothing per frame.
   for (const m of marbles) {
     if (m.packIndex < 0) continue;
-    _m4.compose(m.mesh.position, m.mesh.quaternion, _scale);
+    _m4.compose(m.mesh.position, m.mesh.quaternion, _rs.setScalar(m.radius));
     pack.setMatrixAt(m.packIndex, _m4);
     // Online mode recolours one pack marble for the guest (tuning.js GUEST_COLOR); everything
     // else keeps its palette entry.
@@ -704,9 +698,20 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
   // Remove a marble that has fallen off the track: pull its body out of the
   // world (safe here — this runs from the frame loop, never inside a contact
   // callback) and hide its visuals. It no longer counts toward the race.
-  function eliminate(m) {
+  // A marble has left the course. It is out of the race at once — standings, finishes, progress
+  // and every course force skip an eliminated marble — but its body and its visuals stay, so it
+  // visibly falls away instead of vanishing. course.js calls eliminate() a moment later.
+  function lose(m) {
     if (m.eliminated) return;
     m.eliminated = true;
+    m.place = -1;
+    m.falling = true;
+  }
+
+  function eliminate(m) {
+    if (m.eliminated && !m.falling) return;
+    m.eliminated = true;
+    m.falling = false;
     // Clear the stale placing. leaderboard() only ranks marbles still in the race, so an
     // eliminated marble would otherwise keep whatever place it held on the frame before it
     // fell — and a player eliminated while running 2nd would be scored a top-3 finish.
@@ -780,7 +785,7 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
     const canInterp = !!(pw && world.stepnumber > 0);
     let packDirty = false;
     for (const m of marbles) {
-      if (m.eliminated) continue;
+      if (m.eliminated && !m.falling) continue;
       if (canInterp && m.body._rec && !m.finished && !(m.respawnT > 0)) {
         pw.getPose(m.body._rec, _pose, true);
         m.mesh.position.set(_pose.x, _pose.y, _pose.z);
@@ -790,19 +795,11 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
         m.mesh.quaternion.copy(m.body.quaternion);
       }
       m.speed = m.body.velocity.length();
-      if (m.jelly) {
-        const now = performance.now(), dt = Math.min(0.05, (now - (m.jellyT || now)) / 1000);
-        m.jellyT = now;
-        const on = !m.finished && jellyAllowed();
-        m.jelly.mesh.visible = on;
-        if (on && dt > 0) m.jelly.update(dt, m.mesh.position, m.body.velocity);
-      }
-
       // Pack marbles are drawn as instances: push the proxy's transform into the matrix buffer.
       // Colour is NOT written here — each marble's palette colour is constant and was seeded at
       // construction, so the per-frame cost is the transform alone.
       if (m.packIndex >= 0) {
-        _m4.compose(m.mesh.position, m.mesh.quaternion, _scale);
+        _m4.compose(m.mesh.position, m.mesh.quaternion, _rs.setScalar(m.radius));
         pack.setMatrixAt(m.packIndex, _m4);
         packDirty = true;
         // #8 Per-marble wet/mud surface transfer + pack contact darkening
@@ -886,7 +883,7 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
       let n = 0;
       for (const m of lead) {
         if (m.eliminated || m.packIndex < 0) continue;
-        _m4.compose(m.mesh.position, m.mesh.quaternion, _scale);
+        _m4.compose(m.mesh.position, m.mesh.quaternion, _rs.setScalar(m.radius));
         glassMesh.setMatrixAt(n, _m4);
         glassMesh.setColorAt(n, _col.setHex(colorOf(m)));
         _m4.compose(m.mesh.position, m.mesh.quaternion, _zero);
@@ -997,7 +994,6 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
       try { world.removeBody(m.body); } catch { }
       // Blob/red-material/red-geometry are owned by the player marble only.
       if (m.blob) m.blob.material.dispose();
-      if (m.jelly) m.jelly.dispose();
       if (m.wetPoints) { m.wetPoints.userData.geo.dispose(); m.wetPoints.userData.mat.dispose(); }
       if (m.index === PLAYER_INDEX) {
         // The player's map is a CLONE of the atlas. Dispose the clone (it owns its own GPU
@@ -1012,14 +1008,5 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
     }
   }
 
-  // #23 — Effects: Lite drops the dispersion on the live glass; Full puts it back. Only materials
-  // that transmit carry it (the chrome skin and the non-heavy standard material never did).
-  function setEffects(level) {
-    const on = level !== 'lite';
-    if (glassMat) glassMat.dispersion = on ? DISPERSION_LEADERS : 0;
-    const pm = marbles[PLAYER_INDEX] && marbles[PLAYER_INDEX].mesh.material;
-    if (pm && pm.isMeshPhysicalMaterial && pm.transmission > 0) pm.dispersion = on ? DISPERSION_PLAYER : 0;
-  }
-
-  return { marbles, group, pack, decorations, clampSpeeds, updateProgress, sync, eliminate, checkFinishes, forceFinishRemaining, leaderboard, progress, progressOf, setEffects, dispose };
+  return { marbles, group, pack, decorations, clampSpeeds, updateProgress, sync, lose, eliminate, checkFinishes, forceFinishRemaining, leaderboard, progress, progressOf, dispose };
 }

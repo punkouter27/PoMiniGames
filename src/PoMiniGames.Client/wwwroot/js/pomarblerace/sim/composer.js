@@ -30,7 +30,7 @@ export const THEMES = [
     acts: ['#7dd3fc', '#cbd5e1', '#38bdf8', '#f8fafc'],
     actNames: ['Snowline', 'Glacier Shelf', 'Melt Stream', 'Granite Run'],
     favor: ['ice', 'cobble', 'puddles', 'ramps'],
-    splat: { kind: 'peaks', rock: [0x475569, 0x64748b], top: 0xf1f5f9, accent: [0xbae6fd], accentShare: 0.008 },
+    splat: { kind: 'peaks', rock: [0x475569, 0x64748b], top: 0xf1f5f9, accent: [0xbae6fd], accentShare: 0 },
   },
   {
     id: 'forest', name: 'Woodland Creek',
@@ -42,7 +42,7 @@ export const THEMES = [
     acts: ['#4ade80', '#a3e635', '#38bdf8', '#f59e0b'],
     actNames: ['Timber Approach', 'Mossy Gorge', 'Creek Puddles', 'Pine Basin'],
     favor: ['timber', 'moss', 'mud', 'puddles'],
-    splat: { kind: 'canopy', rock: [0x3d4234, 0x515742], top: 0x3a6b3d, accent: [0xfde68a, 0x86efac], accentShare: 0.006 },
+    splat: { kind: 'canopy', rock: [0x3d4234, 0x515742], top: 0x3a6b3d, accent: [0xfde68a, 0x86efac], accentShare: 0 },
   },
   {
     id: 'canyon', name: 'Red Rock Canyon',
@@ -54,7 +54,7 @@ export const THEMES = [
     acts: ['#f59e0b', '#fb923c', '#38bdf8', '#fde68a'],
     actNames: ['Sandstone Ridge', 'Dune Wash', 'Arroyo Jump', 'Oasis Pools'],
     favor: ['sand', 'gravel', 'ramps', 'gullies'],
-    splat: { kind: 'mesa', rock: [0x8c4727, 0xb8643a], top: 0xdd9f6c, accent: [0xfde68a], accentShare: 0.004 },
+    splat: { kind: 'mesa', rock: [0x8c4727, 0xb8643a], top: 0xdd9f6c, accent: [0xfde68a], accentShare: 0 },
   },
   {
     id: 'quarry', name: 'Highland Quarry',
@@ -66,7 +66,7 @@ export const THEMES = [
     acts: ['#94a3b8', '#fbbf24', '#38bdf8', '#cbd5e1'],
     actNames: ['Quarry Rim', 'Crushed Shale', 'Cobble Drop', 'Slate Run'],
     favor: ['gravel', 'cobble', 'ramps', 'puddles'],
-    splat: { kind: 'basalt', rock: [0x4b525c, 0x646c78], top: 0x8b939e, accent: [0xe2e8f0], accentShare: 0.004 },
+    splat: { kind: 'basalt', rock: [0x4b525c, 0x646c78], top: 0x8b939e, accent: [0xe2e8f0], accentShare: 0 },
   },
   {
     id: 'autumn', name: 'Golden Valley',
@@ -78,7 +78,7 @@ export const THEMES = [
     acts: ['#fb923c', '#facc15', '#38bdf8', '#4ade80'],
     actNames: ['Boardwalk Crest', 'Wet Clay Bend', 'Maple Rollers', 'Valley Creek'],
     favor: ['timber', 'mud', 'ramps', 'cobble'],
-    splat: { kind: 'canopy', rock: [0x594233, 0x78553d], top: 0xb85e2a, accent: [0xf59e0b, 0xfde047], accentShare: 0.015 },
+    splat: { kind: 'canopy', rock: [0x594233, 0x78553d], top: 0xb85e2a, accent: [0xf59e0b, 0xfde047], accentShare: 0 },
   },
 ];
 

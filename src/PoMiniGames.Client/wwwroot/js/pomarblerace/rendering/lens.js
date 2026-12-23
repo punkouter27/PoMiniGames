@@ -67,7 +67,7 @@ export function createLens({ stack, tier, heavy }) {
     if (!off.has('blur') && stack?.mrt && stack.scenePass && stack.mrt.has?.('velocity')) velTex = stack.scenePass.getTextureNode('velocity');
   } catch { velTex = null; }
   const depthTex = stack?.depthNode ?? null;
-  const withRays = !!depthTex && heavy && tier === 'high' && !off.has('rays');
+  const withRays = false;   // sun light-shaft / flare rays disabled
   const withDrops = false;   // screen raindrops disabled
   const withPip = !off.has('pip');
   const disposables = [];

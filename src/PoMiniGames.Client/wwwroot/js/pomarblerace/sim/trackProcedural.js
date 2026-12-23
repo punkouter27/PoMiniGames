@@ -214,6 +214,38 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
     h += 1.65 * Math.pow(Math.abs(u), 2.8) * endFade;
 
     // 2. Sculpted natural ramps & rolling whoops (#3)
+    // Localized lumpy zones: four smooth Gaussian patches (derived from bp1..bp3, no extra rnd() calls)
+    {
+      const c1 = 0.15 + 0.04 * Math.sin(bp1);
+      const c2 = 0.37 + 0.05 * Math.cos(bp2);
+      const c3 = 0.61 + 0.05 * Math.sin(bp3);
+      const c4 = 0.80 + 0.04 * Math.cos(bp1 + bp2);
+      const c5 = 0.26 + 0.03 * Math.sin(bp2 + bp3);
+      const c6 = 0.70 + 0.03 * Math.cos(bp3 - bp1);
+      const lumpZone = Math.min(1.0,
+        Math.exp(-((s - c1) ** 2) / 0.0045)
+        + Math.exp(-((s - c2) ** 2) / 0.0050)
+        + Math.exp(-((s - c3) ** 2) / 0.0050)
+        + Math.exp(-((s - c4) ** 2) / 0.0045)
+        + Math.exp(-((s - c5) ** 2) / 0.0040)
+        + Math.exp(-((s - c6) ** 2) / 0.0040));
+      if (lumpZone > 0.01) {
+        let puddleMask = 0;
+        for (let i = 0; i < PUDDLES.length; i++) {
+          const p = PUDDLES[i];
+          if (s < p.a || s > p.b) continue;
+          const pv = ((s - p.a) / Math.max(1e-5, p.b - p.a)) * 2 - 1;
+          const pdu = (u - p.lat) / Math.max(0.05, p.width * 0.5);
+          const pd2 = pdu * pdu + pv * pv;
+          if (pd2 < 1.35) puddleMask = Math.max(puddleMask, Math.max(0, 1 - pd2 / 1.35));
+        }
+        h += (
+          0.55 * Math.sin(z * 0.095 + u * 3.2 + bp2) * Math.cos(u * 2.4 + bp1)
+          + 0.30 * Math.cos(z * 0.058 - u * 2.5 + bp3)
+          + 0.30 * Math.sin(z * 0.19 + u * 4.6 + bp1) * Math.cos(u * 3.1 + bp3)
+        ) * (3.6 * lumpZone) * (1 - puddleMask) * edgeFade * endFade;
+      }
+    }
     for (let i = 0; i < RAMPS.length; i++) {
       const rm = RAMPS[i];
       if (s < rm.a || s > rm.b) continue;
@@ -291,7 +323,7 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
 
   // ── Unified floor ribbon mesh + matching chunked Rapier Trimesh colliders (#2, #6) ──
   const FLOOR_STEPS = 420;
-  const FLOOR_LAT = 10;
+  const FLOOR_LAT = 14;
   const COLS = FLOOR_LAT + 1;
   const CELL = 20;
 
@@ -423,7 +455,7 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
 
   // ── #6 Sculpted Procedural TSL Rock-Wall Embankments (zero speckle dots!) ──
   const createEmbankmentMaterial = (tintHex, themeId) => {
-    const hasTsl = TSL && typeof TSL.bumpMap === 'function' && typeof TSL.normalWorld !== 'undefined'
+    const hasTsl = TSL && typeof TSL.normalWorld !== 'undefined'
       && typeof THREE.MeshStandardNodeMaterial === 'function';
     if (!hasTsl) {
       return new THREE.MeshStandardMaterial({
@@ -431,28 +463,19 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
       });
     }
     const {
-      uv, vec2, vec3, float, sin, dot, floor, fract, mix, smoothstep,
-      positionWorld, normalWorld, bumpMap,
+      uv, vec3, float, sin, cos, mix, smoothstep,
+      positionWorld, normalWorld,
     } = TSL;
-    const hash21 = (p) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453123));
-    const noise2 = (p) => {
-      const i = floor(p);
-      const f = fract(p);
-      const u = f.mul(f).mul(float(3.0).sub(f.mul(2.0)));
-      return mix(
-        mix(hash21(i), hash21(i.add(vec2(1.0, 0.0))), u.x),
-        mix(hash21(i.add(vec2(0.0, 1.0))), hash21(i.add(vec2(1.0, 1.0))), u.x),
-        u.y,
-      );
-    };
     const u = uv(); // x: 0 bottom seam -> 1 crest, y: along track
     const wp = positionWorld;
-    // Broad organic sedimentary strata + vertical cliff fissures (zero high-frequency sparkle/speckle)
-    const warp = noise2(vec2(wp.x.mul(0.03), wp.z.mul(0.03)));
-    const strata = sin(wp.y.mul(0.28).add(warp.mul(3.4))).mul(0.5).add(0.5);
-    const fissure = noise2(vec2(u.y.mul(1.8), wp.y.mul(0.07)));
-    const boulder = noise2(vec2(u.y.mul(0.65), u.x.mul(2.2)));
-    const rockH = strata.mul(0.45).add(fissure.mul(0.35)).add(boulder.mul(0.20));
+    // Smooth low-frequency sedimentary strata only: no hash noise, no bump, nothing to alias into sparkles.
+    const warp = sin(wp.x.mul(0.025)).mul(cos(wp.z.mul(0.025)));
+    const strata = sin(wp.y.mul(0.24).add(warp.mul(2.2))).mul(0.5).add(0.5);
+    const broad = sin(u.y.mul(0.55).add(u.x.mul(1.9))).mul(0.5).add(0.5);
+    // Low-frequency vertical weathering streaks + broad light/dark patches (colour only, never sparkles)
+    const streak = sin(u.y.mul(7.0).add(sin(u.y.mul(1.3)).mul(2.0))).mul(0.5).add(0.5);
+    const patch = sin(u.y.mul(0.9).sub(u.x.mul(2.6))).mul(sin(u.y.mul(0.37).add(1.7))).mul(0.5).add(0.5);
+    const rockH = strata.mul(0.45).add(broad.mul(0.2)).add(streak.mul(0.2)).add(patch.mul(0.15));
 
     const baseC = new THREE.Color(tintHex);
     const rockDark = vec3(baseC.r * 0.56, baseC.g * 0.55, baseC.b * 0.54);
@@ -476,12 +499,11 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
     col = col.mul(mix(float(0.52), float(1.0), seamAo));
 
     const mat = new THREE.MeshStandardNodeMaterial({
+      roughness: 0.98,
       metalness: 0.0,
       side: THREE.DoubleSide,
     });
     mat.colorNode = col;
-    mat.roughnessNode = mix(float(0.58), float(0.94), seamAo);
-    mat.normalNode = bumpMap(rockH, float(2.1));
     return mat;
   };
   const bankMat = own(createEmbankmentMaterial(v.bankTint ?? 0x7c746a, v.themeId));
@@ -561,7 +583,7 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
         ];
     const pArr = [], nArr = [], cArr = [];
     for (const part of parts) {
-      const nonIdx = part.g.toNonIndexed();
+      const nonIdx = part.g.index ? part.g.toNonIndexed() : part.g.clone();
       nonIdx.computeVertexNormals();
       const posA = nonIdx.attributes.position;
       const nrmA = nonIdx.attributes.normal;

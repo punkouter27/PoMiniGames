@@ -114,7 +114,7 @@ export function createUnifiedTerrainMaterial(furrowTex = null, envMap = null) {
   const aspWear = smoothstep(0.3, 0.05, abs(ruv.x.sub(0.5))).mul(0.08);
   const cAsphalt = aspBase.sub(aspWear);
   const rAsphalt = mix(float(0.84), float(0.42), nMed.mul(0.55));
-  const hAsphalt = nFine.mul(0.55).add(aspGrain.mul(0.25));
+  const hAsphalt = nFine.mul(0.45);
 
   // 2. Loose Crushed Gravel (#7 pebble relief & micro-AO)
   const grvCell = fract(pomUv.mul(14.0)).sub(0.5);
@@ -239,7 +239,7 @@ export function createUnifiedTerrainMaterial(furrowTex = null, envMap = null) {
   mat.clearcoatNode = wetFactor;
   mat.clearcoatRoughnessNode = mix(float(0.28), float(0.05), wetFactor);
   if (typeof bumpMap === 'function') {
-    mat.normalNode = bumpMap(finalHeight, float(1.45));
+    mat.normalNode = bumpMap(finalHeight, float(0.65));
   }
   // Very subtle subsurface cyan depth on glacial ice sheets (never neon)
   mat.emissiveNode = vec3(0.08, 0.28, 0.42).mul(w1.y).mul(0.08);

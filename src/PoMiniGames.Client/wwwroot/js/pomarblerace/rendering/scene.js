@@ -374,7 +374,7 @@ export function createScene(container, renderer, stage) {
     pipeline.outputColorTransform = false;
     // The shared front half: scene pass, SSGI, SSR, TRAA, exposure, flare, streaks (tier-gated).
     // On low it is a plain single-sample scene pass and FXAA below stays the anti-aliasing.
-    stack = createPostStack(POST_LIB, renderer, scene, camera, { tier, reflections: { enabled: false } });
+    stack = createPostStack(POST_LIB, renderer, scene, camera, { tier, reflections: { enabled: false }, features: { flare: false, streak: false, ssgi: false, ssr: false } });
     const sceneTex = stack.node;
     bloomNode = bloom(sceneTex, 0.12, 0.30, 1.42);
     const combined = sceneTex.add(bloomNode);
@@ -436,7 +436,7 @@ export function createScene(container, renderer, stage) {
     renderer.toneMappingExposure = t.exposure;
     baseExposure = t.exposure ?? 1.0;
     raceFx.setTheme(t);   // a theme with `reflect` asks for SSR (fxRace.js)
-    stack?.setReflections(!!t.reflect);   // and for the shared stack's SSR, which is off otherwise (it is the dearest pass)
+    stack?.setReflections(false);   // and for the shared stack's SSR, which is off otherwise (it is the dearest pass)
     lens?.setAtmosphere?.(t.id);          // #2 volumetric biome mist & heat-haze advection
     if (t.sky) {
       uSkyZenith.value.setHex(t.sky.zenith);

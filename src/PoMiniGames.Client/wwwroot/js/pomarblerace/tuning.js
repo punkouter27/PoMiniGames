@@ -113,7 +113,7 @@ export const MAX_STREAK_STEPS = 4;          // multiplier caps at 1 + 4*0.5 = 3�
 // The camera locks to the player's own marble (this is a game you steer, so you must always
 // see what you're steering); the leader only takes the shot when the player is out of the
 // race or during the slow-motion finish. See _pickShot.
-export const RACE_TIME_SCALE = 0.25; // global race pace (0.25 = 4× slower motion)
+export const RACE_TIME_SCALE = 1.0;   // real time: Earth gravity at marble scale looks right at 1x
 export const SLOWMO_DIST = 45;       // units from the finish where the leader triggers slow-motion
 export const SLOWMO_SCALE = 0.5;     // finish-line slow-mo eases from RACE_TIME_SCALE to 0.5× of it
 // Shot hysteresis, demo mode only. "Follow the leader" over a 101-marble pack means the subject
