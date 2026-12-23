@@ -4,6 +4,7 @@
 @using PoMiniGames.Client.Models
 @using PoMiniGames.Client.Services
 @inject PlayerNameService PlayerNameService
+@inject KioskCoordinator Kiosk
 
 <PageTitle>Sand Playground · PoMiniGames</PageTitle>
 
@@ -79,5 +80,6 @@
     protected override void OnInitialized()
     {
         _playerName = PlayerNameService.GetPlayerName();
+        if (IsDemo) Kiosk.SetCurrent("sandplayground-demo");
     }
 }

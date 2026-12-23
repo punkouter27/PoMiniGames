@@ -3,6 +3,7 @@
 @using PoMiniGames.Client.Features.Shared
 @using PoMiniGames.Client.Models
 @inject PlayerNameService PlayerNameService
+@inject KioskCoordinator Kiosk
 
 <PageTitle>Ecosystem · PoMiniGames</PageTitle>
 
@@ -21,7 +22,7 @@
                    Title=@TitleContent
                    Objective="A living island that runs without you — creatures born, hungry and ageing while you watch."
                    Controls=@HowToPlayContent
-                   Mode="@GameIntro.IntroMode.OnePlayer"
+                   Mode="@(IsDemo ? GameIntro.IntroMode.Demo : GameIntro.IntroMode.OnePlayer)"
                    OnStart="@(() => _introDismissed = true)" />
     }
     else
@@ -61,5 +62,11 @@
         </ul>
     </div>;
 
-    protected override void OnInitialized() => _playerName = PlayerNameService.GetPlayerName();
+    private bool IsDemo => GameModes.Parse(Mode) == GameMode.Demo;
+
+    protected override void OnInitialized()
+    {
+        _playerName = PlayerNameService.GetPlayerName();
+        if (IsDemo) Kiosk.SetCurrent("poecosystem-demo");
+    }
 }

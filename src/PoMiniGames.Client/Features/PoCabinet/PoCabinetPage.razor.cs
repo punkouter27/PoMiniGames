@@ -41,6 +41,7 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
     [Inject] private GameResultService GameResults { get; set; } = default!;
     [Inject] private PoCabinetSession Session { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
+    [Inject] private KioskCoordinator Kiosk { get; set; } = default!;
 
     [Parameter] public string? ModeSegment { get; set; }
 
@@ -287,6 +288,7 @@ public partial class PoCabinetPageBase : ComponentBase, IAsyncDisposable
             _phase = Phase.Start;
         }
         _lastMode = Mode;
+        if (Mode == GameMode.Demo) Kiosk.SetCurrent("pocabinet-demo");
     }
 
     /// <summary>

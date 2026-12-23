@@ -95,6 +95,7 @@ public partial class PoMulePage : IAsyncDisposable
         var first = _mode is null;
         _mode = Mode ?? "";
         _demo = GameModes.Parse(Mode) == GameMode.Demo;
+        if (_demo) Kiosk.SetCurrent("pomule-demo");
         if (!first) await ResetAsync();
     }
 

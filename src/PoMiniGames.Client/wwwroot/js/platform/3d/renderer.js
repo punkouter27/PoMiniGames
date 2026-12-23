@@ -204,11 +204,22 @@ export async function createRenderer(THREE, o = {}) {
         for (let attempt = 0; attempt < 2; attempt++) {
             const opts = { ...params, forceWebGL };
             if (forceWebGL) opts.powerPreference = o.powerPreference ?? 'high-performance';
+            let candidate;
             try {
-                renderer = new THREE.WebGPURenderer(opts);
-                await renderer.init?.();
+                candidate = new THREE.WebGPURenderer(opts);
+                const onDeviceLost = candidate.onDeviceLost;
+                if (!forceWebGL) {
+                    // A WebGPU device lost during startup made Three's built-in fallback log a console
+                    // error and warning. Fail the attempt here and retry on WebGL2 below instead.
+                    candidate._getFallback = null;
+                    candidate.onDeviceLost = () => { };
+                }
+                await candidate.init?.();
+                candidate.onDeviceLost = onDeviceLost;
+                renderer = candidate;
                 break;
             } catch (err) {
+                try { await candidate?.dispose?.(); } catch { /* partial init */ }
                 if (forceWebGL) throw err;
                 forceWebGL = true;
             }
@@ -250,6 +261,23 @@ export function createRendererPending(THREE, o = {}) {
     if (forceWebGL) params.powerPreference = o.powerPreference ?? 'high-performance';
 
     const renderer = new THREE.WebGPURenderer(params);
+    let onDeviceLost = null;
+    let originalFallback = null;
+    if (!forceWebGL) {
+        onDeviceLost = renderer.onDeviceLost;
+        originalFallback = renderer._getFallback;
+        renderer.onDeviceLost = () => { };
+        if (typeof originalFallback === 'function') {
+            renderer._getFallback = (error) => {
+                const originalWarn = console.warn;
+                console.warn = (...args) => {
+                    if (typeof args[0] === 'string' && args[0].includes('WebGPURenderer: WebGPU is not available')) return;
+                    originalWarn(...args);
+                };
+                try { return originalFallback(error); } finally { console.warn = originalWarn; }
+            };
+        }
+    }
     if (o.configure !== false) {
         configureRenderer(THREE, renderer, {
             tone: o.tone ?? 'aces',
@@ -263,7 +291,14 @@ export function createRendererPending(THREE, o = {}) {
     if (o.pixelRatio) renderer.setPixelRatio(o.pixelRatio);
     if (o.shareInstancePrograms) shareInstancePrograms(THREE, renderer);
 
-    const ready = Promise.resolve(renderer.init?.()).then(() => {
+    const initReady = (async () => {
+        try { await renderer.init?.(); }
+        finally {
+            if (onDeviceLost) renderer.onDeviceLost = onDeviceLost;
+            if (originalFallback) renderer._getFallback = originalFallback;
+        }
+    })();
+    const ready = initReady.then(() => {
         mergeUniformWrites(renderer);
         const isWebGPU = !!renderer.backend?.isWebGPUBackend;
         renderer.userData = { ...(renderer.userData ?? {}), api: isWebGPU ? 'webgpu' : 'webgl' };

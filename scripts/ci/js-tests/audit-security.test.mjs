@@ -16,6 +16,7 @@ test('Items 1-6: Dry-run prune manifest runs safely and enforces explicit allowl
     assert.equal(isAllowlisted('src/PoMiniGames.Api/App_Data/povoxelstrike/converted/box.pvx', allowlist), true);
     assert.equal(isAllowlisted('artifacts/boardai/cf-selfplay.bin', allowlist), true);
     assert.equal(isAllowlisted('scripts/pofighter/voices-raw/nick.wav', allowlist), true);
+    assert.equal(isAllowlisted('src/PoMiniGames.Client/wwwroot/img/poracer/tree_small.png', allowlist), true);
     assert.equal(isAllowlisted('src/PoMiniGames.Client/wwwroot/js/tmp-unused.js', allowlist), false);
 
     const manifest = generatePruneManifest(REPO_ROOT);

@@ -7,6 +7,7 @@
     "src/PoMiniGames.Client/wwwroot/models/",
     "src/PoMiniGames.Client/wwwroot/lib/",
     "src/PoMiniGames.Client/wwwroot/fonts/",
+    "src/PoMiniGames.Client/wwwroot/img/poracer/",
     "src/PoMiniGames.Api/App_Data/povoxelstrike/converted/",
     "scripts/pofighter/voices-raw/",
     "artifacts/boardai/"

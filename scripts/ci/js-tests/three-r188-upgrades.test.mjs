@@ -6,6 +6,8 @@ import path from 'node:path';
 import {
     configureRenderer,
     createGpuTimer,
+    createRenderer,
+    createRendererPending,
     warmupCompute,
 } from '../../../src/PoMiniGames.Client/wwwroot/js/platform/3d/renderer.js';
 import {
@@ -114,6 +116,87 @@ test('Item 5: configureRenderer applies WebGPU dithering flag', () => {
     assert.equal(renderer.dithering, true);
     configureRenderer({}, renderer, { dithering: false });
     assert.equal(renderer.dithering, false);
+});
+
+test('createRenderer falls back to WebGL2 quietly when the WebGPU device is lost during startup', async () => {
+    const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { value: { gpu: { requestAdapter: async () => ({}) } }, configurable: true });
+    const seen = [];
+    class FakeWebGPURenderer {
+        constructor(opts = {}) {
+            this.opts = opts;
+            this.backend = { isWebGPUBackend: !opts.forceWebGL };
+            this.domElement = {};
+            this.userData = {};
+            this.onDeviceLost = () => seen.push('default-lost');
+        }
+        async init() {
+            seen.push({ forceWebGL: !!this.opts.forceWebGL, fallbackDisabled: this._getFallback === null });
+            if (!this.opts.forceWebGL) {
+                this.onDeviceLost({ api: 'WebGPU', message: 'device lost' });
+                throw new Error('WebGPU init failed');
+            }
+        }
+        async dispose() { seen.push(this.opts.forceWebGL ? 'disposed:webgl' : 'disposed:webgpu'); }
+    }
+    try {
+        const renderer = await createRenderer({ WebGPURenderer: FakeWebGPURenderer }, { api: 'webgpu', tone: 'none' });
+        assert.equal(renderer.backend.isWebGPUBackend, false);
+        assert.deepEqual(seen, [
+            { forceWebGL: false, fallbackDisabled: true },
+            'disposed:webgpu',
+            { forceWebGL: true, fallbackDisabled: false },
+        ]);
+    } finally {
+        if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator);
+        else delete globalThis.navigator;
+    }
+});
+
+test('createRendererPending silences Three warnings and keeps the WebGL2 fallback on startup device loss', async () => {
+    const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { value: { gpu: { requestAdapter: async () => ({}) } }, configurable: true });
+    const warnings = [], seen = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(' '));
+    class FakeWebGPURenderer {
+        constructor(opts = {}) {
+            this.opts = opts;
+            this.backend = { isWebGPUBackend: !opts.forceWebGL };
+            this.domElement = {};
+            this.userData = {};
+            this.onDeviceLost = () => seen.push('default-lost');
+            this._getFallback = () => {
+                console.warn('WebGPURenderer: WebGPU is not available, running under WebGL2 backend.');
+                return { isWebGPUBackend: false, init: async () => { } };
+            };
+        }
+        async init() {
+            if (this.opts.forceWebGL) { seen.push('webgl-init'); return; }
+            seen.push('gpu-init');
+            this.onDeviceLost({ api: 'WebGPU', message: 'device lost' });
+            const fallback = this._getFallback;
+            if (typeof fallback === 'function') {
+                const backend = fallback(new Error('device lost'));
+                await backend.init(this);
+                this.backend = backend;
+                return;
+            }
+            throw new Error('WebGPU init failed');
+        }
+    }
+    try {
+        const { renderer, ready } = createRendererPending({ WebGPURenderer: FakeWebGPURenderer }, { configure: false });
+        const resolved = await ready;
+        assert.equal(resolved, renderer);
+        assert.equal(renderer.backend.isWebGPUBackend, false);
+        assert.deepEqual(seen, ['gpu-init']);
+        assert.deepEqual(warnings, []);
+    } finally {
+        console.warn = originalWarn;
+        if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator);
+        else delete globalThis.navigator;
+    }
 });
 
 test('Item 9: warmupCompute runs compileComputeAsync on WebGPU and skips WebGL2', async () => {

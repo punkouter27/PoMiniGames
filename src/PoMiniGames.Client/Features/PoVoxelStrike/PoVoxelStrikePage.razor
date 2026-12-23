@@ -346,6 +346,7 @@
         _routeDirty = true;
         _demo = mode == GameMode.Demo;
         _tab = mode == GameMode.Multiplayer ? Tab.Online : Tab.Solo;
+        if (_demo) Kiosk.SetCurrent("povoxelstrike-demo");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -245,6 +245,8 @@ public sealed class KioskCoordinator : IDisposable
                 _currentKey = _entries[kioskIndex].Key;
                 CurrentGameName = _entries[kioskIndex].DisplayName;
             }
+            _advanceAtUtc = DateTimeOffset.UtcNow.AddSeconds(AdvanceSeconds);
+            _remainingOnPause = AdvanceSeconds;
             SecondsUntilAdvance = AdvanceSeconds;
             if (_timer is null && !_disposed)
             {

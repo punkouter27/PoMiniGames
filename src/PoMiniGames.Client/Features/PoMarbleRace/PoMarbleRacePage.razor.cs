@@ -194,6 +194,7 @@ public partial class PoMarbleRacePage
         var mode = GameModes.Parse(Mode);
         _demo = mode == GameMode.Demo;
         _online = mode == GameMode.Multiplayer;
+        if (_demo) Kiosk.SetCurrent("pomarblerace-demo");
         _playerName = PlayerNameService.GetPlayerName();
         _stats = _gameStats.GetStats("pomarblerace", _playerName);
         UpdateStats();

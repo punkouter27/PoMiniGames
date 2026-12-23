@@ -501,6 +501,7 @@
         // game, restarted it and left "could not be loaded" over a running tournament.
         _activeMode = Mode ?? string.Empty;
         _introDismissed = Kiosk.IsActive && (IsDemo || IsTournament);
+        if (IsDemo) Kiosk.SetCurrent("pofighter-demo");
         _playerName = PlayerNameService.GetPlayerName();
         await LoadRatingsAsync();
         if (!IsDemo) await RefreshFightersAsync();
@@ -533,6 +534,7 @@
         }
 
         _activeMode = mode;
+        if (IsDemo) Kiosk.SetCurrent("pofighter-demo");
         _started = false;
         _failed = false;
         _over = false;
