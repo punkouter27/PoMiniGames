@@ -207,6 +207,11 @@ export function createScene(container, renderer, stage) {
   // cascade node are baked into every receiver's program, and a live shadow map cannot be resized.
   // `?mrShadows=off` keeps the single PCF map for comparisons.
   const tier = currentTier();
+  // Screen-space reflections + one-bounce global illumination are OFF by default: with them on, the
+  // race ran at about 2 fps on the machine this was tried on (they are the dearest passes in the
+  // stack, and they force a single-sample scene pass). `?mrGI=1` turns them on; `?postOff=ssgi,ssr`
+  // turns them off again for an A/B.
+  const giOn = new URLSearchParams(location.search).get('mrGI') === '1';
   const sun = applySunShadows(POST_LIB, key, {
     renderer,   // on the WebGL2 fallback PCSS (raw depth reads) cannot compile: shadows.js keeps plain PCF there
     tier: new URLSearchParams(location.search).get('mrShadows') === 'off' ? 'low' : tier,
@@ -374,7 +379,14 @@ export function createScene(container, renderer, stage) {
     pipeline.outputColorTransform = false;
     // The shared front half: scene pass, SSGI, SSR, TRAA, exposure, flare, streaks (tier-gated).
     // On low it is a plain single-sample scene pass and FXAA below stays the anti-aliasing.
-    stack = createPostStack(POST_LIB, renderer, scene, camera, { tier, reflections: { enabled: false }, features: { flare: false, streak: false, ssgi: false, ssr: false } });
+    // With `?mrGI=1` the shared stack also builds the MRT normal / metal-rough attachments that
+    // reflections (wet track, puddles, glass) and bounce light with contact occlusion between the
+    // marbles need. High tier only.
+    stack = createPostStack(POST_LIB, renderer, scene, camera, {
+      tier,
+      reflections: { enabled: giOn && tier === 'high' },
+      features: { flare: false, streak: false, ssgi: giOn && tier === 'high', ssr: giOn && tier === 'high' },
+    });
     const sceneTex = stack.node;
     bloomNode = bloom(sceneTex, 0.12, 0.30, 1.42);
     const combined = sceneTex.add(bloomNode);
@@ -436,7 +448,7 @@ export function createScene(container, renderer, stage) {
     renderer.toneMappingExposure = t.exposure;
     baseExposure = t.exposure ?? 1.0;
     raceFx.setTheme(t);   // a theme with `reflect` asks for SSR (fxRace.js)
-    stack?.setReflections(false);   // and for the shared stack's SSR, which is off otherwise (it is the dearest pass)
+    stack?.setReflections(giOn && tier === 'high');   // the shared stack's SSR: opt-in, high tier only
     lens?.setAtmosphere?.(t.id);          // #2 volumetric biome mist & heat-haze advection
     if (t.sky) {
       uSkyZenith.value.setHex(t.sky.zenith);

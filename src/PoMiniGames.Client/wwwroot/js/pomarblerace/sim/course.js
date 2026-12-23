@@ -3,13 +3,16 @@
 import * as THREE from 'three-eco/webgpu';
 import * as CANNON from '../../platform/physics/cannonCompat.js';
 import {
-  LOST_AIR, REACQUIRE_AFTER, RESPAWN_HOLD, RESPAWN_SPEED, RESPAWN_LIFT, AIR_HOLD,
+  LOST_AIR, REACQUIRE_AFTER, RESPAWN_HOLD, RESPAWN_SPEED, RESPAWN_LIFT, AIR_HOLD, LOST_FALL,
   STALL_AFTER, STALL_REPEAT, STALL_GAIN, STALL_NUDGE, STALL_STEP, STALL_MAX, STALL_LOOKAHEAD, STALL_SIDESTEP, STALL_SIDE_SHARE,
   SAND_DRAG, SAND_MIN_SPEED, AIR_DRAG, ROLL_RESIST,
   SLIPSTREAM_MAX_REDUCE, SLIPSTREAM_PULL, MAGNUS_COEFF, MAGNUS_MAX_ACCEL,
+  BOUNCE_DROP, BOUNCE_REF_SPEED, LOAD_LOOKAHEAD, LOAD_MAX, WOBBLE_ACCEL, ROUGH_RATE, ROUGH_KICK,
+  PACK_IMPACT_PER_FRAME, PACK_IMPACT_MIN, PACK_IMPACT_RANGE,
 } from '../tuning.js';
 import { GRAVITY } from './physics.js';
 import { createSlipstreamField } from './slipstream.js';
+import { windAt, WIND_SPEED } from './wind.js';
 
 // Scratch: centerAt()/dirAt() hand back a shared vector unless given an output.
 const _camRoad = new THREE.Vector3();
@@ -18,8 +21,70 @@ const _guardNormal = new THREE.Vector3();
 const _side = new THREE.Vector3();
 const _spawn = new THREE.Vector3();
 const _spawnUp = new THREE.Vector3();
+const _loadA = new THREE.Vector3();
+const _loadB = new THREE.Vector3();
+const _wind = new THREE.Vector3();
 
 export class CourseMixin {
+  // How hard the surface is pressing back, as a multiple of the marble's own weight: the slope
+  // takes some of it away and a bend adds v²·κ. Rolling resistance scales with it.
+  _surfaceLoad(m, sp) {
+    const t = this.track;
+    const d0 = t.dirAt(m.s, _loadA);
+    const ax = d0.x, ay = d0.y, az = d0.z;   // captured: a track may hand back one shared vector
+    const d1 = t.dirAt(m.s + LOAD_LOOKAHEAD, _loadB);
+    const kappa = Math.hypot(d1.x - ax, d1.y - ay, d1.z - az) / LOAD_LOOKAHEAD;
+    const slope = Math.sqrt(Math.max(0, 1 - ay * ay));
+    return Math.min(LOAD_MAX, Math.max(0.25, slope + (sp * sp * kappa) / GRAVITY));
+  }
+
+  // Glass does not bounce the same at every speed: a tap keeps most of its energy, a hard landing
+  // loses most of it. The engine's pair coefficient is one number for the whole race, so each
+  // marble's own collider is re-stated every step from its speed. Rapier averages the two
+  // colliders' coefficients, so lowering the marble's lowers the pair without touching the track.
+  _applyBounce() {
+    const world = this.world;
+    if (!world || !world._matRestitution) return;
+    if (this._restBase === undefined) this._restBase = world._matRestitution(this.materials.marble);
+    for (const m of this.marbleSet.marbles) {
+      if (m.finished || m.eliminated) continue;
+      const rec = m.body._rec;
+      if (!rec || !rec.colliders || !rec.colliders.length) continue;
+      const v = m.body.velocity;
+      const x = this._restBase * (1 - BOUNCE_DROP * Math.min(1, Math.hypot(v.x, v.y, v.z) / BOUNCE_REF_SPEED));
+      if (m._rest !== undefined && Math.abs(m._rest - x) < 0.01) continue;
+      for (const c of rec.colliders) c.setRestitution(x);
+      m._rest = x;
+    }
+  }
+
+  // Every marble's collisions, from ONE world-level subscription (no per-body listeners): a pile-up
+  // at a turnstile is heard as a pile-up, and a per-step budget keeps it from becoming an audio wall.
+  _bindPackImpacts() {
+    const world = this.world;
+    if (!world || !world._pw || !world._pw.onCollisionStart) return;
+    if (this._impactWorld === world) return;
+    if (this._impactOff) { try { this._impactOff(); } catch { /* the old world is already gone */ } }
+    this._impactWorld = world;
+    this._impactOff = world._pw.onCollisionStart((a, b) => {
+      if (!(this._impactBudget > 0) || !a || !b || !a.collider || !b.collider) return;
+      const ba = world._byCollider?.get(a.collider.handle);
+      const bb = world._byCollider?.get(b.collider.handle);
+      if (!ba || !bb) return;
+      const ma = ba.userData, mb = bb.userData;
+      const m = ma && ma.body === ba ? ma : (mb && mb.body === bb ? mb : null);
+      if (!m || m.index === this.chosen || m.finished || m.eliminated) return;
+      const va = ba._sv || [0, 0, 0], vb = bb._sv || [0, 0, 0];
+      const v = Math.hypot(va[0] - vb[0], va[1] - vb[1], va[2] - vb[2]);
+      if (v < PACK_IMPACT_MIN) return;
+      const other = m === ma ? bb : ba;
+      const cue = this.scene.audioCue?.(m.body.position);
+      if (cue && cue.dist > PACK_IMPACT_RANGE) return;
+      this._impactBudget--;
+      this.audio.playImpact?.(v, other.material ? other.material.name : 'surface', cue, other.mass > 0 ? other.mass : m.body.mass);
+    });
+  }
+
   // Air drag (∝ v²) + #6 slipstream wake drafting + rolling resistance + #10 airborne Magnus curve.
   _applyAir(sdt) {
     const roll = ROLL_RESIST * GRAVITY;
@@ -28,6 +93,13 @@ export class CourseMixin {
     wake.step(sdt);
     let myDraft = 0;
     const len = this.track.length || 2800;
+    // One wind field for the whole race: cloth, pennants and the marbles in the air read the same
+    // gusting vector (wind.js), so a gust that bends the finish tape also pushes a marble over a jump.
+    const wind = windAt(this.raceClock || 0, _wind);
+    this._windBias = 0.55 + Math.min(1.2, Math.hypot(wind.x, wind.z) / WIND_SPEED) * 0.45;
+    this._bindPackImpacts();
+    this._impactBudget = PACK_IMPACT_PER_FRAME;
+    this._applyBounce();
     // Pass 1: deposit marble wakes slightly behind each fast marble.
     for (const m of this.marbleSet.marbles) {
       if (m.finished || m.eliminated || m.respawnT > 0) continue;
@@ -52,9 +124,32 @@ export class CourseMixin {
       }
       if (m.index === this.chosen) myDraft = draft;
       const dragScale = 1 - draft * SLIPSTREAM_MAX_REDUCE;
-      const dec = AIR_DRAG * dragScale * sp * sp + (grounded ? roll : 0);
-      const k = Math.max(0, 1 - (dec * sdt) / sp);
-      v.x *= k; v.y *= k; v.z *= k;
+      if (grounded) {
+        // Rolling resistance is a torque, and it grows with the load the surface carries: a marble
+        // pressed into a banked turn by its own speed loses more than one rolling down a straight.
+        // The spin is scaled with the travel so ω·r stays equal to v — the brake invents no slip.
+        const dec = AIR_DRAG * dragScale * sp * sp + roll * this._surfaceLoad(m, sp) * (m._rollMul || 1);
+        const k = Math.max(0, 1 - (dec * sdt) / sp);
+        v.x *= k; v.y *= k; v.z *= k;
+        const w = m.body.angularVelocity;
+        if (w) { w.x *= k; w.y *= k; w.z *= k; }
+        // No marble is perfectly round: the out-of-round wobble shows as a slight drift across the
+        // lane that repeats with the roll.
+        if (sp > 6) {
+          const spin = w ? Math.hypot(w.x, w.y, w.z) : 0;
+          const wob = WOBBLE_ACCEL * Math.min(1, sp / 40) * Math.sin(m.index * 1.7 + this.raceClock * (2 + spin * 0.05)) * sdt;
+          const rb = this.track.rightAt(m.s, _side);
+          v.x += rb.x * wob; v.y += rb.y * wob; v.z += rb.z * wob;
+        }
+      } else {
+        // Airborne: drag acts on the velocity RELATIVE to the air, so a gust pushes the marble.
+        const rx = v.x - wind.x, ry = v.y - wind.y, rz = v.z - wind.z;
+        const rsp = Math.hypot(rx, ry, rz);
+        if (rsp > 1e-3) {
+          const k = Math.max(0, 1 - (AIR_DRAG * dragScale * rsp * rsp * sdt) / rsp);
+          v.x = wind.x + rx * k; v.y = wind.y + ry * k; v.z = wind.z + rz * k;
+        }
+      }
       if (draft > 0.12 && sp > 15 && m.s < len * 0.99) {
         const d = this.track.dirAt(m.s, _camRoad);
         const pull = SLIPSTREAM_PULL * draft * sdt;
@@ -172,6 +267,14 @@ export class CourseMixin {
         m.body.velocity.y += r.y * side;
         m.body.velocity.z += r.z * side;
       }
+      // A shove from nowhere reads as a glitch, so it is shown as one: a jolt of dust where the
+      // marble is, and — for the marble you are steering — a pulse of light and a shockwave.
+      this.scene.burstFx?.('dust', m.body.position, null, 10);
+      if (m.index === this.chosen) {
+        this.scene.pulseLight?.(m.body.position, 0xfff0d6, 0.35);
+        this.scene.shockwave?.(m.body.position, 0.25);
+        this.audio.playWhoosh?.(this.scene.audioCue(m.body.position));
+      }
     }
   }
 
@@ -191,6 +294,7 @@ export class CourseMixin {
 
       // #11–#12 Recessed puddle basin physics, ripples, spray & lens droplets
       if (pIdx >= 0 && m.proj.height < (m.radius + 1.1)) {
+        m._rollMul = 1;
         if (sp > SAND_MIN_SPEED * 1.1) v.scale(Math.max(SAND_MIN_SPEED / sp, 1 - 0.55 * sdt), v);
         if (this._puddles && (m.index === this.chosen || Math.random() < 0.25)) {
           this._puddles.splash(pIdx, m.s, -latF, Math.min(1.4, sp * 0.025));
@@ -211,6 +315,19 @@ export class CourseMixin {
 
       if (!grounded || !terrainOf) continue;
       const tn = terrainOf(m.s);
+      // Softer or lumpier ground costs more to roll over (read back by _applyAir).
+      m._rollMul = tn === 'mud' ? 2.6 : tn === 'sand' ? 2.2 : tn === 'gravel' ? 1.8 : tn === 'cobble' ? 1.4 : tn === 'ice' ? 0.25 : 1;
+      if (tn === 'gravel' || tn === 'cobble') {
+        // The collider is a smooth trimesh, so the chatter a marble really gets from loose stone is
+        // added here as small, repeatable kicks along the surface.
+        const h = Math.sin(m.index * 12.9898 + this.raceClock * 91.7) * 43758.5453;
+        const r = h - Math.floor(h);
+        if (r < ROUGH_RATE * Math.min(1, sp / 40)) {
+          const kick = (r * 2 - 1) * ROUGH_KICK * Math.min(1, sp / 60);
+          const rb = this.track.rightAt(m.s, _side);
+          v.x += rb.x * kick; v.y += rb.y * kick + Math.abs(kick) * 0.35; v.z += rb.z * kick;
+        }
+      }
       if (tn === 'sand') {
         if (sp > SAND_MIN_SPEED) v.scale(Math.max(SAND_MIN_SPEED / sp, 1 - SAND_DRAG * 0.72 * sdt), v);
         t.furrows?.stamp(m.s, -latF, Math.min(1, sp / 55));
@@ -269,6 +386,15 @@ export class CourseMixin {
   // A marble a human steers is put back instead (see RESPAWN_* in tuning.js).
   _sweepLost(sdt) {
     for (const m of this.marbleSet.marbles) {
+      // A marble that has left the course is out of the race but still falling: it keeps its body
+      // and its visuals for a moment (marbles.js lose → eliminate), then is taken out of the world.
+      if (m.falling) {
+        m.fallT -= sdt;
+        const v = m.body.velocity;
+        const atRest = this._touch.has(m.body) && Math.hypot(v.x, v.y, v.z) < 1.5;
+        if (m.fallT <= 0 || atRest) this.marbleSet.eliminate(m);
+        continue;
+      }
       if (m.finished || m.eliminated || !m.proj) continue;
       if (m.respawnT > 0) { this._holdRespawn(m, sdt); continue; }
       const onTrack = this._touch.has(m.body);
@@ -287,7 +413,7 @@ export class CourseMixin {
         if (m.lostT > REACQUIRE_AFTER) { m.pathIndex = -1; m.lostT = 0; }
       } else if (m.airT > LOST_AIR) {
         if (this._isHuman(m)) this._respawn(m);
-        else { this._shatter(m); this.marbleSet.eliminate(m); }   // #16
+        else { this.marbleSet.lose(m); m.fallT = LOST_FALL; }   // it falls away; a glass marble does not shatter
       }
     }
   }

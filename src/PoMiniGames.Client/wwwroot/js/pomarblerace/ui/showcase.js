@@ -8,7 +8,7 @@
 //   #7  the standings tower, #8 the arrows for rivals closing from behind              → hud.js
 //   #9  the leader cam when you are not leading                                        → lens.js
 //   #10 your place every half second, handed to the page for the result chart
-//   #16 an eliminated marble shatters
+//   #16 a marble that leaves the course falls away (no shatter)
 //   #18 a rival passing close by is heard as a Doppler whoosh                          → audio.js
 //   #20 rumble on the pad / vibration on a phone for the hits you feel                 → gamepad.js
 import * as THREE from 'three-eco/webgpu';
@@ -363,17 +363,6 @@ export class ShowcaseMixin {
     const sp = this.scene.screenOf(w.mesh.position);
     if (!sp || sp.x < 0.05 || sp.x > 0.95 || sp.y < 0.05 || sp.y > 0.95) return;
     this.hud.iris('blink', sp.x, sp.y, 'rgba(250, 204, 21, 0.95)');
-  }
-
-  // ── #16 shatter ──
-  /** A marble leaves the race: it bursts into glass in its own colour, with a crack. */
-  _shatter(m) {
-    if (!m || !m.mesh) return;
-    const pos = m.mesh.position;
-    const d = pos.distanceTo(this.scene.camera.position);
-    if (d > 240) return;
-    this.scene.burstFx?.('shatter', pos, this._colorOf(m));
-    if (d < 140) this.audio.playShatter?.(this.scene.audioCue(pos));
   }
 
   // ── #20 rumble ──

@@ -155,3 +155,26 @@ export const FINAL_STRETCH = 0.86;
 // rises, and the easing exponent (< 1 rises harder and sooner).
 export const BED_NEAR_RANGE = 300;
 export const BED_NEAR_EASE = 0.6;
+
+// ── Realism pass: size, bounce, load, wobble, terrain chatter, falling out, pack sound ──
+// A marble that leaves the course is out of the race at once but keeps falling for this long
+// before it is taken out of the world (marbles.js lose → eliminate).
+export const LOST_FALL = 2.5;
+// Glass bounce falls off with impact speed: the marble's own collider restitution is scaled from
+// 1 down to (1 - BOUNCE_DROP) as its speed rises to BOUNCE_REF_SPEED (course.js _applyBounce).
+export const BOUNCE_DROP = 0.55;
+export const BOUNCE_REF_SPEED = 110;
+// Rolling resistance scales with the load the surface carries — slope plus v²·κ/g — measured over
+// this much of the course ahead and clamped to LOAD_MAX (course.js _surfaceLoad).
+export const LOAD_LOOKAHEAD = 6;
+export const LOAD_MAX = 3;
+// Out-of-round wobble: the lateral acceleration (u/s²) a rolling marble gets at speed.
+export const WOBBLE_ACCEL = 3;
+// Loose stone on gravel/cobble: how often a marble is kicked per step, and how hard (u/s).
+export const ROUGH_RATE = 0.35;
+export const ROUGH_KICK = 1.2;
+// Pack impact sounds: at most this many per physics step, above this closing speed, within this
+// distance of the camera (course.js _bindPackImpacts).
+export const PACK_IMPACT_PER_FRAME = 3;
+export const PACK_IMPACT_MIN = 6;
+export const PACK_IMPACT_RANGE = 120;

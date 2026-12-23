@@ -56,7 +56,8 @@ export class OnlineMixin {
         m.netTarget.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
       }
       const f = flags[i];
-      if (f === 2) { this._shatter(m); this.marbleSet.eliminate(m); continue; }
+      // Out of the race. The host shows it falling away; the guest has no physics to fall with.
+      if (f === 2) { this.marbleSet.eliminate(m); continue; }
       if (f === 1 && !m.finished) {
         m.finished = true;
         m.finishOrder = this._netFinish++;

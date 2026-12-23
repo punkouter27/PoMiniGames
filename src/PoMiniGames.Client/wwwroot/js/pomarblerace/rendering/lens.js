@@ -20,7 +20,7 @@
 import * as THREE from 'three-eco/webgpu';
 import {
   Fn, float, vec2, vec3, vec4, uv, uniform, rtt, convertToTexture, texture,
-  smoothstep, clamp, mix, dot, max, min, abs, exp, length, normalize, select,
+  smoothstep, clamp, mix, dot, max, min, abs, exp, length, normalize, select, sin, fract,
 } from 'three-eco/tsl';
 import { motionReduced } from '../../platform/prefs.js';
 
@@ -55,6 +55,8 @@ export function createLens({ stack, tier, heavy }) {
   const uVolDensity = uniform(0.0);
   const uVolColor = uniform(new THREE.Color(0.18, 0.22, 0.35));
   const uHazeStrength = uniform(0.0);
+  // Film grain: a faint animated luminance noise so flat gradients do not band.
+  const uGrain = uniform(0);
 
   const pipTarget = new THREE.RenderTarget(PIP_W, PIP_H, { type: THREE.HalfFloatType, samples: 0 });
   // A short far plane: the inset is a close chase shot, and culling the rest of the course is
@@ -181,6 +183,10 @@ export function createLens({ stack, tier, heavy }) {
         col.assign(mix(col, vec3(uVolColor), volAlpha));
       }
 
+      // ── film grain: a faint animated luminance noise so flat gradients do not band ──
+      const gn = fract(sin(dot(p.mul(uRes).add(uTime.mul(61.7)), vec2(12.9898, 78.233))).mul(43758.5453));
+      col.addAssign(vec3(gn.sub(0.5)).mul(uGrain));
+
       // ── leader cam inset: rounded rect in CSS pixels, rim glow round it ──
       const px = p.mul(uRes);
       const r0 = vec2(uPipRect.x, uPipRect.y).mul(uRes);
@@ -275,6 +281,7 @@ export function createLens({ stack, tier, heavy }) {
     fringe = ease(fringe, rm ? 0 : s.boost, 7);
     uFringe.value = fringe;
     uBlur.value = rm || !s.blur ? 0 : 0.6;
+    uGrain.value = rm ? 0 : 0.028;
     const raysTo = withRays && s.sun && s.sun.on && !rm ? 0.18 + 0.82 * s.final : 0;
     rays = ease(rays, raysTo, 1.5);
     uRays.value = rays;
