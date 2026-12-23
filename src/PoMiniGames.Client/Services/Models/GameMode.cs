@@ -35,7 +35,7 @@ public static class GameModes
     public static GameMode Parse(string? routeSegment) => routeSegment?.ToLowerInvariant() switch
     {
         DemoSlug => GameMode.Demo,
-        MultiplayerSlug => GameMode.Multiplayer,
+        MultiplayerSlug or "multiplayer" or "online" => GameMode.Multiplayer,
         _ => GameMode.OnePlayer,
     };
 

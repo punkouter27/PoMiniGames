@@ -39,6 +39,8 @@ public sealed class StorageInitializer
         // PoEcosystem world snapshots (gzip'd JSON, one blob per slot). Name must match
         // EcosystemWorldStore.ContainerName.
         "poecosystem-worlds",
+        // PoMarbleRace verified world-record ghost replays.
+        "pomarblerace-ghosts",
     ];
 
     private readonly TableServiceClient _tableServiceClient;

@@ -1,3 +1,6 @@
+using System.Diagnostics.Metrics;
+using System.Text.Json;
+using Azure.Storage.Blobs;
 using PoMiniGames.Domain.Abstractions;
 using PoMiniGames.Domain.Models;
 using PoMiniGames.Domain.Primitives;
@@ -14,6 +17,14 @@ namespace PoMiniGames.Features.PoMarbleRace;
 /// <summary>Minimal API endpoints for PoMarbleRace high scores (higher score is better).</summary>
 public static class MarbleRaceHighScoresEndpoints
 {
+    public const string GhostContainerName = "pomarblerace-ghosts";
+    public const int MaxGhostPayloadLength = 24_000;
+
+    private static readonly Meter TelemetryMeter = new("PoMiniGames.PoMarbleRace");
+    private static readonly Counter<long> RacesCompleted = TelemetryMeter.CreateCounter<long>("pomarblerace.races.completed");
+    private static readonly Counter<long> SetpieceEliminations = TelemetryMeter.CreateCounter<long>("pomarblerace.setpiece.eliminations");
+    private static readonly Histogram<double> PhysicsStepMs = TelemetryMeter.CreateHistogram<double>("pomarblerace.physics.step_ms", "ms");
+
     public static IEndpointRouteBuilder MapMarbleRaceHighScoresEndpoints(this IEndpointRouteBuilder app)
     {
         // PoMarbleRace high scores share /api/marblerace/highscores.
@@ -163,6 +174,104 @@ public static class MarbleRaceHighScoresEndpoints
             .WithName("GetMarbleRaceDailyTimes")
             .WithSummary("Today's PoMarbleRace Daily Canyon board, fastest first")
             .Produces<IEnumerable<MarbleRaceMapRecord>>(StatusCodes.Status200OK);
+
+        // ── World-Record Ghost Replays (Azure Blob Storage, #20) ──
+        app.MapGet("/marblerace/ghosts/{mapId:int}",
+            async (int mapId, BlobServiceClient? blobs, CancellationToken ct) =>
+            {
+                if (blobs is null || mapId < 1 || mapId > 16) return Results.NoContent();
+                try
+                {
+                    var blob = blobs.GetBlobContainerClient(GhostContainerName).GetBlobClient($"map-{mapId}.json");
+                    if (!await blob.ExistsAsync(ct)) return Results.NoContent();
+                    var dl = await blob.DownloadContentAsync(ct);
+                    var dto = dl.Value.Content.ToObjectFromJson<MarbleRaceGhostDto>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                    return dto is null ? Results.NoContent() : Results.Ok(dto);
+                }
+                catch
+                {
+                    return Results.NoContent();
+                }
+            })
+            .WithTags("HighScores")
+            .WithName("GetMarbleRaceGhost")
+            .WithSummary("Fastest recorded ghost replay for a PoMarbleRace map")
+            .Produces<MarbleRaceGhostDto>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status204NoContent);
+
+        app.MapPost("/marblerace/ghosts/{mapId:int}",
+            async (int mapId, MarbleRaceGhostUploadRequest request, HttpContext http, BlobServiceClient? blobs, ScoreIntegrityGuard integrity, CancellationToken ct) =>
+            {
+                if (string.IsNullOrWhiteSpace(request.Payload) || request.Payload.Length > MaxGhostPayloadLength)
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        [nameof(request.Payload)] = [$"Ghost payload must be between 1 and {MaxGhostPayloadLength} characters."],
+                    });
+                }
+                if (!MarbleRaceRunVerifier.IsPlausibleFinish(mapId, request.FinishSeconds))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        [nameof(request.FinishSeconds)] = ["Not a possible finish time for this map."],
+                    });
+                }
+                if (blobs is null) return Results.NoContent();
+
+                var identity = RequestIdentity.Resolve(http.User);
+                var name = integrity.ResolveDisplayName(identity.DisplayName, identity.IsAuthenticated ? "Player" : "Guest");
+                var jsonOpts = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+                try
+                {
+                    var container = blobs.GetBlobContainerClient(GhostContainerName);
+                    await container.CreateIfNotExistsAsync(cancellationToken: ct);
+                    var blob = container.GetBlobClient($"map-{mapId}.json");
+                    if (await blob.ExistsAsync(ct))
+                    {
+                        var existing = (await blob.DownloadContentAsync(ct)).Value.Content.ToObjectFromJson<MarbleRaceGhostDto>(jsonOpts);
+                        if (existing is not null && existing.FinishSeconds > 0 && request.FinishSeconds >= existing.FinishSeconds)
+                        {
+                            return Results.Ok(existing);
+                        }
+                    }
+                    var dto = new MarbleRaceGhostDto(mapId, Math.Round(request.FinishSeconds, 2), name, request.Payload, DateTimeOffset.UtcNow);
+                    await blob.UploadAsync(BinaryData.FromObjectAsJson(dto, jsonOpts), overwrite: true, cancellationToken: ct);
+                    return Results.Ok(dto);
+                }
+                catch
+                {
+                    return Results.NoContent();
+                }
+            })
+            .WithTags("HighScores")
+            .WithName("UploadMarbleRaceGhost")
+            .WithSummary("Offer a verified faster world-record ghost replay")
+            .Produces<MarbleRaceGhostDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .RequireRateLimiting("highscores");
+
+        // ── Anonymous OpenTelemetry race diagnostics beacon (#20) ──
+        app.MapPost("/marblerace/telemetry",
+            (MarbleRaceTelemetryRequest request) =>
+            {
+                var safeTheme = (request.Theme ?? "unknown") switch
+                {
+                    "neon" or "glacier" or "foundry" or "jungle" or "desert" => request.Theme!,
+                    _ => "other",
+                };
+                var stepMs = Math.Clamp(double.IsFinite(request.StepMs) ? request.StepMs : 0, 0, 500);
+                var elim = Math.Clamp(request.Eliminated, 0, 101);
+                var tags = new KeyValuePair<string, object?>("theme", safeTheme);
+                RacesCompleted.Add(1, tags);
+                SetpieceEliminations.Add(elim, tags);
+                if (stepMs > 0) PhysicsStepMs.Record(stepMs, tags);
+                return Results.NoContent();
+            })
+            .WithTags("HighScores")
+            .WithName("RecordMarbleRaceTelemetry")
+            .WithSummary("Record sanitized anonymous PoMarbleRace performance metrics")
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireRateLimiting("highscores");
 
         return app;
     }

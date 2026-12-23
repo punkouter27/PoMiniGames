@@ -47,8 +47,6 @@ export const REACQUIRE_AFTER = 1.0;
 export const RESPAWN_HOLD = 1.2;
 export const RESPAWN_SPEED = 18;
 export const RESPAWN_LIFT = 0.8;     // world units above the floor, on top of the marble's radius
-// Brake strips (track.brakeAt): how fast an over-speed marble is bled down to the strip's cap.
-export const BRAKE_RATE = 3;
 // Unstick: a marble that has not gained STALL_GAIN units of progress in STALL_AFTER seconds gets
 // a nudge along the course, then again every STALL_REPEAT seconds, each one STALL_STEP harder
 // (up to STALL_MAX). The escalation is for the authored courses' dips with an uphill exit —
@@ -88,35 +86,18 @@ export const RIVAL_DEADBAND = 0.08;   // channel fraction: close enough to the w
 export const RIVAL_GAIN = 2.5;        // how hard the push ramps with the distance off the line
 export const RIVAL_LOOKAHEAD = 24;    // world units ahead a line-hugger reads the bend from
 
-// ── Boost pads and kickers ──
-// Every course has both now. The procedural canyon paints them onto itself; Grand Spiral's are
-// baked into its model; Spiral Works and Playground Run declare theirs in maps.js (boostBands /
-// kickerBands) and track-glb.js lays them at run time. They stay OPTIONAL on the track interface
-// (maps.js): _applyBoost and _applyKickers feature-detect, so a future course may have neither.
-export const BOOST_ACCEL = 40;      // units/s² along the track tangent while on a pad
-export const BOOST_MAX_SPEED = 150; // don't let a marble that camps a pad accelerate without bound
+// ── Natural terrain drag (sand, mud, puddle slowdown floors) ──
+export const SAND_DRAG = 1.1;       // 1/s speed bleed on sand/mud…
+export const SAND_MIN_SPEED = 24;   // …down to here and no further, so soft ground slows but never stalls
 
-// Kickers: a telegraphed push-only band that fires on a cycle, shoving marbles sideways.
-export const KICK_DV = 16;          // lateral velocity punch at mass 1 when it fires (÷ mass — heavies resist)
-export const KICK_UP = 4;           // small upward pop so the kick reads as a jolt, not a slide
-export const KICK_CHARGE = 0.34;    // fraction of each cycle spent visibly charging up — the TELL
-
-// ── Set-piece obstacles and surfaces (composer.js deals them; course.js runs them) ──
-// Every one is push-only or free-moving, so none can hold a marble: the non-trapping rule.
-export const TRAMP_V = 30;          // up-velocity a trampoline pad sets (apex ≈ v²/2g ≈ 6 units)
-export const TRAMP_FWD = 6;         // and a little push down-track, so a bounce carries the marble on
-export const TRAMP_COOLDOWN = 0.45; // s before the same marble can be launched again
-export const CONVEYOR_SPEED = 26;   // lateral belt speed, units/s
-export const CONVEYOR_GRIP = 4;     // 1/s — how fast a marble on a belt is dragged to its speed
-export const MAGNET_ACCEL = 95;     // lateral units/s² at the coil (÷ mass), falling to 0 at the reach
-export const MAGNET_PERIOD = 3.0;   // s per on/off cycle
-export const MAGNET_DUTY = 0.62;    // share of the cycle a magnet pulls
-export const SAND_DRAG = 1.1;       // 1/s speed bleed on sand…
-export const SAND_MIN_SPEED = 24;   // …down to here and no further, so sand slows but never stops a marble
-export const FLUME_CURRENT = 44;    // units/s the water carries a marble down the flume
-export const FLUME_DRAG = 1.6;      // 1/s — how hard the water drags a marble toward its own velocity
-export const FLUME_FLOOR = 0.75;    // the water's down-flume speed never drops under this share of the current
-export const FOAM_LIFE = 2.4;       // s for a wake to fade to 1/e
+// ── Slipstream (#6) & Magnus spin-curve aerodynamics (#10) ──
+export const SLIPSTREAM_MAX_REDUCE = 0.38; // max air-drag reduction inside a dense wake
+export const SLIPSTREAM_PULL = 6.0;        // forward suction accel (u/s²) inside full wake
+export const MAGNUS_COEFF = 0.0045;        // airborne lift/curve coeff for (ω × v)
+export const MAGNUS_MAX_ACCEL = 28;        // safety clamp so containment is never stressed
+export const SPIN_BURST_COOLDOWN = 2.2;    // s between grounded "English" spin-bursts
+export const SPIN_BURST_OMEGA = 24;        // rad/s spin imparted on burst
+export const SPIN_BURST_PUSH = 11;         // velocity nudge (u/s) on burst
 
 // ── Scoring ──
 // Placement-weighted across the 101-marble field: finishing anywhere in the top SCORE_TOP
@@ -132,8 +113,9 @@ export const MAX_STREAK_STEPS = 4;          // multiplier caps at 1 + 4*0.5 = 3�
 // The camera locks to the player's own marble (this is a game you steer, so you must always
 // see what you're steering); the leader only takes the shot when the player is out of the
 // race or during the slow-motion finish. See _pickShot.
+export const RACE_TIME_SCALE = 0.25; // global race pace (0.25 = 4× slower motion)
 export const SLOWMO_DIST = 45;       // units from the finish where the leader triggers slow-motion
-export const SLOWMO_SCALE = 0.35;
+export const SLOWMO_SCALE = 0.5;     // finish-line slow-mo eases from RACE_TIME_SCALE to 0.5× of it
 // Shot hysteresis, demo mode only. "Follow the leader" over a 101-marble pack means the subject
 // changes every time two marbles swap noses — several times a second in traffic — and every
 // change asked the camera for a cut. That, not the follow lerp, is what made the demo camera

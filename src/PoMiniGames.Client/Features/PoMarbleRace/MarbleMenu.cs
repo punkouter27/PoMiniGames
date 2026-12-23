@@ -3,32 +3,18 @@ using System.Text.Json.Serialization;
 namespace PoMiniGames.Client.Features.PoMarbleRace;
 
 /// <summary>
-/// What the intro card offers, as reported by <c>PoMarbleRace.menu()</c> (wwwroot/js/pomarblerace/
-/// index.js). The engine owns all of it — maps.js the track list, marbles.js the skins and
-/// weights, localStorage the stats — so the page describes nothing itself.
+/// Setup menu reported by <c>PoMarbleRace.menu()</c> (wwwroot/js/pomarblerace/index.js).
 /// </summary>
 public sealed class MarbleMenu
 {
     public MarbleMapOption[] Maps { get; set; } = [];
-    public int DefaultMap { get; set; } = 2;
-    public MarbleSkinOption[] Skins { get; set; } = [];
-    public MarbleWeightOption[] Weights { get; set; } = [];
+    public int DefaultMap { get; set; } = 7;
     public int Best { get; set; }
     public Dictionary<string, MarbleTrackStat> Stats { get; set; } = [];
-    public string Skin { get; set; } = "swirl";
-    public string Weight { get; set; } = "balanced";
     /// <summary>HUD colours (marbles.js paletteHex): the page keeps no copy of its own.</summary>
     public MarblePalette Palette { get; set; } = new();
     /// <summary>The Settings drawer's switches as saved (store.js prefs, ghost and mute).</summary>
     public MarblePrefs Prefs { get; set; } = new();
-    /// <summary>Your Grand Prix record (grandprix.js): best points total and best overall place.</summary>
-    public MarbleGrandPrixBest Gp { get; set; } = new();
-}
-
-public sealed class MarbleGrandPrixBest
-{
-    public int Best { get; set; }
-    public int BestRank { get; set; }
 }
 
 public sealed class MarblePrefs
@@ -37,7 +23,6 @@ public sealed class MarblePrefs
     public bool Muted { get; set; }
     public bool Announcer { get; set; }
     public bool PerfHud { get; set; }
-    public bool TutorialSeen { get; set; }
 }
 
 public sealed class MarblePalette
@@ -53,23 +38,7 @@ public sealed class MarbleMapOption
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public string Blurb { get; set; } = "";
-    /// <summary>The Daily Canyon: one seeded course per UTC day, with its own board.</summary>
     public bool Daily { get; set; }
-}
-
-public sealed class MarbleSkinOption
-{
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    /// <summary>Best run score that unlocks it.</summary>
-    public int Need { get; set; }
-}
-
-public sealed class MarbleWeightOption
-{
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Hint { get; set; } = "";
 }
 
 public sealed class MarbleTrackStat

@@ -66,6 +66,15 @@ public sealed class PoMarbleRaceOnlineHub : GameSessionHub
         await Clients.Client(host).SendAsync("guestSteer", Math.Clamp(dir, -1, 1));
     }
 
+    /// <summary>Guest grounded spin-burst trigger relayed to the host simulation.</summary>
+    public async Task SpinBurst()
+    {
+        if (_races.RoleOf(Context.ConnectionId) != MarbleRaceRole.Guest) return;
+        var host = _races.PeerOf(Context.ConnectionId);
+        if (host is null) return;
+        await Clients.Client(host).SendAsync("guestSpinBurst");
+    }
+
     public Task Leave() => NotifyPeerGoneAsync();
 
     private async Task RelayFromHostAsync<T>(string eventName, T payload)

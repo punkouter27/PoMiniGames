@@ -114,3 +114,12 @@ public sealed record MarbleRaceRunRace(int Place, double FinishSeconds, double L
 /// server-derived, so there is no field to forge them in.
 /// </summary>
 public sealed record MarbleRaceHighScoreRequest(int BestScore, int MapId = 0, MarbleRaceRunRace[]? Races = null);
+
+/// <summary>World-record ghost replay stored in Azure Blob Storage (#20).</summary>
+public sealed record MarbleRaceGhostDto(int MapId, double FinishSeconds, string PlayerName, string Payload, DateTimeOffset AchievedAtUtc);
+
+/// <summary>Client request uploading a faster verified ghost replay (payload capped at 24 KB).</summary>
+public sealed record MarbleRaceGhostUploadRequest(double FinishSeconds, string Payload);
+
+/// <summary>Anonymous race telemetry beacon recorded as OpenTelemetry counters/histograms (#20).</summary>
+public sealed record MarbleRaceTelemetryRequest(int MapId, string Theme, double StepMs, int Eliminated, double FinishSeconds);

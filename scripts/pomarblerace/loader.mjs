@@ -16,7 +16,7 @@ const BARE = {
   // The engine runs on Rapier through platform/physics/cannonCompat.js; that module's import('rapier') is this.
   'rapier': pathToFileURL(path.join(nm, '@dimforge/rapier3d-compat/dist/rapier.mjs')).href,
 };
-const STUBBED = { 'softBody.js': stub('softBody.mjs'), 'scene.js': stub('scene.mjs'), 'audio.js': stub('audio.mjs'), 'weather.js': stub('empty.mjs'), 'glassFx.js': stub('empty.mjs') };
+const STUBBED = { 'softBody.js': stub('softBody.mjs'), 'scene.js': stub('scene.mjs'), 'audio.js': stub('audio.mjs') };
 
 export function resolve(specifier, context, next) {
   if (BARE[specifier]) return { url: BARE[specifier], shortCircuit: true };
@@ -33,24 +33,6 @@ export function resolve(specifier, context, next) {
   return next(specifier, context);
 }
 
-// The stall tuner (tune-stall.mjs) runs each candidate in its own process with PMR_TUNE set to
-// a JSON object of tuning.js constants to override, e.g. {"STALL_NUDGE":20}. tuning.js exports
-// plain `const`s, so they are rewritten in the source as it loads rather than patched after.
-// Written to work as both kinds of hook: module.registerHooks (in-thread, `next` returns the
-// result) and module.register (off-thread, `next` returns a promise).
 export function load(url, context, next) {
-  const result = next(url, context);
-  const tune = process.env.PMR_TUNE;
-  if (!tune || !url.endsWith('/pomarblerace/tuning.js')) return result;
-  return result instanceof Promise ? result.then((r) => retune(r, tune)) : retune(result, tune);
-}
-
-function retune(result, tune) {
-  let src = String(result.source);
-  for (const [name, value] of Object.entries(JSON.parse(tune))) {
-    const re = new RegExp(`export const ${name} = [^;]+;`);
-    if (!re.test(src)) throw new Error(`PMR_TUNE: tuning.js has no constant ${name}`);
-    src = src.replace(re, `export const ${name} = ${JSON.stringify(value)};`);
-  }
-  return { ...result, source: src, shortCircuit: true };
+  return next(url, context);
 }

@@ -1,13 +1,12 @@
 // index.js — public interop surface for PoMarbleRace. The Blazor page calls these.
 import { Game } from './game.js';
-import { createSceneRenderer } from './scene.js';
-import { loadRapier } from './physics.js';
-import { mapById, mapMenu, DEFAULT_MAP_ID, dailyKey } from './maps.js';
-import { SKINS, WEIGHTS, paletteHex } from './marbles.js';
+import { createSceneRenderer } from './rendering/scene.js';
+import { loadRapier } from './sim/physics.js';
+import { mapById, mapMenu, DEFAULT_MAP_ID, dailyKey } from './sim/maps.js';
+import { paletteHex } from './sim/marbles.js';
 import { GUEST_COLOR, GHOST_KEY } from './tuning.js';
-import { readBest, readTrackStats, readMarbleChoice, load as loadSave, update as updateSave, readPref, setPref, readGrandPrix, rollDaily } from './store.js';
-import { startPad, stopPad, watchInput, unwatchInput } from './gamepad.js';
-import { mountUiFx, unmountUiFx, viewTransition, viewTransitionDone } from './uiFx.js';
+import { readBest, readTrackStats, load as loadSave, update as updateSave, readPref, setPref, rollDaily } from './store.js';
+import { startPad, stopPad, watchInput, unwatchInput } from './ui/gamepad.js';
 import { debugHooksOn } from '../platform/debugHooks.js';
 
 let game = null;
@@ -23,20 +22,21 @@ window.PoMarbleRace = {
    * run, per-track stats, the last marble picked, and the HUD palette.
    */
   menu() {
-    const choice = readMarbleChoice();
     // Yesterday's daily stats must not show on today's card.
     const day = dailyKey();
     for (const m of mapMenu()) if (m.daily) rollDaily(m.id, day, GHOST_KEY + m.id);
     return JSON.stringify({
-      // The Grand Prix: your best points total and best overall place (grandprix.js).
-      gp: readGrandPrix(),
       maps: mapMenu(), defaultMap: DEFAULT_MAP_ID,
-      skins: SKINS, weights: WEIGHTS.map(({ id, name, hint }) => ({ id, name, hint })),
-      best: readBest(), stats: readTrackStats(), skin: choice.skin, weight: choice.weight,
+      best: readBest(), stats: readTrackStats(),
       // HUD colours, so the page never keeps its own copy of the palette.
       palette: { ...paletteHex(), guest: '#' + GUEST_COLOR.toString(16).padStart(6, '0') },
       // The Settings drawer's switches, as saved (store.js prefs, plus the ghost and mute).
-      prefs: { ...loadSave().prefs, ghostOn: loadSave().ghostOn, muted: !!readPref('muted') },
+      prefs: {
+        ghostOn: loadSave().ghostOn,
+        muted: !!readPref('muted'),
+        announcer: !!readPref('announcer'),
+        perfHud: !!readPref('perfHud'),
+      },
     });
   },
 
@@ -76,7 +76,7 @@ window.PoMarbleRace = {
     // A newer start() (or a stop()) landed while the map or renderer was in flight — stand down.
     if (token !== startToken) { renderer.dispose(); renderer.forceContextLoss?.(); return; }
     // No pick from the page (an auto-skipped intro can beat the menu load): race the saved one.
-    game = new Game(containerId, dotnetRef, demo, map.id, asset, online || null, marble || (demo ? null : readMarbleChoice()), opts || null, renderer);
+    game = new Game(containerId, dotnetRef, demo, map.id, asset, online || null, null, opts || null, renderer);
     if (readPref('muted')) game.setMuted(true);
     game.start();
     if (!demo) startPad(() => game);
@@ -86,9 +86,19 @@ window.PoMarbleRace = {
   // never runs while the intro is still on screen.
   resume() { if (game) game.resume(); },
   pick(index) { if (game) game.pick(index); },
-  // dir: -1 steers left, +1 right (local track frame); active toggles the hold on/off. The
-  // on-screen pads drive this on pointer down/up, mirroring the keyboard's keydown/keyup.
+  // dir: -1 steers left, +1 right (local track frame); active toggles the hold on/off.
   setSteer(dir, active) { if (game) game.setSteer(dir, active); },
+  // #10 Skill-based grounded "English" spin-burst.
+  spinBurst() { return game ? !!game.triggerSpinBurst?.() : false; },
+  // #17 Personalized local telemetry coach note from the latest race.
+  coachNote() { return game ? (game._coachNote || '') : ''; },
+  // #19 Post-race photo-finish scrubber (t in [0..1] across the final 3 seconds).
+  scrubFinish(t01) { return game ? !!game.scrubFinish?.(Number(t01) || 0) : false; },
+  // #13 Daily Terrain Challenge switch (locks daily seed so PB & WR ghosts replay live).
+  setDailyMode(on) { setPref('dailyMode', !!on); if (game) game.setDailyMode?.(!!on); },
+  // #4 Hold solo win auto-advance so user can inspect Coach Note & Photo-Finish Scrubber.
+  setResultHold(on) { if (game) game.setResultHold?.(!!on); },
+  nextRace() { if (game) game.advanceNextTrack?.(); },
   // The pick countdown is owned by the Blazor component, so the pip that goes with it has
   // to be driven from there — JS never sees the tick.
   beep(final) { if (game) game.beep(final); },
@@ -108,26 +118,13 @@ window.PoMarbleRace = {
   // Report the input device in use ('keys' | 'touch' | 'pad') to the page's OnInputKind.
   watchInput(dotnetRef) {
     watchInput((kind) => { dotnetRef.invokeMethodAsync('OnInputKind', kind).catch(() => { }); });
-    mountUiFx();   // ripples, sheen, podium tilt (uiFx.js) for the life of the page
   },
-  unwatchInput() { unwatchInput(); unmountUiFx(); },
-  /** #1 the page is about to change a lot: resolves once the old state is captured. */
-  viewTransition(kind) { return viewTransition(kind); },
-  viewTransitionDone() { viewTransitionDone(); },
-  // First-race tutorial: where the player's marble is on screen, as fractions of the canvas
-  // (x right, y down) as "x,y", or '' when it is not in front of the camera. A plain string so
-  // the trimmed WASM page needs no JSON contract for it.
-  playerScreenPos() {
-    const g = game;
-    const m = g && g.marbleSet && g.marbleSet.marbles[g.isGuest ? g.guestIndex : 0];
-    if (!m) return '';
-    const v = m.mesh.position.clone().project(g.scene.camera);
-    if (v.z < -1 || v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return '';
-    return `${((v.x + 1) / 2).toFixed(4)},${((1 - v.y) / 2).toFixed(4)}`;
-  },
+  unwatchInput() { unwatchInput(); },
   // ── Online ──
   // Host: the guest's held steering direction, relayed by the hub.
   setGuestSteer(dir) { if (game) game.setGuestSteer(dir); },
+  // Host: the guest's grounded spin-burst trigger, relayed by the hub.
+  guestSpinBurst() { return game ? !!game.guestSpinBurst?.() : false; },
   // Guest: one streamed snapshot from the host (see game.js applyFrame for the argument list).
   applyFrame(...args) { if (game) game.applyFrame(...args); },
   // Guest: the host resolved the race; `won` is the guest's own top-10 verdict.

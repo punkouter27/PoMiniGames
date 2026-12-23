@@ -1,5 +1,6 @@
 using FluentAssertions;
 using FluentAssertions.Execution;
+using PoMiniGames.Client.Models;
 using PoMiniGames.Domain.Models;
 using PoMiniGames.Features.PoMarbleRace;
 using PoMiniGames.Shared.Games;
@@ -26,6 +27,9 @@ public class PoMarbleRaceTests
     [InlineData(nameof(Lobby_FirstArrivalHosts_AndStartNeedsAReadyGuest))]
     [InlineData(nameof(Race_PairsHostAndGuest_ByTheInternalCode_Only))]
     [InlineData(nameof(Leaving_FreesTheLobbySeat_AndEndsTheRace))]
+    [InlineData(nameof(GhostAndTelemetry_ContractsStayBounded))]
+    [InlineData(nameof(Lobby_DisambiguatesDuplicateAnonymousNames))]
+    [InlineData(nameof(GameModes_ParsesOnlineAliases))]
     public Task Scenario(string name) => Scenarios.RunAsync(this, name);
 
     // value, accepted, clamped
@@ -153,5 +157,43 @@ public class PoMarbleRaceTests
         svc.JoinMatch("g", "bob", "m");
         svc.Remove("h").Should().Be("g", "the guest is told the host left");
         svc.RoleOf("g").Should().BeNull();
+    }
+
+    private static void GhostAndTelemetry_ContractsStayBounded()
+    {
+        MarbleRaceHighScoresEndpoints.MaxGhostPayloadLength.Should().Be(24_000);
+        MarbleRaceHighScoresEndpoints.GhostContainerName.Should().Be("pomarblerace-ghosts");
+        var upload = new MarbleRaceGhostUploadRequest(38.5, "abc123");
+        upload.FinishSeconds.Should().Be(38.5);
+        MarbleRaceRunVerifier.IsPlausibleFinish(7, upload.FinishSeconds).Should().BeTrue();
+        MarbleRaceRunVerifier.IsPlausibleFinish(7, 4.0).Should().BeFalse();
+        var tel = new MarbleRaceTelemetryRequest(7, "neon", 12.4, 3, 42.1);
+        tel.Theme.Should().Be("neon");
+    }
+
+    private static void Lobby_DisambiguatesDuplicateAnonymousNames()
+    {
+        var lobby = new PoMarbleRaceLobbyService();
+        lobby.Open("a", "Player", true, "u1");
+        var (state, _) = lobby.Open("b", "Player", true, "u2");
+        state.Players.Select(p => p.DisplayName).Should().BeEquivalentTo(["Player", "Player 2"]);
+        PoMarbleRaceLobbyService.SanitizeName("Bob").Should().Be("Bob");
+
+        // Verify distinct initials are never altered.
+        var lobby2 = new PoMarbleRaceLobbyService();
+        lobby2.Open("x", "ACE", false, "u3");
+        var (state2, _) = lobby2.Open("y", "ZED", false, "u4");
+        state2.Players.Select(p => p.DisplayName).Should().BeEquivalentTo(["ACE", "ZED"]);
+    }
+
+    private static void GameModes_ParsesOnlineAliases()
+    {
+        GameModes.Parse("multi").Should().Be(GameMode.Multiplayer);
+        GameModes.Parse("multiplayer").Should().Be(GameMode.Multiplayer);
+        GameModes.Parse("online").Should().Be(GameMode.Multiplayer);
+        GameModes.Parse("ONLINE").Should().Be(GameMode.Multiplayer);
+        GameModes.Parse("demo").Should().Be(GameMode.Demo);
+        GameModes.Parse(null).Should().Be(GameMode.OnePlayer);
+        GameModes.Parse("unknown").Should().Be(GameMode.OnePlayer);
     }
 }

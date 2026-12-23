@@ -25,6 +25,7 @@ public sealed class PoMarbleRaceOnlineClient : GameHubClient
     public event Action<MarbleRacePodium>? PodiumReceived;
     public event Action<MarbleRaceResult>? ResultReceived;
     public event Action<int>? GuestSteerReceived;
+    public event Action? GuestSpinBurstReceived;
     public event Action? PeerLeft;
     public Task ConnectAsync() => ConnectHubAsync();
 
@@ -36,6 +37,7 @@ public sealed class PoMarbleRaceOnlineClient : GameHubClient
         hub.On<MarbleRacePodium>("podium", p => PodiumReceived?.Invoke(p));
         hub.On<MarbleRaceResult>("result", r => ResultReceived?.Invoke(r));
         hub.On<int>("guestSteer", d => GuestSteerReceived?.Invoke(d));
+        hub.On("guestSpinBurst", () => GuestSpinBurstReceived?.Invoke());
         hub.On("peerLeft", () => PeerLeft?.Invoke());
     }
 
@@ -69,6 +71,9 @@ public sealed class PoMarbleRaceOnlineClient : GameHubClient
 
     /// <summary>Guest: steering direction, -1/0/+1.</summary>
     public Task SteerAsync(int dir) => SendQuietlyAsync("Steer", dir);
+
+    /// <summary>Guest: trigger grounded English spin-burst on the host.</summary>
+    public Task SpinBurstAsync() => SendQuietlyAsync("SpinBurst");
 
     public async Task LeaveAsync()
     {

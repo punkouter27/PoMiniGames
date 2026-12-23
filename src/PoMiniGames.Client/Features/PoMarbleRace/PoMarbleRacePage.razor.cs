@@ -47,16 +47,15 @@ public partial class PoMarbleRacePage
     // transition from the HUD (#1). Set by RevealSummaryAsync, cleared when the next race sets up.
     private bool _summaryReady;
     private int _summarySeq;
-    private bool _vtPending;
     private const int SummaryDelayMs = 1200;
 
     // #10 your place every half second this race, and where each act began (indices into it).
     private int[] _placeHistory = [];
     private int[] _placeActs = [];
-
-    // ── Daily board (retained for legacy API compatibility; Grand Circuit is the one course) ──
-    private PoMiniGames.Domain.Models.MarbleRaceMapRecord[] _dailyBoard = [];
-    private bool IsDailyMap(int id) => MapAt(id)?.Daily == true;
+    // Local telemetry coach note & photo-finish scrubber.
+    private string _coachNote = "";
+    private bool _resultHeld;
+    private double _scrubVal = 1.0;
 
     // "Back on track": shown in the place chip for a moment after a respawn.
     private bool _respawned;
@@ -79,8 +78,6 @@ public partial class PoMarbleRacePage
     // Everything offered here comes from the engine (PoMarbleRace.menu()); see MarbleMenu.cs.
     private MarbleMenu? _menu;
     private int _mapId = 7;                 // unified Grand Circuit course (maps.js DEFAULT_MAP_ID)
-    private string _skin = "swirl";
-    private string _weight = "balanced";
 
     // ── Online (host-authoritative relay over /hubs/pomarblerace/race) ──
     // The host browser runs the physics and streams the pack; the guest renders the stream and
@@ -179,11 +176,6 @@ public partial class PoMarbleRacePage
         await InvokeAsync(StateHasChanged);
     }
 
-    private async Task LoadDailyBoardAsync()
-    {
-        if (await ApiService.GetMarbleRaceDailyTimesAsync() is { } board) _dailyBoard = board;
-    }
-
     // ── Series (online) ──
     // Each finished race scores the series for whoever placed better (a non-finish loses to any
     // finish; two non-finishes score nobody).
@@ -217,12 +209,6 @@ public partial class PoMarbleRacePage
             if (_disposed) return;
             _ref ??= DotNetObjectReference.Create(this);
             await TryJsAsync("PoMarbleRace.watchInput", _ref);
-        }
-        // A view transition (#1) is waiting for the new state: it is in the DOM now.
-        if (_vtPending)
-        {
-            _vtPending = false;
-            await TryJsAsync("PoMarbleRace.viewTransitionDone");
         }
         // "Reload engine": the boundary has re-rendered the canvas host, so the engine has a
         // container to mount into again.
@@ -278,24 +264,13 @@ public partial class PoMarbleRacePage
     {
         try
         {
-            var recordsTask = ApiService.GetMarbleRaceMapRecordsAsync();
-            var dailyTask = LoadDailyBoardAsync();
             if (!await JSRuntime.InvokeAsync<bool>("loadEngine", "pomarblerace")) return;
             var json = await JSRuntime.InvokeAsync<string>("PoMarbleRace.menu");
-            if (await recordsTask is { } recs) _records = recs.GroupBy(r => r.MapId).ToDictionary(g => g.Key, g => g.MinBy(r => r.Seconds)!);
-            await dailyTask;
             if (_disposed) return;
             var menu = JsonSerializer.Deserialize(json, MarbleMenuJsonContext.Default.MarbleMenu);
             if (menu is null) return;
-            if (_menu is null)
-            {
-                _skin = menu.Skin;
-                _weight = menu.Weight;
-                if (menu.Maps.All(m => m.Id != _mapId)) _mapId = menu.DefaultMap;
-            }
+            if (_menu is null && menu.Maps.All(m => m.Id != _mapId)) _mapId = menu.DefaultMap;
             _menu = menu;
-            // Online never races the daily course (the server deals the seed there).
-            if (_online && IsDailyMap(_mapId)) _mapId = menu.DefaultMap;
             await InvokeAsync(StateHasChanged);
         }
         catch (Exception ex)
@@ -306,7 +281,6 @@ public partial class PoMarbleRacePage
 
     private async Task OnIntroStartAsync()
     {
-        await BeginViewTransitionAsync("intro");   // #1 the card zooms away through the track glyph
         _introDone = true;
         // Seed the countdown BEFORE awaiting JS so the pill never flashes "Go in 0".
         _phase = "pick";
@@ -356,9 +330,8 @@ public partial class PoMarbleRacePage
             // Null when the menu never loaded (an auto-skipped intro can beat it): the engine then
             // uses the last pick it saved itself.
             if (_disposed) return;
-            object? marble = _menu is null || _demo || _online ? null : new { skin = _skin, weight = _weight };
             _raceRecorded = false;
-            await JSRuntime.InvokeVoidAsync("PoMarbleRace.start", "marble-race-container", _ref, _demo, _mapId, online, marble, null);
+            await JSRuntime.InvokeVoidAsync("PoMarbleRace.start", "marble-race-container", _ref, _demo, _mapId, online, null, null);
             if (_disposed) return;
             await JSRuntime.InvokeVoidAsync("PoMarbleRace.resume");
         }
@@ -448,6 +421,7 @@ public partial class PoMarbleRacePage
             _onlineClient.PodiumReceived += OnPodiumReceived;
             _onlineClient.ResultReceived += OnResultReceived;
             _onlineClient.GuestSteerReceived += OnGuestSteerReceived;
+            _onlineClient.GuestSpinBurstReceived += OnGuestSpinBurstReceived;
             _onlineClient.PeerLeft += OnPeerLeft;
             _onlineClient.ConnectionChanged += OnOnlineConnection;
         }
@@ -573,6 +547,15 @@ public partial class PoMarbleRacePage
         });
     }
 
+    private void OnGuestSpinBurstReceived()
+    {
+        if (!IsOnlineHost || !_engineStarted) return;
+        _ = InvokeAsync(async () =>
+        {
+            try { await JSRuntime.InvokeVoidAsync("PoMarbleRace.guestSpinBurst"); } catch { }
+        });
+    }
+
     private void OnPeerLeft()
     {
         _ = InvokeAsync(async () =>
@@ -623,6 +606,11 @@ public partial class PoMarbleRacePage
     public Task OnSteer(int dir) =>
         IsOnlineGuest && _onlineClient is not null ? _onlineClient.SteerAsync(dir) : Task.CompletedTask;
 
+    // Guest: relay grounded English spin-burst trigger to host simulation.
+    [JSInvokable]
+    public Task OnSpinBurst() =>
+        IsOnlineGuest && _onlineClient is not null ? _onlineClient.SpinBurstAsync() : Task.CompletedTask;
+
     // Host: the guest marble's standing, resolved alongside OnRaceResult. Relayed as one record
     // with the host's own result so the guest's summary can show both.
     [JSInvokable]
@@ -659,6 +647,7 @@ public partial class PoMarbleRacePage
         online.PodiumReceived -= OnPodiumReceived;
         online.ResultReceived -= OnResultReceived;
         online.GuestSteerReceived -= OnGuestSteerReceived;
+        online.GuestSpinBurstReceived -= OnGuestSpinBurstReceived;
         online.PeerLeft -= OnPeerLeft;
         online.ConnectionChanged -= OnOnlineConnection;
         await online.LeaveAsync();
@@ -728,6 +717,8 @@ public partial class PoMarbleRacePage
         try { await JSRuntime.InvokeVoidAsync("PoMarbleRace.setSteer", dir, active); } catch { }
     }
 
+    private Task SpinBurstAsync() => TryJsAsync("PoMarbleRace.spinBurst");
+
     // `chosen` stays in the signature (positional interop contract) but nothing here reads it.
     [JSInvokable]
     public async Task OnPhase(string phase, int chosen, int score, int best, int streak, int seed)
@@ -745,6 +736,9 @@ public partial class PoMarbleRacePage
         {
             _placeHistory = [];
             _placeActs = [];
+            _coachNote = "";
+            _resultHeld = false;
+            _scrubVal = 1.0;
             _raceRecorded = false;
             _loading = false;
             _myPlace = -1;
@@ -846,7 +840,11 @@ public partial class PoMarbleRacePage
         _streak = streak;
         _best = best;
         _phase = "result";
-        if (!_demo && (_online || !won)) _ = RevealSummaryAsync();
+        if (!_demo)
+        {
+            try { _coachNote = await JSRuntime.InvokeAsync<string>("PoMarbleRace.coachNote") ?? ""; } catch { _coachNote = ""; }
+        }
+        if (!_demo) _ = RevealSummaryAsync();
 
         if (!_demo)
         {
@@ -869,8 +867,6 @@ public partial class PoMarbleRacePage
             {
                 await GameResults.SubmitMarbleRaceMapRecordAsync(
                     new MarbleRaceRecordRequest(mapId, myTime, string.IsNullOrEmpty(day) ? null : day));
-                // The board with this finish on it, for the result sheet and the track card.
-                if (!string.IsNullOrEmpty(day)) await LoadDailyBoardAsync();
             }
 
             // One intake records local stats and submits the high score together — no desync.
@@ -891,28 +887,40 @@ public partial class PoMarbleRacePage
         return InvokeAsync(StateHasChanged);
     }
 
-    // The end card: wait for the line's moment, then open it as a view transition (#1).
     private async Task RevealSummaryAsync()
     {
         var seq = ++_summarySeq;
         await Task.Delay(SummaryDelayMs);
         if (_disposed || seq != _summarySeq || _phase != "result" || _summaryReady) return;
-        await BeginViewTransitionAsync("result");
         _summaryReady = true;
         await InvokeAsync(StateHasChanged);
     }
 
-    // Resolves once the browser holds a picture of the current page; the next render is the new
-    // state, and OnAfterRenderAsync tells the transition it may animate.
-    private async Task BeginViewTransitionAsync(string kind)
+    private async Task OnScrubFinishAsync(ChangeEventArgs e)
     {
-        try
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, Inv, out var val))
         {
-            await JSRuntime.InvokeVoidAsync("PoMarbleRace.viewTransition", kind);
-            _vtPending = true;
+            if (_lastWon && !_online && !_demo && !_resultHeld)
+            {
+                _resultHeld = true;
+                await TryJsAsync("PoMarbleRace.setResultHold", true);
+            }
+            _scrubVal = Math.Clamp(val, 0, 1);
+            await TryJsAsync("PoMarbleRace.scrubFinish", _scrubVal);
         }
-        catch (JSException) { /* engine script not loaded yet: no transition */ }
-        catch (JSDisconnectedException) { }
+    }
+
+    private async Task ToggleResultHoldAsync()
+    {
+        _resultHeld = !_resultHeld;
+        await TryJsAsync("PoMarbleRace.setResultHold", _resultHeld);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task NextRaceAsync()
+    {
+        _resultHeld = false;
+        await TryJsAsync("PoMarbleRace.nextRace");
     }
 
     private void UpdateStats()

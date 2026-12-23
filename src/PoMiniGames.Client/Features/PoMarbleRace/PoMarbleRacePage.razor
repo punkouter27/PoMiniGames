@@ -40,8 +40,6 @@
                    Title="@TitleContent"
                    Objective="@IntroObjective"
                    Controls="@(_demo ? DemoQuickControls : _online ? OnlineHowToPlayContent : HowToPlayContent)"
-                   Options="@(_demo || _online ? null : SetupContent)"
-                   Wide="@(!_demo && !_online)"
                    Mode="@(_demo ? GameIntro.IntroMode.Demo : GameIntro.IntroMode.OnePlayer)"
                    OnStart="OnIntroStartAsync" />
     }
@@ -196,6 +194,9 @@
                                       @onpointerup="() => Steer(-1, false)"
                                       @onpointerleave="() => Steer(-1, false)"
                                       aria-label="Steer left">◀</PoButton>
+                            <PoButton class="mr-nudge-pad mr-nudge-spin"
+                                      @onpointerdown="SpinBurstAsync"
+                                      aria-label="English spin-burst">⚡ SPIN</PoButton>
                             <PoButton class="mr-nudge-pad"
                                       @onpointerdown="() => Steer(1, true)"
                                       @onpointerup="() => Steer(1, false)"
@@ -230,24 +231,16 @@
     private RenderFragment HowToPlayContent => @<div>
         <ul>
             <li>@SteerHint</li>
-            @if (_inputKind == "keys")
-            {
-                <li><kbd>R</kbd> new track · <kbd>M</kbd> mute · <kbd>G</kbd> ghost (all also under ⚙ Race settings)</li>
-            }
-            <li>Chain top-10 finishes for a multiplier: one miss ends the run</li>
-            <li>Fall off and you're put back on the track after a short hold</li>
+            <li><kbd>Space</kbd> spin-burst · <kbd>R</kbd> new track · <kbd>M</kbd> mute · Top 10 scores</li>
         </ul>
     </div>;
 
-    // ── Settings drawer (GameShell OptionsContent) ──
-    // Each switch is saved in the engine's store and applied live; an entry point another part of
-    // the engine has not shipped yet is skipped quietly (the saved value still applies next start).
+    // ── Settings drawer (GameShell OptionsContent) — 3 lean toggles ──
     private RenderFragment SettingsContent => @<div class="mr-settings">
         @{ var p = _menu?.Prefs ?? new MarblePrefs(); }
-        @SettingSwitch("Ghost of your best run", "Replays your fastest finish (G)", p.GhostOn, v => SetPrefAsync("ghost", v))
+        @SettingSwitch("Ghost & Daily Terrain", "Replays your best & world-record ghost on today's terrain seed (G)", p.GhostOn, v => SetPrefAsync("ghost", v))
         @SettingSwitch("Sound", "All race audio (M)", !p.Muted, v => SetPrefAsync("sound", v))
-        @SettingSwitch("Announcer", "Calls Act transitions, lead changes and photo finishes", p.Announcer, v => SetPrefAsync("announcer", v))
-        <p class="mr-setting-hint">Tab or Stats opens frame rate, Rapier WASM physics time and draw calls.</p>
+        @SettingSwitch("Announcer", "Calls lead changes and photo finishes", p.Announcer, v => SetPrefAsync("announcer", v))
     </div>;
 
     private RenderFragment SettingSwitch(string name, string hint, bool on, Func<bool, Task> set) => @<div class="mr-setting">
@@ -266,6 +259,7 @@
             case "ghost":
                 p.GhostOn = on;
                 await TryJsAsync("PoMarbleRace.setGhost", on);
+                if (!_online) await TryJsAsync("PoMarbleRace.setDailyMode", on);
                 break;
             case "sound":
                 p.Muted = !on;
@@ -295,63 +289,6 @@
         <p>Every marble is CPU-driven — no controls, just watch the pack.</p>
     </div>;
 
-    private MarbleMapOption? MapAt(int id) => _menu?.Maps.FirstOrDefault(m => m.Id == id);
-
-    // World records per map (server: /api/marblerace/records), loaded with the menu.
-    private Dictionary<int, PoMiniGames.Domain.Models.MarbleRaceMapRecord> _records = [];
-
-    private string RecordText(int mapId)
-    {
-        if (IsDailyMap(mapId))
-        {
-            return _dailyBoard.Length > 0
-                ? $"Today {_dailyBoard[0].Seconds:0.00}s · {_dailyBoard[0].PlayerName}"
-                : "Today: be the first";
-        }
-        return _records.TryGetValue(mapId, out var r) && r.Seconds > 0
-            ? $"WR {r.Seconds:0.00}s · {r.PlayerName}"
-            : "WR: be the first";
-    }
-
-    // Track thumbnail for Grand Circuit (a new course every race, so the glyph is a generic descent).
-    private static RenderFragment TrackGlyph(int mapId)
-    {
-        var (path, color) = mapId switch
-        {
-            7 => ("M4 8 C 14 26, 20 2, 28 16 C 34 26, 40 6, 46 20 L 58 28", "#22d3ee"), // Grand Circuit: a winding descent
-            _ => ("M6 6 L58 30", "#94a3b8"),
-        };
-        return @<svg class="mr-track-glyph" viewBox="0 0 64 34" aria-hidden="true" focusable="false">
-            <path d="@path" stroke="@color" />
-        </svg>;
-    }
-
-    private MarbleTrackStat? StatFor(int id) =>
-        _menu is not null && _menu.Stats.TryGetValue(id.ToString(), out var s) && s.Races > 0 ? s : null;
-
-    private static string TrackStatText(MarbleTrackStat? s) =>
-        s is null ? "Not raced yet"
-        : s.BestPlace == 0 ? $"{s.Races} races, no finish"
-        : $"Best P{s.BestPlace} · {s.BestTime:0.0}s · {s.Wins} {(s.Wins == 1 ? "win" : "wins")}";
-
-    private RenderFragment SetupContent => @<div class="mr-setup">
-        @if (_menu is null)
-        {
-            <p class="mr-setup-note">Loading track…</p>
-        }
-        else
-        {
-            <div class="mr-track-pick">
-                @TrackGlyph(_mapId)
-                <p class="mr-setup-note">
-                    <strong>@(MapAt(_mapId)?.Name ?? "Grand Circuit")</strong> · @(MapAt(_mapId)?.Blurb)
-                    @RecordText(_mapId) · @TrackStatText(StatFor(_mapId))
-                </p>
-            </div>
-
-        }
-    </div>;
-
     private RenderFragment RaceSummary => @<div class="mr-result">
         <div class="mr-result-head">
             @(_lastWon
@@ -362,6 +299,25 @@
         @if (_placeHistory.Length > 1)
         {
             @PlaceChart
+        }
+        @if (!string.IsNullOrWhiteSpace(_coachNote))
+        {
+            <p class="mr-coach-note" role="status">@_coachNote</p>
+        }
+        @if (!_demo && _phase == "result")
+        {
+            <div class="mr-finish-tools">
+                <label class="mr-scrub-label">
+                    <span>Photo-finish scrub</span>
+                    <input type="range" min="0" max="1" step="0.01" value="@_scrubVal.ToString("0.00", Inv)"
+                           @oninput="OnScrubFinishAsync" aria-label="Scrub photo finish replay" />
+                </label>
+                @if (_lastWon && !_online && !_demo)
+                {
+                    <PoButton class="mr-chip-btn" @onclick="ToggleResultHoldAsync">@(_resultHeld ? "Resume auto-next" : "Hold replay")</PoButton>
+                    <PoButton class="mr-chip-btn" @onclick="NextRaceAsync">Next race →</PoButton>
+                }
+            </div>
         }
     </div>;
 
@@ -399,23 +355,6 @@
                     <text>Best run: </text>@CountUp(_best)
                 }
             </div>
-        }
-        @if (!_online && IsDailyMap(_mapId) && _dailyBoard.Length > 0)
-        {
-            <table class="mr-result-table">
-                <caption class="mr-result-run">Today's Daily Canyon board</caption>
-                <tbody>
-                    @for (var i = 0; i < Math.Min(5, _dailyBoard.Length); i++)
-                    {
-                        var d = _dailyBoard[i];
-                        <tr>
-                            <td>@(i + 1)</td>
-                            <td>@d.PlayerName</td>
-                            <td>@d.Seconds.ToString("0.00")s</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
         }
         @if (_online && _onlineResultKnown)
         {

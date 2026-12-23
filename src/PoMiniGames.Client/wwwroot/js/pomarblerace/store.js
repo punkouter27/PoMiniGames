@@ -24,8 +24,8 @@ const LEGACY = {
   ghost: 'pomarblerace_ghost',
 };
 
-const PREFS = () => ({ announcer: false, muted: false, music: true, perfHud: false, effects: 'full', tutorialSeen: false });
-const fresh = () => ({ v: 2, courseEpoch: COURSE_EPOCH_NOW, best: 0, trackStats: {}, marble: { skin: 'swirl', weight: 'balanced' }, sectors: {}, ghostOn: true, prefs: PREFS(), gp: { best: 0, bestRank: 0 }, dailyDay: '' });
+const PREFS = () => ({ announcer: false, muted: false, perfHud: false, dailyMode: false });
+const fresh = () => ({ v: 2, courseEpoch: COURSE_EPOCH_NOW, best: 0, trackStats: {}, sectors: {}, ghostOn: true, prefs: PREFS(), dailyDay: '' });
 
 function parse(raw, fallback) {
   try { return JSON.parse(raw || 'null') ?? fallback; } catch { return fallback; }
@@ -36,7 +36,6 @@ function migrate() {
   try {
     s.best = parseInt(localStorage.getItem(LEGACY.best) || '0', 10) || 0;
     s.trackStats = parse(localStorage.getItem(LEGACY.trackStats), {}) || {};
-    s.marble = { ...s.marble, ...(parse(localStorage.getItem(LEGACY.marble), {}) || {}) };
     s.sectors = parse(localStorage.getItem(LEGACY.sectors), {}) || {};
     s.ghostOn = localStorage.getItem(LEGACY.ghost) !== '0';
     for (const k of Object.values(LEGACY)) localStorage.removeItem(k);
@@ -94,12 +93,9 @@ export function update(fn) {
 
 export const readBest = () => load().best;
 export const readTrackStats = () => load().trackStats;
-export const readMarbleChoice = () => ({ ...load().marble });
 export const readSectorBests = (mapId) => load().sectors[mapId] || [];
 export const readPref = (key) => load().prefs[key];
 export function setPref(key, value) { update((s) => { s.prefs[key] = value; }); }
-
-export const readGrandPrix = () => ({ best: 0, bestRank: 0, ...(load().gp || {}) });
 
 /**
  * The Daily Canyon is a new course each UTC day, so what was kept for yesterday's (its stats,

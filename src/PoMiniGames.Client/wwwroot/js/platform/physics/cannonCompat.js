@@ -117,6 +117,14 @@ export class Cylinder {
 }
 /** Infinite plane, normal +Z in the body frame (cannon's convention). */
 export class Plane { constructor() { this.type = 'plane'; } }
+/** Triangle mesh collider backed by Rapier's trimesh descriptor. */
+export class Trimesh {
+  constructor(vertices, indices) {
+    this.type = 'trimesh';
+    this.vertices = vertices instanceof Float32Array ? vertices : Float32Array.from(vertices);
+    this.indices = indices instanceof Uint32Array ? indices : Uint32Array.from(indices);
+  }
+}
 export class SAPBroadphase { constructor() { this.type = 'sap'; } }
 
 // ── Bodies ─────────────────────────────────────────────────────────────────────────────────────
@@ -327,7 +335,7 @@ export class World {
       sensor: !b._collisionResponse,
     };
     if (isDyn && b.mass > 0) d.mass = b.mass / Math.max(1, b.shapes.length);
-    if (s.type === 'sphere') { d.kind = 'ball'; d.radius = s.radius; } else if (s.type === 'box') { d.kind = 'cuboid'; d.hx = s.halfExtents.x; d.hy = s.halfExtents.y; d.hz = s.halfExtents.z; } else if (s.type === 'cylinder') { d.kind = 'cylinder'; d.halfHeight = s.height / 2; d.radius = s.radiusTop; } else if (s.type === 'plane') {
+    if (s.type === 'sphere') { d.kind = 'ball'; d.radius = s.radius; } else if (s.type === 'box') { d.kind = 'cuboid'; d.hx = s.halfExtents.x; d.hy = s.halfExtents.y; d.hz = s.halfExtents.z; } else if (s.type === 'cylinder') { d.kind = 'cylinder'; d.halfHeight = s.height / 2; d.radius = s.radiusTop; } else if (s.type === 'trimesh') { d.kind = 'trimesh'; d.vertices = s.vertices; d.indices = s.indices; } else if (s.type === 'plane') {
       // A big slab whose top face is the plane: normal +Z locally, so it hangs off -Z.
       d.kind = 'cuboid'; d.hx = 500; d.hy = 500; d.hz = 0.5;
       const o = off || { x: 0, y: 0, z: 0 };
@@ -481,11 +489,15 @@ export class World {
     if (!pw) return 0;
     if (pw.fixedDt !== fixedDt) pw.setFixedDt(fixedDt);
     pw.maxSubsteps = maxSubsteps;
-    this.contacts.length = 0;
     const bodies = this.bodies;
     const n = pw.step(dt, (i) => {
-      if (i === 0) for (let k = 0; k < bodies.length; k++) { const b = bodies[k]; if (b.type !== Body.STATIC) this._flushBody(b, true); }
-      else for (let k = 0; k < bodies.length; k++) { const b = bodies[k]; if (b.type === Body.KINEMATIC) this._flushBody(b, false); }
+      // Only clear contacts when a fixed step actually runs; keeps grounded state intact on interpolated sub-frames.
+      if (i === 0) {
+        this.contacts.length = 0;
+        for (let k = 0; k < bodies.length; k++) { const b = bodies[k]; if (b.type !== Body.STATIC) this._flushBody(b, true); }
+      } else {
+        for (let k = 0; k < bodies.length; k++) { const b = bodies[k]; if (b.type === Body.KINEMATIC) this._flushBody(b, false); }
+      }
       if (this._cones.length) this._limitCones();
     });
     this.stepnumber += n;

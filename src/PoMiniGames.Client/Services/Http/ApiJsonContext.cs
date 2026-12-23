@@ -48,6 +48,9 @@ namespace PoMiniGames.Client.Services.Http;
 [JsonSerializable(typeof(MarbleRaceHighScore[]))]
 [JsonSerializable(typeof(MarbleRaceHighScoreRequest))]
 [JsonSerializable(typeof(MarbleRaceRecordRequest))]
+[JsonSerializable(typeof(MarbleRaceGhostDto))]
+[JsonSerializable(typeof(MarbleRaceGhostUploadRequest))]
+[JsonSerializable(typeof(MarbleRaceTelemetryRequest))]
 [JsonSerializable(typeof(PoMiniGames.Domain.Models.MarbleRaceMapRecord[]))]
 // PoCabinet: the leaderboard ratchets on lap time;
 // the request shape carries only the score + the circuit id and position,

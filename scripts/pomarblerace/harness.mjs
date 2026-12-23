@@ -28,7 +28,7 @@ const here = path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Za-
 const engineDir = process.env.PMR_ENGINE || path.resolve(here, '../../src/PoMiniGames.Client/wwwroot/js/pomarblerace');
 const engine = (f) => pathToFileURL(path.resolve(engineDir, f)).href;
 const { Game } = await import(engine('game.js'));
-const { mapById, mapMenu } = await import(engine('maps.js'));
+const { mapById, mapMenu } = await import(engine('sim/maps.js'));
 // An engine copy from before tuning.js existed keeps the same values; read today's then.
 const tuning = await import(engine('tuning.js')).catch(() =>
   import(pathToFileURL(path.resolve(here, '../../src/PoMiniGames.Client/wwwroot/js/pomarblerace/tuning.js')).href));
@@ -79,7 +79,7 @@ export async function race(mapId, seed = 1, patch = null) {
   const watch = ms.map((m) => ({ s: m.s, t: 0, stalled: false, longest: 0, since: 0 }));
   let stallEvents = 0;
   let frames = 0;
-  const maxFrames = Math.ceil((tuning.RACE_TIMEOUT + 30) / DT / Math.min(1, tuning.SLOWMO_SCALE)) + 1;
+  const maxFrames = Math.ceil((tuning.RACE_TIMEOUT + 30) / DT / Math.min(1, (tuning.RACE_TIME_SCALE || 1) * tuning.SLOWMO_SCALE)) + 1;
   while (g.phase === 'racing' && frames < maxFrames) {
     g._frame(DT);
     frames++;
@@ -124,7 +124,7 @@ export async function race(mapId, seed = 1, patch = null) {
  * @returns {{ map, shots, escaped: string[] }}
  */
 export async function tunnel(mapId) {
-  const { MAX_SPEED } = await import(engine('marbles.js'));
+  const { MAX_SPEED } = await import(engine('sim/marbles.js'));
   const g = await bootRace(mapId, 1);
   g.world.step(DT, DT, 2);   // Rapier's query pipeline only sees colliders after a step
   const track = g.track;
@@ -178,7 +178,7 @@ export async function tunnel(mapId) {
 }
 
 // ── CLI ──
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [cmd = 'race', which = 'all', seedArg = '1'] = process.argv.slice(2);
   const ids = which === 'all' ? MAP_IDS : [Number(which)];
   for (const id of ids) {

@@ -2,33 +2,30 @@
 // order, and the C# callback seam. Each system's methods live in a mixin module (ghost, input,
 // director, course, results, online) and are copied onto Game.prototype at the bottom.
 import * as THREE from 'three-eco/webgpu';
-import { createScene } from './scene.js';
+import { createScene } from './rendering/scene.js';
 import { createStage } from '../platform/stage/stage.js';
-import { createWorld, stepWorld } from './physics.js';
-import { mapById, DEFAULT_MAP_ID, dailyKey, dailySeed } from './maps.js';
-import { createMarbles, MARBLE_COUNT, SKINS } from './marbles.js';
-import { load as loadSave, update as updateSave, readBest, rollDaily } from './store.js';
-import { gpBegin } from './grandprix.js';
-import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js';
-import { GhostMixin } from './ghost.js';
-import { InputMixin } from './input.js';
-import { DirectorMixin } from './director.js';
-import { CourseMixin } from './course.js';
-import { ResultsMixin } from './results.js';
-import { OnlineMixin } from './online.js';
-import { RivalsMixin } from './rivals.js';
-import { PerfMixin } from './perf.js';
-import { FlumeMixin } from './flume.js';
-import { ShowcaseMixin } from './showcase.js';
-import { createHud } from './hud.js';
-// Weather + glass: classic-style IIFE modules imported as modules, they self-register
-// on window and run once.
-import '../platform/weather.js';
-import '../platform/glassFx.js';
+import { createWorld, stepWorld } from './sim/physics.js';
+import { mapById, DEFAULT_MAP_ID, dailyKey, dailySeed } from './sim/maps.js';
+import { createMarbles, MARBLE_COUNT } from './sim/marbles.js';
+import { load as loadSave, readBest, rollDaily } from './store.js';
+import { createAudio } from './audio/audio.js';
+import { createMinimap } from './ui/minimap.js';
+import { GhostMixin } from './sim/ghost.js';
+import { InputMixin } from './sim/input.js';
+import { DirectorMixin } from './sim/director.js';
+import { CourseMixin } from './sim/course.js';
+import { ResultsMixin } from './sim/results.js';
+import { OnlineMixin } from './sim/online.js';
+import { RivalsMixin } from './sim/rivals.js';
+import { PerfMixin } from './ui/perf.js';
+import { ShowcaseMixin } from './ui/showcase.js';
+import { createHud } from './ui/hud.js';
+import { createPuddleSystem } from './rendering/puddles.js';
+import { createRaceTelemetry, recordRaceTelemetry } from './sim/commentary.js';
+import { readPref, setPref } from './store.js';
 
 import {
-  RACE_TIMEOUT, TICK_INTERVAL, SLOWMO_DIST, SLOWMO_SCALE, GUEST_COLOR, GHOST_KEY,
+  RACE_TIMEOUT, RACE_TIME_SCALE, TICK_INTERVAL, SLOWMO_DIST, SLOWMO_SCALE, GUEST_COLOR, GHOST_KEY,
 } from './tuning.js';
 
 const ACOUSTIC_M_PER_UNIT = 0.04;   // metres the audio probe counts per physics unit (see _buildTrack)
@@ -61,8 +58,6 @@ export class Game {
     this.online = online || null;
     this.isGuest = !!online && online.role === 'guest';
     this.guestIndex = online ? online.guestIndex : -1;
-    // A Grand Prix round (local races only): the table across rounds lives in grandprix.js.
-    this.gp = opts && opts.gp && !this.demo && !online ? gpBegin(opts.gp.round | 0, opts.gp.rounds | 0, MARBLE_COUNT) : null;
     this._guestSteer = 0;      // host: the guest's held direction as last relayed, -1/0/+1
     this._sentSteer = 0;       // guest: last direction sent, so only changes cross the wire
     this._netAccum = 0;
@@ -101,12 +96,6 @@ export class Game {
     // have to cross the wire to reach the host's physics). A skin the best run has not unlocked
     // falls back to the default rather than trusting whatever localStorage says.
     this.marbleOpts = { glass: this.scene.heavy };
-    if (marble && !this.demo && !this.isGuest) {
-      const sk = SKINS.find((k) => k.id === marble.skin);
-      this.marbleOpts.skin = sk && sk.need <= this.best ? sk.id : 'swirl';
-      this.marbleOpts.weight = marble.weight;
-      updateSave((s) => { s.marble = { skin: marble.skin, weight: marble.weight }; });
-    }
     this._leaders = [];        // this frame's top rivals, for the glass + trails (marbles.js sync)
     this._touch = new Set();   // marble bodies touching a static body this step (_markContacts)
     this._sector = 0;          // next checkpoint the player's marble has to pass
@@ -123,24 +112,18 @@ export class Game {
     this.seed = ((Date.now() & 0xffffff) ^ 0x9e3779) >>> 0;
     // Online: both browsers build the course from the seed the server dealt, not from the clock.
     if (this.online) this.seed = this.online.seed >>> 0;
-    // The daily course: the UTC day is the seed, so everyone races the same canyon. Not online,
-    // where the server deals the seed and there is no board to post to.
+    // Daily terrain challenge: locks the UTC day seed so PB & Azure Blob WR ghosts run live.
     this.day = null;
-    if (this.map.daily && !this.online) this._rollDay();
+    if ((this.map.daily || readPref('dailyMode')) && !this.online) this._rollDay();
     this.track = null;
 
-    // Weather derives from the race seed, so every client of the same
-    // seed computes the same sky with zero network traffic. It is an optional
-    // module — a missing one costs atmosphere, never functionality. (Placed after
-    // the seed assignment: the seed IS the weather input.)
-    this._weatherType = window.PoWeather?.apply({ seed: String(this.seed), stage: this.container }) || 'clear';
-    // Scene-composited glass behind the pick card and podium panels.
-    // Deferred a beat — the renderer canvas exists by now, but its first frame
-    // does not, and glassFx captures live so the panels update as the race runs.
-    setTimeout(() => {
-      const canvas = this.container.querySelector('canvas');
-      if (canvas) this._glassStop = window.PoGlass?.attachHud(canvas, '.mr-pick-card, .mr-place, .mr-countdown');
-    }, 1200);
+    this._windBias = 1;
+    this._telemetry = createRaceTelemetry();
+    this._spinCd = 0;
+    this._guestSpinCd = 0;
+    this._resultHold = false;
+    this._playerDraft = 0;
+    this._coachNote = '';
     this.marbleSet = null;
     this.raceClock = 0;
     this.tickAccum = 0;
@@ -152,7 +135,6 @@ export class Game {
     this._steerLeft = false;
     this._steerRight = false;
     this._steerSparkAccum = 0;
-    this._wasBoosting = false;
 
     // director
     this.slowmo = false;
@@ -197,6 +179,13 @@ export class Game {
     this._sector = 0;
     this._sectorStart = 0;
     this._actAnnounced = -1;
+    this._spinCd = 0;
+    this._guestSpinCd = 0;
+    this._resultHold = false;
+    this._telemetry = createRaceTelemetry();
+    this._coachNote = '';
+    this.track.resetCloth?.();
+    this._slipstream?.clear();
     this._setPhase('racing');
     this.raceClock = 0;
     this.tickAccum = TICK_INTERVAL;
@@ -207,7 +196,6 @@ export class Game {
     this.audio.resume();
     this.audio.playGun();
     this._armGhost();
-    this._showCourseCard();
   }
 
   regenerate() {
@@ -223,6 +211,27 @@ export class Game {
     rollDaily(this.map.id, this.day, GHOST_KEY + this.map.id);
   }
 
+  setDailyMode(on) {
+    setPref('dailyMode', !!on);
+    if (this.online) return;
+    if (on) {
+      this._rollDay();
+    } else {
+      this.day = null;
+      this.seed = ((Date.now() & 0xffffff) ^ 0x9e3779) >>> 0;
+    }
+    if (this.phase === 'pick') this._buildTrack();
+  }
+
+  setResultHold(on) { this._resultHold = !!on; }
+
+  advanceNextTrack() {
+    if (this.phase === 'result' && !this.online) {
+      this._resultHold = false;
+      this._nextTrack();
+    }
+  }
+
   setMuted(m) { this.audio.setMuted(m); }
 
   beep(final) { this.audio.playBeep(!!final); this._gantryBeat(!!final); }
@@ -233,7 +242,7 @@ export class Game {
     this._perfDispose();
     this._showcaseDispose();
     this._dropGhost();
-    this._dropFlume();
+    if (this._puddles) { this._puddles.dispose(); this._puddles = null; }
     this.scene.setBackdrop?.(null);
     if (this.marbleSet) this.marbleSet.dispose();
     if (this.track) this.track.dispose();
@@ -241,11 +250,7 @@ export class Game {
     if (this.world && this.world.free) this.world.free();
     this.audio.dispose();
     this.scene.dispose();
-    this.stage.dispose();   // stops the loop, drops the observer + listeners, frees the renderer and its GL context
-    // Teardown: the glass capturer holds a capture interval and
-    // the weather overlay a rAF loop — both must die with the game.
-    if (this._glassStop) this._glassStop();
-    window.PoWeather?.stop();
+    this.stage.dispose();
   }
 
   // ── internals ──
@@ -253,6 +258,7 @@ export class Game {
   // chute) gets a fresh track per race; one that cannot (an authored model) is built once and
   // reused, which also spares it rebuilding hundreds of trimesh colliders every race.
   _buildTrack() {
+    this._resultHold = false;
     this._podiumSent = false; // reset the top-3 podium for the new race
     this._dropGhost();
     if (this.track && this.track.regenerate) {
@@ -294,9 +300,6 @@ export class Game {
         // GFX #5: a genuinely heavy hit lights the track around it for a beat. Gated harder than
         // the clink, or traffic would strobe.
         if (v > 14) this.scene.pulseLight(pos, 0xffd9a0, Math.min(1.5, 0.5 + v * 0.04));
-        // The same heavy hit holds the frame for a beat. Local races only: online, the host's
-        // clock is the guest's race, and one player's hit should not stall the other's view.
-        if (v > 14 && !this.online) window.PoImpact?.hitstop?.(45);
         // #20 you feel the hits on your own marble: low motor for weight, high for the crack.
         if (v > 6) this._rumble(Math.min(1, v / 30), Math.min(1, v / 16), 45 + Math.min(90, v * 4));
       },
@@ -332,9 +335,14 @@ export class Game {
   // and the course card on the minimap. Runs once per build, before the start.
   _dressCourse() {
     const t = this.track;
-    this.scene.setTheme(t.theme || this.map.theme);
+    const theme = t.theme || this.map.theme;
+    this.scene.setTheme(theme);
+    // #11 Set procedural biome wildlife audio worklet to match dealt course theme.
+    this.audio.setBiome?.(theme?.id || 'neon');
     if (t.acts) this.scene.setActLights?.(t.acts.map((a) => a.light));
-    this._armFlume();
+    if (this._puddles) { this._puddles.dispose(); this._puddles = null; }
+    if (t.puddles?.length) this._puddles = createPuddleSystem(t, this.scene.marbleEnv);
+    t.terrainMat?.userData?.setEnvMap?.(this.scene.marbleEnv);
     // The Gaussian-splat backdrop (scene.js / backdrop.js) follows the course: the centerline
     // and the road's right vector every BACKDROP_STEP units, and the half-width to keep clear.
     if (t.theme && t.theme.splat && this.scene.setBackdrop) {
@@ -370,6 +378,7 @@ export class Game {
     // chosen win/loss by then, and overwriting it here would wash that straight out.
     if (p === 'pick') this._setGrade('pick');
     else if (p === 'racing') this._setGrade('racing');
+    if (p !== 'racing') this.hud?.telemetry?.({ active: false });
     // Skip phase notifications while the intro is up. The host can't react to OnPhase('pick') until resume()
     // fires anyway, and a notify during intro would race the host's
     // StartPickCountdown. The constructor's first _setPhase('pick') is
@@ -410,49 +419,45 @@ export class Game {
     } else if (this.phase === 'racing') {
       const lbPre = this.marbleSet.leaderboard();
       const leaderPre = lbPre[0];
-      // Slow-motion as the leader runs at the line. sdt scales the simulation, so finish
-      // times stay measured in simulation seconds and remain comparable across races.
       this.slowmo = !!leaderPre && !leaderPre.finished &&
         (this.track.finishS - leaderPre.s) < SLOWMO_DIST;
-      // Hit-stop rides the same scale: impactBus holds time at 0.12 for a few dozen ms after a
-      // heavy hit or the winner's finish (1 otherwise, and always 1 under reduced motion).
-      const want = (this.slowmo ? dt * SLOWMO_SCALE : dt) * (window.PoImpact?.getTimeScale?.() ?? 1);
+      // 4× slower overall race pace + gentle finish-line slow-mo (hitstop removed for smooth motion).
+      const want = dt * RACE_TIME_SCALE * (this.slowmo ? SLOWMO_SCALE : 1);
 
       this.track.driveMotors();
       this._applySteer(want);   // player's held steering, integrated by the step below
+      const aiT0 = performance.now();
       this._steerRivals(want);  // the CPU field's personalities (rivals.js), same push, capped
+      this._aiMs = performance.now() - aiT0;   // perf.js overlay
       this._savePrev();
-      // sdt is the time the physics actually advanced, which is less than `want` on any frame
-      // where cannon-es gives up catching up (see stepWorld). Everything below runs on it: with
-      // the race clock on `want`, a page at 15 fps ran the clock at twice the pace of the marbles
-      // and the race ended at RACE_TIMEOUT with two thirds of the field still on the course.
       const stepT0 = performance.now();
       const sdt = stepWorld(this.world, want);
       this._stepMs = performance.now() - stepT0;   // perf.js overlay
-      // Interlock, not tuning: cannon-es has no CCD and the course's collision shell is a single
-      // surface with nothing behind it, so a marble must never carry a velocity that would step
-      // it further than its own diameter. See MAX_SPEED in marbles.js.
-      this.marbleSet.clampSpeeds();
-      // Containment is single-sided; a fast head-on hit can carry a marble through it in one
-      // step. Trace this frame's paths and put any crossing back inside (track.sweepGuard).
-      this._guardContainment();
-      // Re-project the field onto the centerline FIRST: `s` is the ranking key, the finish test
-      // and the bounds test, and every one of those below would read last frame's positions
-      // otherwise.
-      this.marbleSet.updateProgress(this.track);
-      // Both read each marble's `s`, so they run after the re-projection above. Their impulses
-      // land on the next step, exactly as they did when this was keyed on world z.
-      this._applyBoost(sdt);
-      this._applyBrakes(sdt);
-      this._applyKickers();
-      this._markContacts();
-      this._applySetPieces(sdt);   // trampolines, belts, magnets, sand, the flume (course.js)
-      this._applyDrive(sdt);
-      this._applyAir(sdt);      // air drag ∝ v² and rolling resistance (course.js)
-      this._unstick(sdt);
-      this._surface = this._surfaceOf(this._lastFocus, dt);
+      if (sdt > 0) {
+        this.marbleSet.clampSpeeds();
+        this._guardContainment();
+        this.marbleSet.updateProgress(this.track);
+        this._markContacts();
+        this._applySurfaces(sdt);   // realistic terrains, furrows, puddle ripples & splashes (course.js)
+        this._applyDrive(sdt);
+        this._applyAir(sdt);      // air drag ∝ v² + slipstream + Magnus + wet/mud decay (course.js)
+        this._puddles?.step();
+        this.track.furrows?.flush?.();
+        this._unstick(sdt);
+        this._surface = this._surfaceOf(this._lastFocus, sdt);
+        this.track.stepCloth?.(sdt, this.marbleSet.marbles, this._windBias || 1);
+      }
+      if (this._spinCd > 0) this._spinCd = Math.max(0, this._spinCd - dt);
+      if (this._guestSpinCd > 0) this._guestSpinCd = Math.max(0, this._guestSpinCd - dt);
+      const meTel = this.chosen >= 0 ? this.marbleSet.marbles[this.chosen] : null;
+      if (meTel && !this.demo) {
+        recordRaceTelemetry(this._telemetry, sdt > 0 ? sdt : 0, {
+          surface: this._surface, speed: meTel.speed || 0, draft: this._playerDraft || 0,
+          airborne: this._surface === 'air',
+        });
+      }
+      // Run sync() every frame so Rapier sub-step pose interpolation glides seamlessly at 60+ fps.
       this.marbleSet.sync(this.track, this.scene.camera.position, this._leaders);
-      for (const p of this.track.paddles) { p.mesh.position.copy(p.body.position); p.mesh.quaternion.copy(p.body.quaternion); }
 
       this.raceClock += sdt;
       // Finishes are resolved BEFORE the out-of-bounds sweep. Crossing the line is terminal:
@@ -524,16 +529,13 @@ export class Game {
       // Audio beds, colour grade, camera and sector splits: shared with the online guest's frame.
       this._presentRace(order, dt, this._surface);
 
-      // Adaptive synth score + live 2D minimap + Act lighting & transition callouts.
+      // Adaptive synth score + live 2D minimap + Act lighting & announcer callouts.
       const focus = this._lastFocus || order[0];
-      let braking = false;
       if (focus && this.track.length > 0) {
         const prog = Math.max(0, Math.min(1, focus.s / this.track.length));
         const spd = focus.body ? focus.body.velocity.length() : 0;
-        braking = !!(this.track.brakeAt && this.track.brakeAt(focus.s) > 0);
         const meM = this.chosen >= 0 ? this.marbleSet.marbles[this.chosen] : null;
-        this.audio.updateMusic?.(prog, spd, this._wasBoosting, dt, meM && !meM.eliminated ? meM.place : -1, this._actAnnounced);
-        // The course's acts (composer.js); the first is called once the field is under way.
+        this.audio.updateMusic?.(prog, spd, false, dt, meM && !meM.eliminated ? meM.place : -1, this._actAnnounced, true, this._surface, Math.min(1, order.length / 101));
         const acts = this.track.acts || DEFAULT_ACTS;
         let curAct = 0;
         for (let a = acts.length - 1; a >= 0; a--) {
@@ -543,26 +545,24 @@ export class Game {
         if (curAct > this._actAnnounced) {
           this._actAnnounced = curAct;
           this.audio.announceAct?.(curAct, acts[curAct].line);
-          this.minimap.showAct?.(curAct);
         }
       }
-      this.minimap.update(this.marbleSet.marbles, this.chosen, dt, order, this._wasBoosting, braking);
+      this.minimap.update(this.marbleSet.marbles, this.chosen, dt, order);
 
       this.tickAccum += dt;
       if (this.tickAccum >= TICK_INTERVAL) { this.tickAccum = 0; this._sendTick(); }
       if (this.online && !this.isGuest) this._netSend(dt);
     } else if (this.phase === 'result') {
-      // keep the paddles/marbles visually settled; advance after the banner
+      // keep the paddles/marbles visually settled; advance after the banner unless held for replay
       this.marbleSet.sync(this.track, this.scene.camera.position, this._leaders);
-      this.resultTimer -= dt;
+      if (!this._resultHold) this.resultTimer -= dt;
       const winner = this.marbleSet.leaderboard()[0];
       if (winner) {
         const ws = winner.s;
         this.scene.followTarget(this.track.centerAt(ws), dt, false, this.track.dirAt(ws));
       }
-      // The demo rolls on, and so does a solo run that is still alive (a top-10 finish keeps
-      // the streak going, like Brawl's ladder). A miss ends here on the page's end-of-game modal.
-      if (this.resultTimer <= 0 && (this.demo || (!this.online && this._runAlive))) this._nextTrack();
+      // The demo rolls on, and so does a solo run that is still alive (unless user holds replay).
+      if (!this._resultHold && this.resultTimer <= 0 && (this.demo || (!this.online && this._runAlive))) this._nextTrack();
     } else {
       // pick phase: gentle overview of the start gate. The heading matters here too — without
       // it the camera sat straight back in world -Z while the track headed off at an angle,
@@ -577,6 +577,12 @@ export class Game {
     }
 
     this._showcaseFrame(dt);   // lens state, leader cam, gantry lamps
+    // #7 Animate Gaussian splat backdrop (wind sway, neon/magma pulse, finish celebration).
+    this.scene.updateBackdrop?.(dt, {
+      wind: this._windBias || 1,
+      pulse: this.dramaScore || 0,
+      celebration: this.phase === 'result' ? 1 : 0,
+    });
 
     this._perfBeforeRender();
     const renderT0 = performance.now();
@@ -601,7 +607,7 @@ export class Game {
 
 // The Game class body is split by system; each mixin's methods land on Game.prototype, so
 // `this` is the Game everywhere and call sites are unchanged.
-for (const M of [GhostMixin, InputMixin, DirectorMixin, CourseMixin, ResultsMixin, OnlineMixin, RivalsMixin, PerfMixin, FlumeMixin, ShowcaseMixin]) {
+for (const M of [GhostMixin, InputMixin, DirectorMixin, CourseMixin, ResultsMixin, OnlineMixin, RivalsMixin, PerfMixin, ShowcaseMixin]) {
   for (const k of Object.getOwnPropertyNames(M.prototype)) {
     if (k !== 'constructor') Object.defineProperty(Game.prototype, k, Object.getOwnPropertyDescriptor(M.prototype, k));
   }

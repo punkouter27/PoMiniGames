@@ -11,7 +11,7 @@
     "pocapitol:props": "node pocapitol/props.mjs",
     "pocapitol:voices": "node pocapitol/voices.mjs",
     "pomarblerace:race": "node pomarblerace/harness.mjs race",
-    "pomarblerace:tune": "node pomarblerace/tune-stall.mjs"
+    "pomarblerace:verify": "node pomarblerace/verify-e2e.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

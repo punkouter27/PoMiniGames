@@ -1,21 +1,11 @@
 name: Build & Deploy
 
-# The only workflow in this repo (Po web standard, AGENTS.md): check formatting and lint CSS/JS, build, run the Unit and
-# Integration tiers, publish, deploy to App Service, confirm the new build is the one answering. A red check
-# stops the deploy and the live site keeps its last good build. E2E tiers and Bicep run locally, not here.
-#
-# Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (GitHub OIDC sign-in),
-#                 AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP (what is deployed, where).
-# Hook:           scripts/pre-deploy.ps1 -BaseUrl   prepares the live site before deploy (gets $env:APP,
-#                 $env:RG and $env:BASE_URL) and moves wwwroot/models to Blob Storage.
-# Layout it relies on: one *.slnx at the root, global.json, src/*.Api/*.csproj, tests/*.Unit/*.csproj,
-# tests/*.Integration/*.csproj.
-
 on:
   push:
     branches: [master]
     paths-ignore:
       - '*.md'
+      - 'assets/**'
       - 'docs/**'
       - 'SCREENSHOTS/**'
       - 'scripts/**'
@@ -38,18 +28,18 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: read
-      id-token: write   # azure/login OIDC
+      id-token: write
     environment:
       name: production
       url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
-    env:   # the hooks read these
+    env:
       APP: ${{ vars.AZURE_WEBAPP_NAME }}
       RG: ${{ vars.AZURE_RESOURCE_GROUP }}
       BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # the build stamp reads git history
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -57,15 +47,12 @@ jobs:
           cache: 'npm'
           cache-dependency-path: scripts/ci/js-lint/package-lock.json
 
-      # Fail fast before NuGet/MSBuild: stylesheet structure, JS undefined identifiers, and Node unit/audit tests.
-      - name: Lint CSS and JS
+      - name: JS & CSS checks
         run: |
           pwsh scripts/ci/css-lint.ps1
           npm ci --prefix scripts/ci/js-lint --no-audit --no-fund
           npm run lint --prefix scripts/ci/js-lint
-
-      - name: JS unit and audit tests
-        run: node --test scripts/ci/js-tests/*.test.mjs
+          node --test scripts/ci/js-tests/*.test.mjs
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -77,15 +64,10 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
-      - name: Restore
-        run: dotnet restore *.slnx
-
-      - name: Check formatting
-        run: dotnet format *.slnx --verify-no-changes --no-restore
-
-      # Single build-and-test pass per tier (Unit builds Api/Client/Shared once in Release).
-      - name: Unit and Integration tests
+      - name: Restore, format check & tests
         run: |
+          dotnet restore *.slnx
+          dotnet format *.slnx --verify-no-changes --no-restore
           dotnet test tests/*.Unit/*.csproj -c Release --no-restore
           dotnet test tests/*.Integration/*.csproj -c Release --no-restore
 
@@ -102,20 +84,16 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Prepare the live site (scripts/pre-deploy.ps1)
+      - name: Prepare site & package (max 250 MB)
         shell: pwsh
-        run: ./scripts/pre-deploy.ps1 -BaseUrl "$env:BASE_URL"
-
-      # The F1 app has 1 GB of disk. An upload that does not fit fails part-way (one broke off at 282 MB)
-      # AND leaves the live site with no package (503), so zip here, check the zip (what is uploaded; the
-      # folder itself is ~3x bigger with its .br/.gz copies) and stop if it is too big.
-      # pre-deploy.ps1 has already moved the models out (about 200 MB without them, 2026-11-28).
-      - name: Zip the package (max 250 MB)
         run: |
-          (cd publish && zip -qr ../package.zip .)
-          size=$(du -m package.zip | cut -f1)
-          echo "Package: ${size} MB zipped"
-          [ "$size" -le 250 ] || { echo "::error::package.zip is ${size} MB (limit 250); move big assets to Blob Storage"; exit 1; }
+          ./scripts/pre-deploy.ps1 -BaseUrl "$env:BASE_URL"
+          Push-Location publish
+          zip -qr ../package.zip .
+          Pop-Location
+          $size = [math]::Ceiling((Get-Item package.zip).Length / 1MB)
+          Write-Host "Package: $size MB zipped"
+          if ($size -gt 250) { Write-Error "package.zip is $size MB (limit 250)"; exit 1 }
 
       - uses: azure/webapps-deploy@v3
         with:
@@ -123,7 +101,7 @@ jobs:
           resource-group-name: ${{ vars.AZURE_RESOURCE_GROUP }}
           package: package.zip
 
-      - name: Confirm this commit is live (/health/live X-Commit)
+      - name: Confirm live commit (/health/live X-Commit)
         run: |
           for attempt in $(seq 1 40); do
             commit=$(curl -s -D - -o /dev/null --max-time 20 "$BASE_URL/health/live" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-commit" {print $2}' || true)
