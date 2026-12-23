@@ -83,6 +83,9 @@ import * as models from './models.js';
 // pulse) and the in-world standings board with its flat HUD fallback.
 import { createStage } from '../platform/stage/stage.js';
 import { createRenderer, attachRenderer, configureRenderer, webgpuAvailable } from '../platform/3d/renderer.js';
+import { applyRetroreflectivity, calibratePbrMetal } from '../platform/3d/r188Features.js';
+
+export { applyRetroreflectivity as applyCabinetRetroreflectivity, calibratePbrMetal as calibrateCabinetMetal };
 import { POST_LIB } from '../platform/3d/postAddons.js';
 import { applySunShadows } from '../platform/3d/shadows.js';
 import { Anticipation, closestApproach } from '../platform/anticipation.js';

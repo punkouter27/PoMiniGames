@@ -20,7 +20,8 @@ const SHADOWS = { basic: 'BasicShadowMap', pcf: 'PCFShadowMap', pcfsoft: 'PCFSha
  * @param {object} THREE
  * @param {object} renderer
  * @param {{tone?:string, exposure?:number, shadows?:false|'basic'|'pcf'|'pcfsoft'|'vsm',
- *          colorSpace?:'srgb'|'linear', clearColor?:number|string, clearAlpha?:number}} o
+ *          colorSpace?:'srgb'|'linear', clearColor?:number|string, clearAlpha?:number,
+ *          dithering?:boolean}} o
  */
 export function configureRenderer(THREE, renderer, o = {}) {
     if (o.tone !== undefined) {
@@ -37,7 +38,120 @@ export function configureRenderer(THREE, renderer, o = {}) {
         if (o.shadows) renderer.shadowMap.type = THREE[SHADOWS[o.shadows === true ? 'pcfsoft' : o.shadows]];
     }
     if (o.clearColor !== undefined) renderer.setClearColor(o.clearColor, o.clearAlpha ?? 1);
+    if (o.dithering !== undefined && 'dithering' in renderer) renderer.dithering = !!o.dithering;
     return renderer;
+}
+
+/**
+ * Create a batched WebGPU pass timer wrapping three r188's `THREE.GPUTimer`.
+ * Replaces the deprecated/removed `trackTimestamp` renderer option. Degrades safely to a
+ * no-op helper on WebGL2 or pre-r188 builds.
+ *
+ * @param {object} THREE
+ * @param {object} renderer
+ */
+export function createGpuTimer(THREE, renderer) {
+    const isWebGPU = !!renderer?.backend?.isWebGPUBackend;
+    const supported = isWebGPU && typeof THREE?.GPUTimer === 'function';
+    let inner = null;
+    let active = false;
+    let busy = false;
+    let tick = 0;
+    let lastDelta = -1;
+    let pending = false;
+
+    const ensure = () => {
+        if (!supported) return null;
+        if (!inner) {
+            try { inner = new THREE.GPUTimer(renderer); } catch { return null; }
+        }
+        return inner;
+    };
+
+    return {
+        supported,
+        get lastDelta() { return lastDelta; },
+        begin() {
+            const t = ensure();
+            if (!t || active || busy) return false;
+            try {
+                t.begin();
+                active = true;
+                return true;
+            } catch {
+                active = false;
+                return false;
+            }
+        },
+        async end() {
+            if (!active || !inner) return null;
+            active = false;
+            busy = true;
+            try {
+                const res = await inner.end();
+                if (res && typeof res.delta === 'number' && res.delta > 0) lastDelta = res.delta;
+                return res ?? null;
+            } catch {
+                return null;
+            } finally {
+                busy = false;
+            }
+        },
+        /**
+         * Bracket a single sampled render call once every `interval` frames.
+         * Call `sampleBefore(interval)` before `render()` and `sampleAfter(onDelta)` after.
+         */
+        sampleBefore(interval = 30) {
+            if (!supported) return false;
+            tick++;
+            if (tick % interval === 0 && !busy && !active) {
+                pending = this.begin();
+                return pending;
+            }
+            return false;
+        },
+        sampleAfter(onDelta) {
+            if (!pending) return lastDelta;
+            pending = false;
+            this.end().then((res) => {
+                if (res && typeof res.delta === 'number' && res.delta > 0) {
+                    onDelta?.(res.delta, res);
+                }
+            });
+            return lastDelta;
+        },
+        dispose() {
+            active = false;
+            pending = false;
+            busy = false;
+            inner = null;
+        },
+    };
+}
+
+/**
+ * Pre-warm WebGPU compute pipelines using r188's `compileComputeAsync()` with a safety timeout.
+ * No-op on WebGL2 backends or when the renderer does not implement `compileComputeAsync`.
+ *
+ * @param {object} renderer
+ * @param {object|object[]} computeNodes
+ * @param {number} [timeoutMs=4000]
+ * @returns {Promise<number>} number of compute nodes submitted for warm-up
+ */
+export async function warmupCompute(renderer, computeNodes, timeoutMs = 4000) {
+    if (!renderer?.backend?.isWebGPUBackend || typeof renderer.compileComputeAsync !== 'function') return 0;
+    const list = (Array.isArray(computeNodes) ? computeNodes : [computeNodes]).filter(Boolean);
+    if (list.length === 0) return 0;
+    let timer = 0;
+    try {
+        const work = Promise.allSettled(list.map((node) => renderer.compileComputeAsync(node)));
+        await Promise.race([
+            work,
+            new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); }),
+        ]);
+    } catch { /* fallback to lazy compile on first dispatch */ }
+    finally { if (timer) clearTimeout(timer); }
+    return list.length;
 }
 
 let _webgpuProbe = null;
@@ -63,7 +177,7 @@ export async function webgpuAvailable() {
  *
  * @param {object} THREE
  * @param {{api?:'webgl'|'webgpu'|'auto', canvas?:HTMLCanvasElement, context?:any, antialias?:boolean, alpha?:boolean,
- *          powerPreference?:string, preserveDrawingBuffer?:boolean, forceWebGL?:boolean, trackTimestamp?:boolean,
+ *          powerPreference?:string, preserveDrawingBuffer?:boolean, forceWebGL?:boolean, dithering?:boolean,
  *          tone?:string, exposure?:number, shadows?:any, colorSpace?:string, clearColor?:any, clearAlpha?:number,
  *          pixelRatio?:number, shareInstancePrograms?:boolean}} [o]
  */
@@ -88,7 +202,7 @@ export async function createRenderer(THREE, o = {}) {
         // Chrome logs a warning whenever powerPreference is passed to requestAdapter().
         let forceWebGL = !!o.forceWebGL || !(await webgpuAvailable());
         for (let attempt = 0; attempt < 2; attempt++) {
-            const opts = { ...params, forceWebGL, trackTimestamp: !!o.trackTimestamp };
+            const opts = { ...params, forceWebGL };
             if (forceWebGL) opts.powerPreference = o.powerPreference ?? 'high-performance';
             try {
                 renderer = new THREE.WebGPURenderer(opts);
@@ -109,6 +223,7 @@ export async function createRenderer(THREE, o = {}) {
         exposure: o.exposure ?? 1,
         colorSpace: o.colorSpace ?? 'srgb',
         shadows: o.shadows ?? 'pcfsoft',
+        dithering: o.dithering ?? true,
         ...(o.clearColor !== undefined ? { clearColor: o.clearColor, clearAlpha: o.clearAlpha } : {}),
     });
     if (o.pixelRatio) renderer.setPixelRatio(o.pixelRatio);
@@ -132,7 +247,6 @@ export function createRendererPending(THREE, o = {}) {
     if (o.canvas) params.canvas = o.canvas;
     if (o.context) params.context = o.context;
     if (o.preserveDrawingBuffer) params.preserveDrawingBuffer = true;
-    if (o.trackTimestamp) params.trackTimestamp = true;
     if (forceWebGL) params.powerPreference = o.powerPreference ?? 'high-performance';
 
     const renderer = new THREE.WebGPURenderer(params);
@@ -142,6 +256,7 @@ export function createRendererPending(THREE, o = {}) {
             exposure: o.exposure ?? 1,
             colorSpace: o.colorSpace ?? 'srgb',
             shadows: o.shadows ?? 'pcfsoft',
+            dithering: o.dithering ?? true,
             ...(o.clearColor !== undefined ? { clearColor: o.clearColor, clearAlpha: o.clearAlpha } : {}),
         });
     }

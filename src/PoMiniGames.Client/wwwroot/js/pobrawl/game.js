@@ -18,7 +18,7 @@ import * as PostFx from '../platform/postPunch.js';
 import * as VisualRuntime from '../platform/visualRuntime.js';
 import * as Quality from './quality.js';
 import { applyFighterFx, inkHandles } from './fighterFx.js';
-import { createArenaStage, bindView, sampleGpuTime } from './stageHost.js';
+import { createArenaStage, bindView, sampleGpuTime, beginGpuFrame, endGpuFrame } from './stageHost.js';
 import { warmup } from './warmup.js';
 import { AudioBus } from './audio.js';
 import { CannonRagdoll } from './ragdollPhysics.js';
@@ -607,9 +607,11 @@ export class BrawlGame {
     // While programs link in the background a render would block on them, so the
     // canvas keeps its last frame until the warm-up settles.
     if (this._compiling) return;
+    beginGpuFrame(this.stage);
     this.composer.render();
-    // The GPU's own frame time, for the adaptive tier (stageHost.js).
-    this.gpuMs = sampleGpuTime(this.stage, this.renderer);
+    // The GPU's own frame time (r188 GPUTimer batched readback), for the adaptive tier (stageHost.js).
+    const gpuMs = endGpuFrame(this.stage);
+    this.gpuMs = gpuMs > 0 ? gpuMs : sampleGpuTime(this.stage, this.renderer);
     // Showtime modules that read the finished frame (replay grade, result glass).
     this._renderShow(performance.now());
     // The result shatter snapshots the frame, so it has the same constraint.

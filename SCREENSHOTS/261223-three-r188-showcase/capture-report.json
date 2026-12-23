@@ -1,0 +1,279 @@
+[
+  {
+    "slug": "pomarblerace",
+    "route": "/pomarblerace/1player",
+    "title": "PoMarbleRace — Glossy Reflections & Smooth Skies",
+    "caption": "Upgraded chrome & glass highlights, smoother dark sky gradients, and faster clustered track lighting.",
+    "callouts": [
+      {
+        "n": 1,
+        "x": 640,
+        "y": 310,
+        "lx": 220,
+        "ly": 150,
+        "label": "Crisper reflections on glass & metal marbles"
+      },
+      {
+        "n": 2,
+        "x": 640,
+        "y": 120,
+        "lx": 1030,
+        "ly": 125,
+        "label": "No color stripes in dark sky & fog"
+      },
+      {
+        "n": 3,
+        "x": 640,
+        "y": 500,
+        "lx": 980,
+        "ly": 540,
+        "label": "Brighter boost chevrons & smooth lighting"
+      }
+    ],
+    "ok": true,
+    "hasCanvas": true,
+    "canvasBox": {
+      "width": 1280,
+      "height": 624,
+      "x": 0,
+      "y": 76
+    },
+    "note": "canvas=1280x624, gif=2597KB, ann=1462KB",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "annotatedFile": "pomarblerace-annotated.png",
+    "gifFile": "pomarblerace-anim.gif",
+    "gifKB": 2597,
+    "annKB": 1462
+  },
+  {
+    "slug": "povoxelstrike",
+    "route": "/povoxelstrike/1player",
+    "title": "PoVoxelStrike — Natural Stone & Atmospheric Fog",
+    "caption": "Softer matte stone shading, layered outdoor fog presets, and grouped block meshes for smoother frames.",
+    "callouts": [
+      {
+        "n": 1,
+        "x": 640,
+        "y": 330,
+        "lx": 230,
+        "ly": 160,
+        "label": "Softer matte look on stone & plaster walls"
+      },
+      {
+        "n": 2,
+        "x": 900,
+        "y": 180,
+        "lx": 1030,
+        "ly": 120,
+        "label": "Height-aware outdoor mist & sky presets"
+      },
+      {
+        "n": 3,
+        "x": 420,
+        "y": 510,
+        "lx": 230,
+        "ly": 550,
+        "label": "Faster grouped blocks & foliage fading"
+      }
+    ],
+    "ok": true,
+    "hasCanvas": true,
+    "canvasBox": {
+      "width": 1178,
+      "height": 531,
+      "x": 51,
+      "y": 123
+    },
+    "note": "canvas=1178x531, gif=1113KB, ann=918KB",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "annotatedFile": "povoxelstrike-annotated.png",
+    "gifFile": "povoxelstrike-anim.gif",
+    "gifKB": 1113,
+    "annKB": 918
+  },
+  {
+    "slug": "pobrawl",
+    "route": "/pobrawl/1player",
+    "title": "PoBrawl — Realistic Fighters & Arena Lighting",
+    "caption": "Natural matte skin & cloth shading, calibrated metallic trim, and faster frame timing with clean memory sweep.",
+    "callouts": [
+      {
+        "n": 1,
+        "x": 640,
+        "y": 300,
+        "lx": 225,
+        "ly": 150,
+        "label": "Softer skin & fabric shading on fighters"
+      },
+      {
+        "n": 2,
+        "x": 920,
+        "y": 420,
+        "lx": 1030,
+        "ly": 200,
+        "label": "Balanced room shadows & metallic sheen"
+      },
+      {
+        "n": 3,
+        "x": 640,
+        "y": 560,
+        "lx": 1000,
+        "ly": 550,
+        "label": "Soft blurred portrait backdrops & fast timer"
+      }
+    ],
+    "ok": true,
+    "hasCanvas": false,
+    "canvasBox": null,
+    "note": "canvas=none, gif=868KB, ann=153KB",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "annotatedFile": "pobrawl-annotated.png",
+    "gifFile": "pobrawl-anim.gif",
+    "gifKB": 868,
+    "annKB": 153
+  },
+  {
+    "slug": "poecosystem",
+    "route": "/poecosystem",
+    "title": "PoEcosystem — Smooth Distant Trees & Physical Sky",
+    "caption": "Observation-only living island with seamless distant-tree fading and richer natural sky lighting.",
+    "callouts": [
+      {
+        "n": 1,
+        "x": 640,
+        "y": 140,
+        "lx": 240,
+        "ly": 115,
+        "label": "Smooth sky gradients with no banding"
+      },
+      {
+        "n": 2,
+        "x": 760,
+        "y": 370,
+        "lx": 1020,
+        "ly": 240,
+        "label": "Trees fade gently instead of popping in"
+      },
+      {
+        "n": 3,
+        "x": 480,
+        "y": 470,
+        "lx": 225,
+        "ly": 535,
+        "label": "Clean memory cleanup when leaving island"
+      }
+    ],
+    "ok": true,
+    "hasCanvas": true,
+    "canvasBox": {
+      "width": 1280,
+      "height": 664,
+      "x": 0,
+      "y": 56
+    },
+    "note": "canvas=1280x664, gif=1912KB, ann=345KB",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "annotatedFile": "poecosystem-annotated.png",
+    "gifFile": "poecosystem-anim.gif",
+    "gifKB": 1912,
+    "annKB": 345
+  },
+  {
+    "slug": "pocabinet",
+    "route": "/pocabinet/1player",
+    "title": "PoCabinet — Anti-Shimmer Court & Glossy Surfaces",
+    "caption": "Sharper anti-shimmer 3D-scanned backdrops, reflective road cues, and smoother shadows on bright surfaces.",
+    "callouts": [
+      {
+        "n": 1,
+        "x": 640,
+        "y": 260,
+        "lx": 235,
+        "ly": 135,
+        "label": "Calmer distant dots with less shimmering"
+      },
+      {
+        "n": 2,
+        "x": 640,
+        "y": 460,
+        "lx": 1020,
+        "ly": 495,
+        "label": "Richer glossy reflections & balanced shadows"
+      },
+      {
+        "n": 3,
+        "x": 350,
+        "y": 380,
+        "lx": 220,
+        "ly": 540,
+        "label": "Reflective track markers & metallic trim"
+      }
+    ],
+    "ok": true,
+    "hasCanvas": true,
+    "canvasBox": {
+      "width": 1280,
+      "height": 664,
+      "x": 0,
+      "y": 56
+    },
+    "note": "canvas=1280x664, gif=1564KB, ann=1562KB",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "annotatedFile": "pocabinet-annotated.png",
+    "gifFile": "pocabinet-anim.gif",
+    "gifKB": 1564,
+    "annKB": 1562
+  },
+  {
+    "slug": "pocapitol",
+    "route": "/pocapitol/1player",
+    "title": "PoCapitol — Balanced Stone Shadows & Smooth Warm-Up",
+    "caption": "Frame-safe pre-warming prevents startup hitches, while softer bounced shadows lift marble architecture.",
+    "callouts": [
+      {
+        "n": 1,
+        "x": 640,
+        "y": 280,
+        "lx": 230,
+        "ly": 140,
+        "label": "Softer natural light on marble & stone"
+      },
+      {
+        "n": 2,
+        "x": 880,
+        "y": 370,
+        "lx": 1020,
+        "ly": 190,
+        "label": "Pre-warmed graphics for smoother opening"
+      },
+      {
+        "n": 3,
+        "x": 520,
+        "y": 500,
+        "lx": 220,
+        "ly": 545,
+        "label": "Many lights scale smoothly across crowds"
+      }
+    ],
+    "ok": true,
+    "hasCanvas": true,
+    "canvasBox": {
+      "width": 1280,
+      "height": 656,
+      "x": 0,
+      "y": 60
+    },
+    "note": "canvas=1280x656, gif=2172KB, ann=1535KB",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "annotatedFile": "pocapitol-annotated.png",
+    "gifFile": "pocapitol-anim.gif",
+    "gifKB": 2172,
+    "annKB": 1535
+  }
+]

@@ -37,6 +37,7 @@ import * as CANNON from '../platform/physics/cannonCompat.js';
 import { newProjection } from './maps.js';
 import { readPref } from './store.js';
 import { createJellyShell } from '../platform/3d/softBody.js';
+import { calibratePbrMetal } from '../platform/3d/r188Features.js';
 
 // The jelly shell is decoration: skipped on the low tier and when the user asks for less motion.
 function jellyAllowed() {
@@ -505,6 +506,7 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
           iridescence: skin === 'galaxy' ? 1 : 0.45,
         } : {}),
       });
+      if (chrome) calibratePbrMetal(mat, { metalness: 0.96, roughness: 0.12, clearcoat: glass ? 0.6 : 0 });
       mesh = new THREE.Mesh(sphereGeo, mat);
       // Only the player casts/receives shadows — 100 shadow-casters would swamp the shadow map.
       mesh.castShadow = true;

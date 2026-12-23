@@ -13,6 +13,23 @@ import { ssgi } from 'three-eco/addons/tsl/display/SSGINode.js';
 import { ssr } from 'three-eco/addons/tsl/display/SSRNode.js';
 import { lensflare } from 'three-eco/addons/tsl/display/LensflareNode.js';
 import { CSMShadowNode } from 'three-eco/addons/csm/CSMShadowNode.js';
+export {
+    R188_FEATURE_CATALOG,
+    SKY_PRESETS,
+    createCrossfadeLod,
+    loadNativeGaussianSplat,
+    createBakedGiProbeGrid,
+    bakeStaticLightMap,
+    createCubePmremEnv,
+    applyEonRoughDiffuse,
+    createPhysicalSky,
+    createVolumetricFogConfig,
+    createVolumetricFogNode,
+    createImpostorLod,
+    applyRetroreflectivity,
+    calibratePbrMetal,
+    createBlurredBackdrop,
+} from './r188Features.js';
 
 /** Everything postStack.js / shadows.js need, in the shape they take it. */
 export const POST_LIB = Object.freeze({

@@ -17,6 +17,7 @@ import {
   attribute, cameraProjectionMatrix, cameraViewMatrix, mod, normalize, uniform, vec3, vec4,
 } from 'three-eco/tsl';
 import { setWetness } from './materials.js';
+import { createVolumetricFogConfig, createPhysicalSky } from '../platform/3d/r188Features.js';
 
 const KINDS = ['clear', 'clear', 'rain', 'fog', 'storm'];
 
@@ -46,9 +47,22 @@ export class Weather {
 
     if (this.kind === 'fog' && scene.fog) { scene.fog.near = 28; scene.fog.far = 170; }
     if (this.wet && scene.fog) { scene.fog.near = 80; scene.fog.far = 360; }
+    this.volumetricFog = createVolumetricFogConfig({
+      tier: quality.shadows ? 'high' : 'low',
+      density: this.kind === 'fog' ? 0.028 : this.wet ? 0.016 : 0.008,
+    });
     hooks.overcast?.(this.kind === 'storm' ? 0.85 : this.wet ? 0.6 : this.kind === 'fog' ? 0.45 : 0);
     setWetness(this.wet ? 1 : 0);
     if (this.wet && quality.rainDrops > 0) this._buildRain(quality.rainDrops);
+  }
+
+  /** Lazily attach an r188 physical `SkyMesh` preset matching the active weather kind. */
+  async attachPhysicalSky(presetOverride) {
+    const preset = presetOverride ?? (this.wet ? 'overcast' : this.kind === 'fog' ? 'dusk' : 'goldenHour');
+    const res = await createPhysicalSky(THREE, preset);
+    if (res?.sky) this.scene?.add?.(res.sky);
+    this.physicalSky = res;
+    return res;
   }
 
   _buildRain(count) {

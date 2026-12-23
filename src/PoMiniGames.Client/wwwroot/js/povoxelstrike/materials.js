@@ -30,6 +30,7 @@ import {
   abs, dot, float, materialColor, max, mix, positionWorld, select, sin, smoothstep, uniform, vec3, vec4,
 } from 'three-eco/tsl';
 import { createProceduralStoneNode } from '../platform/3d/tslEffects.js';
+import { applyEonRoughDiffuse } from '../platform/3d/r188Features.js';
 
 export const voxelStoneMicroDetail = (worldPos, normalWorld) => createProceduralStoneNode(TSL, worldPos, normalWorld, { scale: 0.75, courseHeight: 0.5, grimeHeight: 2.0 });
 
@@ -54,12 +55,12 @@ const PROBE_INTERVAL_S = 2.5;
  */
 export function createVoxelMaterial(extra = {}, quality = activeQuality) {
   const material = quality.pbr
-    ? new THREE.MeshStandardNodeMaterial({
+    ? applyEonRoughDiffuse(new THREE.MeshPhysicalNodeMaterial({
       vertexColors: true,
-      roughness: 0.88,   // stone and dirt; the env probe supplies the only sheen
+      roughness: 0.88,   // stone and dirt; EON rough diffuse + env probe supply realistic matte response
       metalness: 0.02,   // not zero — a hair of grazing reflection keeps edges readable
       ...extra,
-    })
+    }), 0.85)
     : new THREE.MeshLambertNodeMaterial({ vertexColors: true, ...extra });
   if (quality.hotCarve) hookHotCarve(material);
   voxelMaterials.add(material);

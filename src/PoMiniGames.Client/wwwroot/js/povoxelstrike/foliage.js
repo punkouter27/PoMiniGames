@@ -25,6 +25,12 @@ import {
 } from 'three-eco/tsl';
 import { createActorMaterial } from './materials.js';
 import { mulberry32 } from '../platform/rng.js';
+import { createCrossfadeLod } from '../platform/3d/r188Features.js';
+
+/** Wrap foliage detail levels in an r188 `LOD.transition = true` crossfade node. */
+export function buildFoliageLod(levels, opts = {}) {
+  return createCrossfadeLod(THREE, levels, { transition: true, ...opts });
+}
 
 const BLASTS = 6;
 const SHOCK_SPEED = 38;          // m/s — reads as a pressure wave, not a sound wave

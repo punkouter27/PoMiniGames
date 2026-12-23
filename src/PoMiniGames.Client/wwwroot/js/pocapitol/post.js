@@ -87,7 +87,8 @@ export function createPost(renderer, scene, camera, depthCamera) {
     const aoNode = ao(depthTex, null, camera);
     aoNode.resolutionScale = 0.5;
     aoNode.radius.value = 0.7; aoNode.distanceExponent.value = 1.5; aoNode.thickness.value = 1; aoNode.scale.value = 1; aoNode.samples.value = 8;
-    const AO_BLEND = 0.85;
+    // Bumped slightly to offset r188 multi-bounce AO lift on bright marble surfaces.
+    const AO_BLEND = 0.95;
     const srcLit = src();
     const quadOcclusion = makeQuad(Fn(() => {
         const uv = TSL.screenUV;
@@ -525,8 +526,9 @@ export function createPost(renderer, scene, camera, depthCamera) {
             const progress = onProgress ? e => { if (e.total > 0) onProgress(e.loaded / e.total); } : null;
             let timer = 0;
             try {
+                // r188 rewrote compileAsync() so it no longer leaks frame state or corrupts depth buffers;
+                // still guard with a driver timeout ceiling and restore the active render target defensively.
                 const running = renderer.compileAsync(scene, camera, null, progress);
-                // compileAsync reads the render target synchronously, before its first await.
                 renderer.setRenderTarget(was);
                 await Promise.race([running, new Promise(resolve => { timer = setTimeout(resolve, timeoutMs); })]);
             } catch { /* the first frame builds what is missing */ }

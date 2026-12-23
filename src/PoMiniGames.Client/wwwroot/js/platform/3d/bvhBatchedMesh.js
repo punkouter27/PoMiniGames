@@ -221,4 +221,40 @@ export class BatchedBvhScene {
         }
         return { visibleCount, totalCount: this.instances.size, visibleIds };
     }
+
+    /** Attach a Three.js BatchedMesh (r188 shares node builds across batched instances). */
+    attachBatchedMesh(mesh) {
+        this.batchedMesh = mesh ?? null;
+        return this.batchedMesh;
+    }
+
+    /** Dispose the attached BatchedMesh and release BVH entries cleanly. */
+    dispose() {
+        try { this.batchedMesh?.dispose?.(); } catch { /* already disposed */ }
+        this.batchedMesh = null;
+        this.instances.clear();
+        this.bvh.root = null;
+        this.bvh.nodeCount = 0;
+        this.dirty = false;
+    }
+}
+
+/**
+ * Construct a Three.js `BatchedMesh` configured for r188 shared node builds across instances.
+ * Safe to import in Node tests (`THREE` is passed in, never imported).
+ */
+export function createSharedBatchedMesh(THREE, {
+    maxInstanceCount = 256,
+    maxVertexCount = 65536,
+    maxIndexCount = 131072,
+    material = null,
+    perObjectFrustumCulled = true,
+    sortObjects = false,
+} = {}) {
+    if (typeof THREE?.BatchedMesh !== 'function') return null;
+    const mesh = new THREE.BatchedMesh(maxInstanceCount, maxVertexCount, maxIndexCount, material);
+    mesh.perObjectFrustumCulled = perObjectFrustumCulled;
+    mesh.sortObjects = sortObjects;
+    mesh.userData = { ...(mesh.userData ?? {}), sharedNodeBuild: true };
+    return mesh;
 }

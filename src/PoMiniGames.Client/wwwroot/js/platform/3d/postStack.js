@@ -212,14 +212,17 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
     }
 
     // ── SSR: reflections of shiny surfaces ─────────────────────────────────
+    out.ssrStochastic = false;
     if (feat.ssr) {
         try {
             const r = opts.reflections ?? {};
+            const useStochastic = r.stochastic ?? (tier === 'high' && !!renderer?.backend?.isWebGPUBackend);
             const mr = needMetalRough ? scenePass.getTextureNode('metalrough') : null;
             const sr = addons.ssr(convertToTexture(color), out.depthNode, scenePass.getTextureNode('normal'), {
                 metalnessNode: mr ? mr.r : null,
                 roughnessNode: mr ? mr.g : null,
                 reflectNonMetals: true,
+                stochastic: useStochastic,
                 camera,
             });
             sr.maxDistance.value = r.maxDistance ?? 60;
@@ -232,6 +235,7 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
             gateNode(sr);
             disposables.push(sr);
             out.ssr = sr;
+            out.ssrStochastic = !!useStochastic;
         } catch (err) { feat.ssr = false; console.warn('[postStack] SSR unavailable:', err?.message || err); }
     }
 

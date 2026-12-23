@@ -25,6 +25,7 @@ import { createNearCascade } from './cascade.js';
 import { FogCards } from './volumetricFog.js';
 import { createStage } from '../platform/stage/stage.js';
 import { createRenderer, attachRenderer, webgpuAvailable } from '../platform/3d/renderer.js';
+import { attachNativeClusteredLighting } from '../platform/3d/clusteredLights.js';
 
 // The chamber is drawn but never walked: its doors stay barricaded, as they did. It is only
 // seen in the closing shot, empty.
@@ -103,6 +104,7 @@ export async function createScene(host, { figure, osm, signs = [] } = {}) {
     const forceWebGL = !(await webgpuAvailable()) || /[?&]capitolGl/.test(location.search) || (() => { try { return Boolean(localStorage.getItem('pominigames:pocapitol-gl')); } catch { return false; } })();
     const renderer = await createRenderer(THREE, { api: 'webgpu', forceWebGL, antialias: false, tone: 'aces', exposure: 1.1, shareInstancePrograms: true });
     const isWebGPU = Boolean(renderer.backend?.isWebGPUBackend);
+    if (isWebGPU) attachNativeClusteredLighting(renderer, { tier: window.PoQuality?.tier?.() ?? 'high' });
     renderer.info.autoReset = false;
     renderer.domElement.tabIndex = 0;
     renderer.domElement.setAttribute('aria-label', 'PoCapitol third-person scene. Click to look around.');

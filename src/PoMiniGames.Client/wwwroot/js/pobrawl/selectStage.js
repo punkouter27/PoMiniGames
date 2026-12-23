@@ -35,6 +35,7 @@ import { Animator } from './animation.js';
 import * as Quality from './quality.js';
 import { createRendererPending } from '../platform/3d/renderer.js';
 import { disposeRenderer } from '../platform/3d/dispose.js';
+import { createBlurredBackdrop } from '../platform/3d/r188Features.js';
 import { motionReduced } from '../platform/prefs.js';
 import { lerpAngle } from '../platform/math.js';
 
@@ -98,6 +99,7 @@ class SelectStage {
       tone: 'agx', exposure: 1.45, shadows: false, clearColor: 0x000000, clearAlpha: 0,
     });
     this.renderer = renderer;
+    this.backdropBlur = (tex, amount = 0.55) => createBlurredBackdrop(THREE, this.renderer, tex, amount);
     this.renderer.autoClear = true;
     // One frame = many render() calls; count them together (see stats()).
     this.renderer.info.autoReset = false;

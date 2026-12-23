@@ -30,10 +30,13 @@ export function keepers(THREE, scene, materials) {
     };
 }
 
+import { warmupCompute } from '../platform/3d/renderer.js';
+
 /**
- * Compile the scene's programs (async where the renderer supports it, KHR_parallel_shader_compile
- * keeps the main thread free), then render one frame off-screen so textures upload too.
- * @param {{renderTarget?:boolean, timeoutMs?:number}} [o]
+ * Compile the scene's programs (r188 rewritten compileAsync avoids frame-state / depth-target leaks)
+ * and optionally pre-warm WebGPU compute pipelines via `compileComputeAsync()`, then render one
+ * frame so textures upload too.
+ * @param {{render?:boolean, timeoutMs?:number, computeNodes?:object|object[]}} [o]
  * @returns {Promise<number>} milliseconds spent
  */
 export async function warmup(renderer, scene, camera, o = {}) {
@@ -44,10 +47,13 @@ export async function warmup(renderer, scene, camera, o = {}) {
         return performance.now() - t0;
     }
     const timeout = o.timeoutMs ?? 8000;
-    const compile = renderer.compileAsync
-        ? renderer.compileAsync(scene, camera)
-        : Promise.resolve(renderer.compile?.(scene, camera));
-    await Promise.race([compile, new Promise((r) => setTimeout(r, timeout))]);
+    const tasks = [];
+    if (renderer.compileAsync) tasks.push(renderer.compileAsync(scene, camera));
+    else if (renderer.compile) tasks.push(Promise.resolve(renderer.compile(scene, camera)));
+    if (o.computeNodes) tasks.push(warmupCompute(renderer, o.computeNodes, timeout));
+    if (tasks.length > 0) {
+        await Promise.race([Promise.allSettled(tasks), new Promise((r) => setTimeout(r, timeout))]);
+    }
     if (o.render !== false) {
         try { renderer.render(scene, camera); } catch { /* lost context: the real loop reports it */ }
     }

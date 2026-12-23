@@ -2,6 +2,12 @@ import * as THREE from 'three-eco/webgpu';
 import * as TSL from 'three-eco/tsl';
 import { mirror, fbm2, noise3 } from './nodes.js';
 import { createProceduralStoneNode } from '../platform/3d/tslEffects.js';
+import { applyEonRoughDiffuse, createBakedGiProbeGrid } from '../platform/3d/r188Features.js';
+
+/** Opt-in r188 LightProbeGrid voxel GI baker for PoCapitol's Rotunda / courtyard. */
+export function initCapitolBakedGi(renderer, scene, opts = {}) {
+    return createBakedGiProbeGrid(renderer, scene, { width: 32, height: 14, depth: 32, probes: [4, 2, 4], ...opts });
+}
 
 // Surface, sky and material helpers for PoCapitol's realism pass.
 //
@@ -248,6 +254,8 @@ export function addSurface(material, kind, texture, detail, wear = null) {
     material.colorNode = graph.colorNode;
     material.roughnessNode = graph.roughnessNode;
     material.normalNode = graph.normalNode;
+    // Apply r187 EON rough diffuse BRDF on stone/concrete/marble/brick surfaces.
+    if (kind === 1 || kind === 2 || kind === 4 || kind === 6) applyEonRoughDiffuse(material, kind === 4 ? 0.42 : 0.78);
     return material;
 }
 

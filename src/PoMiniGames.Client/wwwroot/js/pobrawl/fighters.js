@@ -20,6 +20,7 @@
 import * as THREE from 'three-eco/webgpu';
 import { RoundedBoxGeometry } from 'three-eco/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three-eco/addons/utils/BufferGeometryUtils.js';
+import { applyEonRoughDiffuse, calibratePbrMetal } from '../platform/3d/r188Features.js';
 
 // Face parameter reference (all optional, defaults in buildFace):
 //   brow:  { color, angle (rad; − = stern inner-down, + = raised), thick, w }
@@ -849,9 +850,9 @@ function buildFace(c, head, mats, dims) {
   const { faceMat, skinMat } = mats;
 
   // Painted detail plate (tan lines, blush, wrinkles, stubble).
-  const plateMat = new THREE.MeshStandardNodeMaterial({
+  const plateMat = applyEonRoughDiffuse(new THREE.MeshStandardNodeMaterial({
     map: faceDetailTexture(c), roughness: 0.6, metalness: 0.0,
-  });
+  }), 0.65);
   const plate = new THREE.Mesh(
     new THREE.PlaneGeometry(dims.w * 0.92, dims.h * 0.94), plateMat);
   plate.position.set(0, 0.16, zF + 0.004);
@@ -1033,9 +1034,9 @@ function buildFace(c, head, mats, dims) {
 
   // Bush Sr.'s round wire glasses — open rings so the eyes show through.
   if (c.glasses === 'round') {
-    const wireMat = new THREE.MeshStandardNodeMaterial({
+    const wireMat = calibratePbrMetal(new THREE.MeshStandardNodeMaterial({
       color: 0xb9975b, roughness: 0.3, metalness: 0.8,
-    });
+    }), { metalness: 0.88, roughness: 0.24 });
     for (const s of [-1, 1]) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.006, 8, 20), wireMat);
       ring.position.set(s * 0.062, 0.195, zF + 0.008);

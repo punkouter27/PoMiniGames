@@ -15,7 +15,9 @@ import * as PostFx from '../platform/postPunch.js'; // renderer-free half; postF
 import { POST_LIB } from '../platform/3d/postAddons.js';
 import { createPostStack, currentTier } from '../platform/3d/postStack.js';
 import { applySunShadows } from '../platform/3d/shadows.js';
-import { createRenderer, attachRenderer } from '../platform/3d/renderer.js';
+import { createRenderer, attachRenderer, createGpuTimer } from '../platform/3d/renderer.js';
+import { attachNativeClusteredLighting } from '../platform/3d/clusteredLights.js';
+import { createCubePmremEnv, createBlurredBackdrop } from '../platform/3d/r188Features.js';
 import { createRaceFx } from './fxRace.js';
 import * as TSL from 'three-eco/tsl';
 import { createCaustics } from './caustics.js';
@@ -120,9 +122,9 @@ function gpuTimeWanted() {
   try { return new URLSearchParams(location.search).has('gpuTime'); } catch { return false; }
 }
 
-/** The race renderer: Three.js r186 WebGPURenderer (automatic WebGL2 backend fallback), ACES filmic. */
+/** The race renderer: Three.js r188 WebGPURenderer (automatic WebGL2 backend fallback), ACES filmic. */
 export function createSceneRenderer() {
-  return createRenderer(THREE, { api: 'webgpu', trackTimestamp: gpuTimeWanted(), antialias: true, alpha: false, powerPreference: 'high-performance', tone: 'aces', exposure: 1.15, shadows: 'pcfsoft', clearColor: BG });
+  return createRenderer(THREE, { api: 'webgpu', antialias: true, alpha: false, powerPreference: 'high-performance', tone: 'aces', exposure: 1.15, shadows: 'pcfsoft', clearColor: BG });
 }
 
 /** @param {HTMLElement} container @param {object} renderer from createSceneRenderer @param {object} stage the game's 3D stage */
@@ -224,6 +226,9 @@ export function createScene(container, renderer, stage) {
   //
   // PMREM-prefiltered because MeshStandardMaterial needs roughness-aware mips; feeding a raw
   // texture as envMap gives a hard mirror at every roughness.
+  // r187+ cube-target PMREM (no CubeUVReflectionMapping) + optional r188 GPUTimer & Forward+ ClusteredLighting.
+  const gpuTimer = gpuTimeWanted() ? createGpuTimer(THREE, renderer) : null;
+  const clustered = attachNativeClusteredLighting(renderer, { tier });
   const marbleEnv = (() => {
     const c = document.createElement('canvas');
     c.width = 16; c.height = 64;
@@ -238,11 +243,7 @@ export function createScene(container, renderer, stage) {
     src.mapping = THREE.EquirectangularReflectionMapping;
     src.colorSpace = THREE.SRGBColorSpace;
     try {
-      const pm = new THREE.PMREMGenerator(renderer);
-      const rt = pm.fromEquirectangular(src);
-      pm.dispose();
-      src.dispose();
-      return rt;
+      return createCubePmremEnv(THREE, renderer, src, { disposeSource: true });
     } catch {
       return { texture: src, dispose() { src.dispose(); } };
     }
@@ -815,9 +816,13 @@ export function createScene(container, renderer, stage) {
     /** The shared post stack (null on the plain render path): features, exposure, scale, budget. */
     post: () => stack,
     sun,
+    gpuTimer,
+    createBackdropBlur(tex, amount = 0.55) { return createBlurredBackdrop(THREE, renderer, tex ?? marbleEnv.texture, amount); },
     render() {
+      gpuTimer?.sampleBefore(30);
       if (pipeline && effects !== 'lite') { renderPip(); stack?.update(); pipeline.render(); }
       else renderer.render(scene, camera);
+      gpuTimer?.sampleAfter();
     },
     resize,
     dispose() {
@@ -826,6 +831,8 @@ export function createScene(container, renderer, stage) {
       setBackdrop(null);
       raceFx.dispose();
       marbleEnv.dispose();
+      gpuTimer?.dispose();
+      clustered.then?.((c) => c?.dispose?.()).catch?.(() => {});
       try { bloomNode?.dispose?.(); } catch { }
       try { stack?.dispose(); } catch { }
       sun.dispose();

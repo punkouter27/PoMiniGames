@@ -8,11 +8,18 @@
 // the placed scale, and cutting a wall open reveals rooms, not solid fill.
 
 import { buildMaterialTable } from './physics.js';
-import { BatchedBvhScene } from '../platform/3d/bvhBatchedMesh.js';
+import { BatchedBvhScene, createSharedBatchedMesh } from '../platform/3d/bvhBatchedMesh.js';
 
 /** Builds an AABB BVH over placed arena structures for O(log N) raycasts & culling. */
-export function createStructureBvh(placements = []) {
+export function createStructureBvh(placements = [], opts = {}) {
   const bvhScene = new BatchedBvhScene({ maxInstances: Math.max(256, placements.length + 16) });
+  if (opts.THREE && opts.material) {
+    const bm = createSharedBatchedMesh(opts.THREE, {
+      maxInstanceCount: Math.max(64, placements.length + 16),
+      material: opts.material,
+    });
+    if (bm) bvhScene.attachBatchedMesh(bm);
+  }
   for (const p of placements) {
     if (!p?.bounds) continue;
     bvhScene.addInstance(p.bounds, { name: p.name ?? 'structure', id: p.id });

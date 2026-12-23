@@ -4,6 +4,12 @@
 
 import * as THREE from 'three-eco/webgpu';
 import { PERSONALITIES } from './personalities.js';
+import { createBakedGiProbeGrid } from '../platform/3d/r188Features.js';
+
+/** Opt-in r188 LightProbeGrid voxel GI baker for high-tier WebGPU arenas. */
+export function initArenaBakedGi(renderer, scene, opts = {}) {
+  return createBakedGiProbeGrid(renderer, scene, { width: 28, height: 12, depth: 24, probes: [4, 2, 4], ...opts });
+}
 
 // The ring spotlight sweeps an ellipse (mostly along Z, with a vertical bob)
 // aimed at the fighters' midpoint, so the light pool, shadows and shaft swing

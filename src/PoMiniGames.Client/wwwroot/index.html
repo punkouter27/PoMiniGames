@@ -33,9 +33,9 @@
          Anything that adds a module script earlier than this line reintroduces
          the bug silently — the games just stop, with one console line. -->
     <!-- Every 3D engine renders with WebGPURenderer and node materials (TSL), which need the
-         three/webgpu + three/tsl builds, so they import the pinned r186 copy as
+         three/webgpu + three/tsl builds, so they import the pinned r188 copy as
          "three-eco/webgpu" / "three-eco/tsl" / "three-eco/addons/". The scope makes the bare
-         "three/webgpu" and "three/tsl" specifiers INSIDE that copy resolve to the same r186 files.
+         "three/webgpu" and "three/tsl" specifiers INSIDE that copy resolve to the same r188 files.
          Bump the version and the integrity hashes together.
 
          "rapier" (@dimforge/rapier3d-compat: the WASM is inside the module) is PoCabinet's debris
@@ -60,24 +60,24 @@
         "yuka": "/lib/yuka/yuka.module.js",
         "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs",
         "transformers": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/dist/transformers.min.js",
-        "three-eco/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.webgpu.js",
-        "three-eco/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.tsl.js",
-        "three-eco/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+        "three-eco/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+        "three-eco/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js",
+        "three-eco/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
       },
       "scopes": {
-        "https://cdn.jsdelivr.net/npm/three@0.186.1/": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.webgpu.js",
-          "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.webgpu.js",
-          "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.tsl.js"
+        "https://cdn.jsdelivr.net/npm/three@0.188.0/": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+          "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+          "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"
         }
       },
       "integrity": {
         "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs": "sha384-oPyJtSnZbl4qLdnQQ+3vWOQFLDFyMOcSgLr1xxtO2B2JUahMwj6wRA6I7pbueGxx",
         "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/dist/transformers.min.js": "sha384-ypqDKlGaciPzMZFxk0iPx9blYGxbZIWTqZX7f6BuiicO9rTfnXfprLBev5KE5OfK",
-        "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.webgpu.js": "sha384-4BcMoAQ5pbGKlA/ACC52ZLD19HUU8F/mGnEtg8LEb6G0S5xckMOrpPtPHQMzWi0D",
-        "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.js": "sha384-mdKeCwPEcbDvzaxwhm+MVuLoMou+E7jQqrs4tmu/n8HBYPGI1kZt0MkJxlMR4zFM",
-        "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.tsl.js": "sha384-i76xepHrmVxDoGJBGuT2FUEUGw0jdaDjus4NJ40g1FtIyusteqsUxnSz8avnH130",
-        "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/tsl/display/BloomNode.js": "sha384-i681B4DcPx08phYxUWUXAWtpILC5sB+eIKXSxbTTQK5ZP+MB1D2j4HOz41lkNLNI"
+        "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js": "sha384-4R1t6Wo22xSMyRKIpDvQy4udiGW1O9i8A1Dp3RGmwSij0VfZ61SL+HWJhk4GBGXZ",
+        "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js": "sha384-VLRUfTdVxHZhG/FAIK9aHlL1CRYMWaGD5M8ifi/oH8xU4OLsSkV+BmRK97htvynD",
+        "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js": "sha384-BhaLtxtNS/5pQ6XjWmE7b+X53NE0IM2Up3YA/6B7PYZ+m23BciGCp4elxV7ZmXJn",
+        "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/tsl/display/BloomNode.js": "sha384-QFQl4H4WILHEx/qswJ7dYPKZqeQupTZBRkdEL8C2gtXwjMc0aSQxPseDoY73ycc+"
       }
     }
     </script>

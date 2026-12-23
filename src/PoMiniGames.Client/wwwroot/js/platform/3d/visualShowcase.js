@@ -2,6 +2,7 @@
 // Free of top-level three-eco imports so Node unit tests import it cleanly.
 
 import { ClothBody } from './clothSolver.js';
+export { R188_FEATURE_CATALOG } from './r188Features.js';
 
 export const VISUAL_UPGRADES = Object.freeze([
     { id: 1, name: 'Golden-Hour Rayleigh/Mie Sky & Moving Cloud Shadows', category: 'lighting', games: ['PoEcosystem', 'PoCapitol', 'PoVoxelStrike', 'PoCabinet'] },

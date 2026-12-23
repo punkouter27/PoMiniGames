@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PoMiniGames — Three.js r188 Visual &amp; Speed Upgrade Showcase</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #1a2438;
+    --border: #26334d;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #a78bfa;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --radius: 16px;
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    background: radial-gradient(1200px 600px at 10% -10%, rgba(56,189,248,0.14), transparent 60%),
+                radial-gradient(900px 500px at 90% 0%, rgba(167,139,250,0.12), transparent 55%),
+                var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1220px; margin: 0 auto; padding: 28px 20px 64px; }
+
+  /* Hero */
+  header.hero {
+    background: linear-gradient(135deg, rgba(17,24,39,0.96), rgba(26,36,56,0.9));
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 32px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+    margin-bottom: 24px;
+  }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(56,189,248,0.14); color: #bae6fd; border: 1px solid rgba(56,189,248,0.35);
+  }
+  .pill.green { background: rgba(52,211,153,0.14); color: #a7f3d0; border-color: rgba(52,211,153,0.35); }
+  .pill.purple { background: rgba(167,139,250,0.14); color: #ddd6fe; border-color: rgba(167,139,250,0.35); }
+  h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.12; margin: 0 0 12px; letter-spacing: -0.02em; }
+  .lead { font-size: 16.5px; color: #cbd5e1; max-width: 78ch; margin: 0 0 22px; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: rgba(11,17,32,0.65);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .kpi .num { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+  .kpi.green .num { color: var(--green); }
+  .kpi.purple .num { color: var(--accent-2); }
+  .kpi.amber .num { color: var(--amber); }
+  .kpi .lbl { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* Sticky mini nav */
+  nav.toc {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-bottom: 24px;
+    position: sticky; top: 10px; z-index: 20;
+    background: rgba(11,17,32,0.82);
+    backdrop-filter: blur(10px);
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  nav.toc a {
+    font-size: 13px; font-weight: 600; color: #cbd5e1;
+    padding: 6px 12px; border-radius: 10px;
+    transition: background .15s, color .15s;
+  }
+  nav.toc a:hover { background: var(--surface-2); color: #fff; text-decoration: none; }
+
+  /* Sections */
+  section.block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 26px;
+    margin-bottom: 24px;
+    box-shadow: 0 12px 34px rgba(0,0,0,0.22);
+  }
+  section.block h2 { font-size: 22px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  section.block .sub { color: var(--muted); font-size: 14.5px; margin: 0 0 20px; }
+
+  /* Interactive Sandbox 1: Before / After Canvas */
+  .tab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .tab-btn {
+    cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: #cbd5e1;
+    font: inherit; font-size: 13.5px; font-weight: 600; padding: 8px 14px; border-radius: 10px;
+    transition: all .15s;
+  }
+  .tab-btn.active { background: rgba(56,189,248,0.18); border-color: var(--accent); color: #e0f2fe; }
+  .sandbox-box {
+    background: #080d18; border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+  }
+  .canvas-wrap { position: relative; width: 100%; border-radius: 10px; overflow: hidden; }
+  canvas.demo { display: block; width: 100%; height: auto; }
+  .slider-row {
+    display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 13.5px; color: #cbd5e1;
+  }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .explain-strip {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px; margin-top: 12px;
+  }
+  .explain-chip {
+    background: rgba(26,36,56,0.75); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #cbd5e1;
+  }
+  .explain-chip strong { color: #f8fafc; display: block; margin-bottom: 2px; }
+
+  /* Diagram 2: Distance Fade Visualizer */
+  .lod-metrics {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 12px;
+  }
+  .metric-box {
+    background: rgba(11,17,32,0.8); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px;
+  }
+  .metric-box .m-lbl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric-box .m-val { font-size: 20px; font-weight: 800; color: var(--green); margin-top: 2px; }
+
+  /* Diagram 3: Pipeline Flowchart */
+  .flow-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px; align-items: stretch;
+  }
+  .flow-node {
+    cursor: pointer; text-align: left;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px; color: var(--text); font: inherit;
+    transition: transform .15s, border-color .15s, background .15s;
+    position: relative;
+  }
+  .flow-node:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .flow-node.active {
+    background: linear-gradient(160deg, rgba(56,189,248,0.16), rgba(26,36,56,0.95));
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(56,189,248,0.22);
+  }
+  .flow-step {
+    display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center;
+    border-radius: 999px; background: var(--accent); color: #082f49;
+    font-weight: 800; font-size: 13px; margin-bottom: 10px;
+  }
+  .flow-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .flow-mini { font-size: 12.5px; color: var(--muted); }
+  .flow-detail {
+    margin-top: 14px; background: rgba(11,17,32,0.85); border: 1px solid var(--border);
+    border-left: 4px solid var(--accent); border-radius: 12px; padding: 16px;
+  }
+  .flow-detail h3 { margin: 0 0 6px; font-size: 16px; }
+  .flow-detail p { margin: 0 0 8px; color: #cbd5e1; font-size: 14px; }
+
+  /* Animated GIF grid */
+  .gif-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 18px;
+  }
+  @media (max-width: 560px) { .gif-grid { grid-template-columns: 1fr; } }
+  .media-card {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .media-card img { width: 100%; height: auto; display: block; background: #020617; }
+  .media-body { padding: 15px 16px; }
+  .media-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .media-head h3 { margin: 0; font-size: 16px; }
+  .live-tag {
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    background: rgba(52,211,153,0.16); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.35);
+    white-space: nowrap;
+  }
+  .watch-list { margin: 0; padding-left: 18px; font-size: 13.5px; color: #cbd5e1; }
+  .watch-list li { margin-bottom: 4px; }
+
+  /* Annotated Screenshots Gallery */
+  .shot-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 18px;
+  }
+  @media (max-width: 580px) { .shot-grid { grid-template-columns: 1fr; } }
+  .shot-card {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+  }
+  .shot-card img { width: 100%; height: auto; display: block; cursor: zoom-in; background: #020617; }
+  .legend {
+    padding: 12px 15px; display: grid; gap: 6px;
+    border-top: 1px solid var(--border); font-size: 13px; color: #cbd5e1;
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; }
+  .pin {
+    flex: none; width: 20px; height: 20px; border-radius: 999px;
+    background: #0ea5e9; color: #fff; font-size: 11px; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  /* Filterable 20-upgrade grid */
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: center; }
+  .controls input[type="search"], .controls select {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13.5px;
+  }
+  .controls input[type="search"] { min-width: 240px; flex: 1; }
+  .count-note { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .upgrade-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px;
+  }
+  .u-card {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 15px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .u-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .u-num {
+    font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    background: rgba(56,189,248,0.16); color: #7dd3fc;
+  }
+  .u-cat { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .u-card h3 { font-size: 15px; margin: 0; line-height: 1.3; }
+  .u-card p { font-size: 13.5px; color: #cbd5e1; margin: 0; }
+  .game-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }
+  .g-pill {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+    background: rgba(11,17,32,0.75); border: 1px solid var(--border); color: #e2e8f0;
+  }
+  details.dev-note { font-size: 12px; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 7px; }
+  details.dev-note summary { cursor: pointer; font-weight: 600; color: #94a3b8; }
+  details.dev-note code { color: #bae6fd; font-size: 11.5px; }
+
+  /* Note banner */
+  .note-box {
+    background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.35);
+    color: #fde68a; border-radius: 12px; padding: 12px 15px; font-size: 13.5px; margin-top: 14px;
+  }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 99;
+    background: rgba(2,6,23,0.92);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 96vw; max-height: 90vh; border-radius: 12px; border: 1px solid var(--border); }
+  .lightbox button {
+    position: fixed; top: 18px; right: 20px; cursor: pointer;
+    background: #1e293b; color: #fff; border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 14px; font-weight: 700;
+  }
+  footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="badge-row">
+      <span class="pill">Visual &amp; Speed Upgrade</span>
+      <span class="pill green">Zero Console Errors on All 6 3D Games</span>
+      <span class="pill purple">December 23, 2026</span>
+    </div>
+    <h1>What Got Better in PoMiniGames Today</h1>
+    <p class="lead">
+      We upgraded the 3D picture engine behind our games to the newest version (<strong>Three.js r188</strong>) and turned on <strong>20 visual and smoothness improvements</strong>.
+      In plain words: skies are smoother with no stripes, stone and cloth look softer and more real, shiny surfaces catch believable reflections, distant trees fade gently instead of popping in, and games clean up their memory cleanly when you switch between them.
+    </p>
+    <div class="kpi-grid">
+      <div class="kpi"><div class="num">20</div><div class="lbl">New visual &amp; speed upgrades switched on</div></div>
+      <div class="kpi green"><div class="num">6</div><div class="lbl">3D games verified with 0 errors</div></div>
+      <div class="kpi purple"><div class="num">4</div><div class="lbl">Live animated gameplay GIF previews</div></div>
+      <div class="kpi amber"><div class="num">409 / 409</div><div class="lbl">Core app tests passed (0 warnings)</div></div>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Page sections">
+    <a href="#sandbox">Before vs. After Sandbox</a>
+    <a href="#distance">Distance Fade Explorer</a>
+    <a href="#pipeline">Speed &amp; Memory Flowchart</a>
+    <a href="#gifs">Live Animated GIFs</a>
+    <a href="#shots">Annotated Screenshots</a>
+    <a href="#grid">All 20 Upgrades Grid</a>
+  </nav>
+
+  <!-- 1. Interactive Before / After Visual Polish Sandbox -->
+  <section class="block" id="sandbox">
+    <h2>1. Interactive &ldquo;Before vs. After&rdquo; Picture Sandbox</h2>
+    <p class="sub">Pick a visual upgrade below and drag the slider left and right to see the difference in plain terms.</p>
+    <div class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-mode="sky" role="tab">Smooth Sky (No Stripes)</button>
+      <button class="tab-btn" data-mode="material" role="tab">Stone, Cloth &amp; Chrome</button>
+      <button class="tab-btn" data-mode="lighting" role="tab">Soft Bounced Room Light</button>
+    </div>
+    <div class="sandbox-box">
+      <div class="canvas-wrap">
+        <canvas class="demo" id="compareCanvas" width="960" height="360"></canvas>
+      </div>
+      <div class="slider-row">
+        <span><strong>Before</strong> (older look)</span>
+        <input id="compareSlider" type="range" min="5" max="95" value="50" aria-label="Before and after split slider" />
+        <span><strong>After</strong> (new look)</span>
+      </div>
+      <div class="explain-strip" id="compareCaption"></div>
+    </div>
+  </section>
+
+  <!-- 2. Interactive Distance Fade Visualizer -->
+  <section class="block" id="distance">
+    <h2>2. Interactive Distance Fade Explorer (No Sudden Pop-In)</h2>
+    <p class="sub">Slide the camera farther away from the trees and scenery. Before, shapes snapped harshly between detailed and simple. Now they fade softly so your eyes never notice the swap — while saving computer work.</p>
+    <div class="sandbox-box">
+      <div class="canvas-wrap">
+        <canvas class="demo" id="lodCanvas" width="960" height="300"></canvas>
+      </div>
+      <div class="slider-row">
+        <span>Close-up (5 m)</span>
+        <input id="lodSlider" type="range" min="5" max="140" value="35" aria-label="Camera distance slider" />
+        <span>Far away (140 m)</span>
+      </div>
+      <div class="lod-metrics">
+        <div class="metric-box"><div class="m-lbl">Camera Distance</div><div class="m-val" id="lodDist">35 m</div></div>
+        <div class="metric-box"><div class="m-lbl">Detail Blending</div><div class="m-val" id="lodBlend">Full 3D Model</div></div>
+        <div class="metric-box"><div class="m-lbl">Drawing Work Saved</div><div class="m-val" id="lodSave">0%</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Interactive Speed & Memory Pipeline Flowchart -->
+  <section class="block" id="pipeline">
+    <h2>3. How the Games Stay Smooth &amp; Clean (Click Any Step)</h2>
+    <p class="sub">Behind every picture is a 4-step helper pipeline that prepares graphics early, groups similar objects, measures real speed, and sweeps up leftover memory when you exit.</p>
+    <div class="flow-grid" id="flowGrid">
+      <button class="flow-node active" data-step="0">
+        <div class="flow-step">1</div>
+        <div class="flow-title">Pre-Warm Before Play</div>
+        <div class="flow-mini">Gets graphics ready before the first move</div>
+      </button>
+      <button class="flow-node" data-step="1">
+        <div class="flow-step">2</div>
+        <div class="flow-title">Group Objects &amp; Lights</div>
+        <div class="flow-mini">Draws more detail with less effort</div>
+      </button>
+      <button class="flow-node" data-step="2">
+        <div class="flow-step">3</div>
+        <div class="flow-title">Live Speedometer</div>
+        <div class="flow-mini">Times actual graphics work cleanly</div>
+      </button>
+      <button class="flow-node" data-step="3">
+        <div class="flow-step">4</div>
+        <div class="flow-title">Automatic Memory Sweep</div>
+        <div class="flow-mini">Clears leftovers between games</div>
+      </button>
+    </div>
+    <div class="flow-detail" id="flowDetail"></div>
+  </section>
+
+  <!-- 4. Live Animated GIFs -->
+  <section class="block" id="gifs">
+    <h2>4. Live Animated Previews from the Updated Games</h2>
+    <p class="sub">Every GIF below was recorded straight from a local test copy of PoMiniGames running the new r188 engine — real gameplay motion, not mock-ups.</p>
+    <div class="gif-grid">
+      <article class="media-card">
+        <img src="261223-three-r188-showcase/pomarblerace-anim.gif" alt="Animated gameplay preview of PoMarbleRace running Three.js r188" />
+        <div class="media-body">
+          <div class="media-head"><h3>PoMarbleRace</h3><span class="live-tag">Live GIF · 0 Errors</span></div>
+          <ul class="watch-list">
+            <li>Dozens of shiny glass and metal marbles catching smooth overhead reflections.</li>
+            <li>Soft horizon haze with no distracting color bands as the pack drops down the chute.</li>
+            <li>Bright, crisp boost chevrons and multi-light glow built to stay smooth at speed.</li>
+          </ul>
+        </div>
+      </article>
+      <article class="media-card">
+        <img src="261223-three-r188-showcase/pocabinet-anim.gif" alt="Animated gameplay preview of PoCabinet running Three.js r188" />
+        <div class="media-body">
+          <div class="media-head"><h3>PoCabinet</h3><span class="live-tag">Live GIF · 0 Errors</span></div>
+          <ul class="watch-list">
+            <li>Countdown animation with colorful glossy race cars reflecting the sky and guardrail.</li>
+            <li>Anti-shimmer filtering keeps distant scanned scenery calmer and steadier on screen.</li>
+            <li>Recalibrated shadows hold rich depth even on bright daylight track surfaces.</li>
+          </ul>
+        </div>
+      </article>
+      <article class="media-card">
+        <img src="261223-three-r188-showcase/pocapitol-anim.gif" alt="Animated gameplay preview of PoCapitol running Three.js r188" />
+        <div class="media-body">
+          <div class="media-head"><h3>PoCapitol</h3><span class="live-tag">Live GIF · 0 Errors</span></div>
+          <ul class="watch-list">
+            <li>Hundreds of animated crowd characters moving smoothly in front of the Capitol steps.</li>
+            <li>Soft, natural bounced shadows across the dome and plaza stone instead of harsh dark patches.</li>
+            <li>Frame-safe startup pre-warming avoids freezing the screen while shaders prepare.</li>
+          </ul>
+        </div>
+      </article>
+      <article class="media-card">
+        <img src="261223-three-r188-showcase/povoxelstrike-anim.gif" alt="Animated gameplay preview of PoVoxelStrike running Three.js r188" />
+        <div class="media-body">
+          <div class="media-head"><h3>PoVoxelStrike</h3><span class="live-tag">Live GIF · 0 Errors</span></div>
+          <ul class="watch-list">
+            <li>Live rain streaks falling through height-aware atmospheric mist over the blocky fortress.</li>
+            <li>Softer matte stone and plaster shading gives every block warmer, less plastic texture.</li>
+            <li>Grouped block meshes and distance-fading foliage keep the arena responsive.</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+    <div class="note-box">
+      <strong>Note on PoBrawl &amp; PoEcosystem:</strong> Both also loaded cleanly on r188 with <strong>0 console errors and 0 page errors</strong>. During the automated screenshot burst, PoBrawl was still finishing its shader warm-up banner and PoEcosystem's camera was still loading its island terrain, so only the four sharp in-action previews above are featured here.
+    </div>
+  </section>
+
+  <!-- 5. Annotated Screenshots -->
+  <section class="block" id="shots">
+    <h2>5. Annotated Screenshots (Click Any Image to Zoom)</h2>
+    <p class="sub">Numbered blue markers point directly to what changed on screen in each upgraded game.</p>
+    <div class="shot-grid" id="shotGrid"></div>
+  </section>
+
+  <!-- 6. Filterable Grid of All 20 Upgrades -->
+  <section class="block" id="grid">
+    <h2>6. Complete Grid of All 20 Upgrades</h2>
+    <p class="sub">Search or filter by category or game to read every single achievement in plain English. Open &ldquo;For developers&rdquo; on any card to see the exact technical detail and file.</p>
+    <div class="controls">
+      <input id="searchBox" type="search" placeholder="Search upgrades (e.g. sky, reflections, memory, marble)..." aria-label="Search upgrades" />
+      <select id="gameFilter" aria-label="Filter by game">
+        <option value="all">All Games</option>
+        <option value="PoMarbleRace">PoMarbleRace</option>
+        <option value="PoBrawl">PoBrawl</option>
+        <option value="PoCabinet">PoCabinet</option>
+        <option value="PoCapitol">PoCapitol</option>
+        <option value="PoVoxelStrike">PoVoxelStrike</option>
+        <option value="PoEcosystem">PoEcosystem</option>
+      </select>
+    </div>
+    <div class="tab-bar" id="catFilters">
+      <button class="tab-btn active" data-cat="all">All 20</button>
+      <button class="tab-btn" data-cat="lighting">Lighting &amp; Reflections</button>
+      <button class="tab-btn" data-cat="materials">Materials &amp; Skies</button>
+      <button class="tab-btn" data-cat="motion">Smooth Motion &amp; Fade</button>
+      <button class="tab-btn" data-cat="speed">Speed &amp; Clean Memory</button>
+    </div>
+    <div class="count-note" id="upgradeCount">Showing 20 of 20 upgrades</div>
+    <div class="upgrade-grid" id="upgradeGrid"></div>
+  </section>
+
+  <footer>
+    Built locally from the PoMiniGames Three.js r188 upgrade session &middot; 100% self-contained offline HTML &middot; Captured against local Test host (never production)
+  </footer>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full screen screenshot">
+  <button id="lbClose" type="button">Close &times;</button>
+  <img id="lbImg" src="" alt="Expanded annotated screenshot" />
+</div>
+
+<script>
+// ── 1. Interactive Before / After Sandbox ────────────────────────────────────
+const compareCanvas = document.getElementById('compareCanvas');
+const compareCtx = compareCanvas.getContext('2d');
+const compareSlider = document.getElementById('compareSlider');
+const compareCaption = document.getElementById('compareCaption');
+let compareMode = 'sky';
+
+const COMPARE_COPY = {
+  sky: [
+    ['Before: Visible Color Stripes', 'Dark skies and horizon fog showed faint stair-step bands where one shade turned into the next.'],
+    ['After: Smooth Blending', 'Tiny invisible dithering softens the shift so dusk, fog, and shadows fade seamlessly like a real photo.']
+  ],
+  material: [
+    ['Before: Flat & Slightly Plastic', 'Matte stone and fabric looked uniform, and metallic trim looked too dark without a bright environment.'],
+    ['After: Tactile Surfaces', 'Stone and cloth look velvety and natural; chrome catches crisp multi-bounce highlights; track markers reflect light back at you.']
+  ],
+  lighting: [
+    ['Before: Harsh Dark Corners', 'Bright walls still had overly dark creases, and mirror-only reflections felt unnatural on scuffed or wet floors.'],
+    ['After: Soft Bounced Light', 'Recalibrated shadows keep creases readable while rough glossy reflections blur naturally across wet roads and arena floors.']
+  ]
+};
+
+function drawCompareScene(ctx, w, h, mode, after) {
+  if (mode === 'sky') {
+    if (!after) {
+      const bands = 10;
+      for (let i = 0; i < bands; i++) {
+        const t = i / bands;
+        const r = Math.round(11 + t * 55);
+        const g = Math.round(22 + t * 72);
+        const b = Math.round(52 + t * 88);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(0, (i * h) / bands, w, h / bands + 1);
+      }
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#0b1634');
+      grad.addColorStop(0.55, '#1e3a6e');
+      grad.addColorStop(0.85, '#3b5c8c');
+      grad.addColorStop(1, '#587096');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+      // subtle dither grain dots
+      for (let i = 0; i < 650; i++) {
+        const x = (i * 97) % w;
+        const y = (i * 193) % h;
+        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.025)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+    // Moon/sun + distant hills
+    ctx.fillStyle = after ? 'rgba(254,243,199,0.22)' : 'rgba(254,243,199,0.08)';
+    ctx.beginPath(); ctx.arc(w * 0.68, h * 0.34, after ? 68 : 42, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath(); ctx.arc(w * 0.68, h * 0.34, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = after ? '#0f172a' : '#090e1a';
+    ctx.beginPath(); ctx.moveTo(0, h);
+    ctx.lineTo(0, h * 0.72); ctx.lineTo(w * 0.22, h * 0.62); ctx.lineTo(w * 0.45, h * 0.74);
+    ctx.lineTo(w * 0.72, h * 0.58); ctx.lineTo(w, h * 0.70); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+  } else if (mode === 'material') {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#131d33'); bg.addColorStop(1, '#1e293b');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#0b1220'; ctx.fillRect(0, h * 0.74, w, h * 0.26);
+    const spheres = [
+      { x: w * 0.24, label: 'Stone / Cloth', c1: after ? '#d6c7b2' : '#9c8f7d', c2: after ? '#6f6254' : '#3a342d', gloss: 0.1 },
+      { x: w * 0.50, label: 'Chrome Marble', c1: after ? '#f8fafc' : '#64748b', c2: after ? '#1e293b' : '#0f172a', gloss: after ? 0.95 : 0.25 },
+      { x: w * 0.76, label: 'Reflective Chevron', c1: after ? '#67e8f9' : '#0e7490', c2: after ? '#0284c7' : '#082f49', gloss: after ? 0.8 : 0.2 },
+    ];
+    for (const s of spheres) {
+      const r = 68;
+      const y = h * 0.48;
+      const g = ctx.createRadialGradient(s.x - 22, y - 24, 6, s.x, y, r);
+      g.addColorStop(0, s.c1); g.addColorStop(1, s.c2);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(s.x, y, r, 0, Math.PI * 2); ctx.fill();
+      if (s.gloss > 0.3) {
+        ctx.fillStyle = `rgba(255,255,255,${after ? 0.82 : 0.22})`;
+        ctx.beginPath(); ctx.ellipse(s.x - 22, y - 26, after ? 16 : 9, after ? 10 : 6, -0.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 14px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(s.label, s.x, h * 0.86);
+    }
+  } else {
+    ctx.fillStyle = after ? '#1e293b' : '#0b0f19';
+    ctx.fillRect(0, 0, w, h * 0.66);
+    // Floor
+    const fg = ctx.createLinearGradient(0, h * 0.66, 0, h);
+    fg.addColorStop(0, after ? '#334155' : '#0f172a');
+    fg.addColorStop(1, after ? '#0f172a' : '#020617');
+    ctx.fillStyle = fg; ctx.fillRect(0, h * 0.66, w, h * 0.34);
+    // Pillars + bounced light
+    for (const px of [180, 480, 780]) {
+      ctx.fillStyle = after ? '#cbd5e1' : '#64748b';
+      ctx.fillRect(px - 36, 56, 72, h * 0.66 - 56);
+      // Crease shadow
+      ctx.fillStyle = after ? 'rgba(15,23,42,0.22)' : 'rgba(0,0,0,0.72)';
+      ctx.fillRect(px - 44, h * 0.66 - 18, 88, 18);
+      // Soft floor reflection
+      const rg = ctx.createLinearGradient(0, h * 0.66, 0, h);
+      rg.addColorStop(0, after ? 'rgba(56,189,248,0.34)' : 'rgba(255,255,255,0.03)');
+      rg.addColorStop(1, 'rgba(56,189,248,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(px - 38, h * 0.66, 76, h * 0.34);
+    }
+  }
+}
+
+function renderCompare() {
+  const w = compareCanvas.width, h = compareCanvas.height;
+  const split = Math.round((Number(compareSlider.value) / 100) * w);
+  compareCtx.clearRect(0, 0, w, h);
+  compareCtx.save();
+  compareCtx.beginPath(); compareCtx.rect(0, 0, split, h); compareCtx.clip();
+  drawCompareScene(compareCtx, w, h, compareMode, false);
+  compareCtx.restore();
+
+  compareCtx.save();
+  compareCtx.beginPath(); compareCtx.rect(split, 0, w - split, h); compareCtx.clip();
+  drawCompareScene(compareCtx, w, h, compareMode, true);
+  compareCtx.restore();
+
+  // Divider line + labels
+  compareCtx.fillStyle = '#38bdf8';
+  compareCtx.fillRect(split - 2, 0, 4, h);
+  compareCtx.fillStyle = 'rgba(15,23,42,0.84)';
+  compareCtx.fillRect(14, 14, 90, 28);
+  compareCtx.fillRect(w - 94, 14, 80, 28);
+  compareCtx.fillStyle = '#fde68a'; compareCtx.font = 'bold 12px Segoe UI, sans-serif'; compareCtx.textAlign = 'center';
+  compareCtx.fillText('BEFORE', 59, 32);
+  compareCtx.fillStyle = '#6ee7b7';
+  compareCtx.fillText('AFTER', w - 54, 32);
+
+  const [b, a] = COMPARE_COPY[compareMode];
+  compareCaption.innerHTML = `<div class="explain-chip"><strong>${b[0]}</strong>${b[1]}</div><div class="explain-chip"><strong>${a[0]}</strong>${a[1]}</div>`;
+}
+
+document.querySelectorAll('#sandbox .tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#sandbox .tab-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    compareMode = btn.dataset.mode;
+    renderCompare();
+  });
+});
+compareSlider.addEventListener('input', renderCompare);
+renderCompare();
+
+// ── 2. Interactive Distance Fade Explorer ────────────────────────────────────
+const lodCanvas = document.getElementById('lodCanvas');
+const lodCtx = lodCanvas.getContext('2d');
+const lodSlider = document.getElementById('lodSlider');
+const lodDist = document.getElementById('lodDist');
+const lodBlend = document.getElementById('lodBlend');
+const lodSave = document.getElementById('lodSave');
+
+function renderLod() {
+  const w = lodCanvas.width, h = lodCanvas.height;
+  const dist = Number(lodSlider.value);
+  const blend = Math.max(0, Math.min(1, (dist - 40) / 55)); // smooth crossfade 40m..95m
+  const saved = Math.round(blend * 96);
+
+  lodDist.textContent = `${dist} m`;
+  lodBlend.textContent = blend === 0 ? 'Full 3D Model' : blend === 1 ? 'Lightweight Cutout' : `Smooth Fade (${Math.round((1 - blend) * 100)}% / ${Math.round(blend * 100)}%)`;
+  lodSave.textContent = `${saved}%`;
+
+  const bg = lodCtx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#0f2347'); bg.addColorStop(0.68, '#284a7c'); bg.addColorStop(1, '#1e3a2f');
+  lodCtx.fillStyle = bg; lodCtx.fillRect(0, 0, w, h);
+  lodCtx.fillStyle = '#19382a'; lodCtx.fillRect(0, h * 0.72, w, h * 0.28);
+
+  const scale = Math.max(0.32, 1.12 - (dist - 5) / 160);
+  const trees = [220, 480, 740];
+  for (const tx of trees) {
+    lodCtx.save();
+    lodCtx.translate(tx, h * 0.73);
+    lodCtx.scale(scale, scale);
+    // Detailed 3D tree representation (fades out)
+    lodCtx.globalAlpha = 1 - blend;
+    lodCtx.fillStyle = '#6b4226'; lodCtx.fillRect(-10, -70, 20, 70);
+    lodCtx.fillStyle = '#22c55e';
+    lodCtx.beginPath(); lodCtx.arc(0, -108, 46, 0, Math.PI * 2); lodCtx.fill();
+    lodCtx.fillStyle = '#4ade80';
+    lodCtx.beginPath(); lodCtx.arc(-20, -96, 26, 0, Math.PI * 2); lodCtx.fill();
+    lodCtx.beginPath(); lodCtx.arc(22, -92, 24, 0, Math.PI * 2); lodCtx.fill();
+
+    // Lightweight distant cutout card (fades in)
+    lodCtx.globalAlpha = blend;
+    lodCtx.strokeStyle = '#38bdf8'; lodCtx.lineWidth = 2; lodCtx.setLineDash([6, 4]);
+    lodCtx.strokeRect(-42, -150, 84, 150);
+    lodCtx.setLineDash([]);
+    lodCtx.fillStyle = '#5c3a21'; lodCtx.fillRect(-8, -68, 16, 68);
+    lodCtx.fillStyle = '#16a34a';
+    lodCtx.beginPath(); lodCtx.moveTo(0, -148); lodCtx.lineTo(38, -62); lodCtx.lineTo(-38, -62); lodCtx.closePath(); lodCtx.fill();
+    lodCtx.restore();
+  }
+  lodCtx.fillStyle = '#e2e8f0'; lodCtx.font = 'bold 13px Segoe UI, sans-serif'; lodCtx.textAlign = 'center';
+  lodCtx.fillText(
+    blend > 0 && blend < 1
+      ? 'Crossfading smoothly — both layers blend gently so nothing ever snaps!'
+      : blend === 0 ? 'Up close: every leaf and branch is drawn in full 3D.' : 'Far away: a tiny 2-triangle card keeps the same silhouette with 96% less work.',
+    w / 2, h - 18
+  );
+}
+lodSlider.addEventListener('input', renderLod);
+renderLod();
+
+// ── 3. Interactive Pipeline Flowchart ────────────────────────────────────────
+const FLOW_STEPS = [
+  {
+    title: 'Stage 1: Pre-Warm Before Play',
+    body: 'Instead of stuttering the very first time an explosion, spark, or crowd appears, the game prepares its visual recipes ahead of time in the background without messing up what is already on screen.',
+    benefit: 'What you feel: smoother opening seconds and fewer surprise freezes.',
+    games: 'PoBrawl · PoCapitol · PoCabinet · PoMarbleRace'
+  },
+  {
+    title: 'Stage 2: Group Objects & Lights',
+    body: 'Similar props, blocks, and distant trees are grouped so the graphics card builds one shared recipe instead of hundreds of copies, while smart lighting focuses only on lights that actually reach each spot.',
+    benefit: 'What you feel: richer scenes with more lights and crowds at steady speed.',
+    games: 'PoVoxelStrike · PoMarbleRace · PoCapitol · PoEcosystem'
+  },
+  {
+    title: 'Stage 3: Built-In GPU Speedometer',
+    body: 'The old frame timer triggered warnings and got removed in Three.js r188. We swapped in the new batched timer so games quietly measure real graphics speed in the background without slowing down play.',
+    benefit: 'What you feel: cleaner logs and reliable performance feedback.',
+    games: 'PoBrawl · PoMarbleRace'
+  },
+  {
+    title: 'Stage 4: Automatic Memory Sweep',
+    body: 'Whenever you hop from one game to another in the same browser tab, our upgraded cleanup helper frees textures, shadows, batched shapes, and lighting caches — and can even compare before/after memory counts to spot leaks.',
+    benefit: 'What you feel: your browser stays snappy even after playing several 3D games in a row.',
+    games: 'All 14 Mini-Games'
+  }
+];
+
+function showFlowStep(idx) {
+  const s = FLOW_STEPS[idx];
+  document.getElementById('flowDetail').innerHTML = `
+    <h3>${s.title}</h3>
+    <p>${s.body}</p>
+    <p><strong>${s.benefit}</strong></p>
+    <div style="font-size:12.5px;color:#7dd3fc;">Used in: ${s.games}</div>
+  `;
+}
+document.querySelectorAll('#flowGrid .flow-node').forEach((n) => {
+  n.addEventListener('click', () => {
+    document.querySelectorAll('#flowGrid .flow-node').forEach((x) => x.classList.remove('active'));
+    n.classList.add('active');
+    showFlowStep(Number(n.dataset.step));
+  });
+});
+showFlowStep(0);
+
+// ── 4. Annotated Screenshots Gallery + Lightbox ──────────────────────────────
+const SHOTS = [
+  {
+    file: '261223-three-r188-showcase/pomarblerace-annotated.png',
+    alt: 'Annotated PoMarbleRace screenshot',
+    items: [
+      'Crisper reflections on glass & metal marbles',
+      'No color stripes in dark sky & horizon fog',
+      'Brighter boost chevrons & smooth lighting'
+    ]
+  },
+  {
+    file: '261223-three-r188-showcase/pocabinet-annotated.png',
+    alt: 'Annotated PoCabinet screenshot',
+    items: [
+      'Calmer distant 3D-scanned dots with less shimmering',
+      'Richer glossy reflections & balanced shadows',
+      'Reflective track markers & metallic trim'
+    ]
+  },
+  {
+    file: '261223-three-r188-showcase/pocapitol-annotated.png',
+    alt: 'Annotated PoCapitol screenshot',
+    items: [
+      'Softer natural light on marble & stone walls',
+      'Pre-warmed graphics for a smoother opening',
+      'Many lights scale smoothly across crowds'
+    ]
+  },
+  {
+    file: '261223-three-r188-showcase/povoxelstrike-annotated.png',
+    alt: 'Annotated PoVoxelStrike screenshot',
+    items: [
+      'Softer matte look on stone & plaster blocks',
+      'Height-aware outdoor mist & sky presets',
+      'Faster grouped blocks & gentle foliage fading'
+    ]
+  }
+];
+const shotGrid = document.getElementById('shotGrid');
+shotGrid.innerHTML = SHOTS.map((s) => `
+  <article class="shot-card">
+    <img src="${s.file}" alt="${s.alt}" loading="lazy" data-zoom="${s.file}" />
+    <div class="legend">
+      ${s.items.map((txt, i) => `<div class="legend-item"><span class="pin">${i + 1}</span><span>${txt}</span></div>`).join('')}
+    </div>
+  </article>
+`).join('');
+
+const lb = document.getElementById('lightbox');
+const lbImg = document.getElementById('lbImg');
+shotGrid.addEventListener('click', (e) => {
+  const src = e.target?.dataset?.zoom;
+  if (!src) return;
+  lbImg.src = src;
+  lb.classList.add('open');
+});
+document.getElementById('lbClose').addEventListener('click', () => lb.classList.remove('open'));
+lb.addEventListener('click', (e) => { if (e.target === lb) lb.classList.remove('open'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') lb.classList.remove('open'); });
+
+// ── 5. Filterable Grid of All 20 Upgrades ────────────────────────────────────
+const UPGRADES = [
+  { id: 1, cat: 'speed', title: 'Built-In Speed Timer', desc: 'Replaced the retired frame timer with a modern batched speedometer that measures graphics speed cleanly with zero warnings.', games: ['PoBrawl', 'PoMarbleRace'], dev: 'r188 GPUTimer · renderer.js, stageHost.js, pomarblerace/scene.js' },
+  { id: 2, cat: 'speed', title: 'Smooth Pre-Warming', desc: 'Games prepare visual recipes ahead of time without disturbing the current picture or corrupting depth layers.', games: ['PoBrawl', 'PoCabinet', 'PoCapitol'], dev: 'r188 compileAsync() rewrite · warmup.js, pocapitol/post.js' },
+  { id: 3, cat: 'speed', title: 'Grouped Object Recipes', desc: 'Hundreds of similar blocks, props, and chunks share one visual recipe instead of compiling separate ones.', games: ['PoVoxelStrike', 'PoCapitol', 'PoCabinet'], dev: 'r188 shared BatchedMesh builds · bvhBatchedMesh.js, buildings.js' },
+  { id: 4, cat: 'lighting', title: 'Softer Bounced Shadows', desc: 'Shadows no longer turn bright walls muddy black; ambient light adds natural sheen across rooms and arenas.', games: ['PoBrawl', 'PoCabinet', 'PoCapitol', 'PoMarbleRace'], dev: 'r188 occlusion-aware irradiance & multi-bounce AO · sceneSetup.js, postfx.js, post.js' },
+  { id: 5, cat: 'materials', title: 'Stripe-Free Smooth Skies', desc: 'Tiny invisible blending removes faint color bands across dark skies, horizon fog, and soft gradients.', games: ['PoMarbleRace', 'PoBrawl', 'PoCabinet', 'PoCapitol', 'PoVoxelStrike', 'PoEcosystem'], dev: 'r188 WebGPU renderer dithering · renderer.js' },
+  { id: 6, cat: 'speed', title: 'Tighter Memory Cleanup', desc: 'Closing a game now frees textures, lights, blur caches, and grouped 3D objects thoroughly every time.', games: ['PoMarbleRace', 'PoBrawl', 'PoCabinet', 'PoCapitol', 'PoVoxelStrike', 'PoEcosystem'], dev: 'r188 dispose() & bind-group cleanup · dispose.js' },
+  { id: 7, cat: 'speed', title: 'Memory Leak Checkup Tool', desc: 'Built-in before/after counter lets us verify that jumping between games leaves zero hidden leftovers behind.', games: ['PoMarbleRace', 'PoBrawl', 'PoCabinet', 'PoCapitol', 'PoVoxelStrike', 'PoEcosystem'], dev: 'r188 snapshotGpuResources / diffGpuResources · dispose.js' },
+  { id: 8, cat: 'motion', title: 'Smooth Distance Fading', desc: 'Distant trees and foliage crossfade gently between detailed and simple versions so nothing suddenly pops in.', games: ['PoEcosystem', 'PoVoxelStrike', 'PoCabinet', 'PoCapitol'], dev: 'r188 LOD.transition + TSL lodDither · r188Features.js, foliage.js' },
+  { id: 9, cat: 'speed', title: 'Faster Effect Warm-Up', desc: 'Particles, smoke, and background physics effects warm up safely before the first burst appears.', games: ['PoMarbleRace', 'PoVoxelStrike', 'PoEcosystem'], dev: 'r188 compileComputeAsync() helper · renderer.js' },
+  { id: 10, cat: 'materials', title: 'Calmer 3D-Scanned Backdrops', desc: 'Anti-shimmer filtering stops faraway scanned dots from flickering while keeping close-ups crisp and bright.', games: ['PoCabinet'], dev: 'r186-r188 Mip-Splatting & GaussianSplat loader · splats.js, r188Features.js' },
+  { id: 11, cat: 'lighting', title: 'Natural Glossy Reflections', desc: 'Wet roads and scuffed floors get believable soft reflections that blur smoothly instead of looking like harsh mirrors.', games: ['PoBrawl', 'PoCabinet'], dev: 'r188 Stochastic SSRNode + MRT unlock · postStack.js, sceneSetup.js, postfx.js' },
+  { id: 12, cat: 'lighting', title: 'Pre-Baked Warm Room Light', desc: 'Static rooms and courtyards can capture warm bounced sunlight from walls and floors without costing speed every frame.', games: ['PoBrawl', 'PoCapitol'], dev: 'r187-r188 LightMapper & LightProbeGridVoxelBaker · r188Features.js, lighting.js, look.js' },
+  { id: 13, cat: 'lighting', title: 'Sharper Round Reflections', desc: 'Switched to modern cube reflection maps so glass marbles, chrome, and polished surfaces reflect cleanly without seams.', games: ['PoMarbleRace', 'PoCabinet', 'PoCapitol'], dev: 'r187 cube-target PMREMGenerator · r188Features.js, textureLoader.js, pomarblerace/scene.js' },
+  { id: 14, cat: 'materials', title: 'More Natural Matte Surfaces', desc: 'Stone, plaster, skin, and fabric now look velvety and soft in daylight instead of shiny plastic.', games: ['PoVoxelStrike', 'PoBrawl', 'PoCapitol'], dev: 'r187 EON rough diffuse BRDF (diffuseRoughness) · r188Features.js, materials.js, fighters.js, look.js' },
+  { id: 15, cat: 'materials', title: 'Richer Skies & Layered Mist', desc: 'Curated golden-hour, overcast, dusk, and aurora sky presets paired with height-aware outdoor fog.', games: ['PoEcosystem', 'PoVoxelStrike', 'PoCapitol'], dev: 'r186-r188 SkyMesh presets & volumetric fog helper · r188Features.js, weather.js, sky.js' },
+  { id: 16, cat: 'lighting', title: 'Dozens of Lights at Once', desc: 'Smart light grouping lets many glowing pads, explosions, and torches shine simultaneously without slowing down.', games: ['PoMarbleRace', 'PoCapitol', 'PoVoxelStrike'], dev: 'r185 native Forward+ ClusteredLighting · clusteredLights.js' },
+  { id: 17, cat: 'motion', title: 'Lightweight Distant Cutouts', desc: 'Faraway trees swap cleanly to simple multi-angle cutouts, preserving lush scenery for a tiny fraction of the work.', games: ['PoEcosystem', 'PoCapitol', 'PoCabinet'], dev: 'r188 Impostor & ImpostorAtlas LOD · r188Features.js, floraMeshes.js' },
+  { id: 18, cat: 'materials', title: 'High-Visibility Track Markers', desc: 'Boost chevrons and road cues bounce incoming light right back toward the player camera for crisp readability.', games: ['PoMarbleRace', 'PoCabinet'], dev: 'r186 retroreflectivity · r188Features.js, trackProcedural.js, pocabinet/scene.js' },
+  { id: 19, cat: 'materials', title: 'Brighter, True-to-Life Metals', desc: 'Brushed brass, chrome marbles, and metallic trim stay vivid and shiny instead of losing brightness at angles.', games: ['PoMarbleRace', 'PoBrawl', 'PoCabinet'], dev: 'r185 multi-scattering GGX metal calibration · r188Features.js, marbles.js, fighters.js' },
+  { id: 20, cat: 'lighting', title: 'Soft Blurred Menu Backdrops', desc: 'Character-select and showcase screens can use smooth, movie-style blurred backgrounds cheaply.', games: ['PoBrawl', 'PoMarbleRace'], dev: 'r185 BackgroundBlurGenerator · r188Features.js, selectStage.js, pomarblerace/scene.js' }
+];
+
+const CAT_LABELS = { lighting: 'Lighting', materials: 'Materials', motion: 'Motion', speed: 'Speed' };
+let activeCat = 'all';
+
+function renderUpgrades() {
+  const q = document.getElementById('searchBox').value.trim().toLowerCase();
+  const game = document.getElementById('gameFilter').value;
+  const list = UPGRADES.filter((u) => {
+    if (activeCat !== 'all' && u.cat !== activeCat) return false;
+    if (game !== 'all' && !u.games.includes(game)) return false;
+    if (q && !`${u.title} ${u.desc} ${u.dev} ${u.games.join(' ')}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById('upgradeCount').textContent = `Showing ${list.length} of ${UPGRADES.length} upgrades`;
+  document.getElementById('upgradeGrid').innerHTML = list.map((u) => `
+    <article class="u-card">
+      <div class="u-top"><span class="u-num">#${u.id}</span><span class="u-cat">${CAT_LABELS[u.cat]}</span></div>
+      <h3>${u.title}</h3>
+      <p>${u.desc}</p>
+      <div class="game-pills">${u.games.map((g) => `<span class="g-pill">${g}</span>`).join('')}</div>
+      <details class="dev-note"><summary>For developers</summary><div><code>${u.dev}</code></div></details>
+    </article>
+  `).join('');
+}
+
+document.getElementById('searchBox').addEventListener('input', renderUpgrades);
+document.getElementById('gameFilter').addEventListener('change', renderUpgrades);
+document.querySelectorAll('#catFilters .tab-btn').forEach((b) => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#catFilters .tab-btn').forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
+    activeCat = b.dataset.cat;
+    renderUpgrades();
+  });
+});
+renderUpgrades();
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@
 // backend where it does not. `?brawlBackend=webgl2` forces the fallback, for comparing the two.
 import * as THREE from 'three-eco/webgpu';
 import { createStage } from '../platform/stage/stage.js';
-import { createRenderer, attachRenderer } from '../platform/3d/renderer.js';
+import { createRenderer, attachRenderer, createGpuTimer } from '../platform/3d/renderer.js';
 import { holdQuality, reportGpuMs } from '../platform/visualRuntime.js';
 
 /**
@@ -21,11 +21,13 @@ export async function createArenaStage(container, look, o = {}) {
   try { holdQuality(12000); } catch { /* chrome, never the game's problem */ }
   const stage = createStage({ kind: '3d', container, pauseOn: [], exclude: ['shake'], ...o });
   const renderer = await createRenderer(THREE, {
-    api: 'webgpu', antialias: false, forceWebGL: forceWebGL(), trackTimestamp: true, ...look,
+    api: 'webgpu', antialias: false, forceWebGL: forceWebGL(), ...look,
   });
   container.appendChild(renderer.domElement);   // before the engine's own overlays
   // CSS box in px, as the old setSize(w, h) kept it.
   stage.userData.size = attachRenderer(stage, renderer, { updateStyle: true });
+  stage.userData.gpuTimer = createGpuTimer(THREE, renderer);
+  stage.own?.(() => stage.userData.gpuTimer?.dispose());
   return { stage, renderer };
 }
 
@@ -34,24 +36,38 @@ function forceWebGL() {
 }
 
 /**
- * Read the GPU's own frame time (WebGPU timestamp queries) about twice a second and hand it
- * to the adaptive-quality loop, which then knows a slow GPU from a busy main thread. Call
- * once per frame; it does nothing where the device has no timestamp queries.
+ * Begin a batched r188 `GPUTimer` measurement before `render()` (every 30 frames).
+ */
+export function beginGpuFrame(stage) {
+  return stage?.userData?.gpuTimer?.sampleBefore?.(30) ?? false;
+}
+
+/**
+ * End a batched r188 `GPUTimer` measurement after `render()` and report delta ms.
+ * @returns {number} the latest GPU frame time in ms, or -1 when it is not known
+ */
+export function endGpuFrame(stage) {
+  const u = stage?.userData;
+  const timer = u?.gpuTimer;
+  if (!timer) return -1;
+  return timer.sampleAfter((ms) => {
+    u.gpuMs = ms;
+    try { reportGpuMs(ms); } catch { /* chrome */ }
+  });
+}
+
+/**
+ * Read the GPU's own frame time (WebGPU r188 GPUTimer batched readbacks) about twice a second
+ * and hand it to the adaptive-quality loop. Does nothing where the device has no timestamp queries.
  * @returns {number} the latest GPU frame time in ms, or -1 when it is not known
  */
 export function sampleGpuTime(stage, renderer) {
-  const u = stage.userData;
-  if (!renderer?.backend?.trackTimestamp) return -1;
-  u.gpuTick = (u.gpuTick || 0) + 1;
-  if (u.gpuTick % 30 === 0 && !u.gpuBusy) {
-    u.gpuBusy = true;
-    renderer.resolveTimestampsAsync('render').then((resolved) => {
-      // The resolved duration where the renderer returns one, else the figure it keeps in info.
-      const ms = typeof resolved === 'number' && resolved > 0 ? resolved : renderer.info.render.timestamp;
-      if (ms > 0) { u.gpuMs = ms; try { reportGpuMs(ms); } catch { /* chrome */ } }
-    }).catch(() => {}).finally(() => { u.gpuBusy = false; });
-  }
-  return u.gpuMs ?? -1;
+  const u = stage?.userData;
+  if (!u) return -1;
+  if (!u.gpuTimer && renderer) u.gpuTimer = createGpuTimer(THREE, renderer);
+  const timer = u.gpuTimer;
+  if (!timer?.supported) return -1;
+  return timer.lastDelta > 0 ? timer.lastDelta : (u.gpuMs ?? -1);
 }
 
 /** Camera / composer to size with the renderer, and an engine hook run after each resize. */

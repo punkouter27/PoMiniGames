@@ -12,6 +12,7 @@
 // it cannot be stopped. (Zones are laid out along s in ZONES below — keep them
 // non-overlapping when editing, the ribbons assume it.)
 import * as THREE from 'three-eco/webgpu';
+import { applyRetroreflectivity } from '../platform/3d/r188Features.js';
 import * as CANNON from '../platform/physics/cannonCompat.js';
 import { mulberry32 } from '../platform/rng.js';
 
@@ -650,11 +651,11 @@ export function generateTrack(world, materials, seed, marbleCount = 8, variant =
   });
   // Boost pads: cyan chevrons, bright enough to read as the one *good* surface.
   const boostTex = boostTexture();
-  const boostFloorMat = new THREE.MeshStandardMaterial({
+  const boostFloorMat = applyRetroreflectivity(new THREE.MeshPhysicalMaterial({
     color: 0x0e7490, emissive: 0x22d3ee, emissiveIntensity: 0.75,
     roughness: 0.42, metalness: 0.0, map: boostTex,
     ...OVERLAY_OFFSET,
-  });
+  }), 0.85);
   // Berms replace the old flat cyan walls: red/white racing kerbs that curve up out of the road
   // edge (see buildBermRibbon). A faint emissive keeps them reading in the dark scene.
   const kerb = kerbTexture();

@@ -51,7 +51,8 @@ import { ao } from 'three-eco/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three-eco/addons/tsl/display/FXAANode.js';
 
 const SHAFT_TAPS = { low: 8, medium: 10, high: 14 };
-const AO_STRENGTH = 0.9;
+// Bumped slightly for r188 multi-bounce AO on bright/wet surfaces.
+const AO_STRENGTH = 1.0;
 
 const hash12 = (p) => {
     let p3 = fract(vec3(p.x, p.y, p.x).mul(0.1031));
@@ -132,13 +133,13 @@ export class PostFx {
         this.scene = scene; this.camera = camera;
         // The shared HDR front half. dynres is off: scene.js's applyBudget already owns the resolution.
         // Exposure's strength is low: the composite below has its own authored exposure and weather rig.
+        const isWebGpuHigh = !!this.renderer?.backend?.isWebGPUBackend && q === 'high';
         const stack = createPostStack(POST_LIB, this.renderer, scene, camera, {
-            // MRT (per-object velocity + normals + roughness, the price of SSR) makes every material compile a second
-            // program (about 350 instead of 165 here, ~15 s of boot compile on a slow GPU), so only the high tier on
-            // WebGPU pays it; WebGL2 fallback and medium reproject from the camera alone ('camera' velocity: no MRT).
-            velocity: 'camera',
+            // r188 compileAsync rewrite unlocks MRT per-object velocity + Stochastic SSR on WebGPU high tier;
+            // medium and WebGL2 fallback keep 'camera' velocity with zero MRT overhead.
+            velocity: isWebGpuHigh ? 'mrt' : 'camera',
             tier: q, features: { dynres: false, flare: false, streak: false, ssgi: false }, samples: 0,   // GTAO below needs a sampleable (single-sample) depth
-            reflections: { enabled: false, intensity: 0.9, maxDistance: 80 },
+            reflections: { enabled: isWebGpuHigh, stochastic: isWebGpuHigh, intensity: 0.75, maxDistance: 70 },
             exposure: { strength: 0.3, min: 0.9, max: 1.12 },
         });
         this.stack = stack;

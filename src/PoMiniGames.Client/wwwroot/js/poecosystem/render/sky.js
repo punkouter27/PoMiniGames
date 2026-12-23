@@ -50,6 +50,9 @@ import {
   positionLocal, positionWorld, pow, sin, smoothstep, sqrt, step, uniform, uv, varying, vec2, vec3,
 } from 'three-eco/tsl';
 import { VIEW_ONLY_LAYER, hash21, vnoise } from './materials.js';
+import { SKY_PRESETS, createPhysicalSky } from '../../platform/3d/r188Features.js';
+
+export { SKY_PRESETS as ECO_SKY_PRESETS, createPhysicalSky as createEcoPhysicalSky };
 
 const DOME_RADIUS = 560;
 const STAR_RADIUS = 470;         // inside the dome, inside the camera's far plane

@@ -34,8 +34,8 @@ import { createFxStage } from './postShader.js';
 // from it. Kept low so it reflects in clearcoat/sheen without lifting the shadows.
 export const ENV_INTENSITY = 0.38;
 
-// How strongly the AO term darkens the lit frame (the old GTAOPass blendIntensity).
-const AO_BLEND = 0.85;
+// How strongly the AO term darkens the lit frame (bumped for r188 multi-bounce AO on bright/metallic surfaces).
+const AO_BLEND = 0.92;
 // Rack focus: the engine drives `maxblur` on the scale the old BokehPass used (0.012 at full
 // strength); the DoF node wants a unitless bokeh size and a sharp band in world metres.
 const DOF_PEAK = 0.012;
@@ -66,10 +66,12 @@ class SceneSetupMethods {
     const useGtao = q.gtao && isWebGpu;
     const msaaSamples = isWebGpu ? q.msaaSamples : Math.min(q.msaaSamples, 2);
     let aoNode = null;
-    const stack = createPostStack(POST_LIB, this.renderer, this.scene, this.camera, {
+    const isWebGpuHigh = isWebGpu && Quality.tier() === 'high';
+    const buildStack = (velocityMode, ssrOn) => createPostStack(POST_LIB, this.renderer, this.scene, this.camera, {
       tier: isWebGpu ? Quality.tier() : (Quality.tier() === 'high' ? 'medium' : Quality.tier()),
-      // No MRT attachments: the warm-up's compileAsync cannot build their outputs (see postStack.js).
-      velocity: 'camera',
+      // r188 compileAsync rewrite unlocks MRT velocity + Stochastic SSR on WebGPU high tier; falls back cleanly to 'camera'.
+      velocity: velocityMode,
+      reflections: { enabled: ssrOn, stochastic: ssrOn, intensity: 0.45, maxDistance: 35 },
       // The hall is dark on purpose (a dark blue arena, bright lamp heads); keep the meter close to 1.
       exposure: { key: 0.07, strength: 0.4, min: 0.9, max: 1.15 },
       samples: useGtao ? 0 : msaaSamples,
@@ -87,6 +89,12 @@ class SceneSetupMethods {
         } catch { aoNode = null; return sceneTex; /* AO is a nicety — never block the game on it */ }
       },
     });
+    let stack;
+    try {
+      stack = buildStack(isWebGpuHigh ? 'mrt' : 'camera', isWebGpuHigh);
+    } catch {
+      stack = buildStack('camera', false);
+    }
     const scenePass = stack.scenePass;
     this._postStack = stack;
     // TRAA resolved the edges itself when it is in the stack, and MSAA did when it is on the

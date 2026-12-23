@@ -47,6 +47,7 @@ import { VoxelAudio } from './audio.js';
 import { Vfx } from './vfx.js';
 import { createStage } from '../platform/stage/stage.js';
 import { disposeObject3D, disposeRenderer } from '../platform/3d/dispose.js';
+import { attachNativeClusteredLighting } from '../platform/3d/clusteredLights.js';
 import { resolveQuality, createRenderer, AdaptiveQuality, applyRenderTier } from './quality.js';
 import { setQuality, SkyEnvironment, markHotCarve, tickMaterials, resetMaterials } from './materials.js';
 import { ParticleSystem } from './particles.js';
@@ -282,6 +283,9 @@ export class Engine {
     if (this.disposed) { disposeRenderer(built.renderer); return; }
     this.renderer = built.renderer;
     this.rendererApi = built.api;
+    if (this.renderer.backend?.isWebGPUBackend && this.q.shadows) {
+      attachNativeClusteredLighting(this.renderer, { tier: 'high' });
+    }
     this.renderer.setSize(width, height);
     this.canvas = this.renderer.domElement;
     this.canvas.style.display = 'block';

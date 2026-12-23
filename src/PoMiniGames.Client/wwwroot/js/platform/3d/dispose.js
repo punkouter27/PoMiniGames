@@ -10,6 +10,7 @@ function disposeMaterial(m, seen) {
     for (const key of Object.keys(m)) {
         const v = m[key];
         if (v && v.isTexture && !seen.has(v)) { seen.add(v); v.dispose(); }
+        else if (v && v.value && v.value.isTexture && !seen.has(v.value)) { seen.add(v.value); v.value.dispose(); }
     }
     if (m.uniforms) {
         for (const u of Object.values(m.uniforms)) {
@@ -21,20 +22,27 @@ function disposeMaterial(m, seen) {
 }
 
 /**
- * Dispose geometry, materials (and every texture they reference), skeletons and render
- * targets under `root`. Safe to call twice. Returns counts for tests / debug logs.
+ * Dispose geometry, materials (and every texture they reference, including TSL node textures),
+ * skeletons, BatchedMesh/GaussianSplat/Impostor GPU buffers, and render targets under `root`.
+ * Safe to call twice. Returns counts for tests / debug logs.
  * @param {object} root  Object3D / Scene
  * @param {{keep?: Set<object>}} [o]  shared assets that outlive this scene
  */
 export function disposeObject3D(root, o = {}) {
     const seen = new Set(o.keep ?? []);
-    let geometries = 0, materials = 0;
-    if (!root) return { geometries, materials };
+    let geometries = 0, materials = 0, objects = 0;
+    if (!root) return { geometries, materials, objects };
     const visit = (obj) => {
         if (obj.geometry && !seen.has(obj.geometry)) { seen.add(obj.geometry); obj.geometry.dispose(); geometries++; }
         const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
         for (const m of mats) { if (!seen.has(m)) materials++; disposeMaterial(m, seen); }
         obj.skeleton?.dispose?.();
+        obj.atlas?.dispose?.();
+        // Tighter r188 cleanup for BatchedMesh, GaussianSplat, Impostor, etc.
+        if (obj !== root && typeof obj.dispose === 'function' && !seen.has(obj)) {
+            seen.add(obj);
+            try { obj.dispose(); objects++; } catch { /* already disposed */ }
+        }
     };
     if (typeof root.traverse === 'function') root.traverse(visit); else visit(root);
     if (root.isScene) {
@@ -42,16 +50,64 @@ export function disposeObject3D(root, o = {}) {
             if (t && t.isTexture && !seen.has(t)) { seen.add(t); t.dispose(); }
         }
     }
-    return { geometries, materials };
+    return { geometries, materials, objects };
 }
 
-/** Dispose the renderer and actually hand the GL context back (browsers cap live contexts). */
+/** Dispose the renderer (plus lighting / blur caches) and actually hand the GL context back. */
 export function disposeRenderer(renderer, o = {}) {
     if (!renderer) return;
+    try { renderer.lighting?.dispose?.(); } catch { /* */ }
+    try { renderer._backgroundBlurGenerator?.dispose?.(); } catch { /* */ }
     try { renderer.renderLists?.dispose?.(); } catch { /* */ }
     try { renderer.dispose(); } catch { /* */ }
-    if (o.loseContext !== false) { try { renderer.forceContextLoss?.(); } catch { /* */ } }
+    if (o.loseContext !== false) { try { renderer.forceContextLoss?.(); } catch { /* lost */ } }
     if (o.remove !== false) renderer.domElement?.remove?.();
+}
+
+/**
+ * Snapshot GPU resource counters from `renderer.info` for SPA leak audits and `/diag`.
+ */
+export function snapshotGpuResources(renderer) {
+    const info = renderer?.info;
+    const mem = info?.memory ?? {};
+    const ren = info?.render ?? {};
+    const comp = info?.compute ?? {};
+    const res = info?.resources ?? null;
+    return {
+        ts: Date.now(),
+        geometries: mem.geometries ?? 0,
+        textures: mem.textures ?? 0,
+        programs: Array.isArray(info?.programs) ? info.programs.length : (mem.programs ?? 0),
+        drawCalls: ren.calls ?? ren.drawCalls ?? 0,
+        triangles: ren.triangles ?? 0,
+        computeCalls: comp.calls ?? comp.computeCalls ?? 0,
+        resourcesCount: Array.isArray(res) ? res.length : (res && typeof res === 'object' ? Object.keys(res).length : 0),
+    };
+}
+
+/**
+ * Diff two `snapshotGpuResources` readings to detect lingering GPU allocations after teardown.
+ */
+export function diffGpuResources(before, after) {
+    const b = before ?? {};
+    const a = after ?? {};
+    const geometries = (a.geometries ?? 0) - (b.geometries ?? 0);
+    const textures = (a.textures ?? 0) - (b.textures ?? 0);
+    const programs = (a.programs ?? 0) - (b.programs ?? 0);
+    const resourcesCount = (a.resourcesCount ?? 0) - (b.resourcesCount ?? 0);
+    return {
+        geometries,
+        textures,
+        programs,
+        resourcesCount,
+        leaked: geometries > 0 || textures > 0 || resourcesCount > 0,
+    };
+}
+
+if (typeof globalThis !== 'undefined') {
+    try {
+        globalThis.PoGpuResources = { snapshotGpuResources, diffGpuResources };
+    } catch { /* frozen globalThis */ }
 }
 
 /**

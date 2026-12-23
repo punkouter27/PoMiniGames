@@ -144,3 +144,48 @@ export class ClusteredLightGrid {
         return CLUSTERED_LIGHTS_WGSL;
     }
 }
+
+/**
+ * Attach three.js r185+ native WebGPU Forward+ `ClusteredLighting` to `renderer.lighting`.
+ * Safe to import in Node tests (uses lazy dynamic import or injected `ClusteredLightingClass`).
+ * No-op on WebGL2 backends.
+ *
+ * @param {object} renderer
+ * @param {{tier?:string, maxLights?:number, tileSize?:number, zSlices?:number, maxLightsPerCluster?:number, ClusteredLightingClass?:Function}} [opts]
+ */
+export async function attachNativeClusteredLighting(renderer, opts = {}) {
+    if (!renderer?.backend?.isWebGPUBackend) {
+        return { enabled: false, lighting: null, dispose() {} };
+    }
+    const tier = opts.tier ?? 'high';
+    if (tier === 'low') {
+        return { enabled: false, lighting: null, dispose() {} };
+    }
+    let Ctor = opts.ClusteredLightingClass ?? null;
+    if (!Ctor) {
+        try {
+            const mod = await import('three-eco/addons/lighting/ClusteredLighting.js');
+            Ctor = mod.ClusteredLighting;
+        } catch {
+            return { enabled: false, lighting: null, dispose() {} };
+        }
+    }
+    if (typeof Ctor !== 'function') {
+        return { enabled: false, lighting: null, dispose() {} };
+    }
+    const maxLights = opts.maxLights ?? (tier === 'high' ? 256 : 96);
+    const tileSize = opts.tileSize ?? 32;
+    const zSlices = opts.zSlices ?? (tier === 'high' ? 16 : 8);
+    const maxLightsPerCluster = opts.maxLightsPerCluster ?? (tier === 'high' ? 32 : 16);
+    const prev = renderer.lighting ?? null;
+    const lighting = new Ctor(maxLights, tileSize, zSlices, maxLightsPerCluster);
+    renderer.lighting = lighting;
+    return {
+        enabled: true,
+        lighting,
+        dispose() {
+            if (renderer.lighting === lighting) renderer.lighting = prev;
+            try { lighting.dispose?.(); } catch { /* already disposed */ }
+        },
+    };
+}

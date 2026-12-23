@@ -3,6 +3,7 @@
 // directly into GPU-native BC7/ASTC/ETC2 formats (4x-8x smaller VRAM & egress).
 import * as THREE from 'three-eco/webgpu';
 import { KTX2Loader } from 'three-eco/addons/loaders/KTX2Loader.js';
+import { createCubePmremEnv } from './r188Features.js';
 import { RGBELoader } from 'three-eco/addons/loaders/RGBELoader.js';
 
 const BASIS_PATH = '/lib/basis/';
@@ -77,13 +78,10 @@ export async function loadEnvironmentHdri(renderer, url, { force = false } = {})
     : await new RGBELoader().loadAsync(url);
   raw.mapping = THREE.EquirectangularReflectionMapping;
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const rt = pmrem.fromEquirectangular(raw);
-  raw.dispose();
-  pmrem.dispose();
-
-  _envCache.set(url, rt.texture);
-  return rt.texture;
+  // r187+ cube-target PMREM (replaces removed CubeUVReflectionMapping).
+  const env = createCubePmremEnv(THREE, renderer, raw, { disposeSource: true });
+  _envCache.set(url, env.texture);
+  return env.texture;
 }
 
 /** Dispose cached textures (e.g. on context loss). */

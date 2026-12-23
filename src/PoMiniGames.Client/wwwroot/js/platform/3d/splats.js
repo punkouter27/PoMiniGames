@@ -396,7 +396,22 @@ function sortWorkerBody() {
 // ----------------------------------------------------------------------------------- the cloud
 
 /**
- * Build the cloud. THREE = the r186 webgpu namespace, TSL = 'three-eco/tsl'.
+ * Pure Mip-Splatting opacity compensation factor (Yu et al. / three r188):
+ * sqrt(det(Sigma_2D) / det(Sigma_2D + filterVar * I)), clamped to [0.05, 1.0].
+ * Prevents distant sub-pixel splats from over-brightening or aliasing when the
+ * low-pass anti-aliasing dilation expands their screen footprint.
+ */
+export function computeMipSplatFactor(raw00, raw01, raw11, filterVar = 0.3) {
+    const detRaw = Math.max(raw00 * raw11 - raw01 * raw01, 1e-6);
+    const f00 = raw00 + filterVar;
+    const f11 = raw11 + filterVar;
+    const detFilt = Math.max(f00 * f11 - raw01 * raw01, 1e-6);
+    const ratio = Math.max(0.05, Math.min(1.0, detRaw / detFilt));
+    return Math.sqrt(ratio);
+}
+
+/**
+ * Build the cloud. THREE = the r188 webgpu namespace, TSL = 'three-eco/tsl'.
  * @returns {{ object: THREE.Mesh, count:number, uniforms:object, update(camera), setOpacity(v), dispose() }}
  */
 export function createSplatCloud(THREE, TSL, packed, opts = {}) {
@@ -432,6 +447,7 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
         ambientTint: uniform(new THREE.Color(opts.ambientTint ?? 0xffffff)),
         flash: uniform(0),
         shOn: uniform(packed.hasSh ? 1 : 0),
+        mipSplat: uniform(opts.mipSplat === false ? 0 : 1),
     };
     if (opts.crop) U.crop.value.set(opts.crop.x, opts.crop.z, opts.crop.hx, opts.crop.hz);
 
@@ -452,9 +468,15 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
     const d = view.z.negate().max(0.001), dd = d.mul(d);
     const j00 = fx.div(d), j02 = fx.mul(view.x).div(dd), j11 = fy.div(d), j12 = fy.mul(view.y).div(dd);
     const v00 = V[0].x, v01 = V[1].x, v02 = V[2].x, v11 = V[1].y, v12 = V[2].y, v22 = V[2].z;
-    const c00 = j00.mul(j00).mul(v00).add(j00.mul(j02).mul(v02).mul(2)).add(j02.mul(j02).mul(v22)).add(0.3);
+    const raw00 = j00.mul(j00).mul(v00).add(j00.mul(j02).mul(v02).mul(2)).add(j02.mul(j02).mul(v22));
     const c01 = j00.mul(j11).mul(v01).add(j00.mul(j12).mul(v02)).add(j02.mul(j11).mul(v12)).add(j02.mul(j12).mul(v22));
-    const c11 = j11.mul(j11).mul(v11).add(j11.mul(j12).mul(v12).mul(2)).add(j12.mul(j12).mul(v22)).add(0.3);
+    const raw11 = j11.mul(j11).mul(v11).add(j11.mul(j12).mul(v12).mul(2)).add(j12.mul(j12).mul(v22));
+    const c00 = raw00.add(0.3);
+    const c11 = raw11.add(0.3);
+    // r188 Mip-Splatting: compensate opacity by sqrt(det(raw) / det(filtered)) to stop distant shimmer.
+    const detRaw = max(raw00.mul(raw11).sub(c01.mul(c01)), 1e-6);
+    const detFilt = max(c00.mul(c11).sub(c01.mul(c01)), 1e-6);
+    const mipComp = mix(float(1), sqrt(clamp(detRaw.div(detFilt), 0.05, 1.0)), U.mipSplat);
     const mid = c00.add(c11).mul(0.5), rad = sqrt(max(c00.sub(c11).mul(0.5).pow(2).add(c01.mul(c01)), 0.0001));
     const l1 = mid.add(rad), l2 = max(mid.sub(rad), 0.1);
     const dv = normalize(vec2(c01, l1.sub(c00)));
@@ -493,7 +515,7 @@ export function createSplatCloud(THREE, TSL, packed, opts = {}) {
     const rgb = clamp(base.add(shCol.mul(U.shOn)), 0, 1);
     const lin = mix(rgb, pow(max(rgb, 1e-5), vec3(2.2)).mul(U.lift), U.linear);
     const lit = lin.mul(U.ambientTint).add(vec3(U.flash));
-    const vColor = varying(lit, 'vSplatColor'), vAlpha = varying(a.w.mul(fade).mul(near).mul(U.opacity), 'vSplatAlpha'), vQuad = varying(q, 'vSplatQuad');
+    const vColor = varying(lit, 'vSplatColor'), vAlpha = varying(a.w.mul(mipComp).mul(fade).mul(near).mul(U.opacity), 'vSplatAlpha'), vQuad = varying(q, 'vSplatQuad');
 
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide });
     material.vertexNode = select(drop, vec4(0, 0, 2, 1), vec4(ndc.add(off), clip.z.div(clip.w), 1));

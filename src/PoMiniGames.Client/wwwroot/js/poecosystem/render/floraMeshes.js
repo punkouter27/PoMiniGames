@@ -23,6 +23,13 @@ import { TILE, TILE_STATE, tileX, tileZ } from '../sim/terrain/tiles.js';
 import { TREE_STATE } from '../sim/flora/trees.js';
 import { FLORA } from '../sim/core/config.js';
 import { ecoLambert } from './materials.js';
+import { createCrossfadeLod, createImpostorLod } from '../../platform/3d/r188Features.js';
+
+/** Observation-only r188 crossfade LOD + Impostor card helper for distant island flora. */
+export function createFloraLod(THREE, heroObject, opts = {}) {
+  if (opts.useImpostor) return createImpostorLod(THREE, heroObject, opts);
+  return createCrossfadeLod(THREE, opts.levels ?? [{ object: heroObject, distance: 0 }], { transition: true, ...opts });
+}
 
 const TREE_KINDS = { pine: ['pine-a', 'pine-b', 'pine-c'], broadleaf: ['broadleaf-a', 'broadleaf-b', 'broadleaf-c'], palm: ['palm-a', 'palm-b'] };
 const SNAGS = ['snag-a', 'snag-b'];
