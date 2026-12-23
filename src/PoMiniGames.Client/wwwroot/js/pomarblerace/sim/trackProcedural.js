@@ -8,6 +8,7 @@
 // Containment safety: tall invisible outer wall colliders + a deep continuous backup floor slab
 // ensure zero tunnelling escapes even at MAX_SPEED = 200 u/s (`harness.mjs tunnel 7`).
 import * as THREE from 'three-eco/webgpu';
+import * as TSL from 'three-eco/tsl';
 import * as CANNON from '../../platform/physics/cannonCompat.js';
 import { mulberry32 } from '../../platform/rng.js';
 import { createClothBanner } from '../rendering/clothBanner.js';
@@ -59,26 +60,19 @@ function embankmentTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = N;
   const g = c.getContext('2d');
-  const rnd = mulberry32(0x70c4ba);
-  // Stratified earthen/sandstone layers instead of striped racing kerbs (#4)
   g.fillStyle = '#736c63';
   g.fillRect(0, 0, N, N);
-  for (let y = 0; y < N; y += 6) {
-    const shade = 92 + Math.floor(Math.sin(y * 0.045) * 18 + (rnd() - 0.5) * 26);
-    const warm = Math.floor(Math.sin(y * 0.02 + 1.2) * 10);
+  // Soft horizontal sedimentary rock strata + subtle bottom crevice AO (no shimmering speckle dots).
+  for (let y = 0; y < N; y += 8) {
+    const shade = 92 + Math.floor(Math.sin(y * 0.045) * 16 + Math.sin(y * 0.017) * 10);
+    const warm = Math.floor(Math.sin(y * 0.02 + 1.2) * 9);
     g.fillStyle = `rgb(${shade + warm},${shade},${shade - Math.max(0, warm)})`;
-    g.fillRect(0, y, N, 6 + Math.floor(rnd() * 6));
-  }
-  // Fine rock cracks, lichen flecks & bottom crevice AO gradient
-  for (let k = 0; k < 2800; k++) {
-    const x = rnd() * N, y = rnd() * N, r = 0.8 + rnd() * 3.4;
-    g.fillStyle = rnd() < 0.35 ? 'rgba(35,34,32,0.34)' : rnd() < 0.7 ? 'rgba(195,188,176,0.18)' : 'rgba(68,92,56,0.20)';
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.fillRect(0, y, N, 8);
   }
   const ao = g.createLinearGradient(0, 0, 0, N);
-  ao.addColorStop(0.0, 'rgba(20,18,16,0.42)');
-  ao.addColorStop(0.28, 'rgba(20,18,16,0.0)');
-  ao.addColorStop(1.0, 'rgba(235,232,225,0.08)');
+  ao.addColorStop(0.0, 'rgba(20,18,16,0.38)');
+  ao.addColorStop(0.30, 'rgba(20,18,16,0.0)');
+  ao.addColorStop(1.0, 'rgba(235,232,225,0.04)');
   g.fillStyle = ao;
   g.fillRect(0, 0, N, N);
 
@@ -427,14 +421,70 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
     }
   }
 
-  // ── #4 Organic Eroded Rock/Earth Embankments (replacing striped racing kerbs) ──
-  const bankMat = own(new THREE.MeshStandardMaterial({
-    color: v.bankTint ?? 0x7c746a,
-    roughness: 0.88,
-    metalness: 0.0,
-    map: embankmentTexture(),
-    side: THREE.DoubleSide,
-  }));
+  // ── #6 Sculpted Procedural TSL Rock-Wall Embankments (zero speckle dots!) ──
+  const createEmbankmentMaterial = (tintHex, themeId) => {
+    const hasTsl = TSL && typeof TSL.bumpMap === 'function' && typeof TSL.normalWorld !== 'undefined'
+      && typeof THREE.MeshStandardNodeMaterial === 'function';
+    if (!hasTsl) {
+      return new THREE.MeshStandardMaterial({
+        color: tintHex, roughness: 0.94, metalness: 0.0, map: embankmentTexture(), side: THREE.DoubleSide,
+      });
+    }
+    const {
+      uv, vec2, vec3, float, sin, dot, floor, fract, mix, smoothstep,
+      positionWorld, normalWorld, bumpMap,
+    } = TSL;
+    const hash21 = (p) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453123));
+    const noise2 = (p) => {
+      const i = floor(p);
+      const f = fract(p);
+      const u = f.mul(f).mul(float(3.0).sub(f.mul(2.0)));
+      return mix(
+        mix(hash21(i), hash21(i.add(vec2(1.0, 0.0))), u.x),
+        mix(hash21(i.add(vec2(0.0, 1.0))), hash21(i.add(vec2(1.0, 1.0))), u.x),
+        u.y,
+      );
+    };
+    const u = uv(); // x: 0 bottom seam -> 1 crest, y: along track
+    const wp = positionWorld;
+    // Broad organic sedimentary strata + vertical cliff fissures (zero high-frequency sparkle/speckle)
+    const warp = noise2(vec2(wp.x.mul(0.03), wp.z.mul(0.03)));
+    const strata = sin(wp.y.mul(0.28).add(warp.mul(3.4))).mul(0.5).add(0.5);
+    const fissure = noise2(vec2(u.y.mul(1.8), wp.y.mul(0.07)));
+    const boulder = noise2(vec2(u.y.mul(0.65), u.x.mul(2.2)));
+    const rockH = strata.mul(0.45).add(fissure.mul(0.35)).add(boulder.mul(0.20));
+
+    const baseC = new THREE.Color(tintHex);
+    const rockDark = vec3(baseC.r * 0.56, baseC.g * 0.55, baseC.b * 0.54);
+    const rockLight = vec3(Math.min(1, baseC.r * 1.18), Math.min(1, baseC.g * 1.15), Math.min(1, baseC.b * 1.10));
+    let col = mix(rockDark, rockLight, rockH);
+
+    // Slope-based biome crest cap (snow, lush moss, golden foliage, ochre scrub, shale)
+    const capPalette = {
+      alpine: [0.84, 0.89, 0.94],
+      forest: [0.22, 0.36, 0.18],
+      autumn: [0.58, 0.38, 0.16],
+      canyon: [0.68, 0.44, 0.28],
+      quarry: [0.52, 0.55, 0.58],
+    };
+    const capRgb = capPalette[themeId] || capPalette.quarry;
+    const slopeMask = smoothstep(0.40, 0.78, normalWorld.y).mul(smoothstep(0.35, 0.68, u.x));
+    col = mix(col, vec3(capRgb[0], capRgb[1], capRgb[2]), slopeMask.mul(0.82));
+
+    // Darkened damp crevice AO where embankment wall meets track floor
+    const seamAo = smoothstep(0.0, 0.24, u.x);
+    col = col.mul(mix(float(0.52), float(1.0), seamAo));
+
+    const mat = new THREE.MeshStandardNodeMaterial({
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    mat.colorNode = col;
+    mat.roughnessNode = mix(float(0.58), float(0.94), seamAo);
+    mat.normalNode = bumpMap(rockH, float(2.1));
+    return mat;
+  };
+  const bankMat = own(createEmbankmentMaterial(v.bankTint ?? 0x7c746a, v.themeId));
   const bankProfile = [
     [0, -1.2], [2.4, 2.2], [5.2, 7.6], [8.5, 16.0], [11.5, 29.0], [15.5, T.WALL_HEIGHT],
   ];
@@ -472,6 +522,111 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
   const rightBank = new THREE.Mesh(buildBank(1), bankMat);
   leftBank.receiveShadow = rightBank.receiveShadow = true;
   group.add(leftBank, rightBank);
+
+  // ── #7 Instanced Biome Roadside Natural Props along Outer Embankment Rims ──
+  // Uses an isolated RNG so main track physics/terrain determinism is 100% preserved.
+  const propRnd = mulberry32((seed ^ 0x7f4a7c15) >>> 0);
+  const boulderGeo = new THREE.DodecahedronGeometry(1.0, 1);
+  {
+    const bp = boulderGeo.attributes.position;
+    for (let vi = 0; vi < bp.count; vi++) {
+      const vx = bp.getX(vi), vy = bp.getY(vi), vz = bp.getZ(vi);
+      const n = 0.82 + 0.30 * Math.abs(Math.sin(vx * 3.1 + vy * 2.3 + vz * 1.9));
+      bp.setXYZ(vi, vx * n, vy * n * 0.72, vz * n);
+    }
+    boulderGeo.computeVertexNormals();
+  }
+  const boulderMat = own(new THREE.MeshStandardMaterial({
+    color: v.bankTint ?? 0x7c746a, roughness: 0.92, metalness: 0.0,
+  }));
+  const BOULDER_COUNT = 110;
+  const boulders = new THREE.InstancedMesh(boulderGeo, boulderMat, BOULDER_COUNT);
+  boulders.receiveShadow = true;
+  boulders.castShadow = false;
+
+  // Build single merged conifer / canyon scrub geometry for instant zero-download instancing
+  const isWooded = v.themeId === 'alpine' || v.themeId === 'forest' || v.themeId === 'autumn';
+  const buildFloraGeo = () => {
+    const parts = isWooded
+      ? [
+          { g: new THREE.CylinderGeometry(0.28, 0.42, 3.0, 6), y: 1.5, c: [0.34, 0.23, 0.14] },
+          { g: new THREE.ConeGeometry(2.4, 4.4, 7), y: 4.0, c: v.themeId === 'autumn' ? [0.76, 0.42, 0.14] : [0.16, 0.34, 0.18] },
+          { g: new THREE.ConeGeometry(1.85, 3.8, 7), y: 6.2, c: v.themeId === 'autumn' ? [0.85, 0.54, 0.16] : v.themeId === 'alpine' ? [0.24, 0.42, 0.28] : [0.20, 0.40, 0.20] },
+          { g: new THREE.ConeGeometry(1.2, 2.8, 7), y: 8.1, c: v.themeId === 'alpine' ? [0.88, 0.92, 0.96] : v.themeId === 'autumn' ? [0.92, 0.68, 0.18] : [0.24, 0.46, 0.22] },
+        ]
+      : [
+          { g: new THREE.DodecahedronGeometry(1.5, 0), y: 1.0, c: v.themeId === 'canyon' ? [0.58, 0.34, 0.20] : [0.38, 0.42, 0.36] },
+          { g: new THREE.DodecahedronGeometry(1.05, 0), y: 2.3, c: v.themeId === 'canyon' ? [0.72, 0.44, 0.24] : [0.46, 0.50, 0.44] },
+          { g: new THREE.DodecahedronGeometry(0.75, 0), y: 3.1, c: v.themeId === 'canyon' ? [0.48, 0.52, 0.34] : [0.52, 0.56, 0.50] },
+        ];
+    const pArr = [], nArr = [], cArr = [];
+    for (const part of parts) {
+      const nonIdx = part.g.toNonIndexed();
+      nonIdx.computeVertexNormals();
+      const posA = nonIdx.attributes.position;
+      const nrmA = nonIdx.attributes.normal;
+      for (let i = 0; i < posA.count; i++) {
+        pArr.push(posA.getX(i), posA.getY(i) + part.y, posA.getZ(i));
+        nArr.push(nrmA.getX(i), nrmA.getY(i), nrmA.getZ(i));
+        cArr.push(part.c[0], part.c[1], part.c[2]);
+      }
+      nonIdx.dispose();
+      part.g.dispose();
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.Float32BufferAttribute(pArr, 3));
+    mg.setAttribute('normal', new THREE.Float32BufferAttribute(nArr, 3));
+    mg.setAttribute('color', new THREE.Float32BufferAttribute(cArr, 3));
+    return mg;
+  };
+  const floraGeo = buildFloraGeo();
+  const floraMat = own(new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.88, metalness: 0.0,
+  }));
+  const FLORA_COUNT = 120;
+  const flora = new THREE.InstancedMesh(floraGeo, floraMat, FLORA_COUNT);
+  flora.receiveShadow = true;
+  flora.castShadow = false;
+
+  const _pm = new THREE.Matrix4();
+  const _pq = new THREE.Quaternion();
+  const _ps = new THREE.Vector3();
+  const _pp = new THREE.Vector3();
+  const _pc = new THREE.Color();
+  for (let i = 0; i < BOULDER_COUNT; i++) {
+    const s = 0.02 + propRnd() * 0.94;
+    const sgn = propRnd() < 0.5 ? -1 : 1;
+    const f = frameAt(s), w = widthAt(s);
+    const lat = sgn * (w * 0.5 + 8.5 + propRnd() * 14);
+    const h = 10 + propRnd() * 22;
+    _pp.copy(f.p).addScaledVector(f.rb, lat).addScaledVector(f.up, h);
+    _pq.setFromEuler(new THREE.Euler(propRnd() * 0.4, propRnd() * 6.28, propRnd() * 0.4));
+    const sc = 2.0 + propRnd() * 4.4;
+    _ps.set(sc * (0.8 + propRnd() * 0.5), sc * (0.65 + propRnd() * 0.55), sc * (0.8 + propRnd() * 0.5));
+    _pm.compose(_pp, _pq, _ps);
+    boulders.setMatrixAt(i, _pm);
+    const tone = 0.78 + propRnd() * 0.36;
+    _pc.setHex(v.bankTint ?? 0x7c746a).multiplyScalar(tone);
+    boulders.setColorAt(i, _pc);
+  }
+  boulders.instanceMatrix.needsUpdate = true;
+  if (boulders.instanceColor) boulders.instanceColor.needsUpdate = true;
+
+  for (let i = 0; i < FLORA_COUNT; i++) {
+    const s = 0.02 + propRnd() * 0.94;
+    const sgn = propRnd() < 0.5 ? -1 : 1;
+    const f = frameAt(s), w = widthAt(s);
+    const lat = sgn * (w * 0.5 + 11.5 + propRnd() * 18);
+    const h = 24 + propRnd() * 18;
+    _pp.copy(f.p).addScaledVector(f.rb, lat).addScaledVector(f.up, h);
+    _pq.setFromEuler(new THREE.Euler((propRnd() - 0.5) * 0.1, propRnd() * 6.28, (propRnd() - 0.5) * 0.1));
+    const sc = isWooded ? (1.6 + propRnd() * 2.2) : (1.2 + propRnd() * 2.0);
+    _ps.set(sc, sc * (0.85 + propRnd() * 0.4), sc);
+    _pm.compose(_pp, _pq, _ps);
+    flora.setMatrixAt(i, _pm);
+  }
+  flora.instanceMatrix.needsUpdate = true;
+  group.add(boulders, flora);
 
   // ── #11 Recessed Reflective Puddle Water Meshes ──
   const puddles = [];

@@ -83,29 +83,47 @@ function createPuddleMaterial(waveTex, envMap = null) {
       color: 0x3b7a94, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide,
     });
   }
-  const { texture, uv, time, vec3, float, mix, sin, pow, abs, dot, normalize, smoothstep, positionViewDirection, normalView } = TSL;
+  const {
+    texture, uv, time, vec3, float, mix, sin, cos, pow, abs, dot, exp, normalize,
+    smoothstep, positionViewDirection, normalView, normalLocal, transformNormalToView,
+  } = TSL;
   const u = uv();
   const wave = texture(waveTex, u);
-  const foam = smoothstep(0.15, 0.78, wave.a);
-  // Elliptical puddle shoreline feather
+  const foam = smoothstep(0.18, 0.82, wave.a);
+  // Elliptical puddle shoreline meniscus feather & radial depth profile
   const dc = u.sub(0.5).mul(2.0);
-  const edge = smoothstep(1.0, 0.74, dot(dc, dc).sqrt());
+  const rad = dot(dc, dc).sqrt();
+  const edge = smoothstep(1.0, 0.72, rad);
+  const depth01 = smoothstep(1.0, 0.15, rad);
+  // Real ripple normal perturbation from CPU wave-equation gradients (wave.gb) + wind micro-ripples (#2)
+  const windX = sin(u.x.mul(18.0).add(time.mul(1.6))).mul(0.032);
+  const windZ = cos(u.y.mul(16.0).sub(time.mul(1.3))).mul(0.032);
+  const gx = wave.g.sub(0.5).mul(1.65).add(windX);
+  const gz = wave.b.sub(0.5).mul(1.65).add(windZ);
+  const waveNormal = transformNormalToView(normalize(normalLocal.add(vec3(gx, 0.0, gz))));
   // Animated underwater caustics distorted by wave gradient
-  const cUv = u.mul(12.0).add(wave.gb.sub(0.5).mul(3.2));
+  const cUv = u.mul(12.0).add(wave.gb.sub(0.5).mul(3.6));
   const caus = pow(sin(cUv.x.add(time.mul(2.1))).mul(sin(cUv.y.sub(time.mul(1.8)))).mul(0.5).add(0.5), float(3.0));
-  const ndv = abs(dot(normalize(normalView), normalize(positionViewDirection)));
-  const fresnel = pow(float(1.0).sub(ndv), float(3.0));
-  const deepCol = vec3(0.06, 0.22, 0.30);
-  const skyTint = vec3(0.62, 0.84, 0.96);
-  const col = mix(deepCol.add(vec3(0.32, 0.68, 0.82).mul(caus.mul(0.45))), skyTint, fresnel.mul(0.72));
+  // Physical Beer-Lambert depth absorption: warm shallow pebble bed -> cool deep water center
+  const absorb = exp(vec3(-0.95, -0.38, -0.26).mul(depth01.mul(2.4)));
+  const bedCol = vec3(0.36, 0.34, 0.28);
+  const deepCol = vec3(0.05, 0.16, 0.21);
+  const waterBody = mix(deepCol, bedCol.mul(absorb).add(vec3(0.24, 0.50, 0.58).mul(caus.mul(0.22))), absorb.g);
+  // Physical Schlick Fresnel (F0 = 0.02 for clear water) using perturbed ripple normal
+  const ndv = abs(dot(waveNormal, normalize(positionViewDirection)));
+  const fresnel = float(0.02).add(float(0.98).mul(pow(float(1.0).sub(ndv), float(5.0))));
+  const skyTint = vec3(0.68, 0.84, 0.94);
+  const col = mix(waterBody, skyTint, fresnel.mul(0.78));
   const mat = new THREE.MeshPhysicalNodeMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    metalness: 0.08, roughness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.02,
-    envMap: envMap || null, envMapIntensity: envMap ? 1.85 : 0.0,
+    metalness: 0.02, roughness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.02,
+    envMap: envMap || null, envMapIntensity: envMap ? 1.8 : 0.0,
   });
-  mat.colorNode = mix(col, vec3(0.94, 0.98, 1.0), foam.mul(0.8));
-  mat.opacityNode = edge.mul(mix(float(0.52), float(0.88), fresnel.add(foam.mul(0.6)).clamp(0.0, 1.0)));
-  mat.emissiveNode = vec3(0.28, 0.62, 0.78).mul(caus.mul(0.18).add(foam.mul(0.16))).mul(edge);
+  mat.normalNode = waveNormal;
+  mat.colorNode = mix(col, vec3(0.90, 0.95, 0.98), foam.mul(0.65));
+  mat.opacityNode = edge.mul(mix(float(0.46), float(0.90), fresnel.add(depth01.mul(0.24)).add(foam.mul(0.5)).clamp(0.0, 1.0)));
+  // Subtle sunlit caustic shimmer only (water never glows neon in shade)
+  mat.emissiveNode = vec3(0.18, 0.38, 0.48).mul(caus.mul(0.05).add(foam.mul(0.04))).mul(edge);
   mat.userData.setEnvMap = (e) => { mat.envMap = e || null; mat.needsUpdate = true; };
   return mat;
 }

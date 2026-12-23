@@ -23,7 +23,7 @@ export const THEMES = [
   {
     id: 'alpine', name: 'Alpine Pass',
     bg: 0x8db6d8, fogNear: 140, fogFar: 520,
-    ambient: [0xdbeafe, 1.35], hemi: [0xbde0ff, 0x3b4452, 1.25], key: [0xfff6e5, 3.6], exposure: 0.9,
+    ambient: [0xdbeafe, 0.52], hemi: [0xbde0ff, 0x3b4452, 0.95], key: [0xfff6e5, 4.15], exposure: 0.98,
     reflect: true, kerbTint: 0xd8e4ef,
     sky: { zenith: 0x1e4f8c, horizon: 0xcfe7fb, ground: 0x4b5a68, sun: 0xfff5d6, sunElev: 0.42 },
     bankTint: 0x6b7c8e,
@@ -35,7 +35,7 @@ export const THEMES = [
   {
     id: 'forest', name: 'Woodland Creek',
     bg: 0x7aa393, fogNear: 130, fogFar: 490,
-    ambient: [0xd1e7d5, 1.3], hemi: [0xcde8d0, 0x313624, 1.2], key: [0xfff0cc, 3.45], exposure: 0.91,
+    ambient: [0xd1e7d5, 0.50], hemi: [0xcde8d0, 0x313624, 0.90], key: [0xfff0cc, 3.95], exposure: 1.0,
     reflect: true, kerbTint: 0x6f7f56,
     sky: { zenith: 0x2d6280, horizon: 0xd3e6cf, ground: 0x313d27, sun: 0xffebb8, sunElev: 0.36 },
     bankTint: 0x5c6648,
@@ -47,7 +47,7 @@ export const THEMES = [
   {
     id: 'canyon', name: 'Red Rock Canyon',
     bg: 0xd2a483, fogNear: 140, fogFar: 520,
-    ambient: [0xf5dec7, 1.3], hemi: [0xffe4c4, 0x57301d, 1.18], key: [0xfff1d6, 3.75], exposure: 0.88,
+    ambient: [0xf5dec7, 0.48], hemi: [0xffe4c4, 0x57301d, 0.86], key: [0xfff1d6, 4.35], exposure: 0.96,
     reflect: true, kerbTint: 0xc27b52,
     sky: { zenith: 0x2b6ca3, horizon: 0xf4cfb0, ground: 0x733c22, sun: 0xffe4b5, sunElev: 0.30 },
     bankTint: 0x9c5534,
@@ -59,7 +59,7 @@ export const THEMES = [
   {
     id: 'quarry', name: 'Highland Quarry',
     bg: 0x9aa6b4, fogNear: 135, fogFar: 510,
-    ambient: [0xdbe2e8, 1.32], hemi: [0xd0dce8, 0x393e46, 1.2], key: [0xfff4e0, 3.5], exposure: 0.9,
+    ambient: [0xdbe2e8, 0.54], hemi: [0xd0dce8, 0x393e46, 0.92], key: [0xfff4e0, 4.05], exposure: 0.99,
     reflect: true, kerbTint: 0x949ba3,
     sky: { zenith: 0x3b5c7d, horizon: 0xd6dfe8, ground: 0x4b5159, sun: 0xfff3d4, sunElev: 0.45 },
     bankTint: 0x69707a,
@@ -71,7 +71,7 @@ export const THEMES = [
   {
     id: 'autumn', name: 'Golden Valley',
     bg: 0xcab8a4, fogNear: 135, fogFar: 510,
-    ambient: [0xf2dfc8, 1.3], hemi: [0xffe0b8, 0x43301e, 1.2], key: [0xffdfa8, 3.7], exposure: 0.89,
+    ambient: [0xf2dfc8, 0.50], hemi: [0xffe0b8, 0x43301e, 0.88], key: [0xffdfa8, 4.25], exposure: 0.97,
     reflect: true, kerbTint: 0xb88652,
     sky: { zenith: 0x33608c, horizon: 0xf2cfa8, ground: 0x5c3e24, sun: 0xffd599, sunElev: 0.24 },
     bankTint: 0x7d583a,

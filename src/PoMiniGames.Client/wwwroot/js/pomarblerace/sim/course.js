@@ -197,7 +197,6 @@ export class CourseMixin {
         }
         if (!m._inPuddle) {
           m._inPuddle = true;
-          this.scene.burstFx?.('sparks', m.mesh.position, 0xe0f2fe, { count: m.index === this.chosen ? 16 : 5, strength: 1.25 });
           if (m.index === this.chosen) {
             this.audio.playImpact(Math.min(35, 10 + sp * 0.25), 'water', this.scene.audioCue(m.mesh.position));
             this.audio.playSplash?.(Math.min(1, sp / 60), this.scene.audioCue(m.mesh.position));
@@ -220,11 +219,6 @@ export class CourseMixin {
         if (sp > SAND_MIN_SPEED) v.scale(Math.max(SAND_MIN_SPEED / sp, 1 - SAND_DRAG * 0.9 * sdt), v);
         t.furrows?.stamp(m.s, -latF, Math.min(1, sp / 45));
         m._mudTimer = 3.5;
-        if (Math.random() < (m.index === this.chosen ? 0.28 : 0.02)) this.scene.burstSparks(m.mesh.position, 0x5c3d28, 3, 0.7);
-      } else if (tn === 'gravel') {
-        if (Math.random() < (m.index === this.chosen ? 0.16 : 0.015)) this.scene.burstSparks(m.mesh.position, 0x9ca3af, 3, 0.65);
-      } else if (tn === 'ice') {
-        if (Math.random() < (m.index === this.chosen ? 0.12 : 0.01)) this.scene.burstSparks(m.mesh.position, 0xbae6fd, 2, 0.55);
       }
       if (m._mudTimer > 0 && tn !== 'mud') m._mudTimer = Math.max(0, m._mudTimer - sdt);
     }
@@ -258,6 +252,11 @@ export class CourseMixin {
       }
       this._airT = 0;
       return kind;
+    }
+    if (this._airT === 0 && m === this._lastFocus) {
+      const w = m.body?.angularVelocity;
+      const spin = w ? Math.hypot(w.x, w.y, w.z) : 0;
+      this.audio.playLiftoff?.(m.speed || 0, spin);
     }
     this._airT += dt;
     return this._airT >= AIR_HOLD ? 'air' : this._surface;
@@ -318,7 +317,6 @@ export class CourseMixin {
     m.airT = 0; m.lostT = 0;
     m.pathIndex = -1;                   // re-acquire the projection from scratch
     m.stallS = undefined;               // and the unstick timer with it
-    this.scene.burstSparks(_spawn, m.spec.color, 14, 1.2);
     this.scene.pulseLight(_spawn, 0x7dd3fc, 1.2);
     if (m.index === this.chosen) {
       if (this._telemetry) this._telemetry.respawns = (this._telemetry.respawns || 0) + 1;

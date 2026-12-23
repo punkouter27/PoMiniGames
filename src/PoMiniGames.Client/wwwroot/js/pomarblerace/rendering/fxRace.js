@@ -129,17 +129,6 @@ function createBursts(scene) {
     }
   }
 
-  function sparks(p, colorHex, count = 9, strength = 1) {
-    const hex = colorHex ?? 0xffd9a0;
-    for (let k = 0; k < count; k++) {
-      emit(p.x, p.y, p.z,
-        (Math.random() - 0.5) * 14 * strength,
-        (Math.random() * 0.7 + 0.3) * 12 * strength,
-        (Math.random() - 0.5) * 14 * strength,
-        rnd(0.35, 0.65), 0.75, 1, hex);
-    }
-  }
-
   function confetti(p, count = 24) {
     for (let k = 0; k < count; k++) {
       emit(p.x, p.y + 1.2, p.z,
@@ -168,7 +157,6 @@ function createBursts(scene) {
       else if (kind === 'pop') pop(p);
       else if (kind === 'boost') boost(p, dir);
       else if (kind === 'finish') finish(p, !!big);
-      else if (kind === 'sparks') sparks(p, dir, big?.count, big?.strength);
       else if (kind === 'confetti') confetti(p, big);
     },
     update,
@@ -200,22 +188,17 @@ export function createRaceFx({ scene, level = 'full' }) {
     if (!gpu || gpu.failed || !p) return false;
     const k = gpuScale();
     if (kind === 'sparks') {
-      const n = Math.round((big?.count ?? 9) * 14 * k), st = big?.strength ?? 1;
-      gpu.emit(v3(p.x, p.y, p.z), v3(0, 7 * st, 0), n, 'sparks', { spread: 9 * st, speedJitter: 0.3, radius: 0.1, colour: dir ?? 0xffd9a0 });
       return true;
     }
     if (kind === 'pop') {
-      gpu.emit(v3(p.x, p.y + 0.2, p.z), v3(0, 4, 0), Math.round(220 * k), 'sparks', { spread: 12, radius: 0.3, colour: 0xfef08a });
       gpu.emit(v3(p.x, p.y + 0.1, p.z), v3(0, 1.5, 0), Math.round(40 * k), 'dust', { spread: 3, radius: 0.5, size: 1.0 });
       gpu.emit(v3(p.x, p.y + 0.1, p.z), v3(0, 5, 0), Math.round(30 * k), 'debris', { spread: 7, radius: 0.3, colour: 0x8a8f99 });
       return false;       // the ring's own pop still plays: this adds the bits that land
     }
     if (kind === 'shatter') {
-      // #16 a marble leaving the race bursts into glass: shards in its own colour that tumble and
-      // land, and a white flash of fine glitter. `dir` carries the colour here.
+      // #16 a marble leaving the race bursts into tumbling debris shards (no glitter sparks).
       const col = typeof dir === 'number' ? dir : 0xffffff;
       gpu.emit(v3(p.x, p.y, p.z), v3(0, 6, 0), Math.round(90 * k), 'debris', { spread: 10, radius: 0.5, colour: col });
-      gpu.emit(v3(p.x, p.y, p.z), v3(0, 4, 0), Math.round(160 * k), 'sparks', { spread: 13, radius: 0.4, colour: 0xf8fafc });
       return true;
     }
     if (kind === 'debris') { gpu.emit(v3(p.x, p.y, p.z), dir ?? v3(0, 5, 0), Math.round((big ?? 40) * k), 'debris', { spread: 6 }); return true; }

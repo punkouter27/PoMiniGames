@@ -155,10 +155,9 @@ export const MARBLE_ROSTER = Array.from({ length: MARBLE_COUNT }, (_, i) => ({
 // MarbleRaceRunVerifier.cs bounds the whole-course AVERAGE pace separately (170 u/s).
 export const MAX_SPEED = 200;
 
-// Ribbon trails: the player plus the current top three. Ribbons rather than a 1-px THREE.Line,
-// because WebGL ignores linewidth and a line barely shows.
-const TRAIL_LEN = 20;
-const TRAIL_WIDTH = 0.55;
+// Ribbon trails: subtle translucent daylight wake wisps (no neon additive beams).
+const TRAIL_LEN = 16;
+const TRAIL_WIDTH = 0.28;
 const LEADERS = 3;
 
 // ── Marker chrome: deliberately none ──
@@ -383,26 +382,29 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
   const useTsl = typeof THREE.MeshStandardNodeMaterial === 'function' && typeof TSL.uv === 'function';
   const packMat = useTsl
     ? new THREE.MeshStandardNodeMaterial({
-        color: 0xffffff, roughness: 0.16, metalness: 0.0,
-        envMap: envMap || null, envMapIntensity: envMap ? 0.9 : 0,
+        color: 0xffffff, roughness: 0.14, metalness: 0.0,
+        envMap: envMap || null, envMapIntensity: envMap ? 1.05 : 0,
       })
     : new THREE.MeshStandardMaterial({
-        color: 0xffffff, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.18, metalness: 0.0,
-        map: atlas, envMap: envMap || null, envMapIntensity: envMap ? 0.85 : 0,
+        color: 0xffffff, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.16, metalness: 0.0,
+        map: atlas, envMap: envMap || null, envMapIntensity: envMap ? 0.9 : 0,
       });
   if (useTsl) {
-    // TSL node graph (compiles to WGSL on WebGPU and GLSL on WebGL2):
-    // Samples each instance's glass-swirl cell from the shared atlas and adds iridescent Fresnel caustics.
+    // TSL node graph (WGSL + GLSL): optical glass swirl depth, per-marble wet/mud surface transfer,
+    // bottom-hemisphere grounding AO & subtle pack neighbor contact darkening (zero neon iridescence).
     const cellUv = TSL.uv().mul(TSL.vec2(cellU, cellV)).add(TSL.attribute('aUvOffset', 'vec2'));
-    packMat.colorNode = TSL.texture(atlas, cellUv);
+    const surf = TSL.attribute('aSurfaceState', 'vec3'); // x=wet, y=mud, z=packAO
+    const texCol = TSL.texture(atlas, cellUv);
+    const hemiAo = TSL.smoothstep(-0.85, 0.35, TSL.normalWorld.y).mul(0.28).add(0.72);
     const ndotv = TSL.max(TSL.dot(TSL.normalize(TSL.normalView), TSL.normalize(TSL.positionViewDirection)), 0.0);
-    const fres = TSL.pow(ndotv.oneMinus(), 3.0);
-    const irid = TSL.vec3(
-      TSL.sin(fres.mul(6.28)).mul(0.5).add(0.5),
-      TSL.sin(fres.mul(6.28).add(2.09)).mul(0.5).add(0.5),
-      TSL.sin(fres.mul(6.28).add(4.18)).mul(0.5).add(0.5),
-    );
-    packMat.emissiveNode = irid.mul(fres).mul(0.32);
+    const fres = TSL.pow(ndotv.oneMinus(), 4.0);
+    const glassCore = TSL.mix(TSL.vec3(0.76, 0.80, 0.86), TSL.vec3(1.0, 1.0, 1.0), ndotv);
+    const mudTint = TSL.vec3(0.32, 0.24, 0.16);
+    const baseCol = TSL.mix(texCol.rgb.mul(glassCore), mudTint, surf.y.mul(0.42));
+    packMat.colorNode = baseCol.mul(hemiAo).mul(surf.z);
+    packMat.roughnessNode = TSL.mix(TSL.mix(TSL.float(0.14), TSL.float(0.04), surf.x), TSL.float(0.58), surf.y);
+    // Clean warm-white optical glass Fresnel rim (max 0.08, no rainbow neon)
+    packMat.emissiveNode = TSL.vec3(0.95, 0.96, 1.0).mul(fres).mul(0.08);
   }
   const PACK_COUNT = MARBLE_COUNT - 1;   // every marble except the player
   const pack = new THREE.InstancedMesh(packGeo, packMat, PACK_COUNT);
@@ -415,6 +417,11 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
 
   const uvOffsets = new Float32Array(PACK_COUNT * 2);
   packGeo.setAttribute('aUvOffset', new THREE.InstancedBufferAttribute(uvOffsets, 2));
+  const surfStates = new Float32Array(PACK_COUNT * 3);
+  for (let i = 0; i < PACK_COUNT; i++) surfStates[i * 3 + 2] = 1.0;
+  const surfAttr = new THREE.InstancedBufferAttribute(surfStates, 3);
+  surfAttr.setUsage(THREE.DynamicDrawUsage);
+  packGeo.setAttribute('aSurfaceState', surfAttr);
 
   // GFX #3 — the lead pack in glass. The top three rivals are drawn from this small InstancedMesh
   // (transmission, tinted by instanceColor) and zero-scaled in `pack` while they lead, so the
@@ -545,13 +552,15 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
     body.linearDamping = spec.linDamp;
     body.angularDamping = spec.angDamp;
     body.trackContacts = true;   // course.js reads world.contacts to know who is grounded / on what
-    // Only the player's collisions make sparks/sound — 100 marbles clattering would be a spark
-    // firehose and an audio wall.
+    // Only the player's collisions make sound — 100 marbles clattering would be an audio wall.
     if (onCollide && isPlayer) {
       body.addEventListener('collide', (e) => {
         const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
-        // The other body's material names the impact sound (audio.js IMPACT_MATERIALS).
-        if (v > 1.2) onCollide(v, body.position, RED, e.body && e.body.material ? e.body.material.name : 'surface');
+        // The other body's material names the impact sound; mass scales pitch (f ∝ m^-1/3).
+        if (v > 1.2) {
+          const otherMass = e.body && e.body.mass > 0 ? e.body.mass : body.mass;
+          onCollide(v, body.position, RED, e.body && e.body.material ? e.body.material.name : 'surface', otherMass);
+        }
       });
     }
     world.addBody(body);
@@ -602,13 +611,9 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
     });
   }
 
-  // ── Ribbon trails ──
-  // Camera-facing strips rebuilt from a short position history each frame: 4 ribbons × 20 points,
-  // one shared additive material. Vertex colour fades to black down the tail, which additive
-  // blending renders as fading out. A ribbon that changes owner restarts its history at the new
-  // owner, or it would draw a streak across the course from the old one.
+  // ── Subtle translucent wake wisps (no neon additive beams) ──
   const ribbonMat = new THREE.MeshBasicMaterial({
-    vertexColors: true, transparent: true, blending: THREE.AdditiveBlending,
+    vertexColors: true, transparent: true, opacity: 0.22, blending: THREE.NormalBlending,
     depthWrite: false, side: THREE.DoubleSide,
   });
   const ribbonIndex = [];
@@ -651,7 +656,7 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
   const _d = new THREE.Vector3(), _toEye = new THREE.Vector3(), _side = new THREE.Vector3(), _p = new THREE.Vector3();
   function updateRibbon(r, eye) {
     const m = r.owner;
-    if (!m || m.eliminated) { r.mesh.visible = false; return; }
+    if (!m || m.eliminated || (m.speed || 0) < 32) { r.mesh.visible = false; return; }
     const h = r.hist;
     if (!m.finished) {
       h.copyWithin(3, 0, (TRAIL_LEN - 1) * 3);
@@ -800,6 +805,20 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
         _m4.compose(m.mesh.position, m.mesh.quaternion, _scale);
         pack.setMatrixAt(m.packIndex, _m4);
         packDirty = true;
+        // #8 Per-marble wet/mud surface transfer + pack contact darkening
+        const o3 = m.packIndex * 3;
+        surfStates[o3] = Math.min(1, (m._wetTimer || 0) * 0.45);
+        surfStates[o3 + 1] = Math.min(1, (m._mudTimer || 0) * 0.35);
+        let crowd = 0;
+        const px = m.mesh.position.x, py = m.mesh.position.y, pz = m.mesh.position.z;
+        for (let k = Math.max(0, m.index - 5); k < Math.min(MARBLE_COUNT, m.index + 6); k++) {
+          if (k === m.index) continue;
+          const nb = marbles[k];
+          if (nb.eliminated) continue;
+          const dx = nb.mesh.position.x - px, dy = nb.mesh.position.y - py, dz = nb.mesh.position.z - pz;
+          if (dx * dx + dy * dy + dz * dz < 14.0) crowd++;
+        }
+        surfStates[o3 + 2] = Math.max(0.72, 1.0 - crowd * 0.06);
       }
 
       // Contact blob. Pinned a fixed distance under the marble it would fly with it — a
@@ -882,7 +901,10 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
 
     // One upload per frame for the whole 100-marble pack, not one per marble. Only the matrices
     // move — instanceColor and the atlas offsets are static after construction.
-    if (packDirty) pack.instanceMatrix.needsUpdate = true;
+    if (packDirty) {
+      pack.instanceMatrix.needsUpdate = true;
+      surfAttr.needsUpdate = true;
+    }
 
     if (eye) {
       const want = [marbles[PLAYER_INDEX], ...lead];

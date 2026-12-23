@@ -118,7 +118,6 @@ export class OnlineMixin {
         }
         if (!m._inPuddle) {
           m._inPuddle = true;
-          this.scene.burstFx?.('sparks', m.mesh.position, 0xe0f2fe, { count: m.index === this.guestIndex ? 14 : 4, strength: 1.1 });
           if (m.index === this.guestIndex) {
             this.audio.playSplash?.(Math.min(1, sp / 60), this.scene.audioCue(m.mesh.position));
           }

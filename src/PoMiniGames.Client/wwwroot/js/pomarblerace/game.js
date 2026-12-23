@@ -134,7 +134,6 @@ export class Game {
     // player verb — lateral steering, held via keyboard or the on-screen pads
     this._steerLeft = false;
     this._steerRight = false;
-    this._steerSparkAccum = 0;
 
     // director
     this.slowmo = false;
@@ -288,18 +287,14 @@ export class Game {
       return hit && hit.toi > 0.5 ? hit.toi * ACOUSTIC_M_PER_UNIT : null;
     });
     this.marbleSet = createMarbles(this.world, this.materials, this.track.startPositions, -1,
-      (v, pos, color, material) => {
-        // Impact sound by energy and by what was hit (audio.js playImpact). Soft taps are quiet
-        // and short there, and its voice pool caps a pile-up, so the gate can sit low.
-        // #9: placed in the stereo field by where the hit happened on screen.
+      (v, pos, color, material, otherMass = 1.0) => {
+        // Impact sound by energy, material & marble mass (f ∝ m^-1/3, #17)
         if (v > 3) {
-          this.audio.playImpact(v, material, this.scene.audioCue(pos));
-          this.audio.triggerWorkletImpact?.(v, material);
+          this.audio.playImpact(v, material, this.scene.audioCue(pos), otherMass);
+          this.audio.triggerWorkletImpact?.(v, material, otherMass);
         }
-        this.scene.burstSparks(pos, color, Math.min(14, 4 + Math.floor(v)), Math.min(1.6, 0.5 + v * 0.12));
-        // GFX #5: a genuinely heavy hit lights the track around it for a beat. Gated harder than
-        // the clink, or traffic would strobe.
-        if (v > 14) this.scene.pulseLight(pos, 0xffd9a0, Math.min(1.5, 0.5 + v * 0.04));
+        // Subtle warm daylight flash only on very heavy impacts (no neon halos)
+        if (v > 20) this.scene.pulseLight(pos, 0xfff0d6, Math.min(0.45, v * 0.015));
         // #20 you feel the hits on your own marble: low motor for weight, high for the crack.
         if (v > 6) this._rumble(Math.min(1, v / 30), Math.min(1, v / 16), 45 + Math.min(90, v * 4));
       },
@@ -534,8 +529,27 @@ export class Game {
       if (focus && this.track.length > 0) {
         const prog = Math.max(0, Math.min(1, focus.s / this.track.length));
         const spd = focus.body ? focus.body.velocity.length() : 0;
+        const w = focus.body?.angularVelocity;
+        const spin = w ? Math.hypot(w.x, w.y, w.z) : 0;
+        // #14 Live vertical G-force contactLoad from vertical acceleration changes
+        const vy = focus.body?.velocity ? focus.body.velocity.y : 0;
+        const ay = (vy - (this._prevFocusVy ?? vy)) / Math.max(0.008, dt);
+        this._prevFocusVy = vy;
+        const rawLoad = this._surface === 'air' ? 0.2 : Math.max(0.35, Math.min(1.75, 1.0 + ay * 0.014));
+        this._contactLoad = (this._contactLoad ?? 1.0) + (rawLoad - (this._contactLoad ?? 1.0)) * Math.min(1, dt * 8);
+        // #19 Proximity to nearest recessed puddle basin for subtle creek trickle audio
+        let nearPuddle = 0;
+        if (this.track.puddles?.length) {
+          for (const p of this.track.puddles) {
+            const dist = focus.s < p.s0 ? p.s0 - focus.s : (focus.s > p.s1 ? focus.s - p.s1 : 0);
+            if (dist < 110) nearPuddle = Math.max(nearPuddle, 1 - dist / 110);
+          }
+        }
+        const timeScale = RACE_TIME_SCALE * (this.slowmo ? SLOWMO_SCALE : 1);
         const meM = this.chosen >= 0 ? this.marbleSet.marbles[this.chosen] : null;
-        this.audio.updateMusic?.(prog, spd, false, dt, meM && !meM.eliminated ? meM.place : -1, this._actAnnounced, true, this._surface, Math.min(1, order.length / 101));
+        this.audio.updateMusic?.(prog, spd, false, dt, meM && !meM.eliminated ? meM.place : -1, this._actAnnounced, true, this._surface, Math.min(1, order.length / 101), {
+          timeScale, contactLoad: this._contactLoad, spin, nearPuddle,
+        });
         const acts = this.track.acts || DEFAULT_ACTS;
         let curAct = 0;
         for (let a = acts.length - 1; a >= 0; a--) {

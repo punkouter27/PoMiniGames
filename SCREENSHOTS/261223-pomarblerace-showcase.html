@@ -3,648 +3,554 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>PoMarbleRace — New Outdoor Terrain, Puddles &amp; Lifelike Sound Guide</title>
+<title>PoMarbleRace — Visual &amp; Sound Realism Showcase</title>
 <style>
   :root {
-    --bg: #0a1220;
-    --surface: #111c2e;
-    --surface-2: #182740;
-    --border: #273a58;
-    --text: #f1f5f9;
-    --muted: #9eb0c7;
-    --accent: #38bdf8;
-    --accent-2: #a78bfa;
-    --green: #34d399;
-    --amber: #fbbf24;
-    --rose: #fb7185;
-    --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --bg: #0b1220;
+    --card: #121c2f;
+    --card-2: #18253d;
+    --line: rgba(148, 163, 184, 0.22);
+    --text: #eef2f7;
+    --muted: #a6b4c8;
+    --sky: #38bdf8;
+    --sun: #fbbf24;
+    --leaf: #4ade80;
+    --rose: #f472b6;
+    --radius: 16px;
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    font-family: var(--font);
-    background: radial-gradient(1100px 580px at 8% -8%, rgba(56,189,248,0.16), transparent 58%),
-                radial-gradient(900px 520px at 94% 2%, rgba(52,211,153,0.12), transparent 55%),
-                var(--bg);
-    color: var(--text);
-    line-height: 1.58;
-  }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .wrap { max-width: 1220px; margin: 0 auto; padding: 26px 20px 72px; }
-
+  html, body { margin: 0; padding: 0; background: radial-gradient(circle at top, #172744 0%, var(--bg) 52%); color: var(--text); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; line-height: 1.55; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
   header.hero {
-    background: linear-gradient(135deg, rgba(17,28,46,0.96), rgba(24,39,64,0.92));
-    border: 1px solid var(--border);
-    border-radius: 24px;
-    padding: 34px;
-    box-shadow: 0 24px 64px rgba(0,0,0,0.36);
-    margin-bottom: 22px;
+    background: linear-gradient(135deg, rgba(30, 58, 95, 0.85), rgba(15, 23, 42, 0.92));
+    border: 1px solid var(--line); border-radius: 22px; padding: 34px 32px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
   }
-  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
-    padding: 5px 12px; border-radius: 999px;
-    background: rgba(56,189,248,0.15); color: #bae6fd; border: 1px solid rgba(56,189,248,0.38);
-  }
-  .pill.green { background: rgba(52,211,153,0.14); color: #a7f3d0; border-color: rgba(52,211,153,0.36); }
-  .pill.amber { background: rgba(251,191,36,0.14); color: #fde68a; border-color: rgba(251,191,36,0.36); }
-  .pill.purple { background: rgba(167,139,250,0.14); color: #ddd6fe; border-color: rgba(167,139,250,0.36); }
-  h1 { font-size: clamp(27px, 4vw, 42px); line-height: 1.12; margin: 0 0 12px; letter-spacing: -0.02em; }
-  .lead { font-size: 16.5px; color: #d1dce9; max-width: 78ch; margin: 0 0 24px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 999px; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.38); color: #bfe8ff; font-size: 13px; font-weight: 600; }
+  h1 { margin: 14px 0 10px; font-size: clamp(28px, 4vw, 42px); line-height: 1.15; letter-spacing: -0.02em; }
+  .subtitle { margin: 0; max-width: 780px; font-size: 17px; color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 24px; }
+  .stat { background: rgba(15, 23, 42, 0.65); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .stat .num { font-size: 26px; font-weight: 700; color: #fff; line-height: 1.1; }
+  .stat .lbl { font-size: 13px; color: var(--muted); margin-top: 4px; }
 
-  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
-  .kpi { background: rgba(10,18,32,0.68); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
-  .kpi .num { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1.1; }
-  .kpi.green .num { color: var(--green); }
-  .kpi.amber .num { color: var(--amber); }
-  .kpi.purple .num { color: var(--accent-2); }
-  .kpi .lbl { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  section { margin-top: 42px; }
+  h2 { margin: 0 0 6px; font-size: 25px; letter-spacing: -0.01em; }
+  .lead { margin: 0 0 20px; color: var(--muted); font-size: 15px; max-width: 780px; }
 
-  nav.toc {
-    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px;
-    position: sticky; top: 10px; z-index: 25;
-    background: rgba(10,18,32,0.86); backdrop-filter: blur(12px);
-    padding: 10px 14px; border: 1px solid var(--border); border-radius: 14px;
+  /* Galleries */
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .media-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+    display: flex; flex-direction: column; transition: transform 0.2s ease, border-color 0.2s ease;
   }
-  nav.toc a { font-size: 13px; font-weight: 600; color: #cbd5e1; padding: 6px 12px; border-radius: 10px; }
-  nav.toc a:hover { background: var(--surface-2); color: #fff; text-decoration: none; }
+  .media-card:hover { transform: translateY(-3px); border-color: rgba(56, 189, 248, 0.55); }
+  .media-card img { width: 100%; height: auto; display: block; background: #0a101b; cursor: zoom-in; }
+  .media-card .cap { padding: 15px 17px; }
+  .media-card .tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--sky); margin-bottom: 5px; }
+  .media-card h3 { margin: 0 0 6px; font-size: 17px; }
+  .media-card p { margin: 0; font-size: 14px; color: var(--muted); }
 
-  section.block {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
-    padding: 26px; margin-bottom: 24px; box-shadow: 0 12px 34px rgba(0,0,0,0.22);
+  /* Interactive Track Diagram */
+  .diagram-panel {
+    display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px;
   }
-  section.block h2 { font-size: 22px; margin: 0 0 6px; letter-spacing: -0.015em; }
-  section.block .sub { color: var(--muted); font-size: 14.5px; margin: 0 0 18px; }
+  @media (max-width: 860px) { .diagram-panel { grid-template-columns: 1fr; } }
+  .svg-box svg { width: 100%; height: auto; border-radius: 12px; display: block; background: #0f1b2e; }
+  .layer-btn { cursor: pointer; transition: opacity 0.2s ease, filter 0.2s ease; }
+  .layer-btn:hover { filter: brightness(1.18); }
+  .layer-active { filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.85)); }
+  .diagram-info { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; justify-content: center; }
+  .diagram-info .badge { display: inline-block; align-self: flex-start; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(74,222,128,0.16); color: var(--leaf); margin-bottom: 10px; }
+  .diagram-info h3 { margin: 0 0 8px; font-size: 20px; }
+  .diagram-info p { margin: 0 0 12px; color: var(--muted); font-size: 14.5px; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .layer-chip {
+    background: rgba(15, 23, 42, 0.7); color: var(--text); border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; font-weight: 600;
+  }
+  .layer-chip.active { background: var(--sky); color: #061423; border-color: var(--sky); }
 
-  .tab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .tab-btn {
-    cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: #cbd5e1;
-    font: inherit; font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 10px; transition: all .15s;
-  }
-  .tab-btn:hover { border-color: var(--accent); color: #fff; }
-  .tab-btn.active { background: rgba(56,189,248,0.2); border-color: var(--accent); color: #e0f2fe; }
+  /* Sound Demo Deck */
+  .sound-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; }
   .sound-btn {
-    cursor: pointer; border: 1px solid rgba(52,211,153,0.5); background: rgba(52,211,153,0.16);
-    color: #d1fae5; font: inherit; font-size: 13.5px; font-weight: 700; padding: 8px 16px; border-radius: 999px;
-    transition: transform .12s, background .15s;
+    text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+    color: var(--text); cursor: pointer; transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
   }
-  .sound-btn:hover { background: rgba(52,211,153,0.28); transform: translateY(-1px); }
-  .sound-btn:active { transform: scale(0.97); }
+  .sound-btn:hover { transform: translateY(-2px); border-color: var(--sun); background: var(--card-2); }
+  .sound-btn.playing { border-color: var(--leaf); box-shadow: 0 0 0 2px rgba(74,222,128,0.28); }
+  .sound-btn .ico { font-size: 24px; margin-bottom: 6px; display: block; }
+  .sound-btn strong { display: block; font-size: 15px; margin-bottom: 4px; }
+  .sound-btn span { font-size: 13px; color: var(--muted); }
 
-  .sandbox-box { background: #070e1b; border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
-  canvas.demo { display: block; width: 100%; height: auto; border-radius: 10px; }
-  .sandbox-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
-  .slider-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 13.5px; color: #cbd5e1; }
-  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
-  .explain-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
-  .explain-chip { background: rgba(24,39,64,0.8); border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; font-size: 13.2px; color: #cbd5e1; }
-  .explain-chip strong { color: #f8fafc; display: block; margin-bottom: 3px; }
+  /* 20-Item Realism Explorer Grid */
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px; }
+  .tab {
+    background: var(--card); border: 1px solid var(--line); color: var(--text); padding: 8px 15px;
+    border-radius: 999px; font-weight: 600; font-size: 13.5px; cursor: pointer;
+  }
+  .tab.active { background: var(--sun); color: #1f1604; border-color: var(--sun); }
+  .search {
+    margin-left: auto; background: var(--card); border: 1px solid var(--line); color: var(--text);
+    padding: 8px 14px; border-radius: 999px; font-size: 14px; min-width: 220px; outline: none;
+  }
+  .search:focus { border-color: var(--sky); }
+  .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .f-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .f-card.hidden { display: none; }
+  .f-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .f-num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #071324; background: var(--sky); flex-shrink: 0; }
+  .f-num.audio { background: var(--sun); }
+  .f-kind { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .f-card h3 { margin: 4px 0 2px; font-size: 15.5px; line-height: 1.25; }
+  .f-card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .f-benefit { margin-top: auto; padding-top: 8px; border-top: 1px solid rgba(148,163,184,0.12); font-size: 13px; color: #dbeafe; }
 
-  /* Journey Flowchart */
-  .flow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; }
-  .flow-node {
-    cursor: pointer; text-align: left; background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: 14px; padding: 15px; color: var(--text); font: inherit; transition: transform .15s, border-color .15s;
-  }
-  .flow-node:hover { transform: translateY(-2px); border-color: var(--accent); }
-  .flow-node.active {
-    background: linear-gradient(160deg, rgba(56,189,248,0.2), rgba(24,39,64,0.95));
-    border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.24);
-  }
-  .flow-step {
-    display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center;
-    border-radius: 999px; background: var(--accent); color: #082f49; font-weight: 800; font-size: 13px; margin-bottom: 9px;
-  }
-  .flow-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
-  .flow-mini { font-size: 12.5px; color: var(--muted); }
-  .flow-detail {
-    margin-top: 14px; background: rgba(10,18,32,0.86); border: 1px solid var(--border);
-    border-left: 4px solid var(--accent); border-radius: 12px; padding: 16px;
-  }
-  .flow-detail h3 { margin: 0 0 6px; font-size: 16.5px; }
-  .flow-detail p { margin: 0 0 6px; color: #d1dce9; font-size: 14px; }
-
-  /* Media grids */
-  .gif-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-  .shot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 18px; }
-  .media-card { background: rgba(10,18,32,0.72); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
-  .media-card img { width: 100%; height: auto; display: block; background: #050a14; cursor: zoom-in; }
-  .media-body { padding: 14px 16px; }
-  .media-body h3 { margin: 0 0 6px; font-size: 15.5px; }
-  .media-body p { margin: 0; font-size: 13.5px; color: var(--muted); }
-  .legend { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; color: #cbd5e1; }
-  .legend li { display: flex; gap: 8px; align-items: flex-start; }
-  .legend .num {
-    flex: none; width: 20px; height: 20px; border-radius: 999px;
-    background: var(--accent); color: #082f49; font-size: 11.5px; font-weight: 800;
-    display: inline-flex; align-items: center; justify-content: center; margin-top: 2px;
-  }
-
-  /* Filterable feature grid */
-  .filter-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-  .search-input {
-    background: #070e1b; border: 1px solid var(--border); color: var(--text);
-    padding: 8px 13px; border-radius: 10px; font: inherit; font-size: 13.5px; min-width: 240px;
-  }
-  .feature-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 12px; }
-  .feat-card {
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
-    transition: transform .15s, border-color .15s;
-  }
-  .feat-card:hover { transform: translateY(-2px); border-color: rgba(56,189,248,0.6); }
-  .feat-tag {
-    display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-    padding: 3px 9px; border-radius: 999px; margin-bottom: 8px;
-    background: rgba(56,189,248,0.14); color: #bae6fd;
-  }
-  .feat-card[data-cat="sound"] .feat-tag { background: rgba(52,211,153,0.16); color: #a7f3d0; }
-  .feat-card[data-cat="visuals"] .feat-tag { background: rgba(167,139,250,0.16); color: #ddd6fe; }
-  .feat-card[data-cat="ai"] .feat-tag { background: rgba(251,191,36,0.16); color: #fde68a; }
-  .feat-card[data-cat="controls"] .feat-tag { background: rgba(251,113,133,0.16); color: #fecdd3; }
-  .feat-card h4 { margin: 0 0 5px; font-size: 15px; }
-  .feat-card p { margin: 0; font-size: 13.2px; color: #c4d1e2; }
+  /* Timeline */
+  .timeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; position: relative; }
+  .step .s-lbl { font-size: 12px; font-weight: 700; color: var(--leaf); text-transform: uppercase; letter-spacing: 0.06em; }
+  .step h3 { margin: 6px 0 6px; font-size: 16.5px; }
+  .step p { margin: 0; font-size: 13.5px; color: var(--muted); }
 
   /* Lightbox */
   .lightbox {
-    position: fixed; inset: 0; z-index: 999; display: none; align-items: center; justify-content: center;
-    background: rgba(3,7,18,0.92); backdrop-filter: blur(8px); padding: 20px; cursor: zoom-out;
+    position: fixed; inset: 0; background: rgba(6, 10, 18, 0.92); display: none;
+    place-items: center; padding: 24px; z-index: 99; cursor: zoom-out;
   }
-  .lightbox.open { display: flex; }
-  .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 24px 80px rgba(0,0,0,0.6); }
+  .lightbox.open { display: grid; }
+  .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 12px; border: 1px solid var(--line); }
 
-  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 26px; }
+  footer { margin-top: 48px; text-align: center; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 20px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="hero">
-    <div class="badge-row">
-      <span class="pill">PoMarbleRace</span>
-      <span class="pill green">Pure Outdoor Terrain</span>
-      <span class="pill amber">Interactive Sound &amp; Visual Guide</span>
-      <span class="pill purple">December 23, 2026</span>
-    </div>
-    <h1>A Bright New Outdoor Marble Race — Real Hills, Ramps, Puddles &amp; Lifelike Sound</h1>
-    <p class="lead">
-      We completely reimagined <strong>PoMarbleRace</strong>! Instead of dark indoor obstacles like pins, spinning bars, and magnets,
-      all <strong>101 shiny glass marbles</strong> now race downhill across <strong>open-air outdoor landscapes</strong> filled with
-      real bumpy ground, sweeping natural ramps, splashing puddles, smarter rivals, helpful racing tips, and realistic marble sounds
-      that change with every surface you roll over.
+    <div class="eyebrow">🏁 PoMarbleRace · Session Visual &amp; Sound Realism Update</div>
+    <h1>A Natural, Sunlit Outdoor Marble Race — Built to Look &amp; Sound Real</h1>
+    <p class="subtitle">
+      Every mechanical obstacle, bright neon glow, screen sparkle, and distraction is gone.
+      In its place is a calm, butter-smooth outdoor race across sculpted dirt, cobblestone, sand, gravel,
+      wood planks, mossy rock, glacial ice, and rippling water puddles — powered by real sunlight and live,
+      everyday sounds made on the fly.
     </p>
-    <div class="kpi-grid">
-      <div class="kpi"><div class="num">0</div><div class="lbl">Mid-course obstacles — pure terrain racing</div></div>
-      <div class="kpi green"><div class="num">8 + 2</div><div class="lbl">Realistic grounds, plus ramps &amp; puddles</div></div>
-      <div class="kpi amber"><div class="num">5</div><div class="lbl">Bright outdoor worlds with live sky &amp; sun</div></div>
-      <div class="kpi purple"><div class="num">101/101</div><div class="lbl">Marbles finish cleanly — 0 stuck, 0 escapes</div></div>
+    <div class="stats">
+      <div class="stat"><div class="num">20</div><div class="lbl">New visual &amp; sound realism upgrades</div></div>
+      <div class="stat"><div class="num">8</div><div class="lbl">Realistic bumpy ground surfaces</div></div>
+      <div class="stat"><div class="num">5</div><div class="lbl">Outdoor worlds (Alpine, Forest, Canyon…)</div></div>
+      <div class="stat"><div class="num">101</div><div class="lbl">Glass marbles racing smoothly together</div></div>
+      <div class="stat"><div class="num">4×</div><div class="lbl">Calmer, easier-to-follow slow motion</div></div>
+      <div class="stat"><div class="num">0</div><div class="lbl">Audio files downloaded — 100% live sound</div></div>
     </div>
   </header>
 
-  <nav class="toc" aria-label="Page sections">
-    <a href="#terrain-sandbox">Try the Surfaces &amp; Sounds</a>
-    <a href="#before-after">Old vs. New Track</a>
-    <a href="#journey">How a Race Works</a>
-    <a href="#gifs">Animated Clips</a>
-    <a href="#screenshots">Annotated Screenshots</a>
-    <a href="#all-features">Everything We Added</a>
-  </nav>
+  <section id="animations">
+    <h2>Watch It in Motion</h2>
+    <p class="lead">Looping recordings straight from the live game showing the sunlit outdoor scenery, smooth slow-motion pace, and pack racing.</p>
+    <div class="grid-3">
+      <article class="media-card">
+        <img src="261223-pomarblerace-showcase/start-flyover-anim.gif" alt="Animated flyover of the sunlit outdoor marble track and starting grid" />
+        <div class="cap">
+          <div class="tag">Animated Preview 1</div>
+          <h3>Outdoor Opening Flyover</h3>
+          <p>The camera glides smoothly over the sunlit valley, drifting clouds, roadside trees and boulders, and all 101 glass marbles lined up on the starting grid.</p>
+        </div>
+      </article>
+      <article class="media-card">
+        <img src="261223-pomarblerace-showcase/smooth-slowmo-terrains-anim.gif" alt="Animated smooth slow-motion rolling across bumpy outdoor terrains" />
+        <div class="cap">
+          <div class="tag">Animated Preview 2</div>
+          <h3>Butter-Smooth 4× Slow Motion</h3>
+          <p>Marbles glide evenly frame after frame with zero jumpiness over natural bumps, cobblestone grooves, ramps, and damp ground.</p>
+        </div>
+      </article>
+      <article class="media-card">
+        <img src="261223-pomarblerace-showcase/pack-action-finish-anim.gif" alt="Animated glass marble pack racing through banked canyon turns" />
+        <div class="cap">
+          <div class="tag">Animated Preview 3</div>
+          <h3>Natural Pack Racing &amp; Camera Tilt</h3>
+          <p>As marbles carve around banked turns, the camera gently leans with the curve while glass marbles reflect the sky and mountains around them.</p>
+        </div>
+      </article>
+    </div>
+  </section>
 
-  <!-- Interactive 1: Surface & Sound Sandbox -->
-  <section class="block" id="terrain-sandbox">
-    <h2>1. Feel &amp; Hear Every Ground Surface</h2>
-    <p class="sub">Pick any surface below to watch a glass marble roll over it — then click <strong>Play Sound Preview</strong> to hear how that surface sounds in the race.</p>
-    <div class="tab-bar" id="surfaceTabs"></div>
-    <div class="sandbox-box">
-      <canvas class="demo" id="surfaceCanvas" width="1140" height="270"></canvas>
-      <div class="sandbox-bar">
-        <button type="button" class="sound-btn" id="playSoundBtn">Play Sound Preview</button>
-        <span id="surfaceCaption" style="font-size:13.5px;color:#cbd5e1;"></span>
+  <section id="screenshots">
+    <h2>Annotated Snapshots</h2>
+    <p class="lead">Click any image to zoom in. Each picture highlights the everyday improvements you can see right away.</p>
+    <div class="grid-3">
+      <article class="media-card">
+        <img class="zoomable" src="261223-pomarblerace-showcase/sunlit-terrains-annotated.png" alt="Annotated screenshot showing 3D sunlit terrains, rock walls, roadside trees, and drifting clouds" />
+        <div class="cap">
+          <div class="tag">Look &amp; Lighting</div>
+          <h3>Real Sunlight, Shadows &amp; Roadside Scenery</h3>
+          <p>Sunlight now lines up with the visible sun in the sky, carving natural depth into every cobble, wood plank, sand ripple, cliff wall, and tree along the rim.</p>
+        </div>
+      </article>
+      <article class="media-card">
+        <img class="zoomable" src="261223-pomarblerace-showcase/puddles-glass-marbles-annotated.png" alt="Annotated screenshot showing clean glass marbles and rippling clear water puddles" />
+        <div class="cap">
+          <div class="tag">Water &amp; Glass</div>
+          <h3>Clean Glass &amp; Rippling Water Puddles</h3>
+          <p>Ripples bend reflections on the water surface, deep puddle centers look darker than the edges, and distracting sparkles, wall dots, and neon halos are completely gone.</p>
+        </div>
+      </article>
+      <article class="media-card">
+        <img class="zoomable" src="261223-pomarblerace-showcase/hud-mobile-controls-annotated.png" alt="Annotated mobile portrait screenshot showing clean HUD and touch SPIN button" />
+        <div class="cap">
+          <div class="tag">Phone &amp; Screen Clarity</div>
+          <h3>Simple Controls &amp; Uncluttered View</h3>
+          <p>On phones and tablets, the screen stays wide open with a clean top readout and easy one-thumb left, right, and SPIN controls.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section id="diagram">
+    <h2>How Every Layer Works Together</h2>
+    <p class="lead">Click any part of the outdoor race picture below to see what happens in simple, everyday language.</p>
+    <div class="diagram-panel">
+      <div class="svg-box">
+        <svg viewBox="0 0 680 390" role="img" aria-label="Interactive outdoor marble track cross-section diagram">
+          <defs>
+            <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e4f8c" />
+              <stop offset="70%" stop-color="#7eb6e0" />
+              <stop offset="100%" stop-color="#d8ebfa" />
+            </linearGradient>
+            <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#60b5d9" stop-opacity="0.88" />
+              <stop offset="100%" stop-color="#0f3e52" stop-opacity="0.96" />
+            </linearGradient>
+          </defs>
+          <!-- Sky Layer -->
+          <g class="layer-btn layer-active" data-layer="sky">
+            <rect x="0" y="0" width="680" height="175" fill="url(#skyGrad)" />
+            <circle cx="525" cy="58" r="26" fill="#fff5d6" />
+            <circle cx="525" cy="58" r="46" fill="#fff5d6" opacity="0.22" />
+            <ellipse cx="170" cy="64" rx="68" ry="20" fill="#f8fafc" opacity="0.65" />
+            <ellipse cx="210" cy="56" rx="44" ry="18" fill="#ffffff" opacity="0.72" />
+            <ellipse cx="385" cy="92" rx="76" ry="18" fill="#f8fafc" opacity="0.5" />
+            <text x="20" y="30" fill="#fff" font-size="14" font-weight="700">1. Sky, Sun &amp; Clouds</text>
+          </g>
+          <!-- Rock Walls & Props Layer -->
+          <g class="layer-btn" data-layer="walls">
+            <path d="M0,150 Q65,130 140,175 L180,260 L0,260 Z" fill="#6b7075" />
+            <path d="M0,150 Q65,130 140,175 L130,185 Q62,148 0,164 Z" fill="#4f7c46" />
+            <path d="M680,140 Q600,126 530,180 L495,260 L680,260 Z" fill="#5e646a" />
+            <path d="M680,140 Q600,126 530,180 L542,190 Q606,144 680,154 Z" fill="#4f7c46" />
+            <!-- Pines & boulders -->
+            <polygon points="58,105 40,148 76,148" fill="#2d5a34" />
+            <polygon points="58,86 43,122 73,122" fill="#3a7241" />
+            <rect x="54" y="148" width="8" height="12" fill="#5c3e26" />
+            <polygon points="615,96 595,142 635,142" fill="#2d5a34" />
+            <polygon points="615,75 599,114 631,114" fill="#3a7241" />
+            <rect x="611" y="142" width="8" height="12" fill="#5c3e26" />
+            <ellipse cx="106" cy="158" rx="18" ry="11" fill="#8b8f94" />
+            <ellipse cx="566" cy="154" rx="20" ry="12" fill="#84898f" />
+            <text x="512" y="128" fill="#f8fafc" font-size="13" font-weight="700">2. Cliffs &amp; Trees</text>
+          </g>
+          <!-- Sculpted Ground Layer -->
+          <g class="layer-btn" data-layer="ground">
+            <path d="M135,248 Q220,234 290,260 Q360,290 445,256 Q500,242 545,250 L545,320 L135,320 Z" fill="#847b6e" />
+            <rect x="155" y="252" width="26" height="12" rx="5" fill="#9c9589" />
+            <rect x="187" y="250" width="28" height="12" rx="5" fill="#777168" />
+            <rect x="220" y="254" width="24" height="12" rx="5" fill="#9a9386" />
+            <rect x="462" y="252" width="26" height="11" rx="4" fill="#8a6242" />
+            <rect x="492" y="250" width="28" height="11" rx="4" fill="#765236" />
+            <text x="155" y="302" fill="#f8fafc" font-size="13.5" font-weight="700">3. Bumpy 3D Ground (8 Natural Terrains)</text>
+          </g>
+          <!-- Puddle Layer -->
+          <g class="layer-btn" data-layer="puddle">
+            <path d="M276,260 Q340,256 408,260 Q395,286 340,287 Q290,285 276,260 Z" fill="url(#waterGrad)" />
+            <ellipse cx="342" cy="260" rx="54" ry="4" fill="none" stroke="#e0f2fe" stroke-width="1.5" opacity="0.8" />
+            <text x="292" y="248" fill="#e0f2fe" font-size="12.5" font-weight="700">4. Rippling Puddle</text>
+          </g>
+          <!-- Glass Marbles Layer -->
+          <g class="layer-btn" data-layer="marbles">
+            <circle cx="242" cy="238" r="14" fill="#ef4444" stroke="#fca5a5" stroke-width="1.5" />
+            <circle cx="237" cy="233" r="4" fill="#ffffff" opacity="0.8" />
+            <circle cx="328" cy="245" r="13" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.5" />
+            <circle cx="324" cy="241" r="3.6" fill="#ffffff" opacity="0.8" />
+            <circle cx="430" cy="236" r="13" fill="#f59e0b" stroke="#fde68a" stroke-width="1.5" />
+            <circle cx="426" cy="232" r="3.6" fill="#ffffff" opacity="0.8" />
+            <text x="200" y="213" fill="#fff" font-size="13" font-weight="700">5. Glass Marbles</text>
+          </g>
+          <!-- Live Sound Bar -->
+          <g class="layer-btn" data-layer="audio">
+            <rect x="0" y="320" width="680" height="70" fill="#0d1729" />
+            <path d="M24,355 Q50,335 76,355 T128,355 T180,355 T232,355 T284,355" fill="none" stroke="#fbbf24" stroke-width="3" />
+            <path d="M340,355 Q360,342 380,355 T420,355 T460,355 T500,355" fill="none" stroke="#38bdf8" stroke-width="2.5" opacity="0.85" />
+            <text x="518" y="360" fill="#fbbf24" font-size="13.5" font-weight="700">6. Live Sound Engine</text>
+          </g>
+        </svg>
+        <div class="pill-row">
+          <button class="layer-chip active" data-layer="sky">Sky &amp; Sun</button>
+          <button class="layer-chip" data-layer="walls">Cliffs &amp; Trees</button>
+          <button class="layer-chip" data-layer="ground">3D Ground</button>
+          <button class="layer-chip" data-layer="puddle">Puddle Water</button>
+          <button class="layer-chip" data-layer="marbles">Glass Marbles</button>
+          <button class="layer-chip" data-layer="audio">Live Sound</button>
+        </div>
       </div>
-      <div class="explain-strip" id="surfaceFacts"></div>
-    </div>
-  </section>
-
-  <!-- Interactive 2: Before / After Compare -->
-  <section class="block" id="before-after">
-    <h2>2. Old Obstacle Track vs. New Outdoor Run</h2>
-    <p class="sub">Drag the slider left and right to compare what the race used to look and feel like against the new obstacle-free outdoor hills, ramps, and puddles.</p>
-    <div class="sandbox-box">
-      <canvas class="demo" id="compareCanvas" width="1140" height="310"></canvas>
-      <div class="slider-row">
-        <span>Old Obstacle Track</span>
-        <input type="range" id="compareSlider" min="0" max="100" value="52" aria-label="Compare old track and new outdoor track" />
-        <span>New Outdoor Terrain</span>
+      <div class="diagram-info" id="diagramInfo">
+        <span class="badge" id="diagBadge">Layer 1 · Visual</span>
+        <h3 id="diagTitle">Sky, Sun &amp; Drifting Clouds</h3>
+        <p id="diagDesc">Soft, layered clouds drift naturally overhead while the glowing sun sits at the exact same angle as the shadows cast across the track. Distant valley haze blends the horizon gently so the landscape feels miles deep.</p>
+        <p id="diagExtra" style="color:#dbeafe;font-size:13.5px;margin-top:4px;"><strong>What you notice:</strong> Warm sunlit highlights and natural cool shadows instead of a flat, washed-out sky.</p>
       </div>
     </div>
   </section>
 
-  <!-- Interactive 3: 5-Step Journey Flowchart -->
-  <section class="block" id="journey">
-    <h2>3. How a Race Comes Alive (Click Any Step)</h2>
-    <p class="sub">Every time you press play, the game builds a brand-new downhill adventure in five simple steps.</p>
-    <div class="flow-grid" id="flowGrid"></div>
-    <div class="flow-detail" id="flowDetail"></div>
-  </section>
-
-  <!-- Animated GIFs -->
-  <section class="block" id="gifs">
-    <h2>4. Live Animated Clips from the Game</h2>
-    <p class="sub">These looping animations were recorded straight from the updated game running live on your computer. Click any clip to zoom in.</p>
-    <div class="gif-grid">
-      <article class="media-card">
-        <img src="261223-pomarblerace-showcase/start-gantry-flyover-anim.gif" alt="Pre-race flyover, start gantry countdown lights, cloth banners, and marble launch" />
-        <div class="media-body">
-          <h3>Pre-Race Flyover &amp; Green-Light Launch</h3>
-          <p>The camera swoops down over the outdoor track while the waving flags flutter in the breeze, the start lights count down, and all 101 marbles roll out together.</p>
-        </div>
-      </article>
-      <article class="media-card">
-        <img src="261223-pomarblerace-showcase/race-action-anim.gif" alt="Live race action across lumpy outdoor terrain, natural ramps, and puddles" />
-        <div class="media-body">
-          <h3>Racing Over Real Bumps, Ramps &amp; Puddles</h3>
-          <p>Marbles genuinely hop off curved hill crests, settle into drainage channels, splash across wet puddles, and chase each other under a bright outdoor sky.</p>
-        </div>
-      </article>
-      <article class="media-card">
-        <img src="261223-pomarblerace-showcase/terrain-hud-anim.gif" alt="Close-up of smooth live standings tower and outdoor terrain" />
-        <div class="media-body">
-          <h3>Smooth Live Standings &amp; Clear View</h3>
-          <p>Position rows slide smoothly whenever a marble passes another, with a compact speed and spin badge at the bottom that never blocks the road ahead.</p>
-        </div>
-      </article>
+  <section id="sound-demo">
+    <h2>Hear the Live Sound Engine</h2>
+    <p class="lead">The game uses zero recorded audio clips — every sound is created live in your browser. Click any card below to hear a live sample right here.</p>
+    <div class="sound-grid">
+      <button class="sound-btn" data-sound="cobble">
+        <span class="ico">🪨</span>
+        <strong>Glass on Cobblestones</strong>
+        <span>Steady glass-ball clatter paced to match calm slow-motion rolling.</span>
+      </button>
+      <button class="sound-btn" data-sound="gravel">
+        <span class="ico">✨</span>
+        <strong>Crushed Gravel Chatter</strong>
+        <span>Tiny crisp pebble ticks ringing through a hollow glass body.</span>
+      </button>
+      <button class="sound-btn" data-sound="puddle">
+        <span class="ico">💧</span>
+        <strong>Puddle Splash &amp; Wading</strong>
+        <span>Bubble plop on entry, soft rushing drag, and wet drying sheen.</span>
+      </button>
+      <button class="sound-btn" data-sound="landing">
+        <span class="ico">🪂</span>
+        <strong>Ramp Drop &amp; Settle</strong>
+        <span>Quiet air-spin glide followed by 3–4 fading bounce taps.</span>
+      </button>
+      <button class="sound-btn" data-sound="wind">
+        <span class="ico">🌬️</span>
+        <strong>Canyon Wind &amp; Birds</strong>
+        <span>Gentle stereo wind gusts moving left-to-right with distant bird calls.</span>
+      </button>
     </div>
   </section>
 
-  <!-- Annotated Screenshots -->
-  <section class="block" id="screenshots">
-    <h2>5. Annotated Screenshots (Click Any Image to Zoom)</h2>
-    <p class="sub">Numbered callouts highlight the key upgrades visible on screen — all explained in everyday language.</p>
-    <div class="shot-grid">
-      <article class="media-card">
-        <img src="261223-pomarblerace-showcase/race-overview-annotated.png" alt="Annotated overview of the outdoor start gate and track" />
-        <div class="media-body">
-          <h3>Outdoor Start Gate &amp; Open Sky</h3>
-          <ul class="legend">
-            <li><span class="num">1</span><span><strong>Bright Outdoor Sky &amp; Sun:</strong> Each race picks a sunlit landscape like Alpine Pass, Woodland Creek, or Red Rock Canyon.</span></li>
-            <li><span class="num">2</span><span><strong>3D Start Arch &amp; Waving Flags:</strong> Freshly modeled in Blender with soft cloth flags fluttering in the wind.</span></li>
-            <li><span class="num">3</span><span><strong>Natural Rocky Side Banks:</strong> Replaced red-and-white racing stripes with layered rock and earth canyon walls.</span></li>
-          </ul>
-        </div>
-      </article>
-      <article class="media-card">
-        <img src="261223-pomarblerace-showcase/terrains-puddles-annotated.png" alt="Annotated mid-race view of realistic terrains, puddles, and live HUD" />
-        <div class="media-body">
-          <h3>Realistic Ground, Puddles &amp; Glass Marbles</h3>
-          <ul class="legend">
-            <li><span class="num">1</span><span><strong>True Bumpy Track:</strong> Marbles physically ride over every hill, dip, and curve you see — no invisible flat floor.</span></li>
-            <li><span class="num">2</span><span><strong>Blended Terrain Surfaces:</strong> Gravel, cobblestone, mud, sand, ice, timber, and moss blend naturally with no sharp seams.</span></li>
-            <li><span class="num">3</span><span><strong>Clear Glass &amp; Smooth HUD:</strong> See-through marbles catch the sunlight, while the leaderboard glides effortlessly during overtakes.</span></li>
-          </ul>
-        </div>
-      </article>
-      <article class="media-card">
-        <img src="261223-pomarblerace-showcase/settings-hud-annotated.png" alt="Annotated view showing water droplets on the lens, timber planks, and Settings popup" />
-        <div class="media-body">
-          <h3>Water Drops on Lens, Timber Planks &amp; Settings</h3>
-          <ul class="legend">
-            <li><span class="num">1</span><span><strong>Real Lens Droplets:</strong> After splashing out of a puddle, shiny water beads cling to the camera and slide down.</span></li>
-            <li><span class="num">2</span><span><strong>Weathered Timber Planks:</strong> Outdoor wooden boardwalk with plank seams and soft mossy green edges.</span></li>
-            <li><span class="num">3</span><span><strong>Simple App Settings:</strong> Change your player initials, mute sound, or soften animations at any time.</span></li>
-          </ul>
-        </div>
-      </article>
-    </div>
-  </section>
-
-  <!-- Filterable Achievement Grid -->
-  <section class="block" id="all-features">
-    <h2>6. Everything Built in This Session — Plain-English Guide</h2>
-    <p class="sub">Filter by topic or type a word like <em>puddle</em>, <em>sound</em>, <em>sand</em>, or <em>replay</em> to explore every improvement.</p>
-    <div class="filter-controls">
-      <div class="tab-bar" id="catFilters" style="margin-bottom:0;">
-        <button type="button" class="tab-btn active" data-filter="all">All</button>
-        <button type="button" class="tab-btn" data-filter="terrain">Terrains &amp; Puddles</button>
-        <button type="button" class="tab-btn" data-filter="visuals">Visuals &amp; Sky</button>
-        <button type="button" class="tab-btn" data-filter="sound">Lifelike Sound</button>
-        <button type="button" class="tab-btn" data-filter="ai">Smart Rivals &amp; Coach</button>
-        <button type="button" class="tab-btn" data-filter="controls">Controls &amp; Replays</button>
-      </div>
-      <input type="search" class="search-input" id="featureSearch" placeholder="Search features..." aria-label="Search features" />
+  <section id="explorer">
+    <h2>All 20 Realism Improvements Explained Simply</h2>
+    <p class="lead">Browse, filter, or search every visual and sound upgrade added to PoMarbleRace in this update.</p>
+    <div class="controls">
+      <button class="tab active" data-filter="all">All 20</button>
+      <button class="tab" data-filter="visual">Look &amp; Lighting (1–10)</button>
+      <button class="tab" data-filter="audio">Sound &amp; Physics (11–20)</button>
+      <input class="search" id="searchBox" type="search" placeholder="Search (e.g. puddle, glass, wind)…" />
     </div>
     <div class="feature-grid" id="featureGrid"></div>
   </section>
 
+  <section id="journey">
+    <h2>What We Achieved Across This Session</h2>
+    <div class="timeline">
+      <div class="step">
+        <div class="s-lbl">Step 1 · Pure Terrain</div>
+        <h3>Removed All Obstacles</h3>
+        <p>Cleared out spinners, hammers, magnets, and artificial bumpers. Every race now flows purely across natural hills, rollers, gullies, puddles, and 8 outdoor surfaces.</p>
+      </div>
+      <div class="step">
+        <div class="s-lbl">Step 2 · Cleanup &amp; Speed</div>
+        <h3>Lean, Easy-to-Use Game</h3>
+        <p>Removed unused files, old props, and busy screen pop-ups. Organized code cleanly and tuned desktop and mobile layouts so the track takes center stage.</p>
+      </div>
+      <div class="step">
+        <div class="s-lbl">Step 3 · Comfort &amp; Clarity</div>
+        <h3>4× Slower &amp; Clean Screen</h3>
+        <p>Slowed motion to a smooth, relaxing pace, fixed choppy movement between physics steps, and removed screen raindrops, sparkles, wall dots, and white tunnel rings.</p>
+      </div>
+      <div class="step">
+        <div class="s-lbl">Step 4 · Peak Realism</div>
+        <h3>20 Visual &amp; Audio Upgrades</h3>
+        <p>Added true 3D surface bumps, aligned sunlight and shadows, mossy cliff walls, roadside trees and boulders, rippling depth-shaded water, and realistic live glass &amp; nature audio.</p>
+      </div>
+    </div>
+  </section>
+
   <footer>
-    PoMarbleRace Session Guide · Captured live from <code>http://localhost:5080</code> on December 23, 2026 · All interactive demos run right inside your browser with zero setup.
+    PoMarbleRace · Interactive Session Showcase · Generated locally from live game captures on 2026-12-23
   </footer>
 </div>
 
-<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Zoomed image">
-  <img id="lightboxImg" alt="" />
-</div>
+<div class="lightbox" id="lightbox"><img id="lightboxImg" alt="Zoomed preview" /></div>
 
 <script>
-// ── 1. Surface & Sound Interactive Sandbox ─────────────────────────────────────
-const SURFACES = [
-  { id: 'asphalt', name: 'Wet Road', color: '#475569', hi: '#94a3b8', bump: 5, speed: 4.3, bounce: 0, grip: 'High grip & steady speed', feel: 'Smooth hum with damp tire-like shimmer', sound: 'Subtle mineral rolling rumble', desc: 'A worn dark road with soft dark sheen along the middle where the marble pack rolls fastest.' },
-  { id: 'gravel', name: 'Loose Gravel', color: '#78716c', hi: '#d6d3d1', bump: 11, speed: 3.4, bounce: 1, grip: 'Rough & jittery', feel: 'Crushed stones chatter under the marble', sound: 'Crackling tiny pebble clinks', desc: 'Uneven crushed rocks make your marble dance slightly and throw tiny stone specks as you turn.' },
-  { id: 'cobble', name: 'Cobblestone', color: '#7e786f', hi: '#cbbca8', bump: 9, speed: 3.8, bounce: 0.7, grip: 'Firm & bumpy', feel: 'Rounded stones create a steady beat', sound: 'Rhythmic stone-on-stone clatter', desc: 'Old rounded river stones with recessed mortar lines that tap against the marble faster as you speed up.' },
-  { id: 'mud', name: 'Wet Mud', color: '#523826', hi: '#8c6648', bump: 12, speed: 2.3, bounce: 0, grip: 'Heavy & sticky', feel: 'Slows you down & coats the glass', sound: 'Soft squelching pops & thick drag', desc: 'Deep glossy mud leaves faint wheel ruts behind the pack and lightly smudges your marble until water washes it off.' },
-  { id: 'sand', name: 'Glittering Sand', color: '#d4b078', hi: '#fef3c7', bump: 8, speed: 2.6, bounce: 0, grip: 'Soft & dragging', feel: 'Carves trails in sunlit dunes', sound: 'Silky rushing grain hiss', desc: 'Sunlit rippled sand sparkles softly as you look across it, and all 101 marbles leave visible tracks behind.' },
-  { id: 'ice', name: 'Glacial Ice', color: '#7dd3fc', hi: '#e0f2fe', bump: 3, speed: 5.2, bounce: 0.2, grip: 'Very slippery!', feel: 'Long glides with wide turns', sound: 'Crisp skate-like ring & deep ice hum', desc: 'A glassy frozen surface showing cracked blue ice beneath a clear wet sheen.' },
-  { id: 'timber', name: 'Timber Planks', color: '#8a5a36', hi: '#d4a373', bump: 4, speed: 4.1, bounce: 0.4, grip: 'Crisp & bouncy', feel: 'Steady wooden plank rhythm', sound: 'Hollow warm wooden knock-knock', desc: 'Weathered outdoor boardwalk planks with mossy outer edges and tiny nail glints.' },
-  { id: 'moss', name: 'Mossy Slate', color: '#466142', hi: '#86efac', bump: 7, speed: 3.6, bounce: 0.1, grip: 'Damp & gentle', feel: 'Quiet cushioned rolling over moss', sound: 'Soft muffled earthy hum', desc: 'Cool slate rock partly blanketed in soft green moss beside woodland creeks.' },
-  { id: 'puddle', name: 'Rain Puddles', color: '#0284c7', hi: '#bae6fd', bump: 2, speed: 3.5, bounce: 0.2, grip: 'Splashing mirror pools', feel: 'Ripples spread & droplets hit lens', sound: 'Cheerful bubble plop & spray fizz', desc: 'Shallow oval basins dipped into the ground that mirror the sky, ripple when crossed, and rinse off mud.' },
-  { id: 'ramp', name: 'Natural Ramps', color: '#64748b', hi: '#fde68a', bump: 18, speed: 4.9, bounce: 1, grip: 'Airtime jumps & rollers', feel: 'Lift off crests into smooth bowls', sound: 'Quiet air rush, then surface thump', desc: 'Sculpted earthen hills and rolling whoops launch marbles skyward — rolling sound fades to wind until landing!' },
-];
-
-let curSurface = SURFACES[0];
-let rollX = 0, sTime = 0;
-const tabsEl = document.getElementById('surfaceTabs');
-const sCanvas = document.getElementById('surfaceCanvas');
-const sCtx = sCanvas.getContext('2d');
-
-function selectSurface(s) {
-  curSurface = s;
-  document.querySelectorAll('#surfaceTabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.id === s.id));
-  document.getElementById('surfaceCaption').textContent = s.desc;
-  document.getElementById('surfaceFacts').innerHTML = `
-    <div class="explain-chip"><strong>How It Grips</strong>${s.grip}</div>
-    <div class="explain-chip"><strong>How It Feels</strong>${s.feel}</div>
-    <div class="explain-chip"><strong>What You Hear</strong>${s.sound}</div>
-  `;
-}
-
-SURFACES.forEach((s) => {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'tab-btn'; b.dataset.id = s.id; b.textContent = s.name;
-  b.onclick = () => selectSurface(s);
-  tabsEl.appendChild(b);
-});
-selectSurface(SURFACES[0]);
-
-function drawSurfaceFrame() {
-  const w = sCanvas.width, h = sCanvas.height, floorY = 195;
-  sTime += 0.035; rollX = (rollX + curSurface.speed) % (w + 120);
-  const grad = sCtx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, '#0f2947'); grad.addColorStop(0.68, '#1e3a5f'); grad.addColorStop(1, '#091322');
-  sCtx.fillStyle = grad; sCtx.fillRect(0, 0, w, h);
-
-  // Soft sun glow
-  const sun = sCtx.createRadialGradient(w * 0.82, 58, 6, w * 0.82, 58, 130);
-  sun.addColorStop(0, 'rgba(255,245,214,0.85)'); sun.addColorStop(1, 'rgba(255,245,214,0)');
-  sCtx.fillStyle = sun; sCtx.fillRect(0, 0, w, h);
-
-  // Ground profile
-  const groundAt = (x) => {
-    if (curSurface.id === 'ramp') return floorY - Math.max(0, Math.sin((x / 210) * Math.PI)) * 52;
-    if (curSurface.id === 'puddle') return floorY + (x > 330 && x < 810 ? Math.sin(((x - 330) / 480) * Math.PI) * 20 : 0);
-    if (curSurface.id === 'cobble') return floorY - Math.abs(Math.sin(x * 0.085)) * 7;
-    if (curSurface.id === 'timber') return floorY - ((Math.floor(x / 52) % 2) * 2) - (x % 52 < 3 ? -3 : 0);
-    return floorY + Math.sin(x * 0.025 + sTime * 0.0) * curSurface.bump + Math.sin(x * 0.085) * (curSurface.bump * 0.4);
-  };
-
-  sCtx.beginPath(); sCtx.moveTo(0, h);
-  for (let x = 0; x <= w; x += 6) sCtx.lineTo(x, groundAt(x));
-  sCtx.lineTo(w, h); sCtx.closePath();
-  sCtx.fillStyle = curSurface.color; sCtx.fill();
-
-  sCtx.beginPath();
-  for (let x = 0; x <= w; x += 6) {
-    const y = groundAt(x);
-    if (x === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
-  }
-  sCtx.strokeStyle = curSurface.hi; sCtx.lineWidth = 3; sCtx.stroke();
-
-  // Puddle mirror water overlay
-  if (curSurface.id === 'puddle') {
-    sCtx.fillStyle = 'rgba(56,189,248,0.48)';
-    sCtx.fillRect(336, floorY + 2, 468, 22);
-    for (let k = 0; k < 4; k++) {
-      const rx = 500 + k * 55 + Math.sin(sTime * 2 + k) * 12;
-      sCtx.strokeStyle = `rgba(224,242,254,${0.4 + 0.3 * Math.sin(sTime * 3 + k)})`;
-      sCtx.beginPath(); sCtx.ellipse(rx, floorY + 9, 18 + (sTime * 14 + k * 9) % 34, 4, 0, 0, Math.PI * 2); sCtx.stroke();
-    }
-  }
-
-  // Rolling shiny marble
-  const mx = rollX - 60;
-  let my = groundAt(mx) - 24;
-  if (curSurface.id === 'ramp') {
-    const phase = (mx % 420);
-    if (phase > 120 && phase < 320) my -= Math.sin(((phase - 120) / 200) * Math.PI) * 72;
-  } else if (curSurface.bounce > 0) {
-    my -= Math.abs(Math.sin(sTime * 3.8)) * (curSurface.bounce * 8);
-  }
-
-  // Trail specks / ripples
-  if (curSurface.id === 'sand' || curSurface.id === 'mud') {
-    sCtx.fillStyle = 'rgba(0,0,0,0.28)';
-    sCtx.fillRect(Math.max(0, mx - 240), groundAt(Math.max(0, mx - 120)) - 2, Math.min(240, mx), 6);
-  }
-  const mGrad = sCtx.createRadialGradient(mx - 8, my - 8, 3, mx, my, 24);
-  mGrad.addColorStop(0, '#ffffff'); mGrad.addColorStop(0.28, '#ff6b6b');
-  mGrad.addColorStop(0.75, '#dc2626'); mGrad.addColorStop(1, '#7f1d1d');
-  sCtx.fillStyle = mGrad;
-  sCtx.beginPath(); sCtx.arc(mx, my, 24, 0, Math.PI * 2); sCtx.fill();
-  sCtx.fillStyle = 'rgba(255,255,255,0.75)';
-  sCtx.beginPath(); sCtx.arc(mx - 8, my - 9, 6, 0, Math.PI * 2); sCtx.fill();
-
-  requestAnimationFrame(drawSurfaceFrame);
-}
-requestAnimationFrame(drawSurfaceFrame);
-
-// Lightweight browser Web Audio preview matching each surface!
-let audioCtx = null;
-document.getElementById('playSoundBtn').onclick = () => {
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const now = audioCtx.currentTime;
-    const dur = 0.75;
-    const noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
-    const filt = audioCtx.createBiquadFilter();
-    const g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(0.18, now + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    if (curSurface.id === 'puddle') {
-      const osc = audioCtx.createOscillator(); const og = audioCtx.createGain();
-      osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(680, now + 0.18);
-      og.gain.setValueAtTime(0.22, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      osc.connect(og).connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.24);
-      filt.type = 'bandpass'; filt.frequency.value = 1800; filt.Q.value = 1.2;
-    } else if (curSurface.id === 'cobble' || curSurface.id === 'timber') {
-      const n = curSurface.id === 'timber' ? 6 : 9;
-      for (let k = 0; k < n; k++) {
-        const osc = audioCtx.createOscillator(); const og = audioCtx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(curSurface.id === 'timber' ? 190 : 390, now + k * (dur / n));
-        og.gain.setValueAtTime(0.18, now + k * (dur / n));
-        og.gain.exponentialRampToValueAtTime(0.001, now + k * (dur / n) + 0.06);
-        osc.connect(og).connect(audioCtx.destination);
-        osc.start(now + k * (dur / n)); osc.stop(now + k * (dur / n) + 0.07);
-      }
-      filt.type = 'lowpass'; filt.frequency.value = 450;
-    } else if (curSurface.id === 'ice') {
-      const osc = audioCtx.createOscillator(); const og = audioCtx.createGain();
-      osc.frequency.setValueAtTime(3200, now); osc.frequency.linearRampToValueAtTime(4100, now + dur);
-      og.gain.setValueAtTime(0.04, now); og.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(og).connect(audioCtx.destination); osc.start(now); osc.stop(now + dur);
-      filt.type = 'highpass'; filt.frequency.value = 2200;
-    } else if (curSurface.id === 'gravel') {
-      filt.type = 'bandpass'; filt.frequency.value = 2600; filt.Q.value = 2.0;
-    } else if (curSurface.id === 'mud') {
-      filt.type = 'lowpass'; filt.frequency.setValueAtTime(220, now); filt.frequency.linearRampToValueAtTime(520, now + 0.35);
-    } else if (curSurface.id === 'ramp') {
-      filt.type = 'bandpass'; filt.frequency.setValueAtTime(900, now); filt.frequency.exponentialRampToValueAtTime(300, now + 0.55);
-    } else {
-      filt.type = 'bandpass'; filt.frequency.value = curSurface.id === 'sand' ? 1400 : 420;
-    }
-    src.connect(filt).connect(g).connect(audioCtx.destination);
-    src.start(now); src.stop(now + dur + 0.02);
-  } catch { /* audio blocked */ }
-};
-
-// ── 2. Before / After Split Slider ────────────────────────────────────────────
-const cCanvas = document.getElementById('compareCanvas');
-const cCtx = cCanvas.getContext('2d');
-const cSlider = document.getElementById('compareSlider');
-
-function drawCompare() {
-  const w = cCanvas.width, h = cCanvas.height;
-  const split = (Number(cSlider.value) / 100) * w;
-
-  // Left: Old dark obstacle course
-  cCtx.save(); cCtx.beginPath(); cCtx.rect(0, 0, split, h); cCtx.clip();
-  cCtx.fillStyle = '#0f172a'; cCtx.fillRect(0, 0, w, h);
-  cCtx.fillStyle = '#334155'; cCtx.fillRect(0, 210, w, 100);
-  // Striped kerb & artificial pins/bars/magnets
-  for (let x = 0; x < w; x += 48) { cCtx.fillStyle = (x / 48) % 2 ? '#ef4444' : '#f8fafc'; cCtx.fillRect(x, 198, 48, 12); }
-  cCtx.fillStyle = '#e879f9'; cCtx.fillRect(180, 125, 16, 85); cCtx.fillRect(340, 125, 16, 85);
-  cCtx.fillStyle = '#c084fc'; cCtx.beginPath(); cCtx.arc(265, 110, 26, 0, Math.PI * 2); cCtx.fill();
-  cCtx.fillStyle = '#f8fafc'; cCtx.font = '700 18px system-ui'; cCtx.fillText('OLD: Dark indoor track + obstacles', 28, 44);
-  cCtx.font = '500 14px system-ui'; cCtx.fillStyle = '#94a3b8'; cCtx.fillText('Flat floor, striped rails, pins, spinning bars & magnets', 28, 68);
-  cCtx.restore();
-
-  // Right: New bright outdoor terrain
-  cCtx.save(); cCtx.beginPath(); cCtx.rect(split, 0, w - split, h); cCtx.clip();
-  const sky = cCtx.createLinearGradient(0, 0, 0, 220);
-  sky.addColorStop(0, '#2563eb'); sky.addColorStop(1, '#dbeafe');
-  cCtx.fillStyle = sky; cCtx.fillRect(0, 0, w, h);
-  const sun = cCtx.createRadialGradient(w * 0.85, 68, 8, w * 0.85, 68, 110);
-  sun.addColorStop(0, '#fff7d6'); sun.addColorStop(1, 'rgba(255,247,214,0)');
-  cCtx.fillStyle = sun; cCtx.fillRect(0, 0, w, h);
-  // Distant mountain ridges
-  cCtx.fillStyle = '#64748b'; cCtx.beginPath(); cCtx.moveTo(0, 210);
-  cCtx.lineTo(180, 115); cCtx.lineTo(390, 175); cCtx.lineTo(640, 95); cCtx.lineTo(900, 165); cCtx.lineTo(1140, 105); cCtx.lineTo(1140, 310); cCtx.lineTo(0, 310); cCtx.fill();
-  // Lumpy terrain + puddle
-  cCtx.fillStyle = '#7c6f64'; cCtx.beginPath(); cCtx.moveTo(0, 310);
-  for (let x = 0; x <= w; x += 12) cCtx.lineTo(x, 212 + Math.sin(x * 0.025) * 16 - (x > 640 && x < 810 ? Math.sin(((x - 640) / 170) * Math.PI) * 28 : 0));
-  cCtx.lineTo(w, 310); cCtx.fill();
-  cCtx.fillStyle = 'rgba(56,189,248,0.72)'; cCtx.beginPath(); cCtx.ellipse(945, 222, 85, 14, 0, 0, Math.PI * 2); cCtx.fill();
-  cCtx.fillStyle = '#0f172a'; cCtx.font = '700 18px system-ui'; cCtx.fillText('NEW: Sunlit outdoor hills, ramps & puddles', w - 415, 44);
-  cCtx.font = '500 14px system-ui'; cCtx.fillStyle = '#1e293b'; cCtx.fillText('Zero obstacles • real bumps • splashing water • lifelike sounds', w - 445, 68);
-  cCtx.restore();
-
-  // Divider handle
-  cCtx.strokeStyle = '#ffffff'; cCtx.lineWidth = 3;
-  cCtx.beginPath(); cCtx.moveTo(split, 0); cCtx.lineTo(split, h); cCtx.stroke();
-  cCtx.fillStyle = '#38bdf8'; cCtx.beginPath(); cCtx.arc(split, h / 2, 16, 0, Math.PI * 2); cCtx.fill();
-  cCtx.fillStyle = '#082f49'; cCtx.font = '800 13px system-ui'; cCtx.fillText('↔', split - 6, h / 2 + 5);
-}
-cSlider.oninput = drawCompare;
-drawCompare();
-
-// ── 3. 5-Step Journey Flowchart ───────────────────────────────────────────────
-const STEPS = [
-  { n: 1, title: 'Pick an Outdoor World', mini: 'Alpine, Forest, Canyon, Quarry or Autumn', body: 'Every race opens under a fresh open-air sky with sunlight, clouds, soft mist, and matching canyon walls — or turn on Live Weather to borrow real-world breeze and conditions.' },
-  { n: 2, title: 'Build Bumpy Hills & Puddles', mini: 'No obstacles — pure natural ground', body: 'The game shapes one continuous lumpy trail filled with gravel, cobblestone, wet mud, sand, ice, mossy rock, timber ramps, rolling hills, split gullies, and shallow puddles you really dip into.' },
-  { n: 3, title: 'Unleash 100 Smart Rivals', mini: 'Individual styles + safer steering', body: 'Every rival marble has its own personality and smart driving instinct — hugging fast curves, steering around slower mud or puddles, and drafting inside the slipstream behind the pack.' },
-  { n: 4, title: 'Shiny Glass & Splashing Water', mini: 'Refraction, ripples & wet trails', body: 'Top marbles gleam like real colored glass, puddles ripple when marbles splash through, muddy marbles darken and rinse clean in water, and soft cloth flags wave at the start and finish.' },
-  { n: 5, title: 'Lifelike Sounds & Race Coach', mini: 'Surface-matched audio + tips', body: 'You hear crisp pebble clinks on gravel, rhythmic taps on wood planks, icy skate-rings, puddle plops, quiet wind in mid-air jumps, distant outdoor wildlife, and a helpful tip at the finish line.' },
-];
-const flowGrid = document.getElementById('flowGrid');
-const flowDetail = document.getElementById('flowDetail');
-function showStep(i) {
-  const s = STEPS[i];
-  document.querySelectorAll('.flow-node').forEach((n, idx) => n.classList.toggle('active', idx === i));
-  flowDetail.innerHTML = `<h3>Step ${s.n}: ${s.title}</h3><p>${s.body}</p>`;
-}
-STEPS.forEach((s, i) => {
-  const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'flow-node';
-  btn.innerHTML = `<div class="flow-step">${s.n}</div><div class="flow-title">${s.title}</div><div class="flow-mini">${s.mini}</div>`;
-  btn.onclick = () => showStep(i);
-  flowGrid.appendChild(btn);
-});
-showStep(0);
-
-// ── 4. Filterable Plain-English Feature Grid ──────────────────────────────────
 const FEATURES = [
-  { cat: 'terrain', label: 'Terrains & Puddles', title: 'All Obstacles Removed', desc: 'Cleared out pins, spinning bars, pendulums, kickers, magnets, and conveyors so natural gravity and terrain decide every race.' },
-  { cat: 'terrain', label: 'Terrains & Puddles', title: 'Real Bumpy Ground', desc: 'Marbles now roll and hop over the exact same lumps, dips, and ruts that you see on screen — no hidden flat track underneath.' },
-  { cat: 'terrain', label: 'Terrains & Puddles', title: 'Natural Ramps & Rollers', desc: 'Sculpted launch hills send marbles briefly airborne into smooth landing bowls and rhythmic whoop rollers.' },
-  { cat: 'terrain', label: 'Terrains & Puddles', title: 'Braided Drainage Channels', desc: 'Raised center sandbars naturally split the 101-marble pack into twin fast outer channels without artificial divider walls.' },
-  { cat: 'terrain', label: 'Terrains & Puddles', title: 'Recessed Mirror Puddles', desc: 'Shallow oval pools carved straight into the ground reflect the sky, ripple when marbles cross, and darken damp rims.' },
-  { cat: 'terrain', label: 'Terrains & Puddles', title: 'Live Sand & Mud Trails', desc: 'Rolling marbles press visible darkened tracks into soft sand and wet mud so you can see where the pack just carved through.' },
-  { cat: 'terrain', label: 'Terrains & Puddles', title: 'Slipstream Drafting', desc: 'Tucking behind faster marbles cuts wind resistance and gently pulls you forward for exciting slingshot passes.' },
-  { cat: 'terrain', label: 'Terrains & Puddles', title: 'Layered Rock Side Banks', desc: 'Replaced red-and-white racing stripes with organic layered earth and canyon rock walls matching each biome.' },
-  { cat: 'visuals', label: 'Visuals & Sky', title: 'Seamless Blended Grounds', desc: 'Wet road, gravel, cobblestone, mud, sand, ice, wood planks, and moss fade into each other smoothly with no sharp seams.' },
-  { cat: 'visuals', label: 'Visuals & Sky', title: 'Daylight Sky & Sun Reflections', desc: 'Five bright outdoor skies with glowing sun halos and drifting clouds mirror across both glass marbles and puddles.' },
-  { cat: 'visuals', label: 'Visuals & Sky', title: 'True See-Through Glass Marbles', desc: 'Leading marbles and your own marble refract the track behind them with subtle rainbow rims and spinning inner swirls.' },
-  { cat: 'visuals', label: 'Visuals & Sky', title: 'Mud Coating & Water Rinse', desc: 'Rolling through mud temporarily dulls your marble’s shine — splashing through the next puddle washes it sparkling clean.' },
-  { cat: 'visuals', label: 'Visuals & Sky', title: '3D Blender Start Gate & Podium', desc: 'Custom-built start arch, waving fabric flags, break-through finish tape, and a golden winner’s trophy podium.' },
-  { cat: 'sound', label: 'Lifelike Sound', title: 'Realistic Surface Rolling', desc: 'Unique sounds for every ground: pebble clinks on gravel, rhythmic taps on cobbles & wood planks, silky hiss on sand.' },
-  { cat: 'sound', label: 'Lifelike Sound', title: 'Puddle Plops & Mud Squelch', desc: 'Splashing into water plays a bubbly plop and spray fizz; mud plays soft sticky squelches as marbles push through.' },
-  { cat: 'sound', label: 'Lifelike Sound', title: 'Airborne Quiet & Landing Thumps', desc: 'Rolling noise fades to rushing wind when you fly off a ramp, then lands with a sound matching what you hit.' },
-  { cat: 'sound', label: 'Lifelike Sound', title: 'Icy Ring & Outdoor Wildlife', desc: 'Glacial ice rings and hums under speed, while distant birds, frogs, hawks, and breezes react to each landscape.' },
-  { cat: 'sound', label: 'Lifelike Sound', title: 'Natural Canyon Echoes', desc: 'Sound reflections adapt live as the track narrows or opens up so tight stretches feel closer and valleys feel wide.' },
-  { cat: 'ai', label: 'Smart Rivals & Coach', title: 'Smarter Hazard-Aware Rivals', desc: 'Trained local rival steering helps pack marbles steer cleaner lines, hug curves, and avoid getting bogged down.' },
-  { cat: 'ai', label: 'Smart Rivals & Coach', title: 'Live Win-Odds & Upset Alerts', desc: 'Updated win-chance estimates power an exciting "UPSET ALERT" banner whenever a surprise leader takes over.' },
-  { cat: 'ai', label: 'Smart Rivals & Coach', title: 'Personal Post-Race Coach Note', desc: 'After each race you get a short, friendly tip based on your top speed, mud/sand time, drafting, and spin bursts.' },
-  { cat: 'controls', label: 'Controls & Replays', title: 'Spin-Burst Move (Space Bar)', desc: 'Press Space on the ground for a quick burst of side-spin and snap to carve out of slow spots or pass traffic.' },
-  { cat: 'controls', label: 'Controls & Replays', title: 'Buttery-Smooth HUD & Telemetry', desc: 'Redesigned standings tower, threat arrows, and compact speed/draft/spin pill animate smoothly without slowing the game.' },
-  { cat: 'controls', label: 'Controls & Replays', title: 'Photo-Finish Slider & Clip Save', desc: 'Drag a slider after the race to replay the final 3 seconds frame by frame, or save a short WebM video clip.' },
-  { cat: 'controls', label: 'Controls & Replays', title: 'World-Record Ghosts & Weather', desc: 'Optionally sync sky breeze with live Open-Meteo weather and race against the fastest saved world-record ghost marble.' },
+  { n: 1, k: 'visual', title: 'Real 3D Bumps on Every Surface', desc: 'Added sculpted surface depth to asphalt, gravel, cobblestones, mud, sand, ice, wood planks, and moss.', see: 'Sunlight catches every stone, plank seam, sand ripple, and tire groove.' },
+  { n: 2, k: 'visual', title: 'Aligned Sun, Shadows & Stronger Contrast', desc: 'Moved the shadow-casting sun to match the visible sun in the sky and lowered flat washed-out fill light.', see: 'Crisp, realistic sunlight and rich shadows that give the track real shape.' },
+  { n: 3, k: 'visual', title: 'True Rippling Water Puddles', desc: 'Connected live water wave ripples to reflections, added deeper-center color darkening, and softened shoreline edges.', see: 'Puddles bend reflections naturally and look wet and deep instead of flat.' },
+  { n: 4, k: 'visual', title: 'Detailed Sky & Mountain Reflections', desc: 'Upgraded glass marble reflections from a simple color strip to a detailed sky, clouds, sun, and mountain horizon.', see: 'Marbles reflect the outdoor world around them without fake glitter.' },
+  { n: 5, k: 'visual', title: 'Natural Drifting Clouds & Valley Haze', desc: 'Replaced repeating grid clouds with soft, shifting layered clouds and warm sunlit distance haze.', see: 'The sky feels broad, airy, and realistic from start line to horizon.' },
+  { n: 6, k: 'visual', title: 'Sculpted Rock Cliffs with Mossy Tops', desc: 'Turned flat painted side walls into layered rock faces with dark damp bottom seams and biome-matched mossy or snowy crests.', see: 'No more plastic trough walls — the track looks carved into nature.' },
+  { n: 7, k: 'visual', title: 'Roadside Trees, Boulders & Scrub', desc: 'Scattered pines, autumn trees, boulders, and canyon scrub along the outer edges of every track.', see: 'Grounds the race inside a living outdoor landscape with instant loading.' },
+  { n: 8, k: 'visual', title: 'Deeper Glass Marbles & Wet/Mud Wear', desc: 'Removed rainbow arcade glow from marbles, added soft shadowing under tight packs, and let wetness and mud coat every marble.', see: 'Marbles look like real solid glass balls sharing the same muddy, wet trail.' },
+  { n: 9, k: 'visual', title: 'Removed Distracting Neon Glows', desc: 'Turned off bright glowing leader spotlights and loud light beams, keeping only soft faint speed wisps.', see: 'Clean, natural daylight realism from every angle.' },
+  { n: 10, k: 'visual', title: 'Natural Camera Weight & Eye Comfort', desc: 'Added gentle camera lean through banked turns and subtle brightness adjustment between sun and shade.', see: 'Watching a race feels smooth, grounded, and cinematic.' },
+  { n: 11, k: 'audio', title: 'Sound Synced to Calm Slow Motion', desc: 'Matched rolling pitch, cobble clicks, and pebble rattle speed to the relaxed 4× slower motion.', see: 'What you hear matches the calm pace your eyes see.' },
+  { n: 12, k: 'audio', title: 'Real Glass-Sphere Rolling Resonance', desc: 'Filtered ground grit through tuned glass-ball frequencies as marbles roll.', see: 'Every surface sounds unmistakably like hard glass rolling over it.' },
+  { n: 13, k: 'audio', title: '101-Marble Swirling Pack Chorus', desc: 'Added gentle left-and-right glass clatter that swells whenever dozens of marbles bunch up near the camera.', see: 'Captures the unmistakable sound of a real pack of cascading marbles.' },
+  { n: 14, k: 'audio', title: 'Weight & G-Force Feel in Sound', desc: 'Connected real vertical bumps and turn pressure to rolling loudness and depth.', see: 'Marbles sound heavier entering ramp dips and lighter cresting hills.' },
+  { n: 15, k: 'audio', title: 'Ramp Lip Tap, Air Spin & Bounce Settle', desc: 'Added a crisp tap on launch, a soft whistle from spinning in mid-air, and 3–4 shrinking taps when landing.', see: 'Jumps off natural ramps feel playful, physical, and complete.' },
+  { n: 16, k: 'audio', title: 'Water Wading & Wet-Rolling Exit Tail', desc: 'Layered continuous splashing bubbles inside puddles plus a drying sheen sound for almost 2 seconds afterward.', see: 'Puddles sound wet all the way through and as marbles dry off.' },
+  { n: 17, k: 'audio', title: 'Size- & Speed-Realistic Glass Clinks', desc: 'Harder crashes ring brighter and sharper while heavier marbles ring naturally deeper than lighter ones.', see: 'Every collision sounds distinct instead of repeating one flat click.' },
+  { n: 18, k: 'audio', title: 'Outdoor Canyon & Forest Acoustics', desc: 'Replaced one flat echo with tailored spaces: crisp canyon echoes, soft forest damping, and bright alpine air.', see: 'Each outdoor world sounds like its own real place.' },
+  { n: 19, k: 'audio', title: 'Swirling Wind, Creek Trickle & Birds', desc: 'Upgraded flat background wind to gentle stereo gusts, richer distant birds, and soft trickling water near puddles.', see: 'Calming outdoor atmosphere that never drowns out the marbles.' },
+  { n: 20, k: 'audio', title: 'Natural Distance & Side-to-Side Hearing', desc: 'Softened sharp high frequencies on faraway collisions and added tiny timing differences for sounds to your left or right.', see: 'You can instinctively tell how far away and which side action is happening.' },
 ];
 
-const featGrid = document.getElementById('featureGrid');
-let activeCat = 'all';
-function renderFeatures() {
-  const q = document.getElementById('featureSearch').value.trim().toLowerCase();
-  const list = FEATURES.filter(f => (activeCat === 'all' || f.cat === activeCat) && (!q || `${f.title} ${f.desc} ${f.label}`.toLowerCase().includes(q)));
-  featGrid.innerHTML = list.map(f => `
-    <article class="feat-card" data-cat="${f.cat}">
-      <span class="feat-tag">${f.label}</span>
-      <h4>${f.title}</h4>
-      <p>${f.desc}</p>
-    </article>
-  `).join('') || `<p style="color:var(--muted);">No features matched "${q}".</p>`;
-}
-document.querySelectorAll('#catFilters .tab-btn').forEach(btn => {
-  btn.onclick = () => {
-    activeCat = btn.dataset.filter;
-    document.querySelectorAll('#catFilters .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
-    renderFeatures();
-  };
+const grid = document.getElementById('featureGrid');
+FEATURES.forEach(f => {
+  const el = document.createElement('article');
+  el.className = 'f-card';
+  el.dataset.kind = f.k;
+  el.dataset.text = `${f.title} ${f.desc} ${f.see}`.toLowerCase();
+  el.innerHTML = `
+    <div class="f-top">
+      <div class="f-num ${f.k === 'audio' ? 'audio' : ''}">${f.n}</div>
+      <div class="f-kind">${f.k === 'visual' ? 'Look & Lighting' : 'Sound & Physics'}</div>
+    </div>
+    <h3>${f.title}</h3>
+    <p>${f.desc}</p>
+    <div class="f-benefit"><strong>You notice:</strong> ${f.see}</div>`;
+  grid.appendChild(el);
 });
-document.getElementById('featureSearch').oninput = renderFeatures;
-renderFeatures();
 
-// ── 5. Lightbox for Screenshots & GIFs ────────────────────────────────────────
+let curFilter = 'all';
+const searchBox = document.getElementById('searchBox');
+function applyFilter() {
+  const q = searchBox.value.trim().toLowerCase();
+  document.querySelectorAll('.f-card').forEach(c => {
+    const okKind = curFilter === 'all' || c.dataset.kind === curFilter;
+    const okText = !q || c.dataset.text.includes(q);
+    c.classList.toggle('hidden', !(okKind && okText));
+  });
+}
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    curFilter = btn.dataset.filter;
+    applyFilter();
+  });
+});
+searchBox.addEventListener('input', applyFilter);
+
+// Interactive Diagram
+const LAYERS = {
+  sky: { badge: 'Layer 1 · Visual', title: 'Sky, Sun & Drifting Clouds', desc: 'Soft, layered clouds drift naturally overhead while the glowing sun sits at the exact same angle as the shadows cast across the track. Distant valley haze blends the horizon gently so the landscape feels miles deep.', extra: 'What you notice: Warm sunlit highlights and natural cool shadows instead of a flat, washed-out sky.' },
+  walls: { badge: 'Layer 2 · Scenery', title: 'Sculpted Cliffs, Moss & Roadside Trees', desc: 'Side embankments are shaped like layered rock with dark damp bottom seams and biome-matched mossy or snowy ledges. Pine trees, autumn trees, boulders, and canyon scrub line the outer rim to anchor the track in nature.', extra: 'What you notice: A believable outdoor canyon instead of bare striped walls.' },
+  ground: { badge: 'Layer 3 · Touch & Depth', title: 'Bumpy 3D Ground Across 8 Terrains', desc: 'All 8 surfaces — asphalt, gravel, cobblestone, mud, sand, ice, wood planks, and moss — blend smoothly together with real bumpy shading so sunlight highlights every groove, stone, and marble track.', extra: 'What you notice: Clear visual texture telling you whether the road ahead is slick, rough, or soft.' },
+  puddle: { badge: 'Layer 4 · Water', title: 'Rippling, Depth-Shaded Puddles', desc: 'Every puddle reacts to marbles crossing it with expanding ripples that actually bend reflections, deeper dark centers, soft damp rims, and natural sky reflections without glowing artificially.', extra: 'What you notice: Clear, believable water that splashes and cools marbles down.' },
+  marbles: { badge: 'Layer 5 · Hero Objects', title: 'Solid Glass Marbles with Real Reflections', desc: 'Each glass marble reflects the sky, sun, and distant mountains. As marbles roll through mud or puddles, they visibly turn matte or glossy wet — and tight packs cast subtle shadows on each other.', extra: 'What you notice: Colorful, authentic glass spheres with zero distracting neon halos.' },
+  audio: { badge: 'Layer 6 · Live Audio', title: 'Live Physics-Driven Sound Engine', desc: 'No sound files are downloaded. Your browser generates glass-on-stone rolling, pebble clicks, water splashes, ramp bounces, pack clatter, swirling canyon wind, and distant bird calls live as the race unfolds.', extra: 'What you notice: Calm, realistic sound matched to the slower motion, terrain, and distance.' },
+};
+function selectLayer(id) {
+  const info = LAYERS[id];
+  if (!info) return;
+  document.querySelectorAll('.layer-btn').forEach(g => g.classList.toggle('layer-active', g.dataset.layer === id));
+  document.querySelectorAll('.layer-chip').forEach(b => b.classList.toggle('active', b.dataset.layer === id));
+  document.getElementById('diagBadge').textContent = info.badge;
+  document.getElementById('diagTitle').textContent = info.title;
+  document.getElementById('diagDesc').textContent = info.desc;
+  document.getElementById('diagExtra').innerHTML = `<strong>${info.extra.split(':')[0]}:</strong>${info.extra.split(':').slice(1).join(':')}`;
+}
+document.querySelectorAll('.layer-btn, .layer-chip').forEach(el => {
+  el.addEventListener('click', () => selectLayer(el.dataset.layer));
+});
+
+// Lightbox
 const lb = document.getElementById('lightbox');
 const lbImg = document.getElementById('lightboxImg');
-document.querySelectorAll('.media-card img').forEach(img => {
-  img.onclick = () => { lbImg.src = img.src; lbImg.alt = img.alt; lb.classList.add('open'); };
+document.querySelectorAll('img.zoomable, .media-card img').forEach(img => {
+  img.addEventListener('click', () => { lbImg.src = img.src; lb.classList.add('open'); });
 });
-lb.onclick = () => lb.classList.remove('open');
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') lb.classList.remove('open'); });
+lb.addEventListener('click', () => lb.classList.remove('open'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
+
+// Live Web Audio Demos
+let actx = null;
+function playDemo(kind, btn) {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('playing'));
+  btn.classList.add('playing');
+  setTimeout(() => btn.classList.remove('playing'), 1600);
+  const now = actx.currentTime;
+  const master = actx.createGain();
+  master.gain.setValueAtTime(0.32, now);
+  master.connect(actx.destination);
+
+  const noise = (dur) => {
+    const b = actx.createBuffer(1, Math.floor(actx.sampleRate * dur), actx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = actx.createBufferSource();
+    s.buffer = b;
+    return s;
+  };
+  const ring = (f, t, dur, gain) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.02);
+  };
+
+  if (kind === 'cobble') {
+    for (let i = 0; i < 8; i++) {
+      const t = now + i * 0.16;
+      ring(360 + (i % 3) * 45, t, 0.08, 0.45);
+      ring(1820 + (i % 2) * 140, t, 0.06, 0.14);
+    }
+  } else if (kind === 'gravel') {
+    for (let i = 0; i < 18; i++) {
+      const t = now + i * 0.075 + Math.random() * 0.025;
+      ring(2100 + Math.random() * 2200, t, 0.035, 0.16);
+    }
+  } else if (kind === 'puddle') {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.setValueAtTime(220, now); o.frequency.exponentialRampToValueAtTime(680, now + 0.16);
+    g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(0.5, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+    o.connect(g).connect(master); o.start(now); o.stop(now + 0.28);
+    const ns = noise(1.2), bp = actx.createBiquadFilter(), ng = actx.createGain();
+    bp.type = 'bandpass'; bp.frequency.setValueAtTime(1400, now); bp.Q.value = 0.8;
+    ng.gain.setValueAtTime(0.32, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+    ns.connect(bp).connect(ng).connect(master); ns.start(now);
+  } else if (kind === 'landing') {
+    [0.0, 0.45, 0.68, 0.85, 0.96].forEach((dt, idx) => {
+      const scale = Math.pow(0.55, idx);
+      ring(idx === 0 ? 480 : 1480, now + dt, 0.11 * scale + 0.04, 0.42 * scale);
+      ring(idx === 0 ? 1900 : 2840, now + dt, 0.07, 0.15 * scale);
+    });
+  } else if (kind === 'wind') {
+    const ns = noise(1.6), lp = actx.createBiquadFilter(), ng = actx.createGain();
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(340, now);
+    lp.frequency.linearRampToValueAtTime(780, now + 0.8); lp.frequency.linearRampToValueAtTime(320, now + 1.6);
+    ng.gain.setValueAtTime(0.001, now); ng.gain.linearRampToValueAtTime(0.35, now + 0.6);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+    ns.connect(lp).connect(ng).connect(master); ns.start(now);
+    const b = actx.createOscillator(), bg = actx.createGain();
+    b.frequency.setValueAtTime(1650, now + 0.35); b.frequency.exponentialRampToValueAtTime(2550, now + 0.52);
+    b.frequency.exponentialRampToValueAtTime(1820, now + 0.68);
+    bg.gain.setValueAtTime(0.001, now + 0.35); bg.gain.linearRampToValueAtTime(0.18, now + 0.5);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    b.connect(bg).connect(master); b.start(now + 0.35); b.stop(now + 0.75);
+  }
+}
+document.querySelectorAll('.sound-btn').forEach(btn => {
+  btn.addEventListener('click', () => playDemo(btn.dataset.sound, btn));
+});
 </script>
 </body>
 </html>

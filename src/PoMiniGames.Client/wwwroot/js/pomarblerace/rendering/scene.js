@@ -7,7 +7,7 @@
 // (platform/3d/shadows.js) on high / PCSS alone on medium. Low keeps the old FXAA-only path.
 import * as THREE from 'three-eco/webgpu';
 import {
-  Fn, convertToTexture, dot, max, mix, renderOutput, screenUV, sin, smoothstep, step, uniform, vec3, vec4,
+  Fn, convertToTexture, dot, max, mix, renderOutput, screenUV, uniform, vec3, vec4,
 } from 'three-eco/tsl';
 import { bloom } from 'three-eco/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three-eco/addons/tsl/display/FXAANode.js';
@@ -229,30 +229,59 @@ export function createScene(container, renderer, stage) {
   // r187+ cube-target PMREM (no CubeUVReflectionMapping) + optional r188 GPUTimer & Forward+ ClusteredLighting.
   const gpuTimer = gpuTimeWanted() ? createGpuTimer(THREE, renderer) : null;
   const clustered = attachNativeClusteredLighting(renderer, { tier });
-  // #14 Physically based outdoor atmospheric sky dome (Rayleigh/Mie gradient + sun disc + clouds)
-  // that follows the camera and drives live reflections on glass marbles, wet terrain & puddles.
+  // #14 Physically based outdoor atmospheric sky dome (Rayleigh/Mie gradient + sun disc + FBM clouds)
+  // that follows the camera, aligns the directional shadow sun, and drives live reflections.
   const uSkyZenith = uniform(new THREE.Color(0x1e4f8c));
   const uSkyHorizon = uniform(new THREE.Color(0xcfe7fb));
   const uSkyGround = uniform(new THREE.Color(0x4b5a68));
   const uSunColor = uniform(new THREE.Color(0xfff5d6));
   const uSunDir = uniform(new THREE.Vector3(0.32, 0.42, 0.85).normalize());
+  const sunOffset = new THREE.Vector3();
+  const syncSunOffset = () => {
+    sunOffset.copy(uSunDir.value).multiplyScalar(92);
+    if (sunOffset.y < 36) sunOffset.y = 36;
+  };
+  syncSunOffset();
   const skyGeo = new THREE.SphereGeometry(900, 32, 18);
   const skyMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
   {
-    const { positionLocal, normalize, dot, max, pow, mix, smoothstep, clamp, vec3, float, sin, time } = TSL;
+    const {
+      positionLocal, normalize, dot, max, pow, mix, smoothstep, clamp, vec2, vec3, float,
+      sin, floor, fract, time,
+    } = TSL;
+    const hash21 = (p) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453123));
+    const noise2 = (p) => {
+      const i = floor(p);
+      const f = fract(p);
+      const u = f.mul(f).mul(float(3.0).sub(f.mul(2.0)));
+      return mix(
+        mix(hash21(i), hash21(i.add(vec2(1.0, 0.0))), u.x),
+        mix(hash21(i.add(vec2(0.0, 1.0))), hash21(i.add(vec2(1.0, 1.0))), u.x),
+        u.y,
+      );
+    };
     const d = normalize(positionLocal);
     const upT = smoothstep(0.0, 0.72, max(d.y, float(0.0)));
     const downT = smoothstep(0.0, -0.35, d.y);
     const skyCol = mix(uSkyHorizon, uSkyZenith, upT);
     const fullSky = mix(skyCol, uSkyGround, downT);
-    // Mie sun halo + crisp disc
+    // Mie sun halo + crisp disc + warm horizon aerial perspective inscattering (#5)
     const sd = max(dot(d, uSunDir), float(0.0));
-    const halo = pow(sd, float(12.0)).mul(0.36).add(pow(sd, float(180.0)).mul(2.4));
-    // Soft high-altitude drifting clouds
-    const clMask = smoothstep(0.08, 0.48, d.y);
-    const clNoise = sin(d.x.mul(7.0).add(time.mul(0.04))).mul(sin(d.z.mul(6.0).sub(time.mul(0.03)))).mul(0.5).add(0.5);
-    const clouds = smoothstep(0.58, 0.9, clNoise).mul(clMask).mul(0.35);
-    skyMat.colorNode = clamp(fullSky.add(uSunColor.mul(halo)).add(vec3(1.0, 0.98, 0.95).mul(clouds)), 0.0, 4.0);
+    const halo = pow(sd, float(10.0)).mul(0.32).add(pow(sd, float(180.0)).mul(2.2));
+    const hazeBand = pow(sd, float(5.0)).mul(smoothstep(0.36, -0.04, d.y)).mul(0.28);
+    // 3-octave domain-warped FBM drifting clouds with warm silver lining (#5)
+    const cloudUv = d.xz.div(max(d.y, float(0.14))).mul(0.85).add(vec2(time.mul(0.008), time.mul(0.004)));
+    const warp = noise2(cloudUv.mul(1.2));
+    const c1 = noise2(cloudUv.mul(1.8).add(vec2(warp.mul(0.65), warp.mul(-0.45))));
+    const c2 = noise2(cloudUv.mul(3.9).sub(vec2(time.mul(0.012), warp.mul(0.3))));
+    const c3 = noise2(cloudUv.mul(8.2));
+    const fbm = c1.mul(0.56).add(c2.mul(0.30)).add(c3.mul(0.14));
+    const clMask = smoothstep(0.05, 0.28, d.y);
+    const clDensity = smoothstep(0.50, 0.84, fbm).mul(clMask);
+    const silver = pow(sd, float(5.0)).mul(0.45).add(0.82);
+    const cloudCol = mix(vec3(0.76, 0.80, 0.86), uSunColor.mul(silver), smoothstep(0.50, 0.72, fbm).mul(0.65));
+    const withSky = fullSky.add(uSunColor.mul(halo.add(hazeBand)));
+    skyMat.colorNode = clamp(mix(withSky, cloudCol, clDensity.mul(0.78)), 0.0, 3.6);
   }
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
   skyDome.frustumCulled = false;
@@ -260,17 +289,61 @@ export function createScene(container, renderer, stage) {
   skyDome.name = 'mr-sky-dome';
   scene.add(skyDome);
 
-  function buildEnvFromSky(sky = { zenith: 0x1e4f8c, horizon: 0xcfe7fb, ground: 0x4b5a68 }) {
+  function buildEnvFromSky(sky = { zenith: 0x1e4f8c, horizon: 0xcfe7fb, ground: 0x4b5a68, sun: 0xfff5d6, sunElev: 0.42 }) {
+    const W = 256, H = 128;
     const c = document.createElement('canvas');
-    c.width = 16; c.height = 64;
+    c.width = W; c.height = H;
     const g = c.getContext('2d');
     const hexS = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0').slice(-6);
-    const grd = g.createLinearGradient(0, 0, 0, 64);
+    // 1. Rayleigh zenith-to-horizon sky & ground bounce
+    const grd = g.createLinearGradient(0, 0, 0, H);
     grd.addColorStop(0.00, hexS(sky.zenith));
     grd.addColorStop(0.46, hexS(sky.horizon));
-    grd.addColorStop(0.54, hexS(sky.ground));
-    grd.addColorStop(1.00, '#1e2226');
-    g.fillStyle = grd; g.fillRect(0, 0, 16, 64);
+    grd.addColorStop(0.52, hexS(sky.ground));
+    grd.addColorStop(1.00, '#181c20');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, W, H);
+    // 2. Soft horizontal drifting cloud bands above the horizon (#4)
+    if (g.createRadialGradient) {
+      for (let i = 0; i < 18; i++) {
+        const cx = ((i * 53 + 17) % W);
+        const cy = 22 + ((i * 29) % 30);
+        const rx = 18 + (i % 5) * 9;
+        const cg = g.createRadialGradient(cx, cy, 1, cx, cy, rx);
+        cg.addColorStop(0, 'rgba(255,252,246,0.34)');
+        cg.addColorStop(1, 'rgba(255,252,246,0)');
+        g.fillStyle = cg;
+        g.fillRect(cx - rx, cy - 8, rx * 2, 16);
+      }
+      // 3. Warm Mie sun glow + crisp sun disc aligned with uSunDir
+      const elev = Math.max(0.12, Math.min(0.85, sky.sunElev ?? 0.42));
+      const sx = W * 0.36;
+      const sy = H * (0.50 - elev * 0.38);
+      const sg = g.createRadialGradient(sx, sy, 2, sx, sy, 42);
+      sg.addColorStop(0, 'rgba(255,250,235,0.95)');
+      sg.addColorStop(0.18, 'rgba(255,240,205,0.55)');
+      sg.addColorStop(1, 'rgba(255,230,185,0)');
+      g.fillStyle = sg;
+      g.fillRect(0, 0, W, H * 0.65);
+    }
+    // 4. Distant multi-layer mountain ridge silhouettes along the equator
+    const drawRidge = (baseY, amp, col) => {
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, H * 0.54);
+      for (let x = 0; x <= W; x += 4) {
+        const a = (x / W) * Math.PI * 2;
+        const h = Math.abs(Math.sin(a * 3.0 + 0.4)) * amp
+          + Math.abs(Math.sin(a * 7.0 + 1.9)) * amp * 0.45
+          + Math.sin(a * 13.0) * amp * 0.18;
+        g.lineTo(x, baseY - h);
+      }
+      g.lineTo(W, H * 0.55);
+      g.closePath();
+      g.fill();
+    };
+    drawRidge(H * 0.515, 11, 'rgba(54,66,82,0.55)');
+    drawRidge(H * 0.525, 7, 'rgba(34,42,52,0.78)');
     const src = new THREE.CanvasTexture(c);
     src.mapping = THREE.EquirectangularReflectionMapping;
     src.colorSpace = THREE.SRGBColorSpace;
@@ -291,8 +364,6 @@ export function createScene(container, renderer, stage) {
   const uTint = uniform(new THREE.Vector3(1, 1, 1));
   const uContrast = uniform(1);
   const uSaturation = uniform(1);
-  const uStreak = uniform(0);
-  const uTime = uniform(0);
 
   let pipeline = null;
   let stack = null;
@@ -326,13 +397,10 @@ export function createScene(container, renderer, stage) {
       col.assign(mix(vec3(luma), col, uSaturation));
       col.assign(col.sub(0.5).mul(uContrast).add(0.5));
       col.assign(max(col.mul(uTint), 0.0));
-      // Speed-streak rim glow when boosting or tearing down the plunge
+      // Subtle atmospheric warmth lift along top horizon + gentle natural vignette (zero tunnel rings)
+      const topHaze = max(screenUV.y.sub(0.62), 0.0).mul(0.08);
+      col.assign(mix(col, col.mul(vec3(1.02, 1.0, 0.96)), topHaze));
       const c = screenUV.sub(0.5);
-      const r = c.length();
-      const rim = smoothstep(0.32, 0.78, r);
-      const pulse = sin(r.mul(28.0).sub(uTime.mul(36.0))).mul(0.5).add(0.5);
-      col.addAssign(vec3(0.45, 0.88, 1.0).mul(rim).mul(step(0.6, pulse)).mul(uStreak).mul(0.18));
-      // Subtle cinematic vignette
       col.mulAssign(dot(c, c).mul(0.14).oneMinus());
       return vec4(col, 1.0);
     })();
@@ -366,6 +434,7 @@ export function createScene(container, renderer, stage) {
     hemi.color.setHex(t.hemi[0]); hemi.groundColor.setHex(t.hemi[1]); hemi.intensity = t.hemi[2];
     key.color.setHex(t.key[0]); key.intensity = t.key[1];
     renderer.toneMappingExposure = t.exposure;
+    baseExposure = t.exposure ?? 1.0;
     raceFx.setTheme(t);   // a theme with `reflect` asks for SSR (fxRace.js)
     stack?.setReflections(!!t.reflect);   // and for the shared stack's SSR, which is off otherwise (it is the dearest pass)
     lens?.setAtmosphere?.(t.id);          // #2 volumetric biome mist & heat-haze advection
@@ -376,6 +445,7 @@ export function createScene(container, renderer, stage) {
       uSunColor.value.setHex(t.sky.sun);
       const elev = t.sky.sunElev ?? 0.36;
       uSunDir.value.set(0.32, elev, 0.85).normalize();
+      syncSunOffset();
       const nextEnv = buildEnvFromSky(t.sky);
       const oldEnv = marbleEnv;
       marbleEnv = nextEnv;
@@ -463,10 +533,8 @@ export function createScene(container, renderer, stage) {
     for (; i < trackLights.length; i++) trackLights[i].intensity = 0;
   }
 
-  // ── GPU spark & confetti routing (zero-CPU per-frame particle simulation via fxRace.js) ──
-  function burstSparks(pos, colorHex, count = 9, strength = 1) {
-    raceFx.burst('sparks', pos, colorHex, { count, strength });
-  }
+  // Sparkle/spark bursts disabled; kept as a no-op for caller compatibility.
+  function burstSparks() { }
 
   function burstConfetti(pos, count = 24) {
     raceFx.burst('confetti', pos, null, count);
@@ -489,10 +557,14 @@ export function createScene(container, renderer, stage) {
     // producing a nonsense pan value.
     const pan = Math.max(-1, Math.min(1, _cue.x));
     const t = Math.max(0, Math.min(1, (dist - AUDIO_NEAR) / (AUDIO_FAR - AUDIO_NEAR)));
-    return { pan, gain: 1 - (1 - AUDIO_FLOOR) * t };
+    return { pan, gain: 1 - (1 - AUDIO_FLOOR) * t, dist };
   }
 
   const camTarget = new THREE.Vector3();
+  const prevFwd = new THREE.Vector3(0, 0, 1);
+  let camRoll = 0;
+  let baseExposure = 1.0;
+  let adaptExposure = 1.0;
   let haveTarget = false;
   let cutT = 0;                 // seconds left on the accelerated post-cut ease
   let fovPunch = 0;
@@ -528,8 +600,6 @@ export function createScene(container, renderer, stage) {
     uTint.value.copy(gradeNow.tint);
     uContrast.value = gradeNow.contrast;
     uSaturation.value = gradeNow.saturation;
-    uStreak.value = raceFx.streak;
-    uTime.value = raceFx.time;
   }
 
   // ── Left-drag mouse orbit around the followed target ──────────────────
@@ -637,15 +707,30 @@ export function createScene(container, renderer, stage) {
     camTarget.lerp(look, a);
     camera.lookAt(camTarget);
 
-    // Keep the shadow-casting key light (and its frustum) over the action for crisp shadows.
-    // Quantised to the shadow texel grid (see SHADOW_TEXEL): following the marble's exact
-    // position slid the shadow map by a fraction of a texel every frame, which boils every
-    // shadow edge in the scene. Stepping in whole texels keeps the map stationary between
-    // steps, so edges stay put.
+    // #10 Physical camera weight: banked lateral G-force roll in curves + gentle sun/shade exposure adaptation
+    if (!motionReduced() && dt > 0) {
+      const turnCross = prevFwd.x * fz - prevFwd.z * fx;
+      const spdN = Math.min(1, (speed || 0) / 70);
+      const targetRoll = Math.max(-0.055, Math.min(0.055, turnCross * 2.4 * spdN));
+      camRoll += (targetRoll - camRoll) * (1 - Math.exp(-3.6 * dt));
+      if (Math.abs(camRoll) > 0.0005) camera.rotateZ(camRoll);
+    } else {
+      camRoll = 0;
+    }
+    prevFwd.set(fx, fy, fz);
+    if (dt > 0) {
+      const sunAlign = fx * uSunDir.value.x + fy * uSunDir.value.y + fz * uSunDir.value.z;
+      const expTarget = baseExposure * (1.0 - sunAlign * 0.06);
+      adaptExposure += (expTarget - adaptExposure) * (1 - Math.exp(-0.85 * dt));
+      renderer.toneMappingExposure = adaptExposure;
+    }
+
+    // Keep the shadow-casting key light (and its frustum) over the action for crisp shadows,
+    // aligned directly to the sky dome's visible sun direction (#3).
     const qx = Math.round(pos.x / SHADOW_TEXEL) * SHADOW_TEXEL;
     const qy = Math.round(pos.y / SHADOW_TEXEL) * SHADOW_TEXEL;
     const qz = Math.round(pos.z / SHADOW_TEXEL) * SHADOW_TEXEL;
-    key.position.set(qx + 28, qy + 70, qz - 18);
+    key.position.set(qx + sunOffset.x, qy + sunOffset.y, qz + sunOffset.z);
     key.target.position.set(qx, qy, qz + 6);
     key.target.updateMatrixWorld();
 
@@ -683,7 +768,7 @@ export function createScene(container, renderer, stage) {
     const qx = Math.round(at.x / SHADOW_TEXEL) * SHADOW_TEXEL;
     const qy = Math.round(at.y / SHADOW_TEXEL) * SHADOW_TEXEL;
     const qz = Math.round(at.z / SHADOW_TEXEL) * SHADOW_TEXEL;
-    key.position.set(qx + 28, qy + 70, qz - 18);
+    key.position.set(qx + sunOffset.x, qy + sunOffset.y, qz + sunOffset.z);
     key.target.position.set(qx, qy, qz + 6);
     key.target.updateMatrixWorld();
   }
@@ -722,7 +807,7 @@ export function createScene(container, renderer, stage) {
     const sp = screenOf(_sunV);
     lens.update(dt, {
       w, h,
-      boost: effects === 'lite' ? 0 : Math.min(1, raceFx.streak * 1.2),
+      boost: 0,
       final: st.final || 0,
       blur: effects !== 'lite' && !!st.racing,
       pip: effects !== 'lite' && !!pipSubject,
@@ -841,6 +926,7 @@ export function createScene(container, renderer, stage) {
     renderer,
     // Handed to createMarbles so ONLY the marble materials get a specular environment (#3).
     get marbleEnv() { return marbleEnv.texture; },
+    get sunDir() { return uSunDir.value; },
     add(obj) { scene.add(obj); },
     remove(obj) { scene.remove(obj); },
     // True where the device can afford the heavy passes (GTAO, glass transmission).

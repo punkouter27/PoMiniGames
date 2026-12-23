@@ -123,6 +123,15 @@ const IMPACT_MATERIALS = {
 const SLIP_FULL = 18;
 const SLIP_GAIN = 0.11;
 
+// #18 Biome-matched outdoor acoustics & early reflection profiles
+const BIOME_ACOUSTICS = {
+  alpine: { decay: 1.8, wet: 0.24, tone: 7600, echo: { time: 0.29, feedback: 0.26, level: 0.30 }, taps: [0.018, 0.036, 0.062] },
+  forest: { decay: 0.95, wet: 0.14, tone: 3400, echo: { time: 0.14, feedback: 0.08, level: 0.10 }, taps: [0.012, 0.025, 0.044] },
+  canyon: { decay: 1.9, wet: 0.28, tone: 5800, echo: { time: 0.34, feedback: 0.34, level: 0.38 }, taps: [0.022, 0.048, 0.074] },
+  quarry: { decay: 1.65, wet: 0.25, tone: 6600, echo: { time: 0.26, feedback: 0.28, level: 0.34 }, taps: [0.016, 0.034, 0.058] },
+  autumn: { decay: 1.15, wet: 0.16, tone: 3900, echo: { time: 0.18, feedback: 0.12, level: 0.15 }, taps: [0.014, 0.029, 0.049] },
+};
+
 // Reverb defaults when a map says nothing.
 const REVERB_DEFAULT = { decay: 1.5, wet: 0.22, tone: 6000 };
 
@@ -232,7 +241,7 @@ export function createAudio() {
   // A synthetic impulse response: stereo decaying noise with a slight inter-channel difference
   // so the tail has width. Written straight into an AudioBuffer — synchronous, a few ms, and
   // zero asset files. One ConvolverNode serves the whole game.
-  function makeImpulseResponse(c, seconds = IR_SECONDS) {
+  function makeImpulseResponse(c, seconds = IR_SECONDS, taps = null) {
     const len = Math.floor(c.sampleRate * Math.max(0.3, seconds));
     const buf = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
@@ -243,6 +252,16 @@ export function createAudio() {
         // than a noise burst pasted on the end of every sound.
         const env = Math.pow(1 - t, 2.6) * Math.min(1, t * 60);
         d[i] = (Math.random() * 2 - 1) * env;
+      }
+      // Bake biome-specific early canyon/wall reflection spikes (#18)
+      const list = taps || [0.016, 0.034, 0.056];
+      for (let k = 0; k < list.length; k++) {
+        const idx = Math.floor((list[k] + ch * 0.0028) * c.sampleRate);
+        if (idx > 0 && idx < len - 8) {
+          const amp = 0.72 * Math.pow(0.68, k);
+          d[idx] += amp;
+          d[idx + 1] -= amp * 0.35;
+        }
       }
     }
     return buf;
@@ -405,6 +424,9 @@ export function createAudio() {
       filter.type = 'bandpass';
       filter.frequency.value = 240;
       filter.Q.value = 1.3;
+      const airLp = c.createBiquadFilter();
+      airLp.type = 'lowpass';
+      airLp.frequency.value = 12000;
       const gain = c.createGain();
       gain.gain.value = 0;
       const panner = c.createPanner();
@@ -413,9 +435,9 @@ export function createAudio() {
       panner.refDistance = RIVAL_REF;
       panner.maxDistance = RIVAL_MAX;
       panner.rolloffFactor = 1.2;
-      src.connect(filter).connect(gain).connect(panner).connect(bedBus);
+      src.connect(filter).connect(airLp).connect(gain).connect(panner).connect(bedBus);
       src.start(0, (i + 1) * NOISE_SECONDS / (RIVAL_VOICES + 1));
-      rivals.push({ src, filter, gain, panner });
+      rivals.push({ src, filter, airLp, gain, panner });
     }
   }
 
@@ -465,6 +487,8 @@ export function createAudio() {
   // Per frame, after updateBeds. `marbles` is the field, `focus` the marble on camera.
   // Picks the RIVAL_VOICES nearest still-racing marbles and parks one voice on each.
   const nearest = [];
+  let packNearCount = 0;
+  let packNearRel = 0;
   function updateRivals(camera, marbles, focus, racing) {
     if (!ctx) return;
     updateSlip(focus, racing);
@@ -474,12 +498,19 @@ export function createAudio() {
     placeListener(camera, now);
     if (probe) { const e = camera.matrixWorld.elements; probe.update(camera.position, { rightX: e[0], rightZ: e[2] }); }
     nearest.length = 0;
+    packNearCount = 0;
+    let relSum = 0;
     if (racing && marbles) {
       const c = camera.position;
+      const focusSpd = focus ? (focus.speed || 0) : 0;
       for (const m of marbles) {
         if (m === focus || m.finished || m.eliminated || !(m.speed > 1)) continue;
         const p = m.mesh.position;
         const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2;
+        if (d < 34 * 34) {
+          packNearCount++;
+          relSum += Math.abs((m.speed || 0) - focusSpd) + 3;
+        }
         if (d > RIVAL_MAX * RIVAL_MAX) continue;
         let i = nearest.length;
         while (i > 0 && nearest[i - 1].d > d) i--;
@@ -487,16 +518,23 @@ export function createAudio() {
         nearest.splice(i, 0, { m, d });
         if (nearest.length > RIVAL_VOICES) nearest.pop();
       }
+      packNearRel = packNearCount > 0 ? relSum / packNearCount : 0;
     }
     for (let i = 0; i < rivals.length; i++) {
       const r = rivals[i], n = nearest[i];
       if (!n) { r.gain.gain.setTargetAtTime(0, now, 0.1); continue; }
       const p = n.m.mesh.position;
+      const dist = Math.sqrt(n.d);
       const v = Math.min(1, n.m.speed / 45);
       if (r.panner.positionX) setPos({ x: r.panner.positionX, y: r.panner.positionY, z: r.panner.positionZ }, p.x, p.y, p.z, now);
       else r.panner.setPosition(p.x, p.y, p.z);
       r.gain.gain.setTargetAtTime(0.02 + v * 0.09, now, 0.08);
       r.filter.frequency.setTargetAtTime(160 + v * 560, now, 0.08);
+      // #20 Outdoor air-absorption roll-off on rival rolling voices
+      if (r.airLp) {
+        const airHz = Math.max(2400, Math.min(14000, 14000 * Math.exp(-dist / 135)));
+        r.airLp.frequency.setTargetAtTime(airHz, now, 0.08);
+      }
     }
   }
 
@@ -670,15 +708,28 @@ export function createAudio() {
     bedBus.gain.setTargetAtTime(1, now + hold, 0.22);
   }
 
-  // #9 — wire a one-shot's output through an optional stereo pan + distance gain. Returns the
-  // node a source should connect INTO. With no cue this is just the bus, so nothing is spent on
-  // sounds that have no position (countdown pips, result stings).
+  // #20 Outdoor air-absorption distance roll-off + off-axis head-shadow low-pass + micro-ITD cueing
   function cueNode(cue) {
     if (!cue || !ctx.createStereoPanner) return sfxBus;
+    const panVal = Math.max(-1, Math.min(1, cue.pan || 0));
     const p = ctx.createStereoPanner();
-    p.pan.value = Math.max(-1, Math.min(1, cue.pan || 0));
+    p.pan.value = panVal;
     const g = ctx.createGain();
     g.gain.value = cue.gain == null ? 1 : cue.gain;
+    if (typeof cue.dist === 'number' && ctx.createBiquadFilter) {
+      const airLp = ctx.createBiquadFilter();
+      airLp.type = 'lowpass';
+      const headShadow = 1 - Math.max(0, Math.abs(panVal) - 0.55) * 0.42;
+      airLp.frequency.value = Math.max(2400, Math.min(14500, 14500 * Math.exp(-cue.dist / 135) * headShadow));
+      if (ctx.createDelay && Math.abs(panVal) > 0.15) {
+        const itd = ctx.createDelay(0.002);
+        itd.delayTime.value = Math.min(0.00065, Math.abs(panVal) * 0.00065);
+        itd.connect(airLp).connect(p).connect(g).connect(sfxBus);
+        return itd;
+      }
+      airLp.connect(p).connect(g).connect(sfxBus);
+      return airLp;
+    }
     p.connect(g).connect(sfxBus);
     return p;
   }
@@ -762,17 +813,17 @@ export function createAudio() {
   }
 
   // A marble impact. `speed` is the closing speed along the contact normal (u/s), `material` the
-  // other body's cannon material name (physics.js; unknown → 'surface'), `cue` the stereo place.
-  // Energy (∝ speed²) sets level; speed sets pitch, brightness and how much ring is heard.
-  function playImpact(speed, material, cue) {
+  // other body's cannon material name, `cue` the stereo place, `mass` scales glass pitch (f ∝ m^-1/3).
+  function playImpact(speed, material, cue, mass = 1.0) {
     const c = ensure();
     if (!c) return;
     const now = c.currentTime;
     if (now - lastClink < 0.006) return;
     const v = Math.min(1, speed / IMPACT_FULL);
     const energy = v * v;
+    const massPitch = Math.pow(Math.max(0.45, Math.min(2.2, mass || 1.0)), -1 / 3);
     // #12 Route through EnergyModalImpactBank to scale modal impact loudness & pitch by kinetic energy.
-    const modalMeta = triggerEnergyMarbleImpact(1.0, speed, SYNTH_MATERIAL[material] || 'glass', cue?.pan || 0, now * 1000);
+    const modalMeta = triggerEnergyMarbleImpact(mass || 1.0, speed, SYNTH_MATERIAL[material] || 'glass', cue?.pan || 0, now * 1000);
     const mat = IMPACT_MATERIALS[material] || IMPACT_MATERIALS.surface;
     const bank = impactBank && impactBank[material in IMPACT_MATERIALS ? material : 'surface'];
 
@@ -813,8 +864,8 @@ export function createAudio() {
     if (bank && bank.length) {
       src = c.createBufferSource();
       src.buffer = bank[(Math.random() * bank.length) | 0];
-      // Harder hits are pitched up a touch — pitch is much of what the ear reads as force.
-      src.playbackRate.value = 0.9 + v * 0.22 + (Math.random() - 0.5) * 0.08;
+      // Harder hits & lighter marbles pitch higher (Hertz contact + f ∝ m^-1/3, #17)
+      src.playbackRate.value = (0.9 + v * 0.22 + (Math.random() - 0.5) * 0.08) * massPitch;
       src.connect(bright);
       src.start(now);
       src.stop(now + ring + 0.05);
@@ -822,8 +873,8 @@ export function createAudio() {
       // Fallback while the bank renders: one partial at the material's pitch.
       src = c.createOscillator();
       src.type = 'triangle';
-      src.frequency.setValueAtTime(mat.f0 * (0.9 + v * 0.3), now);
-      src.frequency.exponentialRampToValueAtTime(mat.f0 * 0.6, now + ring);
+      src.frequency.setValueAtTime(mat.f0 * (0.9 + v * 0.3) * massPitch, now);
+      src.frequency.exponentialRampToValueAtTime(mat.f0 * 0.6 * massPitch, now + ring);
       src.connect(bright);
       src.start(now);
       src.stop(now + ring + 0.05);
@@ -1017,14 +1068,25 @@ export function createAudio() {
 
   function setBiome(biomeId) {
     if (biomeId) currentBiome = biomeId;
+    const ac = BIOME_ACOUSTICS[currentBiome];
+    if (ac) {
+      reverb = { ...REVERB_DEFAULT, zones: reverb.zones || null, echo: ac.echo, decay: ac.decay, wet: ac.wet, tone: ac.tone };
+      if (ctx && convolver) {
+        convolver.buffer = makeImpulseResponse(ctx, ac.decay, ac.taps);
+        const now = ctx.currentTime;
+        reverbSend.gain.setTargetAtTime(ac.wet, now, 0.2);
+        wetTone.frequency.setTargetAtTime(ac.tone, now, 0.2);
+        applyEcho();
+      }
+    }
     ensureBiomeWorklet();
     if (biomeNode) biomeNode.port.postMessage({ type: 'biome', id: currentBiome });
   }
 
-  function updateBiome(packEnergy = 0, active = true) {
+  function updateBiome(packEnergy = 0, active = true, nearPuddle = 0) {
     if (!ctx) return;
     ensureBiomeWorklet();
-    if (biomeNode) biomeNode.port.postMessage({ type: 'state', packEnergy, active });
+    if (biomeNode) biomeNode.port.postMessage({ type: 'state', packEnergy, active, nearPuddle });
   }
 
   function ensureWorklet() {
@@ -1039,34 +1101,40 @@ export function createAudio() {
       .catch(() => { /* fallback to standard Web Audio bank */ });
   }
 
-  function triggerWorkletImpact(energy, material) {
+  function triggerWorkletImpact(energy, material, mass = 1.0) {
     ensureWorklet();
     if (!workletNode) return;
-    workletNode.port.postMessage({ type: 'impact', energy: Math.min(1, energy / 25), material });
-  }
-
-  function updateWorkletRoll(speed, slip, surfaceCode, packDensity = 0) {
-    if (!workletNode) return;
-    workletNode.port.postMessage({ type: 'roll', speed, slip, surface: surfaceCode, packDensity });
+    workletNode.port.postMessage({ type: 'impact', energy: Math.min(1, energy / 25), material, mass });
   }
 
   // Background music is disabled across PoMiniGames; keep terrain rolling-grain SFX updates only.
-  function updateMusic(progress, speed, boosting, dt, _place = -1, _act = -1, racing = true, surfaceName = 'asphalt', packDensity = 0) {
+  function updateMusic(progress, speed, boosting, dt, _place = -1, _act = -1, racing = true, surfaceName = 'asphalt', packDensity = 0, opts = null) {
     if (!ctx || dt <= 0) return;
     ensureWorklet();
     const contactEval = evaluateMarbleContactAudio(speed || 0, boosting ? 0.35 : 0, SYNTH_MATERIAL[surfaceName] || 'glass');
+    const timeScale = opts?.timeScale ?? 0.25;
+    const contactLoad = opts?.contactLoad ?? (surfaceName === 'air' ? 0.2 : (surfaceName === 'gravel' || surfaceName === 'cobble' ? 1.2 : 1.0));
+    const spin = opts?.spin ?? 0;
+    const nearPuddle = opts?.nearPuddle ?? 0;
+    const liveDensity = Math.max(packDensity, Math.min(1, packNearCount / 14));
     if (racing) {
       const codes = { asphalt: 0, surface: 0, gravel: 1, cobble: 2, mud: 3, sand: 4, ice: 5, timber: 6, moss: 7, water: 8, air: 9 };
       const surfaceCode = codes[surfaceName] ?? 0;
-      const contactLoad = surfaceName === 'air' ? 0 : (surfaceName === 'gravel' || surfaceName === 'cobble' ? 1.25 : 1.0);
       if (workletNode) {
         workletNode.port.postMessage({
           type: 'roll', speed: speed || 0, slip: contactEval?.slip ?? (boosting ? 0.35 : 0),
-          surface: surfaceCode, packDensity, contactLoad,
+          surface: surfaceCode, packDensity: liveDensity, packRelSpeed: packNearRel,
+          contactLoad, timeScale, spin,
         });
       }
     }
-    updateBiome(Math.min(1, (speed || 0) / 80), racing);
+    updateBiome(Math.min(1, (speed || 0) / 80), racing, nearPuddle);
+  }
+
+  // #15 Ramp-lip unload tap when losing ground contact
+  function playLiftoff(speed = 25, spin = 0) {
+    if (!workletNode) return;
+    workletNode.port.postMessage({ type: 'liftoff', speed, spin });
   }
 
   // #17 Puddle entry splash (Minnaert rising bubble plop + spray hiss)
@@ -1080,11 +1148,20 @@ export function createAudio() {
     }
   }
 
-  // #20 Terrain-matched landing signature after ramp airtime
+  // #15 Terrain-matched landing signature with multi-bounce settle tail after ramp airtime
   function playLanding(terrain = 'asphalt', intensity = 0.6, cue = null) {
     const spd = 12 + intensity * 26;
-    if (terrain === 'water') playSplash(intensity, cue);
-    else playImpact(spd, terrain, cue);
+    if (terrain === 'water') {
+      playSplash(intensity, cue);
+      return;
+    }
+    ensure();
+    ensureWorklet();
+    if (workletNode) {
+      workletNode.port.postMessage({ type: 'landing', terrain, intensity });
+    } else {
+      playImpact(spd, terrain, cue);
+    }
   }
 
   function stopMusic() {
@@ -1219,6 +1296,7 @@ export function createAudio() {
     stopMusic,
     setBiome,
     updateBiome,
+    playLiftoff,
     playSplash,
     playLanding,
     playPass,

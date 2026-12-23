@@ -108,15 +108,9 @@ export class DirectorMixin {
     }
     this._leaders = this._topRivals(order);
     this._prevSurface = surface;
-    // #3 MegaLights-style pooled clustered dynamic track lights for the top-3 leaders.
-    if (this.scene.updateTrackLights && this._lastFocus) {
-      const lights = this._trackLightPool || (this._trackLightPool = []);
-      lights.length = 0;
-      for (const m of this._leaders) {
-        if (!m || m.eliminated || m.finished) continue;
-        lights.push({ x: m.mesh.position.x, y: m.mesh.position.y, z: m.mesh.position.z, color: m.spec.color, radius: 16, intensity: 28, lift: 1.4 });
-      }
-      this.scene.updateTrackLights(lights);
+    // Clear neon leader point-light pools during natural daylight races (#9)
+    if (this.scene.updateTrackLights) {
+      this.scene.updateTrackLights([]);
     }
 
     // #16 Smart AI Race Director DramaScore (overtake velocity, leader gap, air launches).
@@ -143,6 +137,8 @@ export class DirectorMixin {
   // scene.js (caustics.js). Here: where each lands, how big, how bright, what tint.
   _updateCaustics() {
     if (!this.scene.setCaustics) return;
+    // Sync caustic projection vector with live sky dome sun direction (#3)
+    if (this.scene.sunDir) KEY_DIR.copy(this.scene.sunDir).negate().normalize();
     const list = this._causticList || (this._causticList = []);
     list.length = 0;
     const ms = this.marbleSet.marbles;
@@ -170,8 +166,8 @@ export class DirectorMixin {
         // #15 Align caustic snugly over true lumpy terrainHeightAt(s, u) so it hugs bumps & puddle basins.
         .addScaledVector(_cGround, m.radius * 1.25).addScaledVector(up, 0.25);
       e.up.copy(up);
-      e.size = m.radius * (4.2 + Math.max(0, gap) * 0.35);
-      e.strength = (m.index === this.chosen ? 1 : 0.7) * (1 - Math.max(0, gap) / CAUSTIC_FADE);
+      e.size = m.radius * (3.6 + Math.max(0, gap) * 0.30);
+      e.strength = (m.index === this.chosen ? 0.45 : 0.28) * (1 - Math.max(0, gap) / CAUSTIC_FADE);
       e.color = m.spec.color;
       // The pattern turns with the marble's roll, so a fast marble's caustic swirls.
       m._causticSpin = (m._causticSpin || 0) + (m.speed || 0) * 0.002;

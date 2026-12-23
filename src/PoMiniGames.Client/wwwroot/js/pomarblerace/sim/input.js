@@ -33,7 +33,6 @@ export class InputMixin {
       this._spinCd = SPIN_BURST_COOLDOWN;
       this._invoke('OnSpinBurst');
       this.audio.playWhoosh(this.scene.audioCue(m.mesh.position));
-      this.scene.burstSparks(m.mesh.position, 0x38bdf8, 8, 1.0);
       return true;
     }
     const m = this.marbleSet.marbles[this.chosen];
@@ -72,7 +71,6 @@ export class InputMixin {
     const spinDir = dir !== 0 ? dir : 1;
     m.body.angularVelocity.y += SPIN_BURST_OMEGA * spinDir;
     if (isPlayer && this._telemetry) this._telemetry.spinBursts = (this._telemetry.spinBursts || 0) + 1;
-    this.scene.burstSparks(m.mesh.position, 0x38bdf8, 12, 1.3);
     this.scene.shockwave?.(m.mesh.position, 0.35);
     this.audio.playWhoosh(this.scene.audioCue(m.mesh.position));
     if (isPlayer) this._rumble?.(0.2, 0.5, 110);
@@ -117,14 +115,6 @@ export class InputMixin {
     m.body.velocity.x += rb.x * dv;
     m.body.velocity.y += rb.y * dv;
     m.body.velocity.z += rb.z * dv;
-
-    // Throttled sparks off the steered marble — feedback that the input is landing, without
-    // the every-frame audio a held key would otherwise spam.
-    this._steerSparkAccum += sdt;
-    if (this._steerSparkAccum >= 0.08) {
-      this._steerSparkAccum = 0;
-      this.scene.burstSparks(m.mesh.position, m.spec.color, 3, 0.7);
-    }
   }
 
   _bindKeys() {
