@@ -44,27 +44,28 @@ public sealed class EloCalculatorTests
         _ = expectedLowerBound; // reserved for future tighter assertions
     }
 
-    [Theory]
-    [InlineData(0, 0, 0, 800, 1000)] // no games -> reference
-    [InlineData(0, 0, 100, 800, 0)]   // 100 losses floored at zero
-    [InlineData(5, 2, 3, 1200, 1000)] // deterministic calculation
-    public void Compute_EdgeCases_ReturnExpectedRatings(int wins, int draws, int losses, int aiElo, int expectedMin)
-    {
-        var ds = new DifficultyStats { Wins = wins, Draws = draws, Losses = losses, TotalGames = wins + draws + losses };
-        var elo1 = EloCalculator.Compute(ds, aiElo);
-        var elo2 = EloCalculator.Compute(ds, aiElo);
-        elo1.Should().Be(elo2, "deterministic calculation for identical inputs");
-        if (wins + draws + losses == 0)
-            elo1.Should().Be(expectedMin);
-        else if (losses == 100)
-            elo1.Should().Be(expectedMin);
-        else
-            elo1.Should().BeGreaterThanOrEqualTo(expectedMin);
-    }
-
     [Fact]
-    public void ApplyAll_SetsEloOnAllThreeBuckets_AndHarderAiWinsOutrankEasyWins()
+    public void Compute_EdgeCases_And_ApplyAll_ReturnExpectedRatings()
     {
+        foreach (var (wins, draws, losses, aiElo, expectedMin) in new[]
+        {
+            (0, 0, 0, 800, 1000),   // no games -> reference
+            (0, 0, 100, 800, 0),    // 100 losses floored at zero
+            (5, 2, 3, 1200, 1000),  // deterministic calculation
+        })
+        {
+            var ds = new DifficultyStats { Wins = wins, Draws = draws, Losses = losses, TotalGames = wins + draws + losses };
+            var elo1 = EloCalculator.Compute(ds, aiElo);
+            var elo2 = EloCalculator.Compute(ds, aiElo);
+            elo1.Should().Be(elo2, "deterministic calculation for identical inputs");
+            if (wins + draws + losses == 0)
+                elo1.Should().Be(expectedMin);
+            else if (losses == 100)
+                elo1.Should().Be(expectedMin);
+            else
+                elo1.Should().BeGreaterThanOrEqualTo(expectedMin);
+        }
+
         var stats = new PlayerStats
         {
             Easy = new DifficultyStats { Wins = 10, TotalGames = 10 },

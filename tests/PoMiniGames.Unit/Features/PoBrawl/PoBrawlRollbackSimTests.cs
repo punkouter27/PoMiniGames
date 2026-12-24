@@ -175,7 +175,7 @@ public sealed class PoBrawlRollbackSimTests
     }
 
     [Fact]
-    public void Special_VsBlock_ReportsHitAndFullKnockback()
+    public void Special_VsBlock_And_DoubleKo_RulesHold()
     {
         var s = FightAt(1200);
         s.P1.Energy = Sim.EnergyMax;
@@ -187,19 +187,15 @@ public sealed class PoBrawlRollbackSimTests
         s.P1.Outcome.Should().Be(Sim.OutcomeHit);
         s.P2.Hp.Should().BeLessThan(100);
         (s.P2.X - x2).Should().Be(Sim.SpecialKnockbackMm);
-    }
 
-    [Fact]
-    public void DoubleKo_IsDraw()
-    {
-        var s = FightAt(1000);
-        s.P1.Hp = 1;
-        s.P2.Hp = 1;
+        var d = FightAt(1000);
+        d.P1.Hp = 1;
+        d.P2.Hp = 1;
 
-        Sim.Step(ref s, Press(Sim.PressKick), Press(Sim.PressKick));
+        Sim.Step(ref d, Press(Sim.PressKick), Press(Sim.PressKick));
 
-        s.Over.Should().Be(1);
-        s.Winner.Should().Be(0);
+        d.Over.Should().Be(1);
+        d.Winner.Should().Be(0);
     }
 
     // ── The golden fights: this copy against rollbackSim.js ───────────────────────────────

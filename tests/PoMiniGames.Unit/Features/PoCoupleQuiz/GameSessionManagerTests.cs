@@ -37,11 +37,14 @@ public sealed class GameSessionManagerTests
     /// </summary>
     [Theory]
     [InlineData(nameof(Reserve_OpensOneMatch_SeatsOnlyReservedNames_AndNormalisesSettings))]
+    [InlineData(nameof(RemovePlayer_KeepsTheMatchForTheRemainingSeat))]
     [InlineData(nameof(RemovePlayer_PrunesTheLiveRoster_AndClosesTheMatchWhenTheLastPlayerLeaves))]
     [InlineData(nameof(GameLifecycle_StartAndAdvanceRound_IncrementsRoundAndRotatesKing))]
     [InlineData(nameof(RoundCompletion_RoutesTheKingToTheSecret_WaitsForGuesses_AndAppliesScores))]
     [InlineData(nameof(Reserve_IsRefusedWhileAMatchIsLive_AndReopensOnceItFinished))]
+    [InlineData(nameof(Reserve_UsesAllowedRoundCountsOnly))]
     [InlineData(nameof(Game_ScoreboardIncludesEveryPlayer))]
+    [InlineData(nameof(Game_KingRotatesEveryRound))]
     public Task Scenario(string name) => Scenarios.RunAsync(this, name);
 
     private static void Reserve_OpensOneMatch_SeatsOnlyReservedNames_AndNormalisesSettings()
@@ -78,17 +81,17 @@ public sealed class GameSessionManagerTests
         other.Current.TopicPack.Should().Be("Everything");
     }
 
-    [Theory]
-    [InlineData("conn2", "Alice")] // one seat leaves, the other stays
-    [InlineData("conn1", "Bob")]
-    public void RemovePlayer_KeepsTheMatchForTheRemainingSeat(string leaverConn, string remaining)
+    private static void RemovePlayer_KeepsTheMatchForTheRemainingSeat()
     {
-        var mgr = MatchOf("Alice", "Bob");
+        foreach (var (leaverConn, remaining) in new[] { ("conn2", "Alice"), ("conn1", "Bob") })
+        {
+            var mgr = MatchOf("Alice", "Bob");
 
-        mgr.RemovePlayer(leaverConn, out var sessionEmpty);
+            mgr.RemovePlayer(leaverConn, out var sessionEmpty);
 
-        sessionEmpty.Should().BeFalse();
-        mgr.Current!.Players.Select(p => p.Name).Should().Equal(remaining);
+            sessionEmpty.Should().BeFalse();
+            mgr.Current!.Players.Select(p => p.Name).Should().Equal(remaining);
+        }
     }
 
     private static void RemovePlayer_PrunesTheLiveRoster_AndClosesTheMatchWhenTheLastPlayerLeaves()
@@ -182,16 +185,15 @@ public sealed class GameSessionManagerTests
         mgr.Current.MaxRounds.Should().Be(3);
     }
 
-    [Theory]
-    [InlineData(7, 7)] // legal value
-    [InlineData(3, 3)] // legal value
-    [InlineData(4, 5)] // not on the menu: the default
-    public void Reserve_UsesAllowedRoundCountsOnly(int rounds, int expected)
+    private static void Reserve_UsesAllowedRoundCountsOnly()
     {
-        var mgr = MatchOf(rounds, "Alice", "Bob");
+        foreach (var (rounds, expected) in new[] { (7, 7), (3, 3), (4, 5) })
+        {
+            var mgr = MatchOf(rounds, "Alice", "Bob");
 
-        mgr.Current!.MaxRounds.Should().Be(expected);
-        mgr.StartGame("Q?", "Hobbies").MaxRounds.Should().Be(expected);
+            mgr.Current!.MaxRounds.Should().Be(expected);
+            mgr.StartGame("Q?", "Hobbies").MaxRounds.Should().Be(expected);
+        }
     }
 
     // ─── Game scoring ───────────────────────────────────────────────────
@@ -213,18 +215,16 @@ public sealed class GameSessionManagerTests
         board.Values.Should().Equal(20, 12, 8);
     }
 
-    [Theory]
-    [InlineData(0, "Alice")]
-    [InlineData(1, "Bob")]
-    [InlineData(2, "Carla")]
-    [InlineData(3, "Alice")] // wraps
-    public void Game_KingRotatesEveryRound(int round, string expectedKing)
+    private static void Game_KingRotatesEveryRound()
     {
-        var game = new Game { CurrentRound = round };
-        game.AddPlayer(new Player { Name = "Alice" });
-        game.AddPlayer(new Player { Name = "Bob" });
-        game.AddPlayer(new Player { Name = "Carla" });
+        foreach (var (round, expectedKing) in new[] { (0, "Alice"), (1, "Bob"), (2, "Carla"), (3, "Alice") })
+        {
+            var game = new Game { CurrentRound = round };
+            game.AddPlayer(new Player { Name = "Alice" });
+            game.AddPlayer(new Player { Name = "Bob" });
+            game.AddPlayer(new Player { Name = "Carla" });
 
-        game.KingPlayer!.Name.Should().Be(expectedKing);
+            game.KingPlayer!.Name.Should().Be(expectedKing);
+        }
     }
 }

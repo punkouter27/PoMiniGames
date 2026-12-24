@@ -35,20 +35,63 @@ public sealed class MultiplayerLobbyServiceTests
     }
 
     [Theory]
-    [InlineData("conn2", "Bob", 2)]
-    [InlineData("conn5", "Dan", 2)]
-    public async Task GuestClaim_JoinsTheReservedMatch_AsPlayerNumberTwo(string conn, string name, int expectedNumber)
+    [InlineData(nameof(FirstClaim_IsHostPlayerOne_AndMatchWaitsForTheOther))]
+    [InlineData(nameof(GuestClaim_JoinsTheReservedMatch_AsPlayerNumberTwo))]
+    [InlineData(nameof(Match_BeginsOnlyWhenBothSeatsAreClaimed))]
+    [InlineData(nameof(Strangers_TakenSeats_AndStaleReservations_AreRefused))]
+    [InlineData(nameof(RemovePlayer_PromotesNewHostOrKeepsSession))]
+    [InlineData(nameof(RemoveLastPlayer_DeletesSession))]
+    [InlineData(nameof(Survivor_Rejoin_And_ClientBonuses_AreAllBounded))]
+    public Task Scenario(string name) => Scenarios.RunAsync(this, name);
+
+    private static async Task GuestClaim_JoinsTheReservedMatch_AsPlayerNumberTwo()
     {
-        var lobby = NewLobby();
-        var (code, hosted) = await MatchAsync(lobby, name, 5, ("conn1", "Alice"));
-        var joined = lobby.JoinMatch(conn, code, name);
-        joined.Should().NotBeNull();
-        joined!.Value.AllSeated.Should().BeTrue(because: "the match begins when the last reserved seat is claimed");
-        joined.Value.Game.GameId.Should().Be(hosted.GameId);
-        joined.Value.Game.State.Should().Be(GameState.InProgress);
-        joined.Value.Game.Players.Should().HaveCount(2);
-        joined.Value.Game.Players[1].Name.Should().Be(name);
-        joined.Value.Game.Players[1].PlayerNumber.Should().Be(expectedNumber);
+        foreach (var (conn, name, expectedNumber) in new[] { ("conn2", "Bob", 2), ("conn5", "Dan", 2) })
+        {
+            var lobby = NewLobby();
+            var (code, hosted) = await MatchAsync(lobby, name, 5, ("conn1", "Alice"));
+            var joined = lobby.JoinMatch(conn, code, name);
+            joined.Should().NotBeNull();
+            joined!.Value.AllSeated.Should().BeTrue(because: "the match begins when the last reserved seat is claimed");
+            joined.Value.Game.GameId.Should().Be(hosted.GameId);
+            joined.Value.Game.State.Should().Be(GameState.InProgress);
+            joined.Value.Game.Players.Should().HaveCount(2);
+            joined.Value.Game.Players[1].Name.Should().Be(name);
+            joined.Value.Game.Players[1].PlayerNumber.Should().Be(expectedNumber);
+        }
+    }
+
+    private static async Task Match_BeginsOnlyWhenBothSeatsAreClaimed()
+    {
+        foreach (var (lastClaimant, expectStarted) in new[] { ("Alice", false), ("Bob", true) })
+        {
+            var lobby = NewLobby();
+            var (code, _) = await MatchAsync(lobby, "Bob", 5, ("conn1", "Alice"));
+            if (lastClaimant == "Bob") lobby.JoinMatch("conn2", code, "Bob");
+
+            var game = lobby.GetByConnection("conn1")!;
+            game.State.Should().Be(expectStarted ? GameState.InProgress : GameState.Waiting);
+            game.StartTime.HasValue.Should().Be(expectStarted);
+        }
+    }
+
+    private static async Task RemovePlayer_PromotesNewHostOrKeepsSession()
+    {
+        foreach (var (leaver, expectedNewHost, otherPlayer) in new[]
+        {
+            ("conn1", "conn2", "conn2"), // host leaves → conn2 promotes
+            ("conn2", "conn1", "conn1"), // non-host leaves → host unchanged
+        })
+        {
+            var lobby = NewLobby();
+            await MatchAsync(lobby, "Bob", 5, ("conn1", "Alice"), ("conn2", "Bob"));
+
+            lobby.RemovePlayer(leaver, out _);
+
+            var remaining = lobby.GetByConnection(otherPlayer);
+            remaining.Should().NotBeNull();
+            remaining!.HostConnectionId.Should().Be(expectedNewHost);
+        }
     }
 
     [Theory]
@@ -90,29 +133,7 @@ public sealed class MultiplayerLobbyServiceTests
         }
     }
 
-    [Theory]
-    [InlineData("Alice", false)] // only the host's seat claimed: the match waits
-    [InlineData("Bob", true)]    // both seats claimed: the match begins
-    public async Task Match_BeginsOnlyWhenBothSeatsAreClaimed(string lastClaimant, bool expectStarted)
-    {
-        var lobby = NewLobby();
-        var (code, _) = await MatchAsync(lobby, "Bob", 5, ("conn1", "Alice"));
-        if (lastClaimant == "Bob") lobby.JoinMatch("conn2", code, "Bob");
 
-        var game = lobby.GetByConnection("conn1")!;
-        game.State.Should().Be(expectStarted ? GameState.InProgress : GameState.Waiting);
-        game.StartTime.HasValue.Should().Be(expectStarted);
-    }
-
-    /// <summary>
-    /// Each row runs one scenario: a private method below, named after what it checks.
-    /// </summary>
-    [Theory]
-    [InlineData(nameof(FirstClaim_IsHostPlayerOne_AndMatchWaitsForTheOther))]
-    [InlineData(nameof(Strangers_TakenSeats_AndStaleReservations_AreRefused))]
-    [InlineData(nameof(RemoveLastPlayer_DeletesSession))]
-    [InlineData(nameof(Survivor_Rejoin_And_ClientBonuses_AreAllBounded))]
-    public Task Scenario(string name) => Scenarios.RunAsync(this, name);
 
     private static async Task FirstClaim_IsHostPlayerOne_AndMatchWaitsForTheOther()
     {
@@ -156,20 +177,7 @@ public sealed class MultiplayerLobbyServiceTests
         lobby.JoinMatch("conn6", old, "Hal").Should().BeNull("the stale reservation was swept");
     }
 
-    [Theory]
-    [InlineData("conn1", "conn2", "conn2")] // host leaves → conn2 promotes
-    [InlineData("conn2", "conn1", "conn1")] // non-host leaves → host unchanged
-    public async Task RemovePlayer_PromotesNewHostOrKeepsSession(string leaver, string expectedNewHost, string otherPlayer)
-    {
-        var lobby = NewLobby();
-        await MatchAsync(lobby, "Bob", 5, ("conn1", "Alice"), ("conn2", "Bob"));
 
-        lobby.RemovePlayer(leaver, out _);
-
-        var remaining = lobby.GetByConnection(otherPlayer);
-        remaining.Should().NotBeNull();
-        remaining!.HostConnectionId.Should().Be(expectedNewHost);
-    }
 
     private static async Task RemoveLastPlayer_DeletesSession()
     {
