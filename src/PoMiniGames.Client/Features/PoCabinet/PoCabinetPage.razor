@@ -341,7 +341,7 @@
     // V07: Offer Car & settings right on the 1P start card so players can pick paint or rain before launching.
     private RenderFragment? OptionsContent => Mode == GameMode.OnePlayer
         ? @<div class="pocabinet-intro__options">
-            <PoButton class="app-btn app-btn--secondary" Click="OpenDrawerAsync">Car &amp; settings</PoButton>
+            <PoButton class="app-btn app-btn--secondary" data-intro-option Click="OpenDrawerAsync">Car &amp; settings</PoButton>
             @if (!string.IsNullOrEmpty(_status)) { @StatusLine }
         </div>
         : string.IsNullOrEmpty(_status) ? null : StatusLine;

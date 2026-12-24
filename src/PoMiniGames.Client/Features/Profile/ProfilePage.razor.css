@@ -70,6 +70,7 @@
     width: 100%;
     min-width: 0;
     max-width: var(--content-max, 960px);
+    min-height: 100vh;
     margin: 0 auto;
     /* Small bottom padding: there is no bottom tab bar to reserve room for, and
        extra space is wasted on a 720p laptop. The real safe-area inset is handled

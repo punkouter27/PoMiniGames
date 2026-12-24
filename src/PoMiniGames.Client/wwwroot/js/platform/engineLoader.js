@@ -94,6 +94,54 @@ const INTEGRITY = {
 };
 
 const _pending = new Map();
+const _recoveryWatchers = new Map();
+const RECOVERY_FIRST_MS = 2000;
+const RECOVERY_MAX_MS = 10000;
+
+/** True when the engine's own host answers (even a 404 means retrying won't help). */
+async function engineHostReachable(url) {
+    try {
+        const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+        return res.status > 0;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * The local API can restart while a tab is open. A failed ES-module import is held by the
+ * browser for the life of the document, so calling loadEngine again cannot recover it.
+ * Watch the module URL and reload the page once the host is back.
+ */
+export function watchForHostRecovery(name, url, { firstMs = RECOVERY_FIRST_MS, maxMs = RECOVERY_MAX_MS } = {}) {
+    if (_recoveryWatchers.has(name) || typeof location === 'undefined') return;
+    const failedHref = location.href;
+    let delay = firstMs;
+    const watcher = { timer: 0 };
+    const stop = () => {
+        clearTimeout(watcher.timer);
+        _recoveryWatchers.delete(name);
+    };
+    const tick = async () => {
+        if (location.href !== failedHref || _recoveryWatchers.get(name) !== watcher) { stop(); return; }
+        if (await engineHostReachable(url)) {
+            stop();
+            location.reload();
+            return;
+        }
+        delay = Math.min(maxMs, Math.round(delay * 1.5));
+        watcher.timer = setTimeout(tick, delay);
+    };
+    watcher.timer = setTimeout(tick, delay);
+    _recoveryWatchers.set(name, watcher);
+}
+
+export function stopHostRecovery(name) {
+    const watcher = _recoveryWatchers.get(name);
+    if (!watcher) return;
+    clearTimeout(watcher.timer);
+    _recoveryWatchers.delete(name);
+}
 
 // The settle callback is named `ok` rather than `resolve` so it cannot shadow
 // the module-level resolve() used for the src below.
@@ -177,7 +225,7 @@ export async function loadEngine(name) {
     const [modulePath, globalName] = entry;
 
     // Already up — either a previous load, or a page that was re-entered.
-    if (window[globalName]) return true;
+    if (window[globalName]) { stopHostRecovery(name); return true; }
 
     if (!_pending.has(name)) {
         const p = (async () => {
@@ -221,6 +269,12 @@ export async function loadEngine(name) {
             _errors.set(name, friendly.slice(0, 240));
             // Drop the rejected promise so a retry is a real retry.
             _pending.delete(name);
+            // If the module's own host is unreachable (a local API restart), poll until it is
+            // back and reload this tab; other failures (404/syntax/CDN) keep the error card.
+            const moduleUrl = resolve(modulePath);
+            engineHostReachable(moduleUrl).then((reachable) => {
+                if (!reachable) watchForHostRecovery(name, moduleUrl);
+            });
             return false;
         });
         _pending.set(name, p);
@@ -276,8 +330,10 @@ export function isWebGlAvailable() {
 // Blazor's IJSRuntime resolves dotted paths off `window`, and this module is
 // loaded with type="module" (so it has its own scope). Publish the entry points
 // the pages call.
-window.loadEngine = loadEngine;
-window.loadEngineError = loadEngineError;
-window.isWebGlAvailable = isWebGlAvailable;
-// Calls Blazor made before this module ran were parked by engineLoaderStub.js: run them now.
-window.__poEngineLoaderReady?.();
+if (typeof window !== 'undefined') {
+    window.loadEngine = loadEngine;
+    window.loadEngineError = loadEngineError;
+    window.isWebGlAvailable = isWebGlAvailable;
+    // Calls Blazor made before this module ran were parked by engineLoaderStub.js: run them now.
+    window.__poEngineLoaderReady?.();
+}

@@ -65,7 +65,9 @@ public class LinkAuditUiTests
               out.push(`${el.className.split(' ')[0]} scrolls (${el.scrollHeight}px of content in ${el.clientHeight}px)`);
           }
           const acts = [...card.querySelectorAll('button')].filter(b =>
-            !b.matches('[role=tab], [role=radio], [aria-pressed], [aria-checked]') && !b.closest('[role=radiogroup], [role=tablist]'));
+            !b.matches('[role=tab], [role=radio], [aria-pressed], [aria-checked], [data-intro-option]') &&
+            !b.closest('[role=radiogroup], [role=tablist], details:not([open])') &&
+            b.getClientRects().length > 0);
           const labels = acts.map(b => b.innerText.trim());
           if (acts.length !== 1 || labels[0] !== 'OK' || !acts[0].hasAttribute('data-intro-action'))
             out.push(`its buttons are [${labels.join(' | ')}], not one OK`);
