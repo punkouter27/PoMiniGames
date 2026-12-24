@@ -156,15 +156,28 @@ export function createAudio() {
    * Math.random through an envelope, generated once.
    */
   function makeImpulse(seconds, decay) {
-    const len = Math.max(1, Math.floor(ctx.sampleRate * seconds));
-    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    const sr = ctx.sampleRate;
+    const len = Math.max(1, Math.floor(sr * seconds));
+    const buf = ctx.createBuffer(2, len, sr);
+    const cliffTaps = [0.024, 0.051];
     for (let c = 0; c < 2; c++) {
       const d = buf.getChannelData(c);
+      let lp = 0;
       for (let i = 0; i < len; i++) {
         const t = i / len;
-        // An early-reflection gap keeps it from sounding like a plain noise swell.
+        // Progressive outdoor air-absorption lowpass + early-reflection gap.
+        const a = Math.max(0.05, 0.62 * (1 - 0.82 * t));
         const gate = t < 0.012 ? t / 0.012 : 1;
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * gate;
+        lp += ((Math.random() * 2 - 1) - lp) * a;
+        d[i] = lp * Math.pow(1 - t, decay) * gate;
+      }
+      for (let k = 0; k < cliffTaps.length; k++) {
+        const idx = Math.floor((cliffTaps[k] + c * 0.0031) * sr);
+        if (idx > 0 && idx < len - 4) {
+          const amp = 0.24 * Math.pow(0.65, k);
+          d[idx] += amp * (c === 0 ? 1 : -1);
+          d[idx + 1] += amp * 0.3;
+        }
       }
     }
     return buf;
@@ -238,7 +251,7 @@ export function createAudio() {
     } };
     windLfo.start();
 
-    // Waves: the same noise through a band-pass, swelling and receding.
+    // Waves: body swell + out-of-phase frothy crest wash so surf breaks and draws back naturally.
     const surf = loopNoise();
     const surfFilter = ctx.createBiquadFilter();
     surfFilter.type = 'bandpass'; surfFilter.frequency.value = 560; surfFilter.Q.value = 0.7;
@@ -247,8 +260,16 @@ export function createAudio() {
     surfDepth = ctx.createGain(); surfDepth.gain.value = 0.02;
     surfLfo.connect(surfDepth).connect(surfGain.gain);
     surf.connect(surfFilter).connect(surfGain);
+    const surfWash = loopNoise();
+    const washFilter = ctx.createBiquadFilter();
+    washFilter.type = 'bandpass'; washFilter.frequency.value = 1650; washFilter.Q.value = 0.6;
+    const washScale = ctx.createGain(); washScale.gain.value = 0.42;
+    const washLfo = ctx.createOscillator(); washLfo.frequency.value = 0.085;
+    const washDepth = ctx.createGain(); washDepth.gain.value = 0.18;
+    washLfo.connect(washDepth).connect(washScale.gain);
+    surfWash.connect(washFilter).connect(washScale).connect(surfGain);
     if (ambi) surfSrc = ambi.addSource(surfGain, { dir: { x: 1, y: 0, z: 0 }, spread: 1, gain: 1 }); else surfGain.connect(master);
-    surf.start(); surfLfo.start();
+    surf.start(); surfWash.start(0, 0.73); surfLfo.start(); washLfo.start();
 
     // Rain: the same noise, high-passed into hiss, with a slow swell so a downpour breathes.
     // Silent until the weather says otherwise (setWeather).

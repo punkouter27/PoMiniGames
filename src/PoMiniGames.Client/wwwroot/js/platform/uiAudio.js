@@ -268,6 +268,46 @@ export async function playChipDrop(opts) {
         clickSrc.connect(clickFilter).connect(clickGain).connect(dest);
         clickSrc.start(thudStart);
         clickSrc.stop(thudStart + 0.08);
+
+        // Hollow acrylic slot resonance + subtle micro-bounce settle clack (~46 ms later).
+        const slotOsc = ctx.createOscillator();
+        slotOsc.type = 'triangle';
+        slotOsc.frequency.setValueAtTime(590 + (8 - row) * 18, thudStart);
+        slotOsc.frequency.exponentialRampToValueAtTime(540 + (8 - row) * 16, thudStart + 0.065);
+        const slotGain = ctx.createGain();
+        slotGain.gain.setValueAtTime(0.0001, thudStart);
+        slotGain.gain.linearRampToValueAtTime(masterGain * 0.24, thudStart + 0.004);
+        slotGain.gain.exponentialRampToValueAtTime(0.0001, thudStart + 0.065);
+        slotOsc.connect(slotGain).connect(dest);
+        slotOsc.start(thudStart);
+        slotOsc.stop(thudStart + 0.08);
+
+        const bounceAt = thudStart + 0.046;
+        const bOsc = ctx.createOscillator();
+        bOsc.type = 'sine';
+        bOsc.frequency.setValueAtTime(thudFreq * 1.18, bounceAt);
+        bOsc.frequency.exponentialRampToValueAtTime(Math.max(48, thudFreq * 0.92), bounceAt + 0.038);
+        const bGain = ctx.createGain();
+        bGain.gain.setValueAtTime(0.0001, bounceAt);
+        bGain.gain.linearRampToValueAtTime(masterGain * 0.36, bounceAt + 0.003);
+        bGain.gain.exponentialRampToValueAtTime(0.0001, bounceAt + 0.042);
+        bOsc.connect(bGain).connect(dest);
+        bOsc.start(bounceAt);
+        bOsc.stop(bounceAt + 0.055);
+
+        const bClick = ctx.createBufferSource();
+        bClick.buffer = noiseBuf;
+        const bFilt = ctx.createBiquadFilter();
+        bFilt.type = 'bandpass';
+        bFilt.frequency.value = 3400;
+        bFilt.Q.value = 1.4;
+        const bcg = ctx.createGain();
+        bcg.gain.setValueAtTime(0.0001, bounceAt);
+        bcg.gain.linearRampToValueAtTime(masterGain * 0.22, bounceAt + 0.002);
+        bcg.gain.exponentialRampToValueAtTime(0.0001, bounceAt + 0.035);
+        bClick.connect(bFilt).connect(bcg).connect(dest);
+        bClick.start(bounceAt);
+        bClick.stop(bounceAt + 0.05);
     } catch { /* fail silently — feedback is best-effort */ }
 }
 

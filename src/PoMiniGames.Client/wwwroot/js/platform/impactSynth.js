@@ -241,10 +241,13 @@ export function play(tag, impulse, opts = {}) {
 
         let end = now + t.dur + 0.03;
         const sines = voice.body ? [...voice.modes, { freq: voice.body.freq, gain: 0.6, decay: voice.body.decay }] : voice.modes;
+        const pitchSag = 1 + 0.025 * voice.energy;
         for (const md of sines) {
             const o = ctx.createOscillator();
             o.type = 'sine';
-            o.frequency.value = md.freq;
+            const modeFreq = Math.max(20, md.freq * (1 + (Math.random() - 0.5) * 0.008));
+            o.frequency.setValueAtTime(modeFreq * pitchSag, now);
+            o.frequency.exponentialRampToValueAtTime(modeFreq, now + 0.018);
             const g = ctx.createGain();
             g.gain.setValueAtTime(0.0001, now);
             g.gain.exponentialRampToValueAtTime(Math.max(0.0002, md.gain * 0.5), now + 0.002);

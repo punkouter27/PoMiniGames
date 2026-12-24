@@ -79,13 +79,27 @@ function mkNoise(seconds, brown) {
 }
 
 function mkIR(seconds, decay) {
-    const n = Math.floor(ctx.sampleRate * seconds);
-    const buf = ctx.createBuffer(2, n, ctx.sampleRate);
+    const sr = ctx.sampleRate;
+    const n = Math.floor(sr * seconds);
+    const buf = ctx.createBuffer(2, n, sr);
+    const stoneTaps = [0.012, 0.027, 0.046];
     for (let ch = 0; ch < 2; ch++) {
         const d = buf.getChannelData(ch);
+        let lp = 0;
         for (let i = 0; i < n; i++) {
             const t = i / n;
-            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * Math.exp(-t * 2.2);
+            const a = Math.max(0.05, 0.56 * (1 - 0.8 * t));
+            const gate = t < 0.006 ? t / 0.006 : 1;
+            lp += ((Math.random() * 2 - 1) - lp) * a;
+            d[i] = lp * Math.pow(1 - t, decay) * Math.exp(-t * 2.2) * gate;
+        }
+        for (let k = 0; k < stoneTaps.length; k++) {
+            const idx = Math.floor((stoneTaps[k] + ch * 0.0018) * sr);
+            if (idx > 0 && idx < n - 4) {
+                const amp = 0.30 * Math.pow(0.66, k);
+                d[idx] += amp * (ch === 0 ? 1 : -1);
+                d[idx + 1] += amp * 0.3;
+            }
         }
     }
     return buf;
@@ -523,6 +537,19 @@ export function splash(mag = 0.6, x = null) {
 
     for (let i = 0; i < 4; i++)
         tick(t + 0.1 + Math.random() * 0.3, 2600 + Math.random() * 1600, 3, 0.05 * mag, 0.03, v);
+    // Minnaert rising-pitch entrained air bubbles from the splash cavity.
+    for (let i = 0; i < 2; i++) {
+        const bt = t + 0.04 + Math.random() * 0.14;
+        const bo = ctx.createOscillator();
+        bo.type = 'sine';
+        const bf = 380 + Math.random() * 440;
+        bo.frequency.setValueAtTime(bf, bt);
+        bo.frequency.exponentialRampToValueAtTime(bf * 1.85, bt + 0.055);
+        const bg = ctx.createGain();
+        env(bg, bt, 0.004, 0.08 * mag, 0.065);
+        bo.connect(bg); bg.connect(v);
+        bo.start(bt); bo.stop(bt + 0.09);
+    }
 }
 
 export function balloonPop(x = null) {
@@ -540,7 +567,7 @@ export function balloonPop(x = null) {
     splash(0.9, x);
 }
 
-// Small droplet entering a pool.
+// Small droplet entering a pool: physically accurate Minnaert rising bubble pitch.
 export function plip(x = null) {
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -549,13 +576,13 @@ export function plip(x = null) {
     const v = route(0.3, 0, x);
     const o = ctx.createOscillator();
     o.type = 'sine';
-    const f0 = 700 + Math.random() * 500;
+    const f0 = 620 + Math.random() * 460;
     o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(f0 * 0.4, t + 0.06);
+    o.frequency.exponentialRampToValueAtTime(f0 * 1.85, t + 0.042);
     const g = ctx.createGain();
-    env(g, t, 0.004, 0.1, 0.08);
+    env(g, t, 0.003, 0.11, 0.065);
     o.connect(g); g.connect(v);
-    o.start(t); o.stop(t + 0.12);
+    o.start(t); o.stop(t + 0.09);
 }
 
 export function launch(mag = 0.7, x = null) {

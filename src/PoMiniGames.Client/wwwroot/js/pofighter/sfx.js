@@ -238,21 +238,25 @@ export function createFightAudio({ width }) {
             }
         },
 
-        /** A swing starting at x. */
+        /** A swing starting at x (high-band swipe + low-mid air-displacement body). */
         whoosh(x, move) {
             const a = live();
             if (!a) return;
             const w = whooshShape(move);
-            noiseHit(a.ctx, placed(a.ctx, a.out, x), { type: 'bandpass', freq: w.from, freqEnd: w.to, q: 1.6, dur: w.dur, gain: w.gain, attack: w.dur * 0.55 });
+            const dest = placed(a.ctx, a.out, x);
+            noiseHit(a.ctx, dest, { type: 'bandpass', freq: w.from, freqEnd: w.to, q: 1.6, dur: w.dur, gain: w.gain, attack: w.dur * 0.55 });
+            noiseHit(a.ctx, dest, { type: 'bandpass', freq: 180, freqEnd: 95, q: 0.9, dur: w.dur * 1.05, gain: w.gain * 0.55, attack: w.dur * 0.45 });
         },
 
-        /** One footstep at x (soft, heel on a wooden floor). */
+        /** One footstep at x (varied heel thud + sneaker-on-hardwood scuff micro-transient). */
         step(x) {
             const a = live();
             if (!a) return;
             const dest = placed(a.ctx, a.out, x, 0.8);
-            noiseHit(a.ctx, dest, { type: 'lowpass', freq: 380, dur: 0.06, gain: 0.07 });
-            drop(a.ctx, dest, { from: 95, to: 60, dur: 0.07, gain: 0.05 });
+            const v = 0.86 + Math.random() * 0.28;
+            noiseHit(a.ctx, dest, { type: 'lowpass', freq: 380 * v, dur: 0.06, gain: 0.07 });
+            drop(a.ctx, dest, { from: 95 * v, to: 60 * v, dur: 0.07, gain: 0.05 });
+            noiseHit(a.ctx, dest, { type: 'bandpass', freq: 1750 + Math.random() * 600, q: 2.4, dur: 0.025, gain: 0.028 });
         },
 
         /** Cloth moving at x (a crouch, a jump). */
@@ -262,13 +266,17 @@ export function createFightAudio({ width }) {
             noiseHit(a.ctx, placed(a.ctx, a.out, x), { type: 'highpass', freq: 2200, dur: 0.16, gain: 0.05, attack: 0.05 });
         },
 
-        /** Feet or a body meeting the floor at x; heavy for a knockdown. */
+        /** Feet or a body meeting the floor at x; heavy knockdowns rattle the wooden floorboards. */
         land(x, heavy = false) {
             const a = live();
             if (!a) return;
             const dest = placed(a.ctx, a.out, x);
             noiseHit(a.ctx, dest, { type: 'lowpass', freq: heavy ? 500 : 320, dur: heavy ? 0.22 : 0.1, gain: heavy ? 0.3 : 0.12 });
             drop(a.ctx, dest, { from: heavy ? 110 : 90, to: 42, dur: heavy ? 0.3 : 0.12, gain: heavy ? 0.4 : 0.14 });
+            if (heavy) {
+                drop(a.ctx, dest, { from: 152, to: 96, dur: 0.18, gain: 0.16 });
+                drop(a.ctx, dest, { from: 258, to: 195, dur: 0.11, gain: 0.09, at: 0.012 });
+            }
         },
 
         /** The low hit under a banner: 'round' | 'fight' | 'ko' | 'win'. */

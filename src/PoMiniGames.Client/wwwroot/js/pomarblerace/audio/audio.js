@@ -246,12 +246,14 @@ export function createAudio() {
     const buf = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const d = buf.getChannelData(ch);
+      let lp = 0;
       for (let i = 0; i < len; i++) {
         const t = i / len;
-        // Exponential decay with a short pre-delay ramp, so the tail sounds like a space rather
-        // than a noise burst pasted on the end of every sound.
+        // Exponential decay with a short pre-delay ramp + progressive air-absorption damping.
         const env = Math.pow(1 - t, 2.6) * Math.min(1, t * 60);
-        d[i] = (Math.random() * 2 - 1) * env;
+        const a = Math.max(0.06, 0.72 * (1 - 0.8 * t));
+        lp += ((Math.random() * 2 - 1) - lp) * a;
+        d[i] = lp * env;
       }
       // Bake biome-specific early canyon/wall reflection spikes (#18)
       const list = taps || [0.016, 0.034, 0.056];
@@ -302,7 +304,35 @@ export function createAudio() {
           osc.connect(g).connect(out);
           osc.start(0);
           osc.stop(dec + 0.01);
+          // Solid soda-lime glass shimmer: paired micro-detuned mode on fundamental.
+          if (k === 0 && (name === 'marble' || name === 'ice')) {
+            const pair = oc.createOscillator();
+            pair.type = 'sine';
+            pair.frequency.setValueAtTime(f * 1.007, 0);
+            pair.frequency.exponentialRampToValueAtTime(f * 1.007 * 0.97, dec * 0.85);
+            const pg = oc.createGain();
+            pg.gain.setValueAtTime(0.0001, 0);
+            pg.gain.exponentialRampToValueAtTime(0.24, 0.002);
+            pg.gain.exponentialRampToValueAtTime(0.0001, dec * 0.85);
+            pair.connect(pg).connect(out);
+            pair.start(0);
+            pair.stop(dec * 0.85 + 0.01);
+          }
         });
+        // Hertzian contact chirp for hard glass spheres colliding.
+        if (name === 'marble' || name === 'ice') {
+          const chirp = oc.createOscillator();
+          chirp.type = 'sine';
+          chirp.frequency.setValueAtTime(4800 * detune, 0);
+          chirp.frequency.exponentialRampToValueAtTime(2600 * detune, 0.004);
+          const cg = oc.createGain();
+          cg.gain.setValueAtTime(0.0001, 0);
+          cg.gain.linearRampToValueAtTime(0.28, 0.0008);
+          cg.gain.exponentialRampToValueAtTime(0.0001, 0.005);
+          chirp.connect(cg).connect(out);
+          chirp.start(0);
+          chirp.stop(0.008);
+        }
         // Transient: the strike itself. Without it the hit reads as a bell, not a contact.
         const nb = oc.createBuffer(1, Math.ceil(sampleRate * 0.025), sampleRate);
         const nd = nb.getChannelData(0);

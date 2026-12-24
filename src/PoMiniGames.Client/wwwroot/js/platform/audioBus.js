@@ -199,7 +199,8 @@ function buildGraph(ctx) {
 }
 
 /**
- * Build an exponentially-decaying noise impulse response.
+ * Build a frequency-damped stereo impulse response with subtle early reflections
+ * so the shared room tail decays naturally (highs roll off faster than lows).
  * @param {AudioContext} ctx
  * @param {number} seconds  tail length
  * @param {number} decay    higher = faster falloff
@@ -208,10 +209,26 @@ function makeImpulseResponse(ctx, seconds, decay) {
     const rate = ctx.sampleRate;
     const len = Math.max(1, Math.floor(rate * seconds));
     const buf = ctx.createBuffer(2, len, rate);
+    const early = [0.014, 0.027, 0.043];
     for (let c = 0; c < 2; c++) {
         const d = buf.getChannelData(c);
+        let lp = 0;
         for (let i = 0; i < len; i++) {
-            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+            const t = i / len;
+            // Progressive one-pole lowpass: highs absorb faster with air distance.
+            const a = Math.max(0.06, 0.65 * (1 - 0.8 * t));
+            const gate = t < 0.008 ? t / 0.008 : 1;
+            const w = Math.random() * 2 - 1;
+            lp += (w - lp) * a;
+            d[i] = lp * Math.pow(1 - t, decay) * gate;
+        }
+        for (let k = 0; k < early.length; k++) {
+            const idx = Math.floor((early[k] + c * 0.0022) * rate);
+            if (idx > 0 && idx < len - 4) {
+                const amp = 0.28 * Math.pow(0.65, k);
+                d[idx] += amp * (c === 0 ? 1 : -1);
+                d[idx + 1] += amp * 0.35;
+            }
         }
     }
     return buf;

@@ -101,16 +101,29 @@ function makeNoiseBuffer(ctx) {
  * assets at all. `decay` is seconds, `curve` how fast the tail falls, `dark` is 0..1 tone.
  */
 function makeImpulse(ctx, decay, curve, dark) {
-  const len = Math.max(1, Math.floor(ctx.sampleRate * decay));
-  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  const sr = ctx.sampleRate;
+  const len = Math.max(1, Math.floor(sr * decay));
+  const buf = ctx.createBuffer(2, len, sr);
   const a = Math.max(0.001, 1 - dark); // one-pole coefficient: smaller = darker
+  const stoneTaps = curve < 3 ? [0.014, 0.029, 0.049, 0.072] : [];
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
     let last = 0;
     for (let i = 0; i < len; i++) {
       const t = i / len;
-      last = last * (1 - a) + (Math.random() * 2 - 1) * a;
-      d[i] = last * Math.pow(1 - t, curve);
+      // Progressive time-darkening simulates high-frequency air/masonry absorption.
+      const effA = Math.max(0.001, a * (1 - 0.65 * t));
+      const gate = t < 0.006 ? t / 0.006 : 1;
+      last = last * (1 - effA) + (Math.random() * 2 - 1) * effA;
+      d[i] = last * Math.pow(1 - t, curve) * gate;
+    }
+    for (let k = 0; k < stoneTaps.length; k++) {
+      const idx = Math.floor((stoneTaps[k] + ch * 0.0019) * sr);
+      if (idx > 0 && idx < len - 4) {
+        const amp = 0.28 * Math.pow(0.68, k);
+        d[idx] += amp * (ch === 0 ? 1 : -1);
+        d[idx + 1] += amp * 0.3;
+      }
     }
   }
   return buf;
@@ -554,11 +567,12 @@ export class VoxelAudio {
 
   // ── Weapon ─────────────────────────────────────────────────────────────
 
-  /** Primary carve shot: short zap + dig click. Fires ~7/s, so it stays tiny. */
+  /** Primary kinetic voxel-cannon shot: punchy low-mid body + mechanical snap + harmonic chirp. */
   shot() {
     if (!this._ready()) return;
-    this._tone(this.sfx, { type: 'square', from: rand(1100, 1500), to: 320, dur: 0.07, gain: 0.035 });
-    this._burst(this.sfx, { freq: rand(2600, 3600), q: 1.2, dur: 0.05, gain: 0.03 });
+    this._tone(this.sfx, { type: 'sine', from: rand(240, 280), to: 82, dur: 0.065, gain: 0.065, attack: 0.002 });
+    this._tone(this.sfx, { type: 'triangle', from: rand(1150, 1480), to: 360, dur: 0.048, gain: 0.025, attack: 0.002 });
+    this._burst(this.sfx, { freq: rand(2600, 3800), q: 1.5, dur: 0.042, gain: 0.04, attack: 0.002 });
   }
 
   /** Alt-fire launch: rising whoosh as the blast ball leaves. */
@@ -578,6 +592,13 @@ export class VoxelAudio {
     this._tone(dest, { from: rand(110, 135), to: 30, dur: 0.75, gain: 0.5, attack: 0.008 });
     this._burst(dest, { filterType: 'lowpass', freq: 950, dur: 0.6, gain: 0.4 });
     this._burst(dest, { filterType: 'highpass', freq: 3000, dur: 0.35, gain: 0.08 });
+    // Cascading stone-debris tail after detonation.
+    for (let i = 0; i < 3; i++) {
+      this._burst(dest, {
+        filterType: 'bandpass', freq: rand(1400, 3400), q: 1.9,
+        dur: rand(0.06, 0.14), gain: 0.075 * (1 - i * 0.2), delay: 0.14 + i * 0.15 + rand(0, 0.06),
+      });
+    }
     const p = clamp(proximity, 0, 1);
     window.PoAudioBus?.duck?.(0.25 + 0.35 * p, 250 + 350 * p);
   }

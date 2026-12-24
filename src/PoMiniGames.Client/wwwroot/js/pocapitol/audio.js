@@ -315,13 +315,18 @@ export function roomImpulse(listener, rate = 44100, random = Math.random, { snow
     }
     const length = Math.ceil(rate * seconds);
     const buffer = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: rate });
+    // Material-aware progressive air/stone damping: marble Rotunda rings brighter than the sandstone Crypt.
+    const damp = index === 2 ? 0.42 : index === 1 ? 0.72 : 0.62;
     for (let ch = 0; ch < 2; ch++) {
         const data = buffer.getChannelData(ch);
         const start = Math.floor(rate * 0.012);
+        let lp = 0;
         for (let i = start; i < length; i++) {
             const t = i / rate;
+            const a = Math.max(0.06, (1 - damp * 0.55) * (1 - 0.7 * (t / seconds)));
+            lp += ((random() * 2 - 1) - lp) * a;
             // The tail starts as the room fills and decays 60 dB over rt.
-            data[i] = (random() * 2 - 1) * tail * Math.exp(-6.9 * t / rt) * Math.min(1, (i - start) / (rate * 0.02));
+            data[i] = lp * tail * Math.exp(-6.9 * t / rt) * Math.min(1, (i - start) / (rate * 0.02));
         }
         for (const [time, gain] of taps) {
             const at = Math.floor((time + ch * 0.0007) * rate);

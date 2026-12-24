@@ -203,9 +203,10 @@ function playNodes(ctx, dest, v, when) {
             src.loopEnd = src.loopStart + 0.4;
         } else {
             src = ctx.createOscillator();
-            src.type = v.wave === 'saw' ? 'sawtooth' : (v.wave || 'sine');
+            const isPerc = v.wave === 'modal' || v.wave === 'pluck';
+            src.type = v.wave === 'saw' ? 'sawtooth' : (isPerc ? 'triangle' : (v.wave || 'sine'));
             const f0 = Math.max(1, v.freq || 440);
-            const f1 = Math.max(1, v.freqEnd || f0);
+            const f1 = Math.max(1, v.freqEnd || (isPerc ? f0 * 0.985 : f0));
             src.frequency.setValueAtTime(f0, when);
             if (f1 !== f0) {
                 src.frequency.exponentialRampToValueAtTime(f1, when + Math.max(0.01, v.sweep || dur));

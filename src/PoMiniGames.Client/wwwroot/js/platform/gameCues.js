@@ -194,10 +194,11 @@ const CUES = {
     // ── TicTacToe — struck wood & neon laser ───────────────────────────
     tictactoe: {
         placeX: {
-            // Hand-struck solid maple wood peg modal resonance
+            // Hand-struck solid maple wood peg modal resonance + board thump
             voices: [
                 v('modal', 480, 0.18, 0.22, { material: 'wood', damping: 1.2 }),
                 v('pluck', 523, 0.14, 0.14, { damping: 0.95 }),
+                v('sine', 148, 0.06, 0.14, { freqEnd: 95, sweep: 0.05, decay: 0.055 }),
                 v('noise', 0, 0.015, 0.08, { decay: 0.012, cutoff: 4200, q: 1.5 }),
             ],
             feel: 'light', fx: { preset: 'dust', scale: 0.6 },
@@ -206,6 +207,7 @@ const CUES = {
             voices: [
                 v('modal', 400, 0.20, 0.22, { material: 'wood', damping: 1.1 }),
                 v('pluck', 440, 0.16, 0.14, { damping: 0.94 }),
+                v('sine', 130, 0.06, 0.14, { freqEnd: 84, sweep: 0.05, decay: 0.055 }),
                 v('noise', 0, 0.015, 0.08, { decay: 0.012, cutoff: 3800, q: 1.5 }),
             ],
             feel: 'light', fx: { preset: 'dust', scale: 0.6 },
@@ -219,17 +221,17 @@ const CUES = {
         },
         win: {
             voices: [
-                v('triangle', 523, 0.16, 0.16, { decay: 0.14 }),
-                v('triangle', 659, 0.16, 0.16, { decay: 0.14, delay: 0.11 }),
-                v('triangle', 784, 0.16, 0.16, { decay: 0.14, delay: 0.22 }),
-                v('triangle', 1046, 0.55, 0.18, { decay: 0.5, delay: 0.33 }),
+                v('modal', 523, 0.24, 0.16, { material: 'wood', damping: 0.75 }),
+                v('modal', 659, 0.24, 0.16, { material: 'wood', damping: 0.75, delay: 0.11 }),
+                v('modal', 784, 0.24, 0.16, { material: 'wood', damping: 0.75, delay: 0.22 }),
+                v('modal', 1046, 0.62, 0.18, { material: 'wood', damping: 0.6, delay: 0.33 }),
             ],
             feel: 'win', fx: { preset: 'confetti', scale: 1 }, duck: 0.4,
         },
         draw: {
             voices: [
-                v('triangle', 466, 0.30, 0.12, { decay: 0.28 }),
-                v('triangle', 415, 0.40, 0.12, { decay: 0.38, delay: 0.16 }),
+                v('modal', 466, 0.32, 0.12, { material: 'wood', damping: 0.85 }),
+                v('modal', 415, 0.42, 0.12, { material: 'wood', damping: 0.85, delay: 0.16 }),
             ],
             feel: 'select',
         },
@@ -243,11 +245,11 @@ const CUES = {
             feel: null,
         },
         land: {
-            // Hollow ceramic chip clatter: resonant modal body + multi-bounce click
+            // Hollow acrylic chip clatter: resonant modal body + micro-bounce settle clack
             voices: [
-                v('modal', 520, 0.18, 0.24, { material: 'ceramic', damping: 1.3 }),
+                v('modal', 520, 0.18, 0.24, { material: 'acrylic', damping: 1.3 }),
                 v('sine', 160, 0.12, 0.20, { freqEnd: 110, sweep: 0.1, decay: 0.11 }),
-                v('modal', 780, 0.08, 0.12, { material: 'ceramic', damping: 2.0, delay: 0.015 }),
+                v('modal', 860, 0.09, 0.085, { material: 'acrylic', damping: 2.0, delay: 0.048 }),
                 v('noise', 0, 0.03, 0.08, { decay: 0.025, cutoff: 4200, q: 1.8 }),
             ],
             feel: 'light', scale: 0.8, fx: { preset: 'dust', scale: 0.5 },
@@ -261,10 +263,12 @@ const CUES = {
         },
         win: {
             voices: [
-                v('square', 392, 0.10, 0.11, { decay: 0.09, cutoff: 2600 }),
-                v('square', 523, 0.10, 0.11, { decay: 0.09, cutoff: 2800, delay: 0.08 }),
-                v('square', 659, 0.10, 0.11, { decay: 0.09, cutoff: 3000, delay: 0.16 }),
-                v('square', 784, 0.50, 0.13, { decay: 0.46, cutoff: 3400, delay: 0.24 }),
+                v('square', 392, 0.10, 0.10, { decay: 0.09, cutoff: 2600 }),
+                v('square', 523, 0.10, 0.10, { decay: 0.09, cutoff: 2800, delay: 0.08 }),
+                v('square', 659, 0.10, 0.10, { decay: 0.09, cutoff: 3000, delay: 0.16 }),
+                v('square', 784, 0.50, 0.12, { decay: 0.46, cutoff: 3400, delay: 0.24 }),
+                v('modal', 784, 0.65, 0.08, { material: 'bell', damping: 0.9, delay: 0.24 }),
+                v('modal', 1568, 0.55, 0.05, { material: 'bell', damping: 1.1, delay: 0.28 }),
             ],
             feel: 'win', fx: { preset: 'confetti', scale: 1 }, duck: 0.4,
         },
@@ -388,7 +392,10 @@ const CUES = {
             feel: 'tick',
         },
         skid: {
-            voices: [v('noise', 0, 0.42, 0.13, { decay: 0.40, cutoff: 2600, cutoffEnd: 900, q: 6, sweep: 0.4 })],
+            voices: [
+                v('noise', 0, 0.42, 0.11, { decay: 0.40, cutoff: 2600, cutoffEnd: 900, q: 6, sweep: 0.4 }),
+                v('noise', 0, 0.36, 0.08, { decay: 0.34, cutoff: 640, cutoffEnd: 380, q: 2.2, sweep: 0.34 }),
+            ],
             feel: null,
         },
         boost: {
@@ -400,7 +407,8 @@ const CUES = {
         },
         crash: {
             voices: [
-                v('noise', 0, 0.50, 0.26, { decay: 0.48, cutoff: 4200, cutoffEnd: 260, q: 1.1, sweep: 0.45 }),
+                v('noise', 0, 0.50, 0.24, { decay: 0.48, cutoff: 4200, cutoffEnd: 260, q: 1.1, sweep: 0.45 }),
+                v('modal', 310, 0.34, 0.18, { material: 'metal', damping: 1.4 }),
                 v('sine', 96, 0.30, 0.26, { freqEnd: 40, sweep: 0.28, decay: 0.28, drive: 0.7 }),
             ],
             // 'medium', not 'heavy': heavy throws a shockwave from the centre of the viewport,
@@ -449,29 +457,38 @@ const CUES = {
         },
     },
 
-    // ── Quizzes — unambiguous bells & harmonic streaks ──────────────────
+    // ── Quizzes — studio vibraphone bells & harmonic streaks ───────────
     quiz: {
-        tick: { voices: [v('sine', 1400, 0.02, 0.035, { decay: 0.015 })], feel: null, jitter: 0 },
+        tick: {
+            voices: [
+                v('modal', 1480, 0.032, 0.035, { material: 'wood', damping: 2.2 }),
+                v('noise', 0, 0.012, 0.025, { decay: 0.01, cutoff: 4800, q: 2.4 }),
+            ],
+            feel: null, jitter: 0,
+        },
         streakChime: {
             voices: [
-                v('sine', 523, 0.08, 0.10, { decay: 0.07 }),
-                v('sine', 659, 0.08, 0.10, { decay: 0.07, delay: 0.05 }),
-                v('sine', 784, 0.08, 0.10, { decay: 0.07, delay: 0.10 }),
-                v('sine', 1046, 0.35, 0.12, { decay: 0.32, delay: 0.15 }),
+                v('modal', 523, 0.20, 0.09, { material: 'bell', damping: 1.0 }),
+                v('modal', 659, 0.22, 0.09, { material: 'bell', damping: 1.0, delay: 0.05 }),
+                v('modal', 784, 0.24, 0.09, { material: 'bell', damping: 0.9, delay: 0.10 }),
+                v('modal', 1046, 0.52, 0.11, { material: 'bell', damping: 0.7, delay: 0.15 }),
+                v('sine', 1046, 0.45, 0.06, { decay: 0.42, delay: 0.15 }),
             ],
             feel: 'select', fx: { preset: 'sparks', scale: 1.1 },
         },
         correct: {
             voices: [
-                v('sine', 880, 0.10, 0.11, { decay: 0.09 }),
-                v('sine', 1109, 0.10, 0.11, { decay: 0.09, delay: 0.07 }),
-                v('sine', 1319, 0.40, 0.12, { decay: 0.38, delay: 0.14 }),
+                v('modal', 880, 0.22, 0.09, { material: 'bell', damping: 1.0 }),
+                v('modal', 1109, 0.24, 0.09, { material: 'bell', damping: 0.95, delay: 0.07 }),
+                v('modal', 1319, 0.55, 0.11, { material: 'bell', damping: 0.7, delay: 0.14 }),
+                v('sine', 659, 0.42, 0.05, { decay: 0.38, delay: 0.14 }),
             ],
             feel: 'select', fx: { preset: 'sparks', scale: 0.8 },
         },
         wrong: {
             voices: [
-                v('square', 220, 0.22, 0.09, { freqEnd: 165, sweep: 0.2, decay: 0.2, cutoff: 1100, q: 2 }),
+                v('triangle', 195, 0.24, 0.10, { freqEnd: 168, sweep: 0.2, decay: 0.22 }),
+                v('square', 184, 0.22, 0.06, { freqEnd: 158, sweep: 0.2, decay: 0.2, cutoff: 780, q: 1.4 }),
             ],
             feel: 'light', scale: 0.8,
         },
@@ -483,7 +500,10 @@ const CUES = {
             feel: 'lose', scale: 0.6,
         },
         reveal: {
-            voices: [v('sine', 660, 0.30, 0.08, { freqEnd: 1320, sweep: 0.28, decay: 0.27 })],
+            voices: [
+                v('modal', 660, 0.36, 0.07, { material: 'bell', damping: 1.0 }),
+                v('sine', 660, 0.30, 0.06, { freqEnd: 1320, sweep: 0.28, decay: 0.27 }),
+            ],
             feel: null,
         },
     },

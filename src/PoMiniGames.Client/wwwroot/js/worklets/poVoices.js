@@ -195,6 +195,18 @@ class PoVoicesProcessor extends AudioWorkletProcessor {
                 ratios = [1.0, 2.57, 4.64, 7.02];
                 decays = [18.0, 28.0, 42.0, 60.0];
                 amps = [1.0, 0.5, 0.25, 0.1];
+            } else if (mat === 'acrylic') {
+                ratios = [1.0, 2.28, 3.92, 5.85];
+                decays = [16.0, 26.0, 42.0, 62.0];
+                amps = [1.0, 0.72, 0.42, 0.22];
+            } else if (mat === 'stone') {
+                ratios = [1.0, 2.32, 4.25, 6.63];
+                decays = [14.0, 24.0, 38.0, 56.0];
+                amps = [1.0, 0.62, 0.36, 0.20];
+            } else if (mat === 'leather') {
+                ratios = [1.0, 1.58, 2.41, 3.65];
+                decays = [24.0, 38.0, 55.0, 75.0];
+                amps = [1.0, 0.55, 0.28, 0.12];
             } else if (mat === 'metal' || mat === 'bell') {
                 ratios = [1.0, 2.0, 2.76, 5.40];
                 decays = [2.5, 4.0, 6.0, 9.0];

@@ -205,18 +205,63 @@ function note(v) {
     return { gear: next, hz: 52 + rev * 118, rev };
 }
 
-/** A short filtered click plus a gain dip: a gear change you can hear. */
+/** A short filtered click, mechanical gearbox clunk, and 45 ms ignition-cut dip on upshift. */
 function shiftTransient(t) {
     if (!ctx || !engine) return;
     try {
+        const out = window.PoAudioBus.busSync('sfx');
+        // Brief ignition-cut dip on the engine gain for tactile gear-change weight.
+        engine.gain.gain.cancelScheduledValues(t);
+        engine.gain.gain.setValueAtTime(Math.max(0.001, engine.gain.gain.value), t);
+        engine.gain.gain.linearRampToValueAtTime(0.004, t + 0.012);
+        engine.gain.gain.linearRampToValueAtTime(0.06, t + 0.055);
         const src = ctx.createBufferSource(); src.buffer = noise(ctx);
         const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 3.5;
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.09, t);
         g.gain.exponentialRampToValueAtTime(0.0005, t + 0.06);
-        src.connect(bp).connect(g).connect(window.PoAudioBus.busSync('sfx'));
+        src.connect(bp).connect(g).connect(out);
         src.start(t); src.stop(t + 0.08);
+        const clunk = ctx.createOscillator(); clunk.type = 'sine';
+        clunk.frequency.setValueAtTime(190, t);
+        clunk.frequency.exponentialRampToValueAtTime(95, t + 0.05);
+        const cg = ctx.createGain();
+        cg.gain.setValueAtTime(0.0001, t);
+        cg.gain.linearRampToValueAtTime(0.11, t + 0.003);
+        cg.gain.exponentialRampToValueAtTime(0.0005, t + 0.055);
+        clunk.connect(cg).connect(out);
+        clunk.start(t); clunk.stop(t + 0.07);
     } catch { /* a click is never worth throwing for */ }
+}
+
+/** Realistic exhaust overrun pop/crackle when lifting off at high revs. */
+function exhaustPop(t) {
+    if (!ctx) return;
+    try {
+        const out = window.PoAudioBus.busSync('sfx');
+        const count = Math.random() < 0.45 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+            const at = t + i * (0.045 + Math.random() * 0.05);
+            const src = ctx.createBufferSource(); src.buffer = noise(ctx);
+            const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+            bp.frequency.value = 650 + Math.random() * 550; bp.Q.value = 1.6;
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, at);
+            g.gain.linearRampToValueAtTime(0.11 * (1 - i * 0.25), at + 0.003);
+            g.gain.exponentialRampToValueAtTime(0.0005, at + 0.045);
+            src.connect(bp).connect(g).connect(out);
+            src.start(at, Math.random() * 0.6); src.stop(at + 0.06);
+            const pop = ctx.createOscillator(); pop.type = 'sine';
+            pop.frequency.setValueAtTime(105 + Math.random() * 18, at);
+            pop.frequency.exponentialRampToValueAtTime(48, at + 0.04);
+            const pg = ctx.createGain();
+            pg.gain.setValueAtTime(0.0001, at);
+            pg.gain.linearRampToValueAtTime(0.09, at + 0.002);
+            pg.gain.exponentialRampToValueAtTime(0.0005, at + 0.048);
+            pop.connect(pg).connect(out);
+            pop.start(at); pop.stop(at + 0.06);
+        }
+    } catch { /* overrun is decoration */ }
 }
 
 /**
@@ -246,8 +291,8 @@ export function frame(cars, me, quiet) {
     engine.gain.gain.setTargetAtTime((quiet ? 0.03 : 0.065) * (0.55 + throttle * 0.45), t, 0.08);
     if (engine.peak) engine.peak.frequency.setTargetAtTime(760 + n.rev * 520, t, 0.1);
 
-    // Overrun: lift off at high revs and the exhaust pops.
-    if (lifted && n.rev > 0.6 && Math.random() < 0.5) cue('turbo', { gain: 0.25, pitch: 0.7 });
+    // Overrun: lift off at high revs and the exhaust crackles realistically.
+    if (lifted && n.rev > 0.6 && Math.random() < 0.55) exhaustPop(t);
 
     placeListener(me);
 

@@ -436,7 +436,9 @@ function makeIR(shape) {
         for (let i = 0; i < n; i++) {
             const t = i / sr;
             const env = Math.exp(-t / shape.decay) * Math.min(1, t / shape.build);
-            lp += (rnd() * env - lp) * shape.bright;
+            // Progressive high-frequency air damping: tails darken naturally over time.
+            const effBright = Math.max(0.04, shape.bright * (1 - 0.65 * (t / shape.dur)));
+            lp += (rnd() * env - lp) * effBright;
             d[i] = lp * shape.tail;
         }
         for (const [t, l, r] of shape.early) {
@@ -764,7 +766,9 @@ function crackle(count, spread, strength, dest) {
         g.gain.exponentialRampToValueAtTime(0.001, t + dur);
         src.connect(band); band.connect(g); g.connect(dest || hitBus || bus);
         src.start(t, Math.random() * 1.5, dur + 0.02);
-        if (Math.random() < 0.35) sweep(95, 55, 0.05, 'sine', peak * 0.8, t, dest);
+        // Tight upper tailpipe crackle + low exhaust pressure pulse.
+        if (Math.random() < 0.55) burst('bandpass', 2200 + Math.random() * 1400, 2.2, 0.014, peak * 0.45, t, dest);
+        if (Math.random() < 0.45) sweep(115, 48, 0.055, 'sine', peak * 0.85, t, dest);
     }
 }
 
@@ -843,6 +847,10 @@ export function setKerb(on, speedKmh, raised = false) {
         const thump = Math.min(1, sp / 180);
         sweep(115 * (0.9 + thump * 0.25), 42, 0.085, 'sine', 0.14 * thump, t, bus);
         burst('lowpass', 320, 0.8, 0.04, 0.07 * thump, t, bus);
+        // Rear-axle suspension thud delayed by 2.4 m wheelbase at current speed.
+        const axleDelay = Math.max(0.05, Math.min(0.14, 2.4 / Math.max(1, sp / 3.6)));
+        sweep(96 * (0.9 + thump * 0.2), 38, 0.075, 'sine', 0.11 * thump, t + axleDelay, bus);
+        burst('lowpass', 260, 0.9, 0.036, 0.055 * thump, t + axleDelay, bus);
     }
     wasRaisedKerb = isRaised;
     if (modalReady && modalNode) {

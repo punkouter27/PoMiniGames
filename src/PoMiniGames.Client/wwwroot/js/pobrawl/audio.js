@@ -357,6 +357,21 @@ class AudioBus {
       src.connect(bp).connect(crackGain).connect(spat);
       src.start(now, src._offset); src.stop(now + crackDur);
       autoDisconnect(src, [src, bp, crackGain]);
+
+      // 2b. Padded leather-glove slap transient for tactile boxing-impact punch.
+      const slapDur = 0.032;
+      const slap = this._noiseSource(slapDur);
+      const slapBp = ctx.createBiquadFilter();
+      slapBp.type = 'bandpass';
+      slapBp.frequency.value = rand(950, 1450);
+      slapBp.Q.value = 1.5;
+      const slapGain = ctx.createGain();
+      slapGain.gain.setValueAtTime(0.0001, now);
+      slapGain.gain.linearRampToValueAtTime(0.18 + power * 0.05, now + 0.0025);
+      slapGain.gain.exponentialRampToValueAtTime(0.001, now + slapDur);
+      slap.connect(slapBp).connect(slapGain).connect(spat);
+      slap.start(now, slap._offset); slap.stop(now + slapDur + 0.01);
+      autoDisconnect(slap, [slap, slapBp, slapGain]);
     }
 
     // 3. Hiss tail (highpass noise).
@@ -405,6 +420,30 @@ class AudioBus {
       // Second (last) tap tears down the shared spatializer.
       autoDisconnect(o, i === 1 ? [o, g, spat, spat.output].filter(Boolean) : [o, g]);
     }
+    // Damped padded forearm-guard thud absorbing the punch.
+    const guard = this._noiseSource(0.085);
+    const guardLp = ctx.createBiquadFilter();
+    guardLp.type = 'lowpass';
+    guardLp.frequency.value = 620;
+    const guardG = ctx.createGain();
+    guardG.gain.setValueAtTime(0.0001, now);
+    guardG.gain.linearRampToValueAtTime(0.19, now + 0.004);
+    guardG.gain.exponentialRampToValueAtTime(0.001, now + 0.078);
+    guard.connect(guardLp).connect(guardG).connect(spat);
+    guard.start(now, guard._offset); guard.stop(now + 0.09);
+    autoDisconnect(guard, [guard, guardLp, guardG]);
+
+    const body = ctx.createOscillator();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(130 * detune, now);
+    body.frequency.exponentialRampToValueAtTime(68, now + 0.065);
+    const bodyG = ctx.createGain();
+    bodyG.gain.setValueAtTime(0.0001, now);
+    bodyG.gain.linearRampToValueAtTime(0.22, now + 0.003);
+    bodyG.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
+    body.connect(bodyG).connect(spat);
+    body.start(now); body.stop(now + 0.085);
+    autoDisconnect(body, [body, bodyG]);
   }
 
   ko() {

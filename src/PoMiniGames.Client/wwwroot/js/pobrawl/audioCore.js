@@ -49,14 +49,29 @@ export function makeNoiseBuffer(ctx) {
   return buf;
 }
 
-// Synthesized IR: exponentially decaying, decorrelated stereo noise.
+// Synthesized indoor boxing-arena IR: early ring/bleacher reflections + progressive lowpass darkening.
 export function makeImpulseResponse(ctx, duration = 1.2, decay = 2.6) {
-  const len = Math.max(1, Math.floor(ctx.sampleRate * duration));
-  const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  const rate = ctx.sampleRate;
+  const len = Math.max(1, Math.floor(rate * duration));
+  const ir = ctx.createBuffer(2, len, rate);
+  const early = [0.018, 0.036, 0.061];
   for (let ch = 0; ch < 2; ch++) {
     const data = ir.getChannelData(ch);
+    let lp = 0;
     for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+      const t = i / len;
+      const a = Math.max(0.05, 0.58 * (1 - 0.78 * t));
+      const gate = t < 0.008 ? t / 0.008 : 1;
+      lp += ((Math.random() * 2 - 1) - lp) * a;
+      data[i] = lp * Math.pow(1 - t, decay) * gate;
+    }
+    for (let k = 0; k < early.length; k++) {
+      const idx = Math.floor((early[k] + ch * 0.0024) * rate);
+      if (idx > 0 && idx < len - 4) {
+        const amp = 0.34 * Math.pow(0.66, k);
+        data[idx] += amp * (ch === 0 ? 1 : -1);
+        data[idx + 1] += amp * 0.32;
+      }
     }
   }
   return ir;

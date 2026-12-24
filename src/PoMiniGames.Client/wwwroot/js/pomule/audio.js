@@ -29,21 +29,26 @@ function sfxBus() {
   try { return bus.busSync?.('sfx') ?? null; } catch { return null; }
 }
 
-/** One note. `to` slides the pitch there over the note's length. */
+/** One note shaped through a vintage 1983 CRT/Atari speaker roll-off with click-free attack. */
 export function note(freq, seconds = 0.06, { type = 'square', volume = 0.04, to = null, delay = 0 } = {}) {
   const out = sfxBus();
   if (!out) return;
   const a = out.context;
   const t = a.currentTime + delay;
-  const osc = a.createOscillator(), gain = a.createGain();
+  const end = t + seconds;
+  const osc = a.createOscillator(), spkr = a.createBiquadFilter(), gain = a.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t);
-  if (to) osc.frequency.linearRampToValueAtTime(to, t + seconds);
-  gain.gain.setValueAtTime(volume, t);
-  gain.gain.linearRampToValueAtTime(0, t + seconds);
-  osc.connect(gain).connect(out);
+  if (to) osc.frequency.linearRampToValueAtTime(to, end);
+  spkr.type = 'lowpass';
+  spkr.frequency.value = 4600;
+  spkr.Q.value = 0.8;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(Math.max(0.0002, volume), t + 0.002);
+  gain.gain.exponentialRampToValueAtTime(0.0001, Math.max(t + 0.004, end));
+  osc.connect(spkr).connect(gain).connect(out);
   osc.start(t);
-  osc.stop(t + seconds + 0.02);
+  osc.stop(end + 0.02);
 }
 
 export const step = () => cue('step');
