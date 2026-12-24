@@ -78,13 +78,14 @@ function featherAlphaMap(THREE, size = 64) {
     if (!g) return null;
     g.fillStyle = '#000000';
     g.fillRect(0, 0, size, size);
-    // Vertical feather: zero on the bottom 32% so cards never slice sharply across the ground.
+    // Vertical feather: smooth ramp so cards never show a horizontal seam in crane shots.
     const vg = g.createLinearGradient(0, size, 0, 0);
     vg.addColorStop(0.0, '#000000');
-    vg.addColorStop(0.32, '#000000');
-    vg.addColorStop(0.68, '#ffffff');
-    vg.addColorStop(0.92, '#ffffff');
-    vg.addColorStop(1.0, '#555555');
+    vg.addColorStop(0.28, '#000000');
+    vg.addColorStop(0.52, '#585858');
+    vg.addColorStop(0.78, '#ffffff');
+    vg.addColorStop(0.94, '#ffffff');
+    vg.addColorStop(1.0, '#444444');
     g.fillStyle = vg;
     g.fillRect(0, 0, size, size);
     // Soft horizontal side feather.

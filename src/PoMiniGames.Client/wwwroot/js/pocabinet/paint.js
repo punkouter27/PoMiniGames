@@ -351,14 +351,22 @@ export function livingPaint(material, kind, paint) {
                 let e2 = em;
                 if (isGlass) {
                     const viewV = normalize(positionView.negate());
-                    const cosTheta = clamp(abs(dot(viewV, normalView)), 0, 1);
+                    const nV = normalize(normalView);
+                    const sunV = normalize(cameraViewMatrix.transformDirection(sunDirUniform));
+                    const halfV = normalize(viewV.add(sunV));
+                    const cosTheta = clamp(abs(dot(viewV, nV)), 0, 1);
                     const rim = pow(float(1).sub(cosTheta), 3.2);
                     const disp = cos(cosTheta.mul(1.45).add(vec3(0, 0.33, 0.67)).mul(6.28318)).mul(0.5).add(0.5);
                     e2 = e2.add(disp.mul(rim).mul(float(0.14).sub(wet.mul(0.07))));
+                    // Crisp directional specular glints on wet glass raindrops.
+                    const bNorm = normalize(nV.add(vec3(b1.x.add(b2.x).mul(0.28), b1.y.add(b2.y).mul(0.28), 0)));
+                    const bSpec = pow(clamp(dot(bNorm, halfV), 0, 1), 96).mul(bmask).mul(wetOn);
+                    e2 = e2.add(vec3(0.95, 0.98, 1.0).mul(bSpec).mul(0.65));
                 }
                 if (isPaint) {
                     // Subtle wrapped clearcoat/toy-enamel scatter along steep silhouette rims,
-                    // plus dual-lobe metallic micro-flake sparkle and bare-metal brushed glint (high tier).
+                    // distance-anti-aliased dual-layer metallic flake sparkle, wet rain-bead glints,
+                    // and bare-metal brushed glint (high tier).
                     const viewV = normalize(positionView.negate());
                     const nV = normalize(normalView);
                     const sunV = normalize(cameraViewMatrix.transformDirection(sunDirUniform));
@@ -366,12 +374,21 @@ export function livingPaint(material, kind, paint) {
                     const ndh = clamp(dot(nV, halfV), 0, 1);
                     const wrap = pow(float(1).sub(clamp(abs(dot(viewV, nV)), 0, 1)), 2.5);
                     e2 = e2.add(materialColor.rgb.mul(wrap).mul(float(0.045).mul(float(1).sub(dirt))).mul(step(0.5, quality)));
-                    // High-frequency metallic flake cells in object space (fade out when sub-pixel).
-                    const fCell = floor(pcP.mul(48));
-                    const fHash = fract(sin(dot(fCell, vec3(127.1, 311.7, 74.7)).add(pcSeed)).mul(43758.5453));
-                    const fSpec = pow(ndh, float(28).add(fHash.mul(52))).mul(smoothstep(0.72, 0.98, fHash));
-                    const fClean = float(1).sub(dirt).mul(float(1).sub(max(primer, bare).mul(scarOn))).mul(step(1.5, quality));
-                    e2 = e2.add(mix(materialColor.rgb, vec3(1, 0.97, 0.92), 0.65).mul(fSpec).mul(fClean).mul(0.55));
+                    // Distance-anti-aliased dual-layer metallic micro-flake in object space.
+                    const fPx = max(fwidth(pcP.x), max(fwidth(pcP.y), fwidth(pcP.z)));
+                    const fFade = smoothstep(0.018, 0.005, fPx);
+                    const fCellA = floor(pcP.mul(48));
+                    const fHashA = fract(sin(dot(fCellA, vec3(127.1, 311.7, 74.7)).add(pcSeed)).mul(43758.5453));
+                    const fSpecA = pow(ndh, float(28).add(fHashA.mul(52))).mul(smoothstep(0.72, 0.98, fHashA));
+                    const fCellB = floor(pcP.mul(86).add(1.37));
+                    const fHashB = fract(sin(dot(fCellB, vec3(269.5, 183.3, 419.2)).add(pcSeed.mul(1.7))).mul(43758.5453));
+                    const fSpecB = pow(ndh, float(36).add(fHashB.mul(64))).mul(smoothstep(0.76, 0.99, fHashB)).mul(0.75);
+                    const fClean = float(1).sub(dirt).mul(float(1).sub(max(primer, bare).mul(scarOn))).mul(step(1.5, quality)).mul(fFade);
+                    e2 = e2.add(mix(materialColor.rgb, vec3(1, 0.97, 0.92), 0.65).mul(fSpecA.add(fSpecB)).mul(fClean).mul(0.55));
+                    // Directional wet rain-bead clearcoat specular glints on bodywork.
+                    const bNorm = normalize(nV.add(vec3(b1.x.add(b2.x).mul(0.28), b1.y.add(b2.y).mul(0.28), 0)));
+                    const bSpec = pow(clamp(dot(bNorm, halfV), 0, 1), 96).mul(bmask).mul(wetOn);
+                    e2 = e2.add(vec3(0.95, 0.98, 1.0).mul(bSpec).mul(0.58));
                     // Bare-metal brushed scrape glint along damaged panels.
                     const glint = pow(ndh, 18).mul(scr.mul(0.6).add(0.4)).mul(bare).mul(scarOn);
                     e2 = e2.add(vec3(0.85, 0.88, 0.94).mul(glint).mul(0.45));

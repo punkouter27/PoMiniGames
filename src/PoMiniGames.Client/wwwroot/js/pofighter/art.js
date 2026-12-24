@@ -147,9 +147,19 @@ export function drawFloor(ctx, width, ground, height) {
         ctx.fill();
     }
     ctx.restore();
-    // Board seams, so the reflection has a surface to sit on.
+    // Board seams and staggered parquet plank cross-joints + subtle wood grain streaks.
     ctx.fillStyle = 'rgba(0,0,0,0.09)';
     for (let x = -1320; x < width + 1320; x += 120) ctx.fillRect(x, ground - 34, 2, height - ground + 34);
+    ctx.fillStyle = 'rgba(0,0,0,0.07)';
+    for (let i = 0, x = -1320; x < width + 1320; i++, x += 120) {
+        const yOff = ((i * 53) % 72) + 18;
+        for (let y = ground - 16 + yOff; y < height; y += 92) ctx.fillRect(x, y, 120, 1.5);
+    }
+    ctx.fillStyle = 'rgba(255,232,196,0.03)';
+    for (let i = 0, x = -1320; x < width + 1320; i++, x += 120) {
+        ctx.fillRect(x + 28, ground - 34, 6, height - ground + 34);
+        if (i % 2) ctx.fillRect(x + 84, ground - 34, 4, height - ground + 34);
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.18)';
     ctx.fillRect(-far, ground - 34, far * 2 + width, 3);
 }
@@ -358,6 +368,12 @@ export class FighterPainter {
         shade.addColorStop(1, 'rgba(10, 14, 40, 0.24)');
         g.fillStyle = shade;
         g.fillRect(0, 0, W, H);
+        // Subtle warm bounce light reflected upward from the wooden floor onto legs/lower torso.
+        const bounce = g.createLinearGradient(0, H, 0, H * 0.4);
+        bounce.addColorStop(0, 'rgba(185, 132, 84, 0.08)');
+        bounce.addColorStop(1, 'rgba(185, 132, 84, 0)');
+        g.fillStyle = bounce;
+        g.fillRect(0, H * 0.4, W, H * 0.6);
         g.globalCompositeOperation = 'source-over';
     }
 
@@ -403,11 +419,19 @@ export class FighterPainter {
 
         ctx.save();
         const contact = ctx.createRadialGradient(x, ground - 3, 4, x, ground - 3, 70);
-        contact.addColorStop(0, 'rgba(0,0,0,0.32)');
+        contact.addColorStop(0, `rgba(0,0,0,${(0.32 * away).toFixed(3)})`);
         contact.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = contact;
         ctx.beginPath();
-        ctx.ellipse(x, ground - 3, 70, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(x, ground - 3, 70 * (0.85 + 0.15 * away), 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Tight dark contact umbra directly beneath the feet for grounded weight.
+        const umbra = ctx.createRadialGradient(x, ground - 2, 2, x, ground - 2, 34);
+        umbra.addColorStop(0, `rgba(0,0,0,${(0.34 * away).toFixed(3)})`);
+        umbra.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = umbra;
+        ctx.beginPath();
+        ctx.ellipse(x, ground - 2, 34, 6, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
     }

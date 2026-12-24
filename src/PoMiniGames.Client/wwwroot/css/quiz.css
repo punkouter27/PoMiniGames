@@ -28,10 +28,13 @@
 
 .fq-split__header {
   text-align: center;
-  background: var(--accent-soft);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 55%),
+    var(--accent-soft);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.75rem 1rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 22px rgba(0, 0, 0, 0.14);
 }
 
 .fq-split__header .gps-phase-h { margin: 0 0 0.25rem; }
@@ -57,7 +60,10 @@
      Components must read colour through the variables, never raw hex, or they
      are unthemed in light mode. Surface tokens flip with the scheme, so the
      pairing holds in both. */
-  background: var(--color-surface);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, transparent 38%),
+    var(--color-surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 22px rgba(0, 0, 0, 0.14);
 }
 
 /* Each side sets --player-hue once; the score and the picked-answer state below
@@ -143,6 +149,7 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
   color: var(--color-text-primary);
   border: 1px solid var(--color-border);
   border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.10);
   cursor: pointer;
   transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
 }
@@ -208,6 +215,7 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 0 rgba(0, 0, 0, 0.20);
 }
 
 .fq-split__label { line-height: 1.25; }
@@ -344,9 +352,12 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
   flex-direction: column;
   gap: 0.85rem;
   padding: 1.25rem 1.5rem;
-  background: var(--color-surface);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, transparent 32%),
+    var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 30px rgba(0, 0, 0, 0.18);
 }
 .cq-question {
   margin: 0;
@@ -361,8 +372,10 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
   font-size: 0.9rem;
   /* Text on an amber tint reads from the -ink token (the raw hue is ~1.4:1 in light mode). */
   color: var(--accent-amber-ink);
-  background: rgba(250, 204, 21, 0.08);
+  background:
+    linear-gradient(180deg, rgba(250, 204, 21, 0.14), rgba(250, 204, 21, 0.06));
   border: 1px solid rgba(250, 204, 21, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .cq-game input {
   padding: 0.5rem 0.75rem;
@@ -371,6 +384,7 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
   color: var(--color-text-primary);
   border-radius: 6px;
   font-size: 0.9rem;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.12);
 }
 /* The answer box and the lobby's category picker on a phone: the 44px touch floor. */
 @media (pointer: coarse) {
@@ -386,6 +400,7 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
   background: var(--color-surface-hover);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.10);
 }
 .cq-results h3,
 .cq-results h4,
@@ -430,6 +445,7 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
   cursor: pointer; transition: filter 0.18s ease, background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
   border: 1px solid var(--color-border);
   background: var(--color-surface-hover); color: var(--color-text-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.10);
   width: 100%; text-align: left;
   overflow: hidden;
 }
@@ -491,6 +507,7 @@ html[data-input="pad"] .fq-split__pad { display: flex; }
   font-weight: 700;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 0 rgba(0, 0, 0, 0.20);
   font-size: 0.85rem;
   flex-shrink: 0;
 }

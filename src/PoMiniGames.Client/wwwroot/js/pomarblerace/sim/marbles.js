@@ -399,14 +399,19 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
     const deepK = TSL.smoothstep(0.1, 0.85, ndotv).mul(0.6);
     const bodyCol = TSL.mix(texCol.rgb, texDeep.rgb.mul(TSL.vec3(0.84, 0.9, 0.97)), deepK);
     const hemiAo = TSL.smoothstep(-0.85, 0.35, TSL.normalWorld.y).mul(0.28).add(0.72);
-    const fres = TSL.pow(ndotv.oneMinus(), 4.0);
+    // Physical Schlick Fresnel (soda-lime glass F0 ≈ 0.04) and Beer-Lambert edge-thickness tint.
+    const fres = TSL.pow(ndotv.oneMinus(), 5.0).mul(0.96).add(0.04);
+    const edgeDepth = TSL.mix(TSL.float(0.68), TSL.float(1.0), TSL.pow(ndotv, 0.65));
+    const causticDir = TSL.normalize(TSL.vec3(-0.35, -0.78, 0.52));
+    const causticSpot = TSL.pow(TSL.clamp(TSL.dot(viewN, causticDir), 0.0, 1.0), 6.0).mul(ndotv).mul(0.35);
     const glassCore = TSL.mix(TSL.vec3(0.76, 0.80, 0.86), TSL.vec3(1.0, 1.0, 1.0), ndotv);
     const mudTint = TSL.vec3(0.32, 0.24, 0.16);
-    const baseCol = TSL.mix(bodyCol.mul(glassCore), mudTint, surf.y.mul(0.42));
+    const glassLit = bodyCol.mul(edgeDepth).mul(glassCore).add(TSL.vec3(1.0, 0.96, 0.88).mul(causticSpot).mul(surf.y.oneMinus()));
+    const baseCol = TSL.mix(glassLit, mudTint, surf.y.mul(0.42));
     packMat.colorNode = baseCol.mul(hemiAo).mul(surf.z);
     packMat.roughnessNode = TSL.mix(TSL.mix(TSL.float(0.14), TSL.float(0.04), surf.x), TSL.float(0.58), surf.y);
-    // Clean warm-white optical glass Fresnel rim (max 0.08, no rainbow neon)
-    packMat.emissiveNode = TSL.vec3(0.95, 0.96, 1.0).mul(fres).mul(0.08);
+    // Clean daylight optical glass Fresnel rim (zero rainbow neon), damped by mud.
+    packMat.emissiveNode = TSL.vec3(0.96, 0.98, 1.0).mul(fres).mul(0.11).mul(surf.y.mul(0.75).oneMinus());
   }
   const PACK_COUNT = MARBLE_COUNT - 1;   // every marble except the player
   const pack = new THREE.InstancedMesh(packGeo, packMat, PACK_COUNT);
@@ -492,13 +497,14 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
         emissiveIntensity: skin === 'galaxy' ? 0.6 : 0.25,
         roughness: chrome ? 0.1 : 0.14, metalness: chrome ? 1.0 : 0.0,
         envMap: envMap || null,
-        envMapIntensity: envMap ? (chrome ? 1.6 : 0.95) : 0,
+        envMapIntensity: envMap ? (chrome ? 1.75 : 1.25) : 0,
         map: chrome ? null : playerTex,
         ...(glass ? {
-          clearcoat: 1, clearcoatRoughness: 0.04,
+          clearcoat: 1, clearcoatRoughness: 0.03,
+          specularIntensity: 1.0,
           transmission: chrome ? 0 : 0.62,
           thickness: chrome ? 0 : 1.8,
-          ior: 1.52,
+          ior: 1.54,
           attenuationColor: new THREE.Color(0xfca5a5),
           attenuationDistance: 3.5,
         } : {}),

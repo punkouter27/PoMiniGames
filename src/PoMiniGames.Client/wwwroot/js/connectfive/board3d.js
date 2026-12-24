@@ -78,20 +78,34 @@ function discGeometry() {
     return g;
 }
 
-/** Studio environment for reflections: a dark room with two soft boxes and a warm strip. */
+/** Studio environment for reflections: a richer 1024x512 studio with key/fill softboxes and warm bounce. */
 function makeEnvironment(renderer) {
     try {
         const c = document.createElement('canvas');
-        c.width = 512; c.height = 256;
+        c.width = 1024; c.height = 512;
         const g = c.getContext('2d');
-        const grd = g.createLinearGradient(0, 0, 0, 256);
-        grd.addColorStop(0, 'rgb(150 165 195)');
-        grd.addColorStop(0.5, 'rgb(48 54 70)');
-        grd.addColorStop(1, 'rgb(16 18 26)');
-        g.fillStyle = grd; g.fillRect(0, 0, 512, 256);
-        g.fillStyle = 'rgb(255 255 255 / 0.96)'; g.fillRect(70, 40, 120, 70);      // key soft box
-        g.fillStyle = 'rgb(210 225 255 / 0.85)'; g.fillRect(330, 50, 90, 55);      // fill
-        g.fillStyle = 'rgb(255 214 170 / 0.8)'; g.fillRect(230, 120, 60, 10);      // warm strip
+        const grd = g.createLinearGradient(0, 0, 0, 512);
+        grd.addColorStop(0, 'rgb(165 182 214)');
+        grd.addColorStop(0.46, 'rgb(64 72 92)');
+        grd.addColorStop(0.54, 'rgb(42 46 60)');
+        grd.addColorStop(1, 'rgb(20 19 24)');
+        g.fillStyle = grd; g.fillRect(0, 0, 1024, 512);
+        // Key overhead softbox + crisp cool fill strip.
+        const keyGrad = g.createRadialGradient(260, 145, 20, 260, 145, 190);
+        keyGrad.addColorStop(0, 'rgb(255 255 255 / 0.98)');
+        keyGrad.addColorStop(0.65, 'rgb(245 248 255 / 0.72)');
+        keyGrad.addColorStop(1, 'rgb(255 255 255 / 0)');
+        g.fillStyle = keyGrad; g.fillRect(60, 0, 400, 320);
+        const fillGrad = g.createLinearGradient(640, 80, 900, 240);
+        fillGrad.addColorStop(0, 'rgb(198 220 255 / 0.85)');
+        fillGrad.addColorStop(1, 'rgb(180 205 255 / 0)');
+        g.fillStyle = fillGrad; g.fillRect(620, 70, 300, 160);
+        // Subtle horizon studio strip & warm tabletop bounce.
+        g.fillStyle = 'rgb(255 220 182 / 0.65)'; g.fillRect(360, 248, 320, 18);
+        const tableBounce = g.createLinearGradient(0, 310, 0, 512);
+        tableBounce.addColorStop(0, 'rgb(120 96 76 / 0.35)');
+        tableBounce.addColorStop(1, 'rgb(28 24 22 / 0)');
+        g.fillStyle = tableBounce; g.fillRect(0, 310, 1024, 202);
         const src = new THREE.CanvasTexture(c);
         src.mapping = THREE.EquirectangularReflectionMapping;
         src.colorSpace = THREE.SRGBColorSpace;
@@ -100,6 +114,35 @@ function makeEnvironment(renderer) {
         pm.dispose();
         src.dispose();
         return rt;
+    } catch {
+        return null;
+    }
+}
+
+/** Procedural concentric lathe micro-bump map for machined lacquer coin highlights. */
+function makeCoinBumpTexture() {
+    try {
+        const S = 128;
+        const c = document.createElement('canvas');
+        c.width = c.height = S;
+        const g = c.getContext('2d');
+        const img = g.createImageData(S, S);
+        const cx = S / 2;
+        for (let y = 0; y < S; y++) {
+            for (let x = 0; x < S; x++) {
+                const r = Math.hypot(x - cx, y - cx);
+                const rings = Math.sin(r * 1.45) * 0.5 + 0.5;
+                const bevel = Math.abs(r - S * 0.36) < 4 ? 0.25 : 0.6;
+                const v = Math.max(0, Math.min(255, Math.round((rings * 0.25 + bevel * 0.75) * 255)));
+                const i = (y * S + x) * 4;
+                img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+                img.data[i + 3] = 255;
+            }
+        }
+        g.putImageData(img, 0, 0);
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        return t;
     } catch {
         return null;
     }
@@ -174,13 +217,16 @@ export async function mount(board, api) {
     const rim = new THREE.DirectionalLight(0x9db8ff, 0.8);
     rim.position.set(8, 3, -7);
     scene.add(rim);
+    const bounce = new THREE.DirectionalLight(0xffe6cc, 0.35);
+    bounce.position.set(3, -5, 6);
+    scene.add(bounce);
 
     // ── the physical board ───────────────────────────────────────────────
-    const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, roughness: 0.34, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.18 });
-    const backMat = new THREE.MeshPhysicalMaterial({ color: 0x1e3a8a, roughness: 0.5, metalness: 0.05, clearcoat: 0.4 });
+    const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, roughness: 0.28, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.12 });
+    const backMat = new THREE.MeshPhysicalMaterial({ color: 0x1e3a8a, roughness: 0.46, metalness: 0.05, clearcoat: 0.45 });
     const frontMat = new THREE.MeshPhysicalMaterial({
-        color: 0x2563eb, roughness: 0.2, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.1,
-        transparent: true, opacity: 0.58, depthWrite: false,
+        color: 0x2563eb, roughness: 0.14, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.06, ior: 1.49,
+        transparent: true, opacity: 0.56, depthWrite: false,
     });
 
     const plate = roundedRect(PLATE_HALF_W, PLATE_HALF_H, 0.35);
@@ -215,7 +261,7 @@ export async function mount(board, api) {
     addBox(PLATE_HALF_W * 2 + 1, 0.5, 1.5, 0, -PLATE_HALF_H - 0.2, 0);             // base bar
     addBox(0.6, 0.38, 2.0, -(PLATE_HALF_W - 0.4), -PLATE_HALF_H - 0.64, 0);        // feet
     addBox(0.6, 0.38, 2.0, PLATE_HALF_W - 0.4, -PLATE_HALF_H - 0.64, 0);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 7), new THREE.ShadowMaterial({ opacity: 0.16 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 7), new THREE.ShadowMaterial({ opacity: 0.24 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, -PLATE_HALF_H - 0.84, 0);
     floor.receiveShadow = true;
@@ -223,10 +269,13 @@ export async function mount(board, api) {
 
     // ── discs ────────────────────────────────────────────────────────────
     const discGeo = discGeometry();
+    const coinBump = makeCoinBumpTexture();
+    if (coinBump) owned.push(coinBump);
     const discMats = {};
     for (const name of ['red', 'yellow']) {
         discMats[name] = new THREE.MeshPhysicalMaterial({
-            color: colorOf(name, 'mid'), roughness: 0.3, metalness: 0.04, clearcoat: 0.9, clearcoatRoughness: 0.12,
+            color: colorOf(name, 'mid'), roughness: 0.24, metalness: 0.04, clearcoat: 1, clearcoatRoughness: 0.08,
+            bumpMap: coinBump || null, bumpScale: 0.014,
             emissive: colorOf(name, 'mid'), emissiveIntensity: DISC_GLOW,
         });
     }

@@ -139,13 +139,16 @@ class TerrainMaterial extends MeshLambertNodeMaterial {
       const strataZ = vnoise(vec2(P.y.mul(3.1), P.x.mul(0.24)));
       const bands = strataX.mul(txW).add(strataZ.mul(tzW)).div(triSum);
       const gully = smoothstep(0.32, 0.72, vnoise(xz.mul(0.95)));
-      c.assign(mix(c, vec3(0.36, 0.34, 0.32).mul(bands.mul(0.5).add(0.72)).mul(float(1).sub(gully.mul(0.14))), steep.mul(0.76)));
+      c.assign(mix(c, vec3(0.36, 0.34, 0.32).mul(bands.mul(0.5).add(0.72)).mul(float(1).sub(gully.mul(0.2))), steep.mul(0.78)));
       // #2 North-facing damp moss accumulation on cool rocky slopes.
       const northFace = smoothstep(0.12, 0.65, wn.z.negate()).mul(smoothstep(2.0, 8.0, P.y)).mul(float(1).sub(steep.mul(0.35)));
       c.assign(mix(c, vec3(0.22, 0.36, 0.18).mul(g.mul(0.25).add(0.82)), northFace.mul(0.28)));
-      // #2 Wave-synchronized wet tide margin.
+      // #2 Wave-synchronized wet tide margin with damp sheen and subtle surf-edge lift.
       const tideLine = float(1.05).add(sin(u.uTerrainTime.mul(1.1)).mul(0.14));
-      c.mulAssign(float(1).sub(float(1).sub(smoothstep(-0.15, tideLine, P.y)).mul(0.36)));
+      const wetBand = float(1).sub(smoothstep(-0.15, tideLine, P.y));
+      const foamEdge = float(1).sub(smoothstep(0.0, 0.14, abs(P.y)));
+      c.mulAssign(float(1).sub(wetBand.mul(0.38)));
+      c.assign(mix(c, c.add(vec3(0.18, 0.21, 0.22)), foamEdge.mul(0.24)));
       // #8 Aspect-aware snow line: south-facing slopes thaw higher than shaded north hollows.
       const aspectShift = wn.z.mul(2.4);
       const snowLine = u.uSnowLine.add(aspectShift).add(vnoise(xz.mul(0.21)).mul(4));

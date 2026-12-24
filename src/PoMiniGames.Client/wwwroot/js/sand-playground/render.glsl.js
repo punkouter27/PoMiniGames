@@ -241,7 +241,9 @@ void main() {
         if (soil == 0) col = mix(vec3(0.46, 0.44, 0.41), vec3(0.34, 0.32, 0.30), speck);
         else if (soil == 1) col = mix(vec3(0.56, 0.36, 0.25), vec3(0.46, 0.28, 0.20), depth * 0.4);
         else if (soil == 2) col = mix(vec3(0.72, 0.64, 0.48), vec3(0.58, 0.50, 0.36), depth * 0.4);
-        col *= 0.90 + 0.14 * speck;
+        // Subtle undulating sedimentary strata reveal layered earth in dunes and cut cliffs.
+        float strata = 0.94 + 0.08 * sin(float(p.y) * 0.12 + sin(float(p.x) * 0.028) * 3.2);
+        col *= (0.90 + 0.14 * speck) * strata;
         if (self.a < COHESION_THRESH) col *= 1.10;
         // Damp sand reads darker and slightly richer.
         float wet = wetOf(self) / 20.0;
@@ -344,24 +346,40 @@ void main() {
         }
     } else if (m == CONCRETE) {
         col = vec3(0.60, 0.63, 0.67);
-        col *= 0.92 + 0.10 * speck;
+        float agg = (hash(vec2(p) * 1.91) - 0.5) * 0.08;
+        col *= 0.92 + 0.10 * speck + agg;
         if (mu != CONCRETE || md != CONCRETE || ml != CONCRETE || mr != CONCRETE)
             col *= 0.55;
-        if ((p.x + p.y) % 7 == 0) col *= 0.88;
+        // Poured concrete formwork panel seams (staggered horizontal courses).
+        if (p.y % 16 == 0 || (p.x + (p.y / 16) * 19) % 32 == 0) col *= 0.84;
+        // Subtle rainwater streak staining near exposed top edges.
         if (mu == AIR) col += vec3(0.06);
+        else if (matOf(get(p + ivec2(0, 2))) == AIR || matOf(get(p + ivec2(0, 3))) == AIR) {
+            float stain = 0.86 + 0.14 * sin(float(p.x) * 0.27);
+            col *= mix(1.0, stain, 0.55);
+        }
     } else { // BEDROCK
         col = vec3(0.23, 0.24, 0.27);
-        if ((p.x / 4 + p.y / 4) % 2 == 0) col *= 1.12;
+        // Tilted geological rock strata + subtle mineral quartz flecks.
+        float rockBand = sin(float(p.x) * 0.07 + float(p.y) * 0.22 + g * 1.4);
+        col *= 0.92 + 0.14 * rockBand;
+        float quartz = step(0.978, hash(vec2(p) * 1.37));
+        col += vec3(0.10, 0.10, 0.12) * quartz;
         if (mu != BEDROCK) col = mix(col, vec3(0.42, 0.40, 0.36), 0.6);
     }
 
-    // Micro-relief + ambient occlusion for granular solids.
+    // Micro-relief + diagonal ambient occlusion for granular solids.
     if (m == SAND || m == CONCRETE) {
+        int mul = matOf(get(p + ivec2(-1, 1)));
+        int mdr = matOf(get(p + ivec2(1, -1)));
         int nsolid = (solidM(mu) ? 1 : 0) + (solidM(md) ? 1 : 0)
-                   + (solidM(ml) ? 1 : 0) + (solidM(mr) ? 1 : 0);
-        col *= 1.08 - 0.05 * float(nsolid);          // enclosed cells read darker
-        if (!solidM(ml) && solidM(mr)) col *= 1.05;  // key light from upper-left
-        else if (!solidM(mr) && solidM(ml)) col *= 0.97;
+                   + (solidM(ml) ? 1 : 0) + (solidM(mr) ? 1 : 0)
+                   + (solidM(mul) ? 1 : 0) + (solidM(mdr) ? 1 : 0);
+        col *= 1.09 - 0.038 * float(nsolid);              // deeper cavity AO in enclosed nooks
+        if (!solidM(ml) && solidM(mr)) col *= 1.06;      // key light from upper-left
+        else if (!solidM(mr) && solidM(ml)) col *= 0.96;
+        if (!solidM(mul) && solidM(mdr)) col *= 1.04;    // diagonal bevel catchlight
+        else if (!solidM(mdr) && solidM(mul)) col *= 0.97;
     }
 
     // Depth ambience + propagated dynamic light.

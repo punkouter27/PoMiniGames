@@ -207,8 +207,23 @@ function drawProps(g, scale) {
         const [x, y] = trackTx(p.x, p.y);
         g.save();
         g.translate(x, y);
-        // A soft ground shadow under anything tall enough to cast one.
-        if (PROP_SIZE[p.name] >= 70) { g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(w * 0.06, h * 0.08, w * 0.5, h * 0.5, p.rot, 0, Math.PI * 2); g.fill(); }
+        // Soft directional radial sun-cast ground shadow under props (stronger for tall structures).
+        if (PROP_SIZE[p.name] >= 24) {
+            const tall = PROP_SIZE[p.name] >= 70;
+            const ox = w * (tall ? 0.09 : 0.06), oy = h * (tall ? 0.11 : 0.08);
+            const rx = w * 0.54, ry = h * 0.52;
+            const sh = g.createRadialGradient(ox, oy, rx * 0.15, ox, oy, Math.max(rx, ry));
+            sh.addColorStop(0, tall ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.22)');
+            sh.addColorStop(0.65, tall ? 'rgba(0,0,0,0.16)' : 'rgba(0,0,0,0.09)');
+            sh.addColorStop(1, 'rgba(0,0,0,0)');
+            g.save();
+            g.rotate(p.rot);
+            g.fillStyle = sh;
+            g.beginPath();
+            g.ellipse(ox, oy, rx, ry, 0, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
+        }
         g.rotate(p.rot);
         g.drawImage(img, -w / 2, -h / 2, w, h);
         g.restore();
@@ -693,7 +708,14 @@ function paintCar(g, car) {
     // Soft shadow
     g.save(); g.translate(4, 6); g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0, 0, 20, 12, 0, 0, Math.PI * 2); g.fill(); g.restore();
 
-    // Subtle tyres peeking at the wheel corners
+    // Subtle wheel-well arch recesses where tyres meet the chassis, then tyres.
+    g.fillStyle = 'rgba(0,0,0,0.45)';
+    g.beginPath();
+    g.roundRect(-13.3, -10.0, 8.1, 2.2, 1.0);
+    g.roundRect(-13.3, 7.8, 8.1, 2.2, 1.0);
+    g.roundRect(5.7, -10.0, 8.1, 2.2, 1.0);
+    g.roundRect(5.7, 7.8, 8.1, 2.2, 1.0);
+    g.fill();
     g.fillStyle = '#111318';
     g.beginPath();
     g.roundRect(-12.5, -10.5, 6.5, 3, 1.2);
@@ -741,8 +763,21 @@ function paintCar(g, car) {
     g.fillStyle = 'rgba(255,255,255,0.18)';
     g.fillRect(-14.6, -7.5, 0.8, 15);
 
-    // Sculpted tinted wraparound canopy + subtle glass reflection strip
-    g.fillStyle = 'rgba(14,22,36,0.92)'; g.beginPath(); g.roundRect(1.5, -7, 8.5, 14, 2.5); g.fill();
+    // Contoured hood & rear-deck panel-line bevels (static chassis detail, zero FX).
+    g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 0.7;
+    g.beginPath();
+    g.moveTo(9.8, -6.2); g.lineTo(14.0, -5.0);
+    g.moveTo(9.8, 6.2); g.lineTo(14.0, 5.0);
+    g.moveTo(-12.2, -6.4); g.lineTo(-14.4, -5.4);
+    g.moveTo(-12.2, 6.4); g.lineTo(-14.4, 5.4);
+    g.stroke();
+
+    // Sculpted tinted wraparound canopy: two-tone directional glass gradient + catchlight strip.
+    const glassGrad = g.createLinearGradient(0, -7, 0, 7);
+    glassGrad.addColorStop(0, 'rgba(34,54,84,0.94)');
+    glassGrad.addColorStop(0.45, 'rgba(14,22,36,0.95)');
+    glassGrad.addColorStop(1, 'rgba(8,12,22,0.97)');
+    g.fillStyle = glassGrad; g.beginPath(); g.roundRect(1.5, -7, 8.5, 14, 2.5); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.28)';
     g.beginPath();
     g.moveTo(6.5, -5.8); g.lineTo(8.4, -5.8); g.lineTo(5.0, 5.8); g.lineTo(3.1, 5.8);

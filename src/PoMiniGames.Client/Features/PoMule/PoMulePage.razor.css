@@ -31,6 +31,30 @@
 .pm-canvas-host {
     position: absolute;
     inset: 2.5rem 0 var(--kiosk-clearance, 0px);
+    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Authentic subtle Atari-era CRT phosphor scanlines, curved edge vignette and glass sheen. */
+.pm-canvas-host::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background:
+        linear-gradient(148deg, rgba(255, 255, 255, 0.07) 0%, transparent 28%),
+        radial-gradient(ellipse at 50% 48%, transparent 66%, rgba(0, 0, 0, 0.16) 100%),
+        repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.055) 0 1px, transparent 1px 3px);
+}
+
+:global(html[data-gfx="low"]) .pm-canvas-host::after {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pm-canvas-host::after {
+        display: none;
+    }
 }
 
 .pm-canvas-host ::deep .pm-canvas {

@@ -153,11 +153,18 @@ function hookHotCarve(material) {
     .mul(sin(dot(p.xy.mul(1.3), vec2(-0.7, 1.1))))
     .mul(0.5).add(0.5);
   const mossMask = wallBase.mul(smoothstep(0.45, 0.85, mossNoise)).mul(0.42);
-  const baseRgb = mix(materialColor.rgb.mul(surfaceTone), vec3(0.24, 0.34, 0.19), mossMask);
+  // Subtle ground-contact ambient occlusion near y < 1.2 m and gentle warm sun-bleach lift on upper ledges.
+  const contactAo = mix(float(0.84), float(1.0), smoothstep(0.0, 1.2, p.y));
+  const ledgeBleach = topMask.mul(smoothstep(2.0, 8.0, p.y)).mul(0.06);
+  const litSurface = materialColor.rgb.mul(surfaceTone).mul(contactAo).add(vec3(0.08, 0.075, 0.06).mul(ledgeBleach));
+  const baseRgb = mix(litSurface, vec3(0.24, 0.34, 0.19).mul(contactAo), mossMask);
   // The crack darkens the diffuse colour; procedural masonry, moss & turf breakup give voxel surfaces tactile depth.
   material.colorNode = vec4(baseRgb.mul(crackMask.mul(0.75).oneMinus()), 1);
   if (material.isMeshStandardNodeMaterial || material.isMeshPhysicalNodeMaterial) {
-    material.roughnessNode = clamp(TSL.materialRoughness.add(wallStone.oneMinus().mul(0.28).mul(topMask.oneMinus())), 0.15, 0.98);
+    // Richer roughness contrast: smoother weathered stone highlights vs rougher moss/mortar & turf breakup.
+    const stoneRough = mix(float(0.72), float(0.96), wallStone.oneMinus().mul(0.75).add(mossMask.mul(0.45)));
+    const topRough = mix(float(0.82), float(0.96), turfWave);
+    material.roughnessNode = clamp(mix(TSL.materialRoughness.mul(stoneRough.div(0.88)), TSL.materialRoughness.mul(topRough.div(0.88)), topMask), 0.15, 0.98);
     if (typeof TSL.bumpMap === 'function') {
       const reliefHeight = mix(wallStone, topTone, topMask).sub(crackMask.mul(0.35));
       material.normalNode = TSL.bumpMap(reliefHeight, float(0.42));

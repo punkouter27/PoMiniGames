@@ -54,7 +54,7 @@
 import { ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RGFormat, UnsignedByteType, Vector3 } from 'three-eco/webgpu';
 import {
   Fn, If, cameraPosition, clamp, cos, dot, exp, float, floor, fract, length, max, mix, modelWorldMatrix, normalize,
-  positionGeometry, positionLocal, positionWorld, pow, reflect, reflector, screenUV, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4,
+  positionGeometry, positionLocal, positionWorld, pow, reflect, reflector, screenUV, sin, smoothstep, step, texture, uniform, vec2, vec3, vec4,
 } from 'three-eco/tsl';
 import { MAIN_ONLY_LAYER, hash21, vnoise } from './materials.js';
 import { createGlassRefractionShader, computeFoamCrest } from '../../platform/polish/shaderVfxSuite.js';
@@ -65,11 +65,12 @@ export { computeFoamCrest };
 const MIRROR_SCALE = 0.5;        // the mirror pass's share of the frame's resolution
 const MIRROR_BEND = 0.035;       // how far a wave's slope pushes the mirrored image, in screen widths
 
-// Three trains at incommensurable angles and speeds. Two look like a grid; four costs more
-// than it adds at this wave height.
+// Four trains at incommensurable angles and speeds. Two look like a grid; the 4th fine capillary
+// train runs per-fragment only so it never aliases against the ocean mesh vertices.
 const A_DIR = [0.86, 0.51];
 const B_DIR = [-0.41, 0.91];
 const C_DIR = [0.62, -0.78];
+const D_DIR = [-0.73, -0.68];
 const RIPPLE_RELIEF = 9;
 
 /**
@@ -79,7 +80,7 @@ const RIPPLE_RELIEF = 9;
 function buildMaterial(u, depthTex, size, ripples = null, mirror = null) {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: true });
 
-  // ── vertex: the wave sum and its exact derivative ──
+  // ── vertex: the wave displacement (exact normals are evaluated per-fragment to prevent aliasing) ──
   const world = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz;
   const a = dot(world.xz, vec2(...A_DIR)).mul(0.42).add(u.uTime.mul(0.85));
   const b = dot(world.xz, vec2(...B_DIR)).mul(0.71).add(u.uTime.mul(1.31));
@@ -89,12 +90,6 @@ function buildMaterial(u, depthTex, size, ripples = null, mirror = null) {
   const ha = u.uTrain.x.mul(0.20); const hb = u.uTrain.y.mul(0.11); const hc = u.uTrain.z.mul(0.05);
   const h = sin(a).mul(ha).add(sin(b).mul(hb)).add(sin(c).mul(hc));
   material.positionNode = positionLocal.add(vec3(0, h, 0));
-  // dh/dx and dh/dz of the same sum — the normal is exact rather than sampled, which is
-  // what keeps the specular from crawling as the camera moves.
-  const ka = cos(a).mul(0.42).mul(ha); const kb = cos(b).mul(0.71).mul(hb); const kc = cos(c).mul(1.30).mul(hc);
-  const dx = ka.mul(A_DIR[0]).add(kb.mul(B_DIR[0])).add(kc.mul(C_DIR[0]));
-  const dz = ka.mul(A_DIR[1]).add(kb.mul(B_DIR[1])).add(kc.mul(C_DIR[1]));
-  const waveNormal = varying(vec3(dx.negate(), 1, dz.negate()), 'vWaveNormal');
 
   // ── fragment: one Fn, so the vars and branches have a stack to live on ──
   const surface = Fn(() => {
@@ -110,15 +105,31 @@ function buildMaterial(u, depthTex, size, ripples = null, mirror = null) {
     // one tile of land round the lake, and the lake's own rim has to be fully inside it.
     const open = float(1).sub(step(0.004, bake.y).mul(inside)).toVar();
 
+    // Analytic per-fragment wave normals across 4 incommensurable trains — eliminates the
+    // diagonal checkerboard specular aliasing caused by vertex-interpolated derivatives.
+    const fa = dot(P.xz, vec2(...A_DIR)).mul(0.42).add(u.uTime.mul(0.85));
+    const fb = dot(P.xz, vec2(...B_DIR)).mul(0.71).add(u.uTime.mul(1.31));
+    const fc = dot(P.xz, vec2(...C_DIR)).mul(1.30).add(u.uTime.mul(2.10));
+    const fd = dot(P.xz, vec2(...D_DIR)).mul(2.15).add(u.uTime.mul(2.65));
+    const ka = cos(fa).mul(0.42).mul(ha);
+    const kb = cos(fb).mul(0.71).mul(hb);
+    const kc = cos(fc).mul(1.30).mul(hc);
+    const kd = cos(fd).mul(2.15).mul(u.uTrain.z.mul(0.022)).mul(mix(float(0.35), float(1.0), open));
+    const dx = ka.mul(A_DIR[0]).add(kb.mul(B_DIR[0])).add(kc.mul(C_DIR[0])).add(kd.mul(D_DIR[0]));
+    const dz = ka.mul(A_DIR[1]).add(kb.mul(B_DIR[1])).add(kc.mul(C_DIR[1])).add(kd.mul(D_DIR[1]));
+
     const view = normalize(cameraPosition.sub(P)).toVar();
-    const n = normalize(waveNormal).toVar();
-    // Ripple detail: a fine drifting noise gradient on the normal, so the sun glint breaks
-    // into sparkle instead of one smooth lobe. Calmer at night.
-    const rp = P.xz.mul(3.1).add(vec2(u.uTime.mul(0.6), u.uTime.mul(-0.45)));
+    const n = normalize(vec3(dx.negate(), 1, dz.negate())).toVar();
+    // Ripple detail: two incommensurable counter-drifting noise gradients on the normal, so
+    // the sun glint breaks into natural liquid sparkle with no repeating grid. Calmer at night.
+    const rp1 = P.xz.mul(3.1).add(vec2(u.uTime.mul(0.6), u.uTime.mul(-0.45)));
+    const rp2 = P.xz.mul(6.9).add(vec2(u.uTime.mul(-0.48), u.uTime.mul(0.72)));
     const re = 0.08;
-    const rgx = vnoise(rp.add(vec2(re, 0))).sub(vnoise(rp.sub(vec2(re, 0))));
-    const rgz = vnoise(rp.add(vec2(0, re))).sub(vnoise(rp.sub(vec2(0, re))));
-    n.assign(normalize(n.add(vec3(rgx, 0, rgz).mul(u.uNight.mul(-0.5).add(1).mul(0.35)))));
+    const rgx = vnoise(rp1.add(vec2(re, 0))).sub(vnoise(rp1.sub(vec2(re, 0))))
+      .add(vnoise(rp2.add(vec2(re, 0))).sub(vnoise(rp2.sub(vec2(re, 0)))).mul(0.55));
+    const rgz = vnoise(rp1.add(vec2(0, re))).sub(vnoise(rp1.sub(vec2(0, re))))
+      .add(vnoise(rp2.add(vec2(0, re))).sub(vnoise(rp2.sub(vec2(0, re)))).mul(0.55));
+    n.assign(normalize(n.add(vec3(rgx, 0, rgz).mul(u.uNight.mul(-0.5).add(1).mul(0.32)))));
 
     // Rings from whatever touched the water (ripples.js). The slope is in metres per metre
     // and a ring is a few centimetres high, so it is exaggerated to be seen from the air.
@@ -167,7 +178,7 @@ function buildMaterial(u, depthTex, size, ripples = null, mirror = null) {
       float(0.5).add(sin(fres.mul(5.8).add(2.094)).mul(0.5)),
       float(0.5).add(sin(fres.mul(5.8).add(4.188)).mul(0.5)),
     );
-    body.addAssign(dispTint.mul(fres).mul(0.06).mul(float(1).sub(u.uNight)));
+    body.addAssign(dispTint.mul(fres).mul(0.02).mul(float(1).sub(u.uNight)));
 
     // The reflection is the sky along the reflected ray: horizon colour low, zenith high.
     const refl = reflect(view.negate(), n);

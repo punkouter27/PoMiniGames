@@ -1111,6 +1111,7 @@ export function buildFighter(charId, quality = {}) {
     normalMap: weaveNormalTexture(),
     normalScale: new THREE.Vector2(casual ? 0.35 : 0.7, casual ? 0.35 : 0.7),
   });
+  if (physical) applyEonRoughDiffuse(suitMat, casual ? 0.72 : 0.84);
   const legMat = casual
     ? dress({
         color: c.jeans, roughness: 0.98, metalness: 0.0,
@@ -1121,33 +1122,34 @@ export function buildFighter(charId, quality = {}) {
         normalScale: new THREE.Vector2(0.9, 0.9),
       })
     : suitMat;
+  if (casual && physical) applyEonRoughDiffuse(legMat, 0.78);
   // Skin: a warm reddish sheen fakes subsurface scattering at grazing angles;
   // the pore normal breaks up the highlight.
   const skinMat = dress({
-    color: c.skin, roughness: 0.55, metalness: 0.0,
-    sheen: 0.32, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xff7a55),
+    color: c.skin, roughness: 0.52, metalness: 0.0,
+    sheen: 0.38, sheenRoughness: 0.46, sheenColor: new THREE.Color(0xff7048),
     roughnessMap: skinNoiseTexture(),
     normalMap: skinNormalTexture(),
     normalScale: new THREE.Vector2(0.35, 0.35),
     // Near-zero, not 0, so the clearcoat lobe is compiled in up front and
     // _applyDamageWear can ramp it with sweat without a recompile.
-    clearcoat: 0.001, clearcoatRoughness: 0.28,
+    clearcoat: 0.001, clearcoatRoughness: 0.24,
   });
   // Face-only skin: lets Trump's face run oranger than his hands.
   const faceMat = c.faceTint
     ? dress({
-        color: c.faceTint ?? c.skin, roughness: 0.55, metalness: 0.0,
-        sheen: 0.32, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xff7a55),
+        color: c.faceTint ?? c.skin, roughness: 0.52, metalness: 0.0,
+        sheen: 0.38, sheenRoughness: 0.46, sheenColor: new THREE.Color(0xff7048),
         roughnessMap: skinNoiseTexture(),
         normalMap: skinNormalTexture(),
         normalScale: new THREE.Vector2(0.3, 0.3),
-        clearcoat: 0.001, clearcoatRoughness: 0.28,
+        clearcoat: 0.001, clearcoatRoughness: 0.24,
       })
     : skinMat;
   // Silk tie: strong anisotropic-looking sheen is what reads as silk.
   const tieMat = dress({
-    color: c.tie ?? c.jeans ?? 0x444444, roughness: 0.5, metalness: 0.0,
-    sheen: 0.8, sheenRoughness: 0.35,
+    color: c.tie ?? c.jeans ?? 0x444444, roughness: 0.42, metalness: 0.0,
+    sheen: 0.9, sheenRoughness: 0.28,
     sheenColor: new THREE.Color(c.tie ?? c.jeans ?? 0x444444).lerp(new THREE.Color(0xffffff), 0.5),
     normalMap: weaveNormalTexture(),
     normalScale: new THREE.Vector2(0.35, 0.35),
@@ -1158,8 +1160,8 @@ export function buildFighter(charId, quality = {}) {
   });
   const shoeMat = dress({
     color: casual ? c.sneaker : 0x111111,
-    roughness: casual ? 0.7 : 0.35, metalness: 0.05,
-    clearcoat: casual ? 0.0 : 0.55, clearcoatRoughness: 0.25,
+    roughness: casual ? 0.65 : 0.26, metalness: 0.05,
+    clearcoat: casual ? 0.08 : 0.72, clearcoatRoughness: 0.18,
   });
   const shirtMat = new THREE.MeshStandardNodeMaterial({
     color: 0xf5f5f0, roughness: 0.85, metalness: 0.0,

@@ -131,13 +131,17 @@ function surfaceGraph(kind, texture, detail, wear) {
             if (wear) worn.assign(smoothstep(0.1, 0.72, wearVal.mul(s.r.mul(0.8).add(0.6))).mul(upNormal).mul(wearIn));
             if (kind === 1) {
                 const ashlar = createProceduralStoneNode(TSL, p, n, { scale: 0.52, courseHeight: 0.65, grimeHeight: 2.2 });
-                tone.assign(mix(0.90, 1.06, s.r.mul(0.6).add(s.g.mul(0.4))).mul(s.b.mul(0.14).oneMinus()).mul(ashlar));
+                tone.assign(mix(0.90, 1.06, s.r.mul(0.6).add(s.g.mul(0.4))).mul(s.b.mul(0.22).oneMinus()).mul(ashlar));
                 height.assign(s.r.mul(0.42).sub(s.b.mul(0.75)));
                 rough.assign(s.r.mul(0.32).add(0.56));
                 // Cold winter frost on horizontal stone ledges and capitals
                 const frost = smoothstep(0.55, 0.95, upNormal).mul(s.r.mul(0.4).add(0.6));
                 base.assign(mix(base, vec3(0.94, 0.96, 0.98), frost.mul(0.35).mul(uDetail)));
                 rough.assign(mix(rough, 0.45, frost.mul(0.4)));
+                // Capillary ground-moisture rise along the lowest 1.35 m of stone plinths/columns.
+                const baseDamp = smoothstep(1.35, 0.0, p.y).mul(upNormal.oneMinus()).mul(s.g.mul(0.5).add(0.5));
+                base.mulAssign(baseDamp.mul(0.20).mul(uDetail).oneMinus());
+                rough.assign(mix(rough, 0.44, baseDamp.mul(0.55)));
                 // Water streaks gather below exposed ledges and toward the base of walls.
                 const streak = pow(s.g, 3).mul(upNormal.oneMinus()).mul(smoothstep(0.15, 0.85, s.r));
                 base.mulAssign(streak.mul(0.22).mul(uDetail).oneMinus());
@@ -163,7 +167,7 @@ function surfaceGraph(kind, texture, detail, wear) {
                 height.assign(aggregate.mul(0.35));
                 rough.assign(s.g.mul(0.1).add(0.88));
             } else if (kind === 2) {
-                tone.assign(mix(0.84, 1.06, s.r.mul(0.5).add(s.g.mul(0.5))).mul(s.a.mul(0.15).oneMinus()));
+                tone.assign(mix(0.84, 1.06, s.r.mul(0.5).add(s.g.mul(0.5))).mul(s.a.mul(0.22).oneMinus()));
                 height.assign(s.r.mul(0.3).sub(s.a.mul(0.6)));
                 rough.assign(s.g.mul(0.2).add(0.72));
                 // Wet winter puddles in paving depressions
@@ -281,8 +285,13 @@ export function createSky(radius = 200) {
         const col = mix(u.uHorizon, u.uZenith, smoothstep(0.0, 0.55, h)).toVar();
         const p = d.xz.div(max(h, 0).add(0.12)).mul(0.9).add(TSL.vec2(u.uTime.mul(0.006), u.uTime.mul(0.002)));
         const c = fbm2(p);
+        const cirrus = fbm2(p.mul(2.1).sub(TSL.vec2(u.uTime.mul(0.003), u.uTime.mul(0.005))));
+        const cloudBlend = mix(c, cirrus, 0.35);
         const fade = smoothstep(0.0, 0.25, h);
-        col.mulAssign(mix(1, mix(0.86, 1.1, c), u.uCloud.mul(fade).mul(TSL.step(0, h))));
+        col.mulAssign(mix(1, mix(0.86, 1.12, cloudBlend), u.uCloud.mul(fade).mul(TSL.step(0, h))));
+        // Subtle warm horizon atmospheric haze lift for overcast depth.
+        const horizonLift = pow(TSL.clamp(h, 0, 1).oneMinus(), 3.5);
+        col.assign(mix(col, u.uHorizon.mul(vec3(1.04, 1.01, 0.96)), horizonLift.mul(0.28)));
         const s = max(dot(d, u.uSunDir), 0);
         col.addAssign(u.uSunColor.mul(pow(s, 6).mul(0.18).add(pow(s, 60).mul(0.35))).mul(u.uCloud.mul(0.5).oneMinus()));
         // smoothstep(0, -0.12, h) in GLSL runs backwards; written forwards here.
