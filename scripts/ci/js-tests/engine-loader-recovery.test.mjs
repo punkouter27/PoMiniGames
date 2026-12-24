@@ -16,7 +16,7 @@ async function withFakeLocation(fn) {
     const previousFetch = globalThis.fetch;
     let href = 'http://localhost:5080/pobrawl/demo';
     let reloaded = 0;
-    let reachable = false;
+    let reachable = () => false;
     let heads = 0;
     Object.defineProperty(globalThis, 'location', {
         value: { get href() { return href; }, set href(v) { href = v; }, reload() { reloaded++; } },
@@ -25,12 +25,12 @@ async function withFakeLocation(fn) {
     globalThis.fetch = async (url, init) => {
         heads++;
         assert.equal(init.method, 'HEAD');
-        if (reachable) return { status: 200 };
+        if (reachable(url)) return { status: 200 };
         throw new TypeError('Failed to fetch');
     };
     const controls = {
         setHref(v) { href = v; },
-        setReachable(v) { reachable = v; },
+        setReachable(v) { reachable = typeof v === 'function' ? v : () => v; },
         state() { return { reloaded, heads }; },
     };
     try {
@@ -49,6 +49,21 @@ test('engine recovery watcher reloads once an unreachable engine host answers', 
         await waitFor(() => c.state().heads >= 1);
         assert.equal(c.state().reloaded, 0);
         c.setReachable(true);
+        await waitFor(() => c.state().reloaded === 1);
+        assert.equal(c.state().reloaded, 1);
+    });
+});
+
+test('engine recovery watcher waits for every failed CDN dependency before reloading', async () => {
+    await withFakeLocation(async (c) => {
+        const up = new Set();
+        c.setReachable((url) => up.has(url));
+        watchForHostRecovery('unit-test', ['https://cdn.example/a.js', 'https://cdn.example/b.js'], { firstMs: 20, maxMs: 40 });
+        await waitFor(() => c.state().heads >= 2);
+        up.add('https://cdn.example/a.js');
+        await new Promise((resolve) => setTimeout(resolve, 90));
+        assert.equal(c.state().reloaded, 0);
+        up.add('https://cdn.example/b.js');
         await waitFor(() => c.state().reloaded === 1);
         assert.equal(c.state().reloaded, 1);
     });

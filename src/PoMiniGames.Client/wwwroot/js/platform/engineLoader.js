@@ -98,8 +98,8 @@ const _recoveryWatchers = new Map();
 const RECOVERY_FIRST_MS = 2000;
 const RECOVERY_MAX_MS = 10000;
 
-/** True when the engine's own host answers (even a 404 means retrying won't help). */
-async function engineHostReachable(url) {
+/** True when the URL's host answers (even a 404 means retrying won't help). */
+async function hostReachable(url) {
     try {
         const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
         return res.status > 0;
@@ -108,13 +108,29 @@ async function engineHostReachable(url) {
     }
 }
 
+function externalDependencyUrls() {
+    const urls = new Set();
+    try {
+        const map = JSON.parse(document.querySelector('script[type="importmap"]')?.textContent || '{}');
+        for (const value of Object.values(map.imports ?? {})) {
+            if (typeof value === 'string' && /^https:\/\//i.test(value)) urls.add(value);
+        }
+    } catch { /* no importmap */ }
+    for (const url of Object.keys(INTEGRITY)) {
+        if (/^https:\/\//i.test(url)) urls.add(url);
+    }
+    return [...urls];
+}
+
 /**
  * The local API can restart while a tab is open. A failed ES-module import is held by the
  * browser for the life of the document, so calling loadEngine again cannot recover it.
- * Watch the module URL and reload the page once the host is back.
+ * Watch the module URL (and any failed CDN dependency) and reload the page once it is back.
  */
-export function watchForHostRecovery(name, url, { firstMs = RECOVERY_FIRST_MS, maxMs = RECOVERY_MAX_MS } = {}) {
+export function watchForHostRecovery(name, urls, { firstMs = RECOVERY_FIRST_MS, maxMs = RECOVERY_MAX_MS } = {}) {
     if (_recoveryWatchers.has(name) || typeof location === 'undefined') return;
+    const list = Array.isArray(urls) ? urls : [urls];
+    if (list.length === 0) return;
     const failedHref = location.href;
     let delay = firstMs;
     const watcher = { timer: 0 };
@@ -124,7 +140,8 @@ export function watchForHostRecovery(name, url, { firstMs = RECOVERY_FIRST_MS, m
     };
     const tick = async () => {
         if (location.href !== failedHref || _recoveryWatchers.get(name) !== watcher) { stop(); return; }
-        if (await engineHostReachable(url)) {
+        const reachable = await Promise.all(list.map(hostReachable));
+        if (reachable.every(Boolean)) {
             stop();
             location.reload();
             return;
@@ -269,11 +286,21 @@ export async function loadEngine(name) {
             _errors.set(name, friendly.slice(0, 240));
             // Drop the rejected promise so a retry is a real retry.
             _pending.delete(name);
-            // If the module's own host is unreachable (a local API restart), poll until it is
-            // back and reload this tab; other failures (404/syntax/CDN) keep the error card.
+            // If the module's own host (or a CDN it imports) is unreachable — a local API restart
+            // or transient CDN outage — poll until it is back and reload this tab; other failures
+            // (404/syntax) keep the error card.
             const moduleUrl = resolve(modulePath);
-            engineHostReachable(moduleUrl).then((reachable) => {
-                if (!reachable) watchForHostRecovery(name, moduleUrl);
+            hostReachable(moduleUrl).then(async (localReachable) => {
+                if (!localReachable) {
+                    watchForHostRecovery(name, moduleUrl);
+                    return;
+                }
+                if (!isCdnFailure) return;
+                const deps = externalDependencyUrls();
+                if (deps.length === 0) return;
+                const reachable = await Promise.all(deps.map(hostReachable));
+                const down = deps.filter((_, i) => !reachable[i]);
+                if (down.length > 0) watchForHostRecovery(name, down);
             });
             return false;
         });
