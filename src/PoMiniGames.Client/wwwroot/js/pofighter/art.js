@@ -93,11 +93,16 @@ export function drawWall(ctx, width, ground, t = 0) {
     ctx.globalCompositeOperation = 'lighter';
     for (const [wx, phase] of [[150, 0], [430, 1.7]]) {
         const sway = Math.sin(t * 0.21 + phase) * 14;
-        ctx.fillStyle = 'rgba(160,190,255,0.10)';
+        ctx.fillStyle = 'rgba(176,208,255,0.14)';
         ctx.fillRect(wx, 40, 90, 120);
+        // Window mullion crossbars.
+        ctx.fillStyle = 'rgba(34,42,68,0.65)';
+        ctx.fillRect(wx + 43, 40, 4, 120);
+        ctx.fillRect(wx, 98, 90, 4);
         const shaft = ctx.createLinearGradient(0, 160, 0, ground);
-        shaft.addColorStop(0, 'rgba(170,200,255,0.10)');
-        shaft.addColorStop(1, 'rgba(170,200,255,0)');
+        shaft.addColorStop(0, 'rgba(210,224,255,0.14)');
+        shaft.addColorStop(0.6, 'rgba(165,198,255,0.06)');
+        shaft.addColorStop(1, 'rgba(165,198,255,0)');
         ctx.fillStyle = shaft;
         ctx.beginPath();
         ctx.moveTo(wx, 160); ctx.lineTo(wx + 90, 160);
@@ -106,22 +111,46 @@ export function drawWall(ctx, width, ground, t = 0) {
         ctx.fill();
     }
     ctx.restore();
+    // Wainscoting rail & bevel above the skirting board.
     ctx.fillStyle = '#2d3558';
     ctx.fillRect(-far, ground - 70, far * 2 + width, 70);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(-far, ground - 72, far * 2 + width, 3);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(-far, ground - 69, far * 2 + width, 2);
 }
 
 /** The skirting shadow and the wooden floor from `ground` down. */
 export function drawFloor(ctx, width, ground, height) {
     const far = 4000;
     const floor = ctx.createLinearGradient(0, ground - 34, 0, height);
-    floor.addColorStop(0, '#8a6a4c');
+    floor.addColorStop(0, '#917050');
     floor.addColorStop(1, '#4f3a29');
     ctx.fillStyle = floor;
     ctx.fillRect(-far, ground - 34, far * 2 + width, far);
+    // Alternating polished hardwood plank tones.
+    for (let i = 0, x = -1320; x < width + 1320; i++, x += 120) {
+        if (i % 2 === 0) {
+            ctx.fillStyle = 'rgba(255,236,205,0.045)';
+            ctx.fillRect(x, ground - 34, 120, height - ground + 34);
+        }
+    }
+    // Soft specular light reflection band beneath the high windows.
+    ctx.save();
+    for (const wx of [340, 620]) {
+        const ref = ctx.createRadialGradient(wx, ground + 18, 12, wx, ground + 18, 190);
+        ref.addColorStop(0, 'rgba(195,218,255,0.16)');
+        ref.addColorStop(1, 'rgba(195,218,255,0)');
+        ctx.fillStyle = ref;
+        ctx.beginPath();
+        ctx.ellipse(wx, ground + 18, 190, 44, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
     // Board seams, so the reflection has a surface to sit on.
-    ctx.fillStyle = 'rgba(0,0,0,0.07)';
-    for (let x = -1300; x < width + 1300; x += 120) ctx.fillRect(x, ground - 34, 2, height - ground + 34);
-    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillStyle = 'rgba(0,0,0,0.09)';
+    for (let x = -1320; x < width + 1320; x += 120) ctx.fillRect(x, ground - 34, 2, height - ground + 34);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
     ctx.fillRect(-far, ground - 34, far * 2 + width, 3);
 }
 

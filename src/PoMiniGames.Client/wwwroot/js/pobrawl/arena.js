@@ -27,31 +27,97 @@ export const RING_HALF = 5.2; // playable clamp radius (ring is 12x12, keep a ma
  */
 export function disposeArenaReflector() { /* no reflector to dispose */ }
 
-// Procedural ring-canvas texture: vinyl with a worn center, faint logo, scuff noise.
+// Procedural ring-canvas texture: high-res 1024x1024 championship vinyl with subtle grain,
+// double center rings, presidential star emblem, rope border, and corner zone bands.
 let _canvasTex = null;
 function ringCanvasTexture() {
   if (_canvasTex) return _canvasTex;
+  const size = 1024;
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = size;
   const g = c.getContext('2d');
-  // Event-blue canvas, lighter where the overhead lights pool in the middle.
-  g.fillStyle = '#1f52c4';
-  g.fillRect(0, 0, 256, 256);
-  // Centre wear gradient removed: its pale-blue wash read as a glow on the floor.
+
+  // Deep royal-blue vinyl base with subtle outer-edge vignette (no pale center glow).
+  const bg = g.createRadialGradient(size / 2, size / 2, size * 0.18, size / 2, size / 2, size * 0.72);
+  bg.addColorStop(0, '#1b48b5');
+  bg.addColorStop(1, '#14368a');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, size, size);
+
+  // Subtle woven vinyl crosshatch grain.
+  g.fillStyle = 'rgba(255,255,255,0.018)';
+  for (let i = 0; i < size; i += 8) {
+    g.fillRect(i, 0, 1, size);
+    g.fillRect(0, i, size, 1);
+  }
+
+  // Red (-X) and blue (+X) corner diagonal zone bands matching the turnbuckles.
+  g.save();
+  g.fillStyle = 'rgba(210, 59, 48, 0.22)';
+  g.beginPath();
+  g.moveTo(0, 0); g.lineTo(190, 0); g.lineTo(0, 190); g.closePath();
+  g.fill();
+  g.beginPath();
+  g.moveTo(0, size); g.lineTo(190, size); g.lineTo(0, size - 190); g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(59, 130, 255, 0.24)';
+  g.beginPath();
+  g.moveTo(size, 0); g.lineTo(size - 190, 0); g.lineTo(size, 190); g.closePath();
+  g.fill();
+  g.beginPath();
+  g.moveTo(size, size); g.lineTo(size - 190, size); g.lineTo(size, size - 190); g.closePath();
+  g.fill();
+  g.restore();
+
+  // Outer inner-rope border line.
   g.strokeStyle = 'rgba(255,255,255,0.22)';
+  g.lineWidth = 6;
+  g.strokeRect(42, 42, size - 84, size - 84);
+
+  // Double concentric white center rings.
+  g.strokeStyle = 'rgba(255,255,255,0.28)';
+  g.lineWidth = 8;
+  g.beginPath();
+  g.arc(size / 2, size / 2, 165, 0, Math.PI * 2);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.16)';
   g.lineWidth = 4;
   g.beginPath();
-  g.arc(128, 128, 42, 0, Math.PI * 2);
+  g.arc(size / 2, size / 2, 192, 0, Math.PI * 2);
   g.stroke();
-  for (let i = 0; i < 2200; i++) {
-    const v = Math.random();
-    g.fillStyle = v > 0.5
-      ? `rgba(255,255,255,${(v - 0.5) * 0.05})`
-      : `rgba(0,0,20,${(0.5 - v) * 0.07})`;
-    g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1);
+
+  // Subtle 5-point presidential star emblem at the ring center.
+  g.save();
+  g.translate(size / 2, size / 2);
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 78 : 34;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    if (i === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
+  g.closePath();
+  g.fillStyle = 'rgba(255,255,255,0.10)';
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.14)';
+  g.lineWidth = 4;
+  g.stroke();
+  g.restore();
+
+  // Deterministic vinyl micro-scuff specks.
+  let seed = 1974;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 9000; i++) {
+    const v = rnd();
+    g.fillStyle = v > 0.5
+      ? `rgba(255,255,255,${((v - 0.5) * 0.045).toFixed(3)})`
+      : `rgba(0,0,20,${((0.5 - v) * 0.065).toFixed(3)})`;
+    g.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 2.5, 1 + rnd() * 1.5);
+  }
+
   _canvasTex = new THREE.CanvasTexture(c);
   _canvasTex.colorSpace = THREE.SRGBColorSpace;
+  _canvasTex.anisotropy = 8;
   return _canvasTex;
 }
 

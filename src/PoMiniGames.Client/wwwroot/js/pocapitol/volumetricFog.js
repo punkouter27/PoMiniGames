@@ -70,6 +70,37 @@ function softTexture(THREE, size = 128, seed = 1) {
     return t;
 }
 
+function featherAlphaMap(THREE, size = 64) {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, size, size);
+    // Vertical feather: zero on the bottom 32% so cards never slice sharply across the ground.
+    const vg = g.createLinearGradient(0, size, 0, 0);
+    vg.addColorStop(0.0, '#000000');
+    vg.addColorStop(0.32, '#000000');
+    vg.addColorStop(0.68, '#ffffff');
+    vg.addColorStop(0.92, '#ffffff');
+    vg.addColorStop(1.0, '#555555');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, size, size);
+    // Soft horizontal side feather.
+    g.globalCompositeOperation = 'multiply';
+    const hg = g.createLinearGradient(0, 0, size, 0);
+    hg.addColorStop(0.0, '#000000');
+    hg.addColorStop(0.14, '#ffffff');
+    hg.addColorStop(0.86, '#ffffff');
+    hg.addColorStop(1.0, '#000000');
+    g.fillStyle = hg;
+    g.fillRect(0, 0, size, size);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    return t;
+}
+
 // ── 2. fallback: depth-fog cards ───────────────────────────────────────
 
 export class FogCards {
@@ -84,6 +115,7 @@ export class FogCards {
         this.enabled = true;
         this.texture = softTexture(THREE, 128, 3);
         this.cloudTexture = softTexture(THREE, 64, 7);
+        this.alphaMap = featherAlphaMap(THREE, 64);
         this.depths = cardDepths(opts.count ?? 6, opts.near ?? 9, opts.far ?? 70);
         this.color = new THREE.Color(opts.color ?? 0xc8ccd4);
         this.group = new THREE.Group();
@@ -94,7 +126,7 @@ export class FogCards {
             const map = this.texture ? this.texture.clone() : null;
             if (map) map.needsUpdate = true;
             const mat = new THREE.MeshBasicMaterial({
-                map, color: this.color, transparent: true, opacity: 0,
+                map, alphaMap: this.alphaMap, color: this.color, transparent: true, opacity: 0,
                 depthWrite: false, depthTest: true, fog: false, toneMapped: true,
             });
             const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
@@ -145,6 +177,8 @@ export class FogCards {
             const f = pushFactor(d, (p.radius ?? 10) * 3, p.age ?? 0, 1.8);
             jolt += f; thin = Math.max(thin, f);
         }
+        // Fade cards smoothly on downward crane angles so they never slice across the lawn.
+        const pitchFade = Math.max(0.15, Math.min(1, 1 - Math.max(0, -this._fwd.y - 0.16) * 1.8));
         for (const c of this.cards) {
             c.jolt += (jolt - c.jolt) * Math.min(1, dt * 8);
             c.thin += (thin - c.thin) * Math.min(1, dt * (thin > c.thin ? 12 : 1.5));
@@ -155,7 +189,7 @@ export class FogCards {
             c.mesh.scale.set(h * aspect, h, 1);
             // Farther cards carry more of the fog; the whole stack follows `density`.
             const share = 0.35 + 0.65 * (d - this.depths[0]) / Math.max(1, this.depths[this.depths.length - 1] - this.depths[0]);
-            c.mat.opacity = Math.min(0.55, density * 0.42 * share * (1 - 0.8 * c.thin));
+            c.mat.opacity = Math.min(0.45, density * 0.28 * share * pitchFade * (1 - 0.8 * c.thin));
             c.mat.color.copy(this.color);
             if (c.mat.map) {
                 c.mat.map.offset.set(this.scroll * Math.sign(wx || 1) + c.phase + c.jolt * 0.08, c.phase * 0.5 + this.scroll * 0.3);
@@ -179,6 +213,7 @@ export class FogCards {
         for (const s of this.clouds) s.material.dispose();
         this.texture?.dispose();
         this.cloudTexture?.dispose();
+        this.alphaMap?.dispose();
     }
 }
 

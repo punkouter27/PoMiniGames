@@ -379,22 +379,24 @@ function sphere(r, mat) {
   return m;
 }
 
-// Procedural suit-fabric weave: fine warp/weft lines + noise. Shared by all
-// suits as both roughnessMap (sheen variation) and bumpMap (thread relief).
+// Procedural suit-fabric weave: smooth diagonal wool-twill (zero binary square-wave moiré).
+// Shared by all suits as both roughnessMap (sheen variation) and bumpMap (subtle thread relief).
 let _weaveTex = null;
 function weaveTexture() {
   if (_weaveTex) return _weaveTex;
+  const size = 128;
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
+  c.width = c.height = size;
   const g = c.getContext('2d');
-  const img = g.createImageData(64, 64);
-  for (let y = 0; y < 64; y++) {
-    for (let x = 0; x < 64; x++) {
-      const i = (y * 64 + x) * 4;
-      const warp = (x % 4 < 2) ? 18 : 0;   // vertical threads
-      const weft = (y % 4 < 2) ? 14 : 0;   // horizontal threads
-      const noise = Math.floor(Math.random() * 36);
-      const v = 165 + warp + weft + noise - 34;
+  const img = g.createImageData(size, size);
+  let seed = 4219;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      const twill = Math.sin((x + y) * Math.PI * 0.25) * 9 + Math.sin((x - y) * Math.PI * 0.25) * 4;
+      const noise = (rnd() - 0.5) * 16;
+      const v = Math.max(0, Math.min(255, Math.round(182 + twill + noise)));
       img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
       img.data[i + 3] = 255;
     }
@@ -402,7 +404,8 @@ function weaveTexture() {
   g.putImageData(img, 0, 0);
   _weaveTex = new THREE.CanvasTexture(c);
   _weaveTex.wrapS = _weaveTex.wrapT = THREE.RepeatWrapping;
-  _weaveTex.repeat.set(2, 2);
+  _weaveTex.repeat.set(3, 3);
+  _weaveTex.anisotropy = 4;
   return _weaveTex;
 }
 
@@ -457,18 +460,20 @@ function normalFromHeight(size, heightFn, strength) {
   return tex;
 }
 
-// Fabric weave normal: raised warp/weft threads (matches weaveTexture's pattern)
-// so the cloth micro-relief tilts light along the thread grid.
+// Fabric weave normal: smooth diagonal wool-twill so directional light gives gentle
+// tailored relief without horizontal zebra-striping moiré on jacket silhouettes.
 let _weaveNormalTex = null;
 function weaveNormalTexture() {
   if (_weaveNormalTex) return _weaveNormalTex;
-  _weaveNormalTex = normalFromHeight(64, (x, y) => {
-    const warp = (x % 4 < 2) ? 0.6 : 0.0;
-    const weft = (y % 4 < 2) ? 0.5 : 0.0;
-    const noise = Math.random() * 0.15;
-    return warp + weft + noise;
-  }, 2.2);
-  _weaveNormalTex.repeat.set(2, 2);
+  let seed = 8831;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  _weaveNormalTex = normalFromHeight(128, (x, y) => {
+    const twill = Math.sin((x + y) * Math.PI * 0.25) * 0.35 + Math.sin((x - y) * Math.PI * 0.25) * 0.15;
+    const microNoise = (rnd() - 0.5) * 0.12;
+    return twill + microNoise;
+  }, 0.45);
+  _weaveNormalTex.repeat.set(3, 3);
+  _weaveNormalTex.anisotropy = 4;
   return _weaveNormalTex;
 }
 

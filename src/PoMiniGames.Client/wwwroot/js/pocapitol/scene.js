@@ -39,7 +39,7 @@ const FILL = [[0, 2.45], [0.8, 2.0], [1, 0.88]];
 const ENV = [[0, 0.75], [0.8, 0.6], [0.92, 0.32], [1, 0.12]];
 // Haze: thick enough that the far crowd and the dome sit in the air, as on a raw January day.
 // Kept light enough that the city a mile out still reads as silhouettes through it.
-const FOG_OUT = 0.0048, FOG_GAS = 0.024;
+const FOG_OUT = 0.0035, FOG_GAS = 0.024;
 // The environment light is re-baked only when the sky has visibly changed.
 const ENV_STAGES = [0, 0.62, 0.78, 0.88, 0.96];
 
@@ -1003,7 +1003,7 @@ export async function createScene(host, { figure, osm, signs = [] } = {}) {
     let gasDue = 0, postLevel = 3, shadowReach = 46, shadowReachSet = 46;
     const fogCards = (() => {
         try {
-            const cards = new FogCards(THREE, scene, { count: 6, near: 10, far: 90, clouds: 0 });
+            const cards = new FogCards(THREE, scene, { count: 6, near: 22, far: 120, clouds: 0 });
             cards.setEnabled(false);
             return cards;
         } catch { return null; }
