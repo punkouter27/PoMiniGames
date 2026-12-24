@@ -63,15 +63,18 @@
   width: calc(var(--cf-cell) * 9 + 3px * 8 + 20px);
   max-width: 100%;
   padding: 10px;
-  background: var(--glass-tint);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 38%, rgba(0, 0, 0, 0.14) 100%),
+    color-mix(in srgb, var(--po-accent) 26%, var(--po-surface-2));
   -webkit-backdrop-filter: var(--glass-2);
   backdrop-filter: var(--glass-2);
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid color-mix(in srgb, var(--po-accent) 45%, var(--color-border));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),   /* lit top edge */
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35),         /* shaded bottom */
-    var(--elevation-1);                          /* grounded elevation */
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28),
+    0 6px 0 color-mix(in srgb, var(--po-accent) 32%, var(--po-surface)),
+    0 18px 44px rgba(0, 0, 0, 0.35);
   /* Paint containment so the 63 cells don't repaint the page during drops. */
   contain: layout paint;
 }
@@ -79,20 +82,11 @@
 .cf-cell {
   width: var(--cf-cell);
   height: var(--cf-cell);
-  /* The empty "hole": a slightly recessed neutral socket, not a coloured disc.
-     The rim was rgba(255,255,255,0.05), which against the dark-theme board is
-     effectively invisible — in dark mode the whole grid disappeared and the
-     board read as a blank slab, the same complaint the GL board had. A hole
-     reads as a hole from a dark interior plus a LIT rim, so the rim is raised
-     to 0.14 and given a bright lower edge to catch the light, while the inner
-     shadow is deepened to keep the interior clearly below the surface. Both are
-     white-on-translucent, so they strengthen the socket in dark mode without
-     washing it out in light. */
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: color-mix(in srgb, var(--po-bg) 82%, rgb(0 0 0 / 35%));
+  border: 1px solid color-mix(in srgb, var(--po-accent) 28%, var(--color-border));
   box-shadow:
-    inset 0 2px 5px rgba(0, 0, 0, 0.55),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.10);
+    inset 0 3px 7px rgba(0, 0, 0, 0.58),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -100,7 +94,8 @@
   font-size: clamp(1rem, 3vmin, 1.6rem);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-standard),
-              border-color var(--dur-fast) var(--ease-standard);
+              border-color var(--dur-fast) var(--ease-standard),
+              box-shadow var(--dur-fast) var(--ease-standard);
   position: relative;
   /* No clipping here: the drop animation lifts the disc far above its own cell;
      the board's `contain: paint` clips the traveller to the board's top edge. */
@@ -109,6 +104,9 @@
 
 .cf-cell:hover:not(.disabled) {
   border-color: var(--accent-cyan);
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.45),
+    0 0 0 2px color-mix(in srgb, var(--accent-cyan) 42%, transparent);
 }
 
 .cf-cell.disabled { cursor: default; }
@@ -139,13 +137,19 @@
 .cf-cell .piece.red-piece {
   background: radial-gradient(circle at 34% 28%,
     var(--disc-red-lit) 0%, var(--disc-red-mid) 46%, var(--disc-red-core) 100%);
-  box-shadow: var(--disc-shadow);
+  box-shadow:
+    inset 0 0 0 2.5px rgba(255, 255, 255, 0.2),
+    inset 0 2px 3px rgba(255, 255, 255, 0.32),
+    var(--disc-shadow);
 }
 
 .cf-cell .piece.yellow-piece {
   background: radial-gradient(circle at 34% 28%,
     var(--disc-yellow-lit) 0%, var(--disc-yellow-mid) 46%, var(--disc-yellow-core) 100%);
-  box-shadow: var(--disc-shadow);
+  box-shadow:
+    inset 0 0 0 2.5px rgba(255, 255, 255, 0.2),
+    inset 0 2px 3px rgba(255, 255, 255, 0.32),
+    var(--disc-shadow);
 }
 
 /* No separate bounce step: the cubic-bezier(0.34, 1.2, 0.55, 1) easing already
@@ -186,7 +190,7 @@
 .cf-cell.win-cell .piece {
   animation: cf-win-disc 0.45s var(--ease-out) forwards 1;
   animation-delay: calc(var(--win-i, 0) * 90ms);
-  box-shadow: 0 0 18px #00f0ff;
+  box-shadow: 0 0 18px var(--po-cyan);
 }
 /* Post-cascade static state. */
 .cf-cell.win-cell-static {
@@ -194,7 +198,7 @@
   box-shadow: 0 0 20px var(--accent-cyan), inset 0 0 8px var(--accent-cyan);
 }
 .cf-cell.win-cell-static .piece {
-  box-shadow: 0 0 14px #00f0ff;
+  box-shadow: 0 0 14px var(--po-cyan);
 }
 @keyframes cf-win-pop {
   0%   { box-shadow: 0 0 0 var(--accent-glow); transform: scale(1); }

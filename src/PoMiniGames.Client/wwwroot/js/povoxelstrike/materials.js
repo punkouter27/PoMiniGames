@@ -27,7 +27,7 @@
 import * as THREE from 'three-eco/webgpu';
 import * as TSL from 'three-eco/tsl';
 import {
-  abs, dot, float, materialColor, max, mix, positionWorld, select, sin, smoothstep, uniform, vec3, vec4,
+  abs, clamp, dot, float, materialColor, max, mix, positionWorld, select, sin, smoothstep, uniform, vec2, vec3, vec4,
 } from 'three-eco/tsl';
 import { createProceduralStoneNode } from '../platform/3d/tslEffects.js';
 import { applyEonRoughDiffuse } from '../platform/3d/r188Features.js';
@@ -137,8 +137,21 @@ function hotGlowAt(p) {
 
 function hookHotCarve(material) {
   const crackMask = crackAt(positionWorld);
-  // The crack darkens the diffuse colour; the vertex colour is multiplied in after this.
-  material.colorNode = vec4(materialColor.rgb.mul(crackMask.mul(0.75).oneMinus()), 1);
+  const n = TSL.normalWorldGeometry;
+  const p = positionWorld;
+  const topMask = smoothstep(0.6, 0.85, abs(n.y));
+  const wallStone = voxelStoneMicroDetail(p, n);
+  const turfWave = sin(dot(p.xz.mul(0.28), vec2(1.13, 0.77)))
+    .mul(sin(dot(p.xz.mul(0.19), vec2(-0.83, 1.21))))
+    .mul(0.5).add(0.5);
+  const fineGrain = sin(dot(p.mul(5.3), vec3(1.7, 2.3, 1.1))).mul(0.045);
+  const topTone = mix(float(0.87), float(1.07), turfWave).add(fineGrain);
+  const surfaceTone = mix(wallStone, topTone, topMask);
+  // The crack darkens the diffuse colour; procedural masonry & turf breakup give voxel surfaces tactile depth.
+  material.colorNode = vec4(materialColor.rgb.mul(surfaceTone).mul(crackMask.mul(0.75).oneMinus()), 1);
+  if (material.isMeshStandardNodeMaterial || material.isMeshPhysicalNodeMaterial) {
+    material.roughnessNode = clamp(TSL.materialRoughness.add(wallStone.oneMinus().mul(0.28).mul(topMask.oneMinus())), 0.15, 0.98);
+  }
   material.emissiveNode = vec3(0.9, 0.12, 0.03).mul(crackMask).mul(sin(hot.time.mul(18)).mul(0.5).add(0.5))
     .add(hotGlowAt(positionWorld));
 }

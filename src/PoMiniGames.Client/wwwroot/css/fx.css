@@ -242,9 +242,8 @@
 }
 
 :root:not([data-gfx='low']):not([data-motion='reduce']) .home-card-icon {
-    display: inline-block;
     scale: calc(1 + var(--audio-pulse, 0) * 0.1);
-    transform-origin: 50% 80%;
+    transform-origin: 50% 50%;
 }
 
 /* The end-of-game card is read, not glanced at: the scene only tints it. */

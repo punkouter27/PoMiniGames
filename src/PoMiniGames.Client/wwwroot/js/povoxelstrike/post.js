@@ -43,6 +43,7 @@ import { bloom } from 'three-eco/addons/tsl/display/BloomNode.js';
 import { ao } from 'three-eco/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three-eco/addons/tsl/display/FXAANode.js';
 import { getHotCarves } from './materials.js';
+import { createFilmicGradeNode } from '../platform/3d/tslEffects.js';
 
 const HAZE_LIFE_S = 2.2;
 const SHAFT_STEPS = 14;
@@ -308,6 +309,10 @@ export function createPost(renderer, scene, camera, u) {
       bloomNode = bloom(lit, 0.35, 0.5, 0.82);
       lit = lit.add(bloomNode);
     }
+    const gradedRgb = createFilmicGradeNode({ clamp, dot, max, mix, vec3 }, lit.rgb, 'voxel_fortress');
+    const vd = screenUV.sub(vec2(0.5, 0.5));
+    const vig = clamp(dot(vd, vd).mul(0.55), 0, 0.22).oneMinus();
+    lit = vec4(gradedRgb.mul(vig), lit.a);
     let out = renderOutput(convertToTexture(lit));
     if (feat.fxaa) out = fxaa(out);
     pipeline.outputColorTransform = !feat.fxaa;

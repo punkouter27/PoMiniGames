@@ -44,6 +44,19 @@
     overflow-x: clip;
 }
 
+/* Subtle dual-accent ambient studio backdrop (GPU-only static gradients; off on low tier). */
+.home-container::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+        radial-gradient(60% 45% at 14% 8%, color-mix(in srgb, var(--po-accent) 10%, transparent), transparent 70%),
+        radial-gradient(50% 42% at 88% 18%, color-mix(in srgb, var(--po-cyan) 8%, transparent), transparent 72%);
+}
+:root[data-gfx='low'] .home-container::before { display: none; }
+
 /* ── Hub tools ───────────────────────────────────────────────────────────────
    The page header's action slot: the demo reel button. */
 .home-tools {
@@ -128,6 +141,7 @@
 }
 
 .home-card {
+    --card-hue: var(--po-accent);
     position: relative;
     grid-column: 1 / -1;
     display: grid;
@@ -136,9 +150,14 @@
     padding: 0.55rem 0.85rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    background: var(--surface-1);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, transparent 55%),
+        var(--surface-1);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 2px 10px rgba(0, 0, 0, 0.08);
     perspective: 700px;
     transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
                 border-color 0.22s var(--ease-standard),
@@ -148,6 +167,22 @@
     contain: layout paint;
 }
 
+/* Per-game identity accents (all mapped from existing --po-* palette tokens). */
+.home-card[data-game="pobrawl"]        { --card-hue: var(--po-red-soft); }
+.home-card[data-game="pocabinet"]      { --card-hue: var(--po-info); }
+.home-card[data-game="connectfive"]    { --card-hue: var(--po-cyan); }
+.home-card[data-game="pocouplequiz"]   { --card-hue: var(--po-danger); }
+.home-card[data-game="poecosystem"]    { --card-hue: var(--po-green); }
+.home-card[data-game="pofunquiz"]      { --card-hue: var(--po-indigo); }
+.home-card[data-game="pomarblerace"]   { --card-hue: var(--po-cyan); }
+.home-card[data-game="pomule"]         { --card-hue: var(--po-amber); }
+.home-card[data-game="pocapitol"]      { --card-hue: var(--po-brass-light); }
+.home-card[data-game="pofighter"]      { --card-hue: var(--po-warning); }
+.home-card[data-game="poracer"]        { --card-hue: var(--po-red); }
+.home-card[data-game="sandplayground"] { --card-hue: var(--po-gold); }
+.home-card[data-game="tictactoe"]      { --card-hue: var(--po-accent); }
+.home-card[data-game="povoxelstrike"]  { --card-hue: var(--po-green-bright); }
+
 .home-card-modes {
     position: relative;
     z-index: 1;
@@ -155,8 +190,15 @@
 
 .home-card:hover {
     transform: translateY(-2px);
-    border-color: var(--color-accent);
-    box-shadow: var(--elevation-1);
+    border-color: color-mix(in srgb, var(--card-hue) 68%, var(--color-border));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 8px 24px color-mix(in srgb, var(--card-hue) 16%, transparent);
+}
+
+.home-card:hover .home-card-icon {
+    box-shadow: 0 0 14px color-mix(in srgb, var(--card-hue) 34%, transparent);
+    border-color: color-mix(in srgb, var(--card-hue) 60%, var(--po-border));
 }
 
 /* The heading: icon + game name on the left, linking to the game's primary mode. */
@@ -171,12 +213,20 @@
 }
 
 .home-card-icon {
-    font-size: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    font-size: 1.3rem;
     line-height: 1;
     flex-shrink: 0;
-    /* The glyph is the game's identity; tint it with the accent so all fourteen rows
-       read as a set. */
-    color: var(--color-accent);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--card-hue, var(--po-accent)) 16%, var(--po-surface-2));
+    border: 1px solid color-mix(in srgb, var(--card-hue, var(--po-accent)) 32%, var(--po-border));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    color: color-mix(in srgb, var(--card-hue, var(--po-accent)) 82%, var(--po-text));
+    transition: box-shadow 0.2s var(--ease-standard), border-color 0.2s var(--ease-standard);
 }
 
 .home-card-title {
@@ -286,9 +336,12 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
     transform: translateY(-1px);
 }
 
-/* Per-mode accent hues. Scheme-invariant by design, matching the accent policy
-   in app.css — these read as identity, not as surface. */
-.home-mode-chip--oneplayer:hover   { background: rgba(99, 102, 241, 0.18); }
+/* Per-mode accent hues. Primary 1P play chip carries a subtle accent fill so it reads first. */
+.home-mode-chip--oneplayer {
+    background: color-mix(in srgb, var(--po-accent) 13%, var(--po-surface-2));
+    border-color: color-mix(in srgb, var(--po-accent) 34%, var(--po-border));
+}
+.home-mode-chip--oneplayer:hover   { background: color-mix(in srgb, var(--po-accent) 24%, var(--po-surface-2)); }
 .home-mode-chip--multiplayer:hover { background: rgba(236, 72, 153, 0.18); }
 .home-mode-chip--demo:hover        { background: rgba(245, 158, 11, 0.18); }
 .home-mode-chip--tournament:hover  { background: rgba(234, 179, 8, 0.2); }
@@ -418,9 +471,8 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
     }
     .home-card {
         grid-column: auto;
-        /* The modes column may shrink (its chips wrap) so the name keeps a floor: an `auto`
-           column held Brawl's seven chips on one line and cut its name to "Bra…". */
-        grid-template-columns: minmax(9rem, 1fr) minmax(0, max-content);
+        /* Keep room for the name & description while mode chips wrap cleanly when numerous (Brawl). */
+        grid-template-columns: minmax(11rem, 1fr) auto;
         grid-template-areas:
             "head modes"
             "desc modes";
@@ -430,7 +482,7 @@ a.home-card-head:hover .home-card-title { text-decoration: underline; text-under
     }
     .home-card-head { grid-area: head; align-self: end; }
     .home-card-desc { grid-area: desc; align-self: start; font-size: var(--text-xs); }
-    .home-card-modes { grid-area: modes; }
+    .home-card-modes { grid-area: modes; gap: 0.45rem; }
 }
 
 /* Phones: the three mode groups flow on one line and wrap only when a card has many chips (Brawl). */

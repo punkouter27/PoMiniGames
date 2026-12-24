@@ -83,7 +83,7 @@
         @foreach (var game in GameCatalog.AllSorted)
         {
             var playable = IsPlayable(game.Primary);
-            <article class="home-card" aria-labelledby="@($"home-card-{game.Key.Value}")">
+            <article class="home-card" data-game="@game.Key.Value" aria-labelledby="@($"home-card-{game.Key.Value}")">
                 @* Left-to-right row: icon + game name, description, then a button for each mode. *@
                 @if (playable)
                 {

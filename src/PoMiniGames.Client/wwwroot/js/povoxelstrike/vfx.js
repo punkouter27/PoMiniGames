@@ -60,10 +60,10 @@ const START_PHASE = 0.34;
 const SKY_KEYS = [
   { p: 0.00, top: 0x141a30, horizon: 0x2a3350, sun: 0x8fa3cc, sunI: 0.90, hemi: 1.05, amb: 0.45 }, // midnight
   { p: 0.22, top: 0x2a3a60, horizon: 0x8a6270, sun: 0xffb277, sunI: 1.70, hemi: 1.35, amb: 0.48 }, // dawn
-  { p: 0.35, top: 0x3f74b4, horizon: 0xa9c7e0, sun: 0xfff6ea, sunI: 2.50, hemi: 1.85, amb: 0.55 }, // morning
-  { p: 0.50, top: 0x4a8ad4, horizon: 0xc2d9ee, sun: 0xfffdf6, sunI: 2.80, hemi: 2.05, amb: 0.60 }, // noon
-  { p: 0.68, top: 0x3a63a0, horizon: 0xdcb083, sun: 0xffe4bb, sunI: 2.35, hemi: 1.75, amb: 0.55 }, // afternoon
-  { p: 0.78, top: 0x263050, horizon: 0x6d7c9a, sun: 0xfff2df, sunI: 2.05, hemi: 1.50, amb: 0.50 }, // dusk
+  { p: 0.35, top: 0x3f74b4, horizon: 0xa9c7e0, sun: 0xfff6ea, sunI: 2.15, hemi: 1.35, amb: 0.40 }, // morning
+  { p: 0.50, top: 0x4a8ad4, horizon: 0xc2d9ee, sun: 0xfffdf6, sunI: 2.35, hemi: 1.50, amb: 0.42 }, // noon
+  { p: 0.68, top: 0x3a63a0, horizon: 0xdcb083, sun: 0xffe4bb, sunI: 2.05, hemi: 1.30, amb: 0.40 }, // afternoon
+  { p: 0.78, top: 0x263050, horizon: 0x6d7c9a, sun: 0xfff2df, sunI: 1.85, hemi: 1.25, amb: 0.40 }, // dusk
   { p: 0.88, top: 0x1a2140, horizon: 0x424c68, sun: 0xa9a0c0, sunI: 1.20, hemi: 1.20, amb: 0.48 }, // night falls
   { p: 1.00, top: 0x141a30, horizon: 0x2a3350, sun: 0x8fa3cc, sunI: 0.90, hemi: 1.05, amb: 0.45 }, // wraps
 ];

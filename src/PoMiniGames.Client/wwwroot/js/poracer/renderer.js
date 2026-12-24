@@ -383,6 +383,9 @@ function drawVignette(g, w, h, dpr) {
 }
 
 // ── Ground ─────────────────────────────────────────────────────────────────
+// All four ground layers wrap seamlessly across all 4 edges when tiled by
+// blitTiled() — no viewport-centered radial gradients (drawVignette handles edge
+// darkening in screen space).
 function ensureGrass(w, h, dpr) {
     const bdpr = Math.max(0.5, dpr * bgScale());
     if (grassTex && grassW === w && grassH === h && grassDpr === bdpr && grassTheme === currentTheme) return;
@@ -390,43 +393,132 @@ function ensureGrass(w, h, dpr) {
     grassDpr = bdpr; grassTheme = currentTheme;
 
     if (currentTheme === 'neonskyline') {
-        const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.75);
-        grad.addColorStop(0, '#0c0e18'); grad.addColorStop(0.5, '#07080f'); grad.addColorStop(1, '#030408');
-        g.fillStyle = grad; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#080a12';
+        g.fillRect(0, 0, w, h);
 
-        g.strokeStyle = 'rgba(0, 240, 255, 0.08)'; g.lineWidth = 1;
-        for (let x = 0; x < w; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-        for (let y = 0; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+        const cols = Math.max(8, Math.round(w / 40));
+        const rows = Math.max(6, Math.round(h / 40));
+        const sx = w / cols, sy = h / rows;
 
-        g.fillStyle = 'rgba(255, 0, 128, 0.14)';
-        for (let y = 0; y < h; y += 72) {
-            for (let x = 0; x < w; x += 72) { g.fillRect(x - 1.5, y - 1.5, 3, 3); }
+        g.strokeStyle = 'rgba(0, 240, 255, 0.09)';
+        g.lineWidth = 1;
+        g.beginPath();
+        for (let i = 0; i < cols; i++) {
+            const x = i * sx + 0.5;
+            g.moveTo(x, 0); g.lineTo(x, h);
+        }
+        for (let j = 0; j < rows; j++) {
+            const y = j * sy + 0.5;
+            g.moveTo(0, y); g.lineTo(w, y);
+        }
+        g.stroke();
+
+        g.fillStyle = 'rgba(255, 0, 128, 0.16)';
+        for (let j = 0; j < rows; j += 2) {
+            for (let i = 0; i < cols; i += 2) {
+                g.fillRect(i * sx - 1.5, j * sy - 1.5, 3, 3);
+            }
         }
     } else if (currentTheme === 'desertdustway') {
-        const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.75);
-        grad.addColorStop(0, '#a3713f'); grad.addColorStop(0.5, '#82542a'); grad.addColorStop(1, '#573315');
-        g.fillStyle = grad; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#7d5027';
+        g.fillRect(0, 0, w, h);
 
-        g.fillStyle = 'rgba(240, 195, 130, 0.14)';
-        for (let y = 0; y < h; y += 20) {
-            for (let x = (y % 40 === 0 ? 0 : 10); x < w; x += 20) { g.fillRect(x, y, 2.5, 2.5); }
+        // Periodic wind-rippled sand strata (integer cycles along y so wrap seams vanish).
+        const waves = Math.max(6, Math.round(h / 44));
+        g.lineWidth = 1.5;
+        for (let y = 0; y < h; y += 3) {
+            const phase = (y / h) * Math.PI * 2 * waves;
+            const s = Math.sin(phase);
+            g.fillStyle = s > 0
+                ? `rgba(240, 195, 130, ${(0.055 * s).toFixed(3)})`
+                : `rgba(60, 30, 10, ${(0.065 * -s).toFixed(3)})`;
+            g.fillRect(0, y, w, 3);
+        }
+
+        const rng = mulberry32(515);
+        for (let i = 0; i < 420; i++) {
+            const px = rng() * w, py = rng() * h, sz = 1.5 + rng() * 2.2;
+            g.fillStyle = rng() > 0.45 ? 'rgba(245, 208, 148, 0.16)' : 'rgba(72, 38, 16, 0.22)';
+            g.fillRect(px, py, sz, sz);
         }
     } else if (currentTheme === 'crossfire') {
-        // A works yard: worn grass the colour of moss, with a faint slab grid.
-        const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.75);
-        grad.addColorStop(0, '#4c6b4a'); grad.addColorStop(0.5, '#38523a'); grad.addColorStop(1, '#22352a');
-        g.fillStyle = grad; g.fillRect(0, 0, w, h);
-        g.strokeStyle = 'rgba(255, 255, 255, 0.045)'; g.lineWidth = 1;
-        for (let x = 0; x < w; x += 44) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-        for (let y = 0; y < h; y += 44) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+        g.fillStyle = '#334a35';
+        g.fillRect(0, 0, w, h);
+
+        const cols = Math.max(8, Math.round(w / 52));
+        const rows = Math.max(6, Math.round(h / 52));
+        const sx = w / cols, sy = h / rows;
+        const rng = mulberry32(717);
+
+        for (let j = 0; j < rows; j++) {
+            for (let i = 0; i < cols; i++) {
+                const shade = rng();
+                g.fillStyle = shade > 0.55
+                    ? 'rgba(255, 255, 255, 0.028)'
+                    : shade < 0.35 ? 'rgba(0, 0, 0, 0.045)' : 'rgba(0, 0, 0, 0)';
+                g.fillRect(i * sx, j * sy, sx, sy);
+            }
+        }
+
+        g.strokeStyle = 'rgba(255, 255, 255, 0.055)';
+        g.lineWidth = 1;
+        g.beginPath();
+        for (let i = 0; i < cols; i++) {
+            const x = i * sx + 0.5;
+            g.moveTo(x, 0); g.lineTo(x, h);
+        }
+        for (let j = 0; j < rows; j++) {
+            const y = j * sy + 0.5;
+            g.moveTo(0, y); g.lineTo(w, y);
+        }
+        g.stroke();
     } else {
-        const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
-        grad.addColorStop(0, '#1f5a2f'); grad.addColorStop(0.5, '#163f20'); grad.addColorStop(1, '#0c2412');
-        g.fillStyle = grad; g.fillRect(0, 0, w, h);
-        g.fillStyle = 'rgba(140,200,120,0.08)';
-        for (let y = 0; y < h; y += 22) for (let x = 0; x < w; x += 22) g.fillRect(x, y, 2, 2);
+        g.fillStyle = '#153d21';
+        g.fillRect(0, 0, w, h);
+
+        // Even integer count of mown lawn stripes so opposite horizontal edges match identically.
+        const stripePairs = Math.max(4, Math.round(w / 140));
+        const stripeW = w / (stripePairs * 2);
+        g.fillStyle = 'rgba(130, 210, 125, 0.042)';
+        for (let i = 0; i < stripePairs; i++) {
+            g.fillRect(i * 2 * stripeW, 0, stripeW, h);
+        }
+
+        // Seeded organic turf tufts & subtle dark clover patches.
+        const rng = mulberry32(313);
+        for (let i = 0; i < 620; i++) {
+            const px = rng() * w, py = rng() * h;
+            const s = rng() > 0.8 ? 3 : 2;
+            g.fillStyle = rng() > 0.42
+                ? 'rgba(142, 214, 128, 0.09)'
+                : 'rgba(8, 28, 14, 0.16)';
+            g.fillRect(px, py, s, s);
+        }
     }
     grassTex = off; grassW = w; grassH = h;
+}
+
+// Reusable 64x64 procedural asphalt aggregate grain tile for track bitmap baking.
+let asphaltGrainTex = null;
+function getAsphaltGrain() {
+    if (asphaltGrainTex) return asphaltGrainTex;
+    const c = createOffscreen(64, 64);
+    const ctx = c.getContext('2d');
+    const rng = mulberry32(909);
+    for (let y = 0; y < 64; y += 2) {
+        for (let x = 0; x < 64; x += 2) {
+            const v = rng();
+            if (v > 0.52) {
+                ctx.fillStyle = `rgba(255,255,255,${(0.03 + (v - 0.52) * 0.14).toFixed(3)})`;
+                ctx.fillRect(x, y, 2, 2);
+            } else if (v < 0.38) {
+                ctx.fillStyle = `rgba(0,0,0,${(0.05 + (0.38 - v) * 0.18).toFixed(3)})`;
+                ctx.fillRect(x, y, 2, 2);
+            }
+        }
+    }
+    asphaltGrainTex = c;
+    return c;
 }
 
 // ── Track bitmap ───────────────────────────────────────────────────────────
@@ -504,12 +596,13 @@ function buildTrackBitmap(scale, dpr) {
         grad.addColorStop(0, '#3d424a'); grad.addColorStop(0.5, '#2a2e36'); grad.addColorStop(1, '#1f242c');
     }
 
-    // Rumble strips + kerbs, then the road over them
+    // Soft turf drop-edge, rumble strips + kerbs, crisp shoulder lines, road asphalt + aggregate grain
     g.save();
     g.beginPath();
     for (let i = 0; i <= centerN; i++) { const [sx, sy] = trackTx(centerXY[(i % centerN) * 2], centerXY[(i % centerN) * 2 + 1]); if (i === 0) g.moveTo(sx, sy); else g.lineTo(sx, sy); }
     g.closePath();
     g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = 'rgba(0,0,0,0.34)'; g.lineWidth = wpx + 22; g.stroke();
     if (currentTheme === 'neonskyline') {
         g.strokeStyle = '#ff007f'; g.lineWidth = wpx + 14; g.stroke();
         g.strokeStyle = '#00f0ff'; g.lineWidth = wpx + 10; g.stroke();
@@ -528,7 +621,14 @@ function buildTrackBitmap(scale, dpr) {
         g.strokeStyle = '#ffffff'; g.lineWidth = wpx + 10; g.stroke();
         g.lineCap = 'butt'; g.setLineDash([16, 16]); g.strokeStyle = '#cc2222'; g.lineWidth = wpx + 10; g.stroke(); g.setLineDash([]);
     }
-    g.strokeStyle = grad; g.lineWidth = wpx; g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = wpx; g.stroke();
+    g.strokeStyle = grad; g.lineWidth = Math.max(2, wpx - 3); g.stroke();
+    const grainPat = g.createPattern(getAsphaltGrain(), 'repeat');
+    if (grainPat) {
+        g.strokeStyle = grainPat;
+        g.lineWidth = Math.max(2, wpx - 3);
+        g.stroke();
+    }
     g.restore();
 
     // Barrier lines: static, so they are baked here instead of stroked every frame. A wall
@@ -593,9 +693,23 @@ function paintCar(g, car) {
     // Soft shadow
     g.save(); g.translate(4, 6); g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0, 0, 20, 12, 0, 0, Math.PI * 2); g.fill(); g.restore();
 
-    // Body: flat fill + dark overlay on the nose half
+    // Subtle tyres peeking at the wheel corners
+    g.fillStyle = '#111318';
+    g.beginPath();
+    g.roundRect(-12.5, -10.5, 6.5, 3, 1.2);
+    g.roundRect(-12.5, 7.5, 6.5, 3, 1.2);
+    g.roundRect(6.5, -10.5, 6.5, 3, 1.2);
+    g.roundRect(6.5, 7.5, 6.5, 3, 1.2);
+    g.fill();
+
+    // Body: flat fill + dark overlay on the nose half + top-down metallic sheen
     g.fillStyle = car.color; g.beginPath(); g.roundRect(-16, -9, 32, 18, 5); g.fill();
     g.fillStyle = car.colorDark || '#222'; g.globalAlpha = 0.4; g.beginPath(); g.roundRect(0, -9, 16, 18, [0, 5, 5, 0]); g.fill(); g.globalAlpha = 1;
+    const sheen = g.createLinearGradient(0, -9, 0, 9);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
+    sheen.addColorStop(0.5, 'rgba(255,255,255,0)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0.16)');
+    g.fillStyle = sheen; g.beginPath(); g.roundRect(-16, -9, 32, 18, 5); g.fill();
     g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 1.2;
     g.beginPath(); g.roundRect(-16, -9, 32, 18, 5); g.stroke();
 
@@ -621,8 +735,19 @@ function paintCar(g, car) {
         g.fillRect(-14, -1.2, 28, 2.4);
     }
 
-    // Windshield
-    g.fillStyle = 'rgba(20,30,45,0.85)'; g.beginPath(); g.roundRect(2, -7, 8, 14, 2); g.fill();
+    // Crisp rear spoiler bar
+    g.fillStyle = 'rgba(18,20,26,0.9)';
+    g.fillRect(-16.2, -8, 2.4, 16);
+    g.fillStyle = 'rgba(255,255,255,0.18)';
+    g.fillRect(-14.6, -7.5, 0.8, 15);
+
+    // Sculpted tinted wraparound canopy + subtle glass reflection strip
+    g.fillStyle = 'rgba(14,22,36,0.92)'; g.beginPath(); g.roundRect(1.5, -7, 8.5, 14, 2.5); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.28)';
+    g.beginPath();
+    g.moveTo(6.5, -5.8); g.lineTo(8.4, -5.8); g.lineTo(5.0, 5.8); g.lineTo(3.1, 5.8);
+    g.closePath();
+    g.fill();
 
     // Lamps: plain shapes, brighter red while the car is slowing. No glow, no beams, no damage
     // marks: the cars carry no special effects (owner, 2026-12-02).

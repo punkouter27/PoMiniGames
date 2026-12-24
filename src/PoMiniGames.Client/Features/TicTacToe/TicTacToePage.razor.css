@@ -12,8 +12,8 @@
     --ttt-gap: 4px;
     --ttt-pad: 12px;
     /* Distinct player colours: X = warm coral, O = cyan. */
-    --ttt-x: #ff6b6b;
-    --ttt-o: #00e5ff;
+    --ttt-x: var(--po-red-soft);
+    --ttt-o: var(--po-cyan);
 
     position: relative;
     display: grid;
@@ -25,16 +25,16 @@
     width: fit-content;
     overflow: hidden;
     border-radius: var(--radius-lg);
-    border: 1px solid var(--color-border);
-    /* Depth: glass surface + inner top highlight + elevation, so the board
-       reads as a physical object instead of a flat rectangle. */
+    border: 1px solid color-mix(in srgb, var(--po-accent) 28%, var(--po-border));
+    /* Depth: sculpted frosted-acrylic slab frame + directional top light + 3D bottom lip. */
     background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 40%),
-        var(--surface-2);
+        linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.01) 42%, rgba(0, 0, 0, 0.08) 100%),
+        color-mix(in srgb, var(--po-accent) 10%, var(--po-surface-2));
     backdrop-filter: var(--glass-1);
     box-shadow:
-        var(--elevation-1),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        inset 0 1px 0 rgba(255, 255, 255, 0.2),
+        0 5px 0 color-mix(in srgb, var(--po-accent) 18%, var(--po-surface)),
+        0 16px 36px rgba(0, 0, 0, 0.22);
 }
 
 /* ARIA row wrapper. `display: contents` keeps the 36 cells as direct
@@ -50,13 +50,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--color-border);
+    background: linear-gradient(180deg, var(--po-surface) 0%, color-mix(in srgb, var(--po-surface-2) 65%, var(--po-surface)) 100%);
+    border: 1px solid color-mix(in srgb, var(--po-accent) 22%, var(--po-border));
     border-radius: var(--radius-sm);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 2px 4px rgba(0, 0, 0, 0.12);
     cursor: pointer;
     overflow: hidden;
     transition: background var(--dur-fast) var(--ease-standard),
                 border-color var(--dur-fast) var(--ease-standard),
+                box-shadow var(--dur-fast) var(--ease-standard),
                 transform var(--dur-fast) var(--ease-standard);
     /* Staggered board entrance — --ci is the linear cell index set inline. */
     animation: ttt-cell-in var(--dur-base) var(--ease-out) backwards;
@@ -64,15 +68,18 @@
 }
 
 .ttt-cell:hover:not(.disabled) {
-    background: rgba(0, 229, 255, 0.08);
-    border-color: rgba(0, 229, 255, 0.6);
-    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--po-cyan) 12%, var(--po-surface));
+    border-color: color-mix(in srgb, var(--po-cyan) 70%, var(--po-border));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 4px 12px color-mix(in srgb, var(--po-cyan) 22%, transparent);
+    transform: translateY(-2px);
 }
 
 /* Tactile press — the cell sinks slightly on pointer-down. */
 .ttt-cell:not(.disabled):active {
     transform: translateY(0) scale(0.96);
-    background: rgba(0, 229, 255, 0.12);
+    background: color-mix(in srgb, var(--po-cyan) 18%, var(--po-surface));
 }
 
 .ttt-cell.disabled { cursor: default; }
@@ -97,8 +104,8 @@
     stroke-linecap: round;
 }
 
-.ttt-mark--x line { stroke: var(--ttt-x); filter: drop-shadow(0 0 6px #ff6b6b); }
-.ttt-mark--o circle { stroke: var(--ttt-o); filter: drop-shadow(0 0 6px #00e5ff); }
+.ttt-mark--x line { stroke: var(--ttt-x); filter: drop-shadow(0 0 6px var(--po-red-soft)); }
+.ttt-mark--o circle { stroke: var(--ttt-o); filter: drop-shadow(0 0 6px var(--po-cyan)); }
 
 /* Placement draw-in: each stroke reveals via stroke-dashoffset. The X's two
    strokes fire one-two; the O sweeps closed. */
@@ -137,8 +144,8 @@
     content: '';
     position: absolute;
     inset: 3px;
-    border: 2px solid rgba(255, 255, 255, 0.65);
-    box-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
+    border: 2px solid var(--po-accent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--po-accent) 45%, transparent);
     border-radius: var(--radius-sm);
     pointer-events: none;
     animation: ttt-lastmove 0.4s var(--ease-out) both;
@@ -151,16 +158,26 @@
 
 /* ── Winning cells + strike line (holographic neon laser ray) ── */
 .ttt-cell.win-cell {
-    background: rgba(0, 229, 255, 0.22);
-    border-color: rgba(0, 229, 255, 0.9);
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.6), inset 0 0 12px rgba(0, 229, 255, 0.4);
+    background: color-mix(in srgb, var(--po-cyan) 22%, var(--po-surface));
+    border-color: var(--po-cyan);
+    box-shadow:
+        0 0 24px color-mix(in srgb, var(--po-cyan) 60%, transparent),
+        inset 0 0 12px color-mix(in srgb, var(--po-cyan) 40%, transparent);
     animation: ttt-win-glow 1.2s ease-in-out infinite;
     z-index: 2;
 }
 
 @keyframes ttt-win-glow {
-    0%, 100% { box-shadow: 0 0 18px rgba(0, 229, 255, 0.5), inset 0 0 8px rgba(0, 229, 255, 0.3); }
-    50%      { box-shadow: 0 0 32px rgba(0, 229, 255, 0.9), inset 0 0 16px rgba(0, 229, 255, 0.6); }
+    0%, 100% {
+        box-shadow:
+            0 0 18px color-mix(in srgb, var(--po-cyan) 50%, transparent),
+            inset 0 0 8px color-mix(in srgb, var(--po-cyan) 30%, transparent);
+    }
+    50% {
+        box-shadow:
+            0 0 32px color-mix(in srgb, var(--po-cyan) 88%, transparent),
+            inset 0 0 16px color-mix(in srgb, var(--po-cyan) 58%, transparent);
+    }
 }
 
 /* Strike line — anchored at the first winning cell centre, rotated + scaled
@@ -170,8 +187,11 @@
     height: 8px;
     margin-top: -4px;
     border-radius: var(--radius-pill);
-    background: var(--wl-color, var(--accent-cyan));
-    box-shadow: 0 0 18px var(--wl-color, var(--accent-cyan)), 0 0 36px var(--wl-color, var(--accent-cyan));
+    background: var(--wl-color, var(--po-cyan));
+    box-shadow:
+        0 0 10px var(--wl-color, var(--po-cyan)),
+        0 0 24px color-mix(in srgb, var(--wl-color, var(--po-cyan)) 75%, transparent),
+        0 0 42px color-mix(in srgb, var(--wl-color, var(--po-cyan)) 45%, transparent);
     transform-origin: left center;
     transform: rotate(var(--wl-angle, 0deg));
     pointer-events: none;
@@ -260,8 +280,8 @@
   --ttt-cell: clamp(44px, calc((100dvh - 220px) / 6), 78px);
   --ttt-gap: 4px;
   --ttt-pad: 12px;
-  --ttt-x: #ff6b6b;
-  --ttt-o: #00e5ff;
+  --ttt-x: var(--po-red-soft);
+  --ttt-o: var(--po-cyan);
   max-width: 100%;
 }
 

@@ -277,7 +277,7 @@ export class Engine {
     // midtones where the damage is readable; 1.45 (tried first) clipped stone and sky to
     // flat white, which is not "brighter", it is less picture.
     const built = await createRenderer(THREE, {
-      antialias: !this.q.smaa, tone: 'aces', exposure: 1.2, shadows: this.q.shadows ? 'pcfsoft' : false,
+      antialias: !this.q.smaa, tone: 'aces', exposure: 1.0, shadows: this.q.shadows ? 'pcfsoft' : false,
       pixelRatio: window.PoCanvasDpr.ceiling(this.q.pixelRatioCap),
     });
     if (this.disposed) { disposeRenderer(built.renderer); return; }
@@ -356,6 +356,7 @@ export class Engine {
     this.sun = sun;
     this.vfx.attachSun(sun, hemi, ambient, farSun);
     this.skyEnv = new SkyEnvironment(this.renderer, this.scene, this.q);
+    this.scene.environmentIntensity = 0.65;
     this.skyEnv.update(0, this.vfx.skyKey, this.vfx._sunDir, true);
     this.particles = new ParticleSystem(this.scene, this.q.particles);
     this.particles.setSoftLighting({
