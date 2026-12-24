@@ -10,6 +10,8 @@
 //   const renderer = await createRenderer(THREE, { api: 'auto', tone: 'aces', exposure: 1.1 });
 //   attachRenderer(stage, renderer, { camera, composer });
 
+import { releaseWebGlContext } from './dispose.js';
+
 const TONES = { none: 'NoToneMapping', linear: 'LinearToneMapping', reinhard: 'ReinhardToneMapping', cineon: 'CineonToneMapping', aces: 'ACESFilmicToneMapping', agx: 'AgXToneMapping', neutral: 'NeutralToneMapping' };
 // three r186 removed PCFSoftShadowMap and falls back to PCFShadowMap with a console warning on
 // every renderer; 'pcfsoft' asks for that fallback directly (same picture, no warning).
@@ -181,6 +183,37 @@ export async function webgpuAvailable() {
  *          tone?:string, exposure?:number, shadows?:any, colorSpace?:string, clearColor?:any, clearAlpha?:number,
  *          pixelRatio?:number, shareInstancePrograms?:boolean}} [o]
  */
+/**
+ * Acquire a non-null WebGL2RenderingContext before handing it to WebGPURenderer({ forceWebGL: true }).
+ * Releases idle overlay contexts and retries across powerPreference fallbacks with brief yields so
+ * transient context-pool exhaustion or GPU-process restarts do not crash WebGLBackend.init().
+ */
+async function acquireWebGl2(o) {
+    const delays = [0, 150, 400];
+    const prefs = [...new Set([o.powerPreference ?? 'high-performance', 'default', 'low-power'])];
+    for (let round = 0; round < delays.length; round++) {
+        if (delays[round] > 0) await new Promise((r) => setTimeout(r, delays[round]));
+        if (round === 1) {
+            try { window.PoFx?.releaseContext?.(); } catch { /* overlay optional */ }
+        }
+        const canvas = o.canvas ?? document.createElement('canvas');
+        for (const powerPreference of prefs) {
+            try {
+                const gl = canvas.getContext('webgl2', {
+                    antialias: !!o.antialias,
+                    alpha: true,
+                    depth: true,
+                    stencil: true,
+                    ...(o.preserveDrawingBuffer ? { preserveDrawingBuffer: true } : {}),
+                    powerPreference,
+                });
+                if (gl && !gl.isContextLost?.()) return { canvas, context: gl };
+            } catch { /* try next powerPreference */ }
+        }
+    }
+    throw new Error('WebGL2 context unavailable after retries');
+}
+
 export async function createRenderer(THREE, o = {}) {
     const want = o.api ?? 'webgpu';
     const canGpu = typeof THREE.WebGPURenderer === 'function';
@@ -203,7 +236,14 @@ export async function createRenderer(THREE, o = {}) {
         let forceWebGL = !!o.forceWebGL || !(await webgpuAvailable());
         for (let attempt = 0; attempt < 2; attempt++) {
             const opts = { ...params, forceWebGL };
-            if (forceWebGL) opts.powerPreference = o.powerPreference ?? 'high-performance';
+            if (forceWebGL) {
+                opts.powerPreference = o.powerPreference ?? 'high-performance';
+                if (typeof document !== 'undefined' && !o.context) {
+                    const acquired = await acquireWebGl2(o);
+                    opts.canvas = acquired.canvas;
+                    opts.context = acquired.context;
+                }
+            }
             let candidate;
             try {
                 candidate = new THREE.WebGPURenderer(opts);
@@ -219,6 +259,7 @@ export async function createRenderer(THREE, o = {}) {
                 renderer = candidate;
                 break;
             } catch (err) {
+                try { releaseWebGlContext(candidate); } catch { /* partial init */ }
                 try { await candidate?.dispose?.(); } catch { /* partial init */ }
                 if (forceWebGL) throw err;
                 forceWebGL = true;
@@ -431,8 +472,15 @@ export function attachRenderer(stage, renderer, o = {}) {
     stage.own(() => {
         off();
         if (o.dispose === false) return;
+        let gl = null;
+        try { gl = renderer.backend?.gl ?? (typeof renderer.getContext === 'function' ? renderer.getContext() : null); } catch { gl = null; }
         try { renderer.dispose(); } catch { /* already gone */ }
-        if (o.loseContext !== false) { try { renderer.forceContextLoss?.(); } catch { /* lost */ } }
+        if (o.loseContext !== false) {
+            try { renderer.forceContextLoss?.(); } catch { /* lost */ }
+            if (gl && !gl.isContextLost?.()) {
+                try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch { /* already lost */ }
+            }
+        }
         if (o.append !== false && el?.parentNode && el.parentNode === stage.container) el.remove();
         if (stage.renderer === renderer) stage.renderer = null;
     });

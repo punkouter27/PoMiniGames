@@ -364,6 +364,7 @@ function init() {
     // times this canvas joins the top layer over a modal; see raise().
     canvas.style.cssText = 'margin:0;border:0;padding:0;background:transparent;overflow:hidden;max-width:none;max-height:none;';
     document.body.appendChild(canvas);
+    canvas.addEventListener('webglcontextlost', onContextLost);
 
     gl = canvas.getContext('webgl2', {
         alpha: true,
@@ -433,10 +434,17 @@ function init() {
     return true;
 }
 
+function onContextLost(e) {
+    e.preventDefault();
+    teardown();
+    initFailed = false;
+}
+
 function teardown() {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (resizeHandler) { window.removeEventListener('resize', resizeHandler); resizeHandler = null; }
+    if (canvas) canvas.removeEventListener('webglcontextlost', onContextLost);
     if (gl) {
         if (instanceBuffer) gl.deleteBuffer(instanceBuffer);
         if (vao) gl.deleteVertexArray(vao);
@@ -447,10 +455,16 @@ function teardown() {
         // shared with every 3D game in this SPA — a leaked slot here is a
         // getContext() that returns null in PoBrawl later. See engineLoader's
         // isWebGlAvailable().
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already lost */ }
     }
     if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
     gl = null; prog = null; vao = null; instanceBuffer = null; canvas = null;
+}
+
+/** Release the overlay's WebGL2 slot so a 3D game can acquire one; re-inits lazily on next burst. */
+export function releaseContext() {
+    teardown();
+    initFailed = false;
 }
 
 function frame(now) {
@@ -758,5 +772,5 @@ export function clear() {
 if (typeof window !== 'undefined') {
     window.addEventListener('pagehide', clear);
     // Non-module access for the plain-script engines and Blazor JS interop.
-    window.PoFx = { burst, burstAt, vortex, celebrate, clear, invalidateTint, setColliders };
+    window.PoFx = { burst, burstAt, vortex, celebrate, clear, invalidateTint, setColliders, releaseContext };
 }

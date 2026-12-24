@@ -101,7 +101,7 @@ export async function createScene(host, { figure, osm, signs = [] } = {}) {
     // The post pipeline does the anti-aliasing (MSAA on its own target), so the canvas needs none.
     // WebGPURenderer drops to its WebGL2 backend by itself when the browser has no adapter;
     // ?capitolGl, or localStorage 'pominigames:pocapitol-gl', forces that backend, for comparing the two.
-    const forceWebGL = !(await webgpuAvailable()) || /[?&]capitolGl/.test(location.search) || (() => { try { return Boolean(localStorage.getItem('pominigames:pocapitol-gl')); } catch { return false; } })();
+    const forceWebGL = !(await webgpuAvailable()) || /[?&]capitolGl\b/.test(location.search) || (() => { try { return Boolean(localStorage.getItem('pominigames:pocapitol-gl')); } catch { return false; } })();
     const renderer = await createRenderer(THREE, { api: 'webgpu', forceWebGL, antialias: false, tone: 'aces', exposure: 1.1, shareInstancePrograms: true });
     const isWebGPU = Boolean(renderer.backend?.isWebGPUBackend);
     if (isWebGPU) attachNativeClusteredLighting(renderer, { tier: window.PoQuality?.tier?.() ?? 'high' });

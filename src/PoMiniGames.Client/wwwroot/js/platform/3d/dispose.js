@@ -53,14 +53,32 @@ export function disposeObject3D(root, o = {}) {
     return { geometries, materials, objects };
 }
 
+/** Explicitly release the underlying WebGL2 context (works for both WebGLRenderer and WebGPURenderer WebGL2 backend). */
+export function releaseWebGlContext(renderer) {
+    if (!renderer) return;
+    let gl = null;
+    try { gl = renderer.backend?.gl ?? (typeof renderer.getContext === 'function' ? renderer.getContext() : null); } catch { gl = null; }
+    try { renderer.forceContextLoss?.(); } catch { /* lost */ }
+    if (gl && !gl.isContextLost?.()) {
+        try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch { /* already lost */ }
+    }
+}
+
 /** Dispose the renderer (plus lighting / blur caches) and actually hand the GL context back. */
 export function disposeRenderer(renderer, o = {}) {
     if (!renderer) return;
+    let gl = null;
+    try { gl = renderer.backend?.gl ?? (typeof renderer.getContext === 'function' ? renderer.getContext() : null); } catch { gl = null; }
     try { renderer.lighting?.dispose?.(); } catch { /* */ }
     try { renderer._backgroundBlurGenerator?.dispose?.(); } catch { /* */ }
     try { renderer.renderLists?.dispose?.(); } catch { /* */ }
     try { renderer.dispose(); } catch { /* */ }
-    if (o.loseContext !== false) { try { renderer.forceContextLoss?.(); } catch { /* lost */ } }
+    if (o.loseContext !== false) {
+        try { renderer.forceContextLoss?.(); } catch { /* lost */ }
+        if (gl && !gl.isContextLost?.()) {
+            try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch { /* already lost */ }
+        }
+    }
     if (o.remove !== false) renderer.domElement?.remove?.();
 }
 

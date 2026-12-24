@@ -24,7 +24,17 @@ function detectCapability() {
   const gl = () => {
     try {
       const c = document.createElement('canvas');
-      return c.getContext('webgl2') ? 'WebGL 2' : c.getContext('webgl') ? 'WebGL' : '2D';
+      const ctx2 = c.getContext('webgl2');
+      if (ctx2) {
+        try { ctx2.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already lost */ }
+        return 'WebGL 2';
+      }
+      const ctx1 = c.getContext('webgl');
+      if (ctx1) {
+        try { ctx1.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already lost */ }
+        return 'WebGL';
+      }
+      return '2D';
     } catch { return '2D'; }
   };
   if (!navigator.gpu) { capability = gl(); return; }

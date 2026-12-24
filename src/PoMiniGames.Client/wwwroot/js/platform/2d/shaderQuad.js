@@ -122,6 +122,9 @@ export function createShaderQuad(canvas, o) {
                 if (vao) gl.deleteVertexArray(vao);
                 if (prog) gl.deleteProgram(prog);
             }
+            if (o.loseContext !== false) {
+                try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already lost */ }
+            }
             prog = vao = null;
         },
     };
