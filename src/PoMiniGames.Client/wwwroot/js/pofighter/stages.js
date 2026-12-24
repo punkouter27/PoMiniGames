@@ -272,7 +272,11 @@ function rooftopWall(ctx, width, ground, t) {
     ctx.fillStyle = '#f6eed9';
     ctx.beginPath(); ctx.arc(840, 110, 42, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(165,155,142,0.38)';
-    ctx.beginPath(); ctx.arc(828, 100, 11, 0, Math.PI * 2); ctx.arc(854, 122, 8, 0, Math.PI * 2); ctx.arc(848, 92, 5, 0, Math.PI * 2); ctx.fill();
+    for (const [cx, cy, cr] of [[828, 100, 11], [854, 122, 8], [848, 92, 5]]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+        ctx.fill();
+    }
     // Drifting translucent moonlit cloud wisps.
     ctx.save();
     for (let i = 0; i < 4; i++) {
@@ -414,7 +418,7 @@ function streetWall(ctx, width, ground, t) {
         ctx.strokeRect(60, y - 40, 230, 2);
     }
     ctx.beginPath(); ctx.moveTo(100, 158); ctx.lineTo(240, 250); ctx.stroke();
-    // Warm distant streetlamp glow cone on the left fire-escape side.
+    // Warm distant streetlamp glow cone + iron wall-bracket lamp hood & glowing bulb.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const lampCone = ctx.createLinearGradient(175, 110, 175, ground - 20);
@@ -427,6 +431,16 @@ function streetWall(ctx, width, ground, t) {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+    ctx.fillStyle = '#141019';
+    ctx.fillRect(156, 98, 38, 6);
+    ctx.beginPath();
+    ctx.moveTo(152, 111); ctx.lineTo(158, 102); ctx.lineTo(192, 102); ctx.lineTo(198, 111);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff0c4';
+    ctx.beginPath();
+    ctx.ellipse(175, 111, 14, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
     // The neon sign: flickers now and then with layered cyan + magenta bloom.
     const calm = isReducedMotion();
     const flick = calm ? 1 : (Math.sin(t * 37) > 0.93 || Math.sin(t * 0.7) > 0.985 ? 0.25 : 1);

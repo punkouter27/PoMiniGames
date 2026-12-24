@@ -1,10 +1,10 @@
 // arena.js — the fight ring, breakable props, low-poly crowd and lighting.
 import * as THREE from 'three-eco/webgpu';
 import {
-  Fn, Loop, abs, atan, attribute, cameraFar, cameraNear, cameraPosition, clamp, dot, exp, float, fract, instanceIndex,
-  instancedArray, length, materialOpacity, max, mix, mod, modelWorldMatrixInverse, perspectiveDepthToViewZ,
-  modelWorldMatrix, positionGeometry, positionLocal, positionView, screenCoordinate, select, sin, smoothstep, step,
-  texture, uniform, vec2, vec3, vec4, viewportDepthTexture,
+  Fn, Loop, abs, atan, attribute, bumpMap, cameraFar, cameraNear, cameraPosition, clamp, dot, exp, float, fract, instanceIndex,
+  instancedArray, length, materialOpacity, max, mix, mod, modelWorldMatrixInverse, normalView, normalize, perspectiveDepthToViewZ,
+  modelWorldMatrix, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow,
+  screenCoordinate, select, sin, smoothstep, step, texture, uniform, vec2, vec3, vec4, viewportDepthTexture,
 } from 'three-eco/tsl';
 import { RectAreaLightTexturesLib } from 'three-eco/addons/lights/RectAreaLightTexturesLib.js';
 import { createSoftGrid } from './softChain.js';
@@ -175,11 +175,18 @@ export function buildArena(scene, quality = {}) {
   ring.receiveShadow = true;
   scene.add(ring);
 
-  // High roughness so the mat doesn't mirror the house lights.
+  // Procedural woven-canvas micro-relief + Fresnel grazing vinyl sheen so overhead spots skim the mat.
   const canvasMat = new THREE.MeshStandardNodeMaterial({
-    color: 0xffffff, roughness: 0.95, metalness: 0.0,
+    color: 0xffffff, roughness: 0.92, metalness: 0.0,
     map: ringCanvasTexture(),
   });
+  const ndv = abs(dot(normalize(normalView), normalize(positionViewDirection)));
+  const grazing = pow(ndv.oneMinus().clamp(0, 1), 3.0);
+  canvasMat.roughnessNode = mix(float(0.92), float(0.62), grazing);
+  if (typeof bumpMap === 'function') {
+    const weaveH = sin(positionWorld.x.mul(52)).mul(sin(positionWorld.z.mul(52))).mul(0.5).add(0.5);
+    canvasMat.normalNode = bumpMap(weaveH, float(0.18));
+  }
   const top = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.04, 11.6), canvasMat);
   top.position.y = 0.02;
   top.receiveShadow = true;
@@ -786,6 +793,7 @@ function beamMaterial(spot) {
   const shadowMap = texture(standIn);
   const shadowOn = uniform(0);
   const shadowMatrix = uniform(spot ? spot.shadow.matrix : new THREE.Matrix4());
+  const uTime = uniform(0);
   const material = new THREE.MeshBasicNodeMaterial({
     transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false,
     // Back faces only, untested against depth: one fragment per pixel that the whole volume
@@ -809,23 +817,31 @@ function beamMaterial(spot) {
       const radial = length(p.xz).div(mix(BEAM_BOTTOM, BEAM_TOP, up));
       // Inside the frustum, soft toward its edge, and thicker toward the lamp.
       const inside = step(abs(p.y), BEAM_HALF).mul(smoothstep(0.5, 1, radial).oneMinus());
+      // Subtle 3D swirling arena-haze turbulence drifting through the shaft.
+      const hazeTurb = sin(p.x.mul(0.85).add(uTime.mul(0.35)))
+        .mul(sin(p.y.mul(0.6).sub(uTime.mul(0.22))))
+        .mul(sin(p.z.mul(0.85).add(uTime.mul(0.28))))
+        .mul(0.5).add(0.5);
+      const hazeMul = mix(0.76, 1.24, hazeTurb);
       // Can the lamp see this point? The same lookup the lit surfaces make (three's
       // ShadowNode): into the lamp's clip space, y flipped, compared against its depth map.
       const inLamp = shadowMatrix.mul(modelWorldMatrix.mul(vec4(p, 1)));
       const sc = inLamp.xyz.div(inLamp.w);
       const seen = shadowMap.sample(vec2(sc.x, sc.y.oneMinus())).compare(sc.z.sub(0.002));
-      const inMap = step(0, sc.x).mul(step(sc.x, 1)).mul(step(0, sc.y)).mul(step(sc.y, 1)).mul(step(sc.z, 1));
+      const inMap = step(0, sc.x).mul(step(sc.x, 1)).mul(step(0, sc.y).mul(step(sc.y, 1))).mul(step(sc.z, 1));
       const unshadowed = mix(1, seen, shadowOn.mul(inMap));
-      lit.addAssign(inside.mul(mix(0.3, 1, up.mul(up))).mul(unshadowed));
+      lit.addAssign(inside.mul(mix(0.3, 1, up.mul(up))).mul(unshadowed).mul(hazeMul));
     });
     const depth = length(span).mul(reach);
     return vec3(1, 0.955, 0.88).mul(lit.div(BEAM_STEPS)).mul(depth).mul(materialOpacity).mul(BEAM_GAIN);
   })();
-  /** Per frame: bind the lamp's shadow map once it exists, and follow whether it is casting. */
+  /** Per frame: bind the lamp's shadow map once it exists, follow whether it is casting, and drift haze. */
   material.userData.sync = () => {
     const depth = spot?.shadow?.map?.depthTexture;
     if (depth && shadowMap.value !== depth && depth.compareFunction === THREE.LessEqualCompare) shadowMap.value = depth;
     shadowOn.value = depth && shadowMap.value === depth && spot.castShadow ? 1 : 0;
+    const calm = typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduce';
+    uTime.value = calm ? 0 : performance.now() * 0.001;
   };
   return material;
 }
@@ -841,24 +857,25 @@ function buildAtmosphere(scene, renderer = null, spot = null) {
     return { cone };
   }
 
-  const c = document.createElement('canvas');
-  c.width = 1; c.height = 64;
-  const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 0, 64);
-  grad.addColorStop(0, 'rgba(255,244,224,0.55)');
-  grad.addColorStop(1, 'rgba(255,244,224,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 1, 64);
-  const tex = new THREE.CanvasTexture(c);
-
-  const cone = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35, 4.2, 10, 24, 1, true),
-    new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, opacity: 0.09,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-      side: THREE.DoubleSide, fog: false,
-    })
-  );
+  // Universal TSL Fresnel-softened swirling-haze spotlight cone (zero hard cylinder edges on WebGL2).
+  const uTime = uniform(0);
+  const mat = new THREE.MeshBasicNodeMaterial({
+    transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.FrontSide, fog: false,
+  });
+  const edge = pow(clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0, 1), 1.9);
+  const vFade = smoothstep(-5.0, 5.0, positionLocal.y);
+  const swirl = sin(positionLocal.x.mul(1.1).add(uTime.mul(0.32)))
+    .mul(sin(positionLocal.y.mul(0.55).sub(uTime.mul(0.24))))
+    .mul(sin(positionLocal.z.mul(1.1).add(uTime.mul(0.27))))
+    .mul(0.5).add(0.5);
+  const haze = mix(0.68, 1.32, swirl);
+  mat.colorNode = vec3(1.0, 0.95, 0.86).mul(edge).mul(vFade).mul(haze).mul(materialOpacity).mul(3.4);
+  mat.userData.sync = () => {
+    const calm = typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduce';
+    uTime.value = calm ? 0 : performance.now() * 0.001;
+  };
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 4.2, 10, 24, 1, true), mat);
   cone.position.y = 5.6;
   cone.renderOrder = 2;
   scene.add(cone);

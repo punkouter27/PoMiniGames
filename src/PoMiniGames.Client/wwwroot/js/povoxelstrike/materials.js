@@ -147,10 +147,21 @@ function hookHotCarve(material) {
   const fineGrain = sin(dot(p.mul(5.3), vec3(1.7, 2.3, 1.1))).mul(0.045);
   const topTone = mix(float(0.87), float(1.07), turfWave).add(fineGrain);
   const surfaceTone = mix(wallStone, topTone, topMask);
-  // The crack darkens the diffuse colour; procedural masonry & turf breakup give voxel surfaces tactile depth.
-  material.colorNode = vec4(materialColor.rgb.mul(surfaceTone).mul(crackMask.mul(0.75).oneMinus()), 1);
+  // Ground-hugging moss & damp masonry weathering along the lower 2.6 m of vertical walls.
+  const wallBase = smoothstep(0.0, 2.6, p.y).oneMinus().mul(topMask.oneMinus());
+  const mossNoise = sin(dot(p.xz.mul(0.9), vec2(1.4, 0.8)))
+    .mul(sin(dot(p.xy.mul(1.3), vec2(-0.7, 1.1))))
+    .mul(0.5).add(0.5);
+  const mossMask = wallBase.mul(smoothstep(0.45, 0.85, mossNoise)).mul(0.42);
+  const baseRgb = mix(materialColor.rgb.mul(surfaceTone), vec3(0.24, 0.34, 0.19), mossMask);
+  // The crack darkens the diffuse colour; procedural masonry, moss & turf breakup give voxel surfaces tactile depth.
+  material.colorNode = vec4(baseRgb.mul(crackMask.mul(0.75).oneMinus()), 1);
   if (material.isMeshStandardNodeMaterial || material.isMeshPhysicalNodeMaterial) {
     material.roughnessNode = clamp(TSL.materialRoughness.add(wallStone.oneMinus().mul(0.28).mul(topMask.oneMinus())), 0.15, 0.98);
+    if (typeof TSL.bumpMap === 'function') {
+      const reliefHeight = mix(wallStone, topTone, topMask).sub(crackMask.mul(0.35));
+      material.normalNode = TSL.bumpMap(reliefHeight, float(0.42));
+    }
   }
   material.emissiveNode = vec3(0.9, 0.12, 0.03).mul(crackMask).mul(sin(hot.time.mul(18)).mul(0.5).add(0.5))
     .add(hotGlowAt(positionWorld));

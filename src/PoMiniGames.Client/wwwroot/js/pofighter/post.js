@@ -28,28 +28,51 @@ vec3 bright(vec2 uv) {
     return c * smoothstep(0.6, 1.0, l);
 }
 
+vec3 aces(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
 void main() {
     vec2 d = vUv - 0.5;
+    float dist = length(d);
+    vec2 uv = vUv;
     vec3 c;
     if (uSplit > 0.0) {
+        // Subtle hit-impact shock-ripple + radial chromatic split.
+        float wave = sin(dist * 34.0 - uTime * 24.0) * exp(-dist * 4.5) * uSplit * 0.008;
+        uv = clamp(vUv + normalize(d + vec2(0.0001)) * wave, 0.001, 0.999);
         vec2 off = d * uSplit * 0.014;
-        c = vec3(texture(uTex, vUv + off).r, texture(uTex, vUv).g, texture(uTex, vUv - off).b);
+        c = vec3(texture(uTex, clamp(uv + off, 0.001, 0.999)).r,
+                 texture(uTex, uv).g,
+                 texture(uTex, clamp(uv - off, 0.001, 0.999)).b);
     } else {
-        c = texture(uTex, vUv).rgb;
+        c = texture(uTex, uv).rgb;
     }
-    // Bloom: two rings of twelve taps around the pixel, bright parts only.
+    // Dual-layer soft radial bloom halo.
     vec3 b = vec3(0.0);
     for (int i = 0; i < 12; i++) {
         float a = float(i) * 0.5236;
         vec2 dir = vec2(cos(a), sin(a)) * uTexel;
-        b += bright(vUv + dir * 6.0) * 0.6;
-        b += bright(vUv + dir * 14.0) * 0.4;
+        b += bright(uv + dir * 6.0) * 0.6;
+        b += bright(uv + dir * 14.0) * 0.4;
     }
     c += b / 12.0 * uBloom;
-    // Grade: cool shadows, warm highlights, a touch of contrast.
+    // Anamorphic horizontal neon streak flare (7 weighted symmetric taps).
+    vec3 streak = vec3(0.0);
+    float wSum = 0.0;
+    for (int s = 1; s <= 7; s++) {
+        float fs = float(s);
+        float w = exp(-fs * 0.36);
+        vec2 sx = vec2(uTexel.x * fs * 7.5, 0.0);
+        streak += (bright(clamp(uv + sx, 0.001, 0.999)) + bright(clamp(uv - sx, 0.001, 0.999))) * w;
+        wSum += 2.0 * w;
+    }
+    c += (streak / wSum) * vec3(0.65, 0.85, 1.15) * (uBloom * 0.42);
+    // Curated split-tone arcade grade + ACES filmic tone curve + subtle edge vignette.
     float l = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(c * vec3(0.95, 0.98, 1.06), c * vec3(1.05, 1.0, 0.94), smoothstep(0.2, 0.8, l));
-    c = (c - 0.5) * 1.06 + 0.5;
+    c = mix(c * vec3(0.93, 0.97, 1.07), c * vec3(1.06, 1.01, 0.93), smoothstep(0.18, 0.82, l));
+    c = aces(c * 1.12);
+    c *= 1.0 - dot(d, d) * 0.42;
     float n = fract(sin(dot(vUv * vec2(1733.0, 911.0) + uTime, vec2(12.9898, 78.233))) * 43758.5453);
     c += (n - 0.5) * uGrain;
     outColor = vec4(clamp(c, 0.0, 1.0), 1.0);

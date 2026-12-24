@@ -307,11 +307,17 @@ void main() {
         int rm = matOf(get(p + ivec2(roff)));
         if (rm == SAND) col = mix(col, vec3(0.40, 0.34, 0.24), 0.28);
         else if (rm == CONCRETE) col = mix(col, vec3(0.35, 0.38, 0.42), 0.25);
-        // Interior caustic bands near the surface.
-        if (depth < 0.55) {
+        // Interior caustic bands + diagonal volumetric sunlit god-rays near the surface.
+        if (depth < 0.65) {
             float ca = sin(float(p.x) * 0.21 + u_time * 1.8 + float(p.y) * 0.06)
                      + 0.7 * sin(float(p.x) * 0.083 - u_time * 1.15);
-            col += vec3(0.08, 0.20, 0.24) * max(0.0, ca - 0.95) * (1.0 - depth / 0.55);
+            col += vec3(0.08, 0.20, 0.24) * max(0.0, ca - 0.95) * (1.0 - depth / 0.65);
+            float rayPhase = float(p.x) * 0.085 + float(p.y) * 0.048;
+            float godRay = pow(max(0.0, sin(rayPhase + u_time * 0.75) * 0.5 + 0.5), 4.0)
+                         * (0.65 + 0.35 * sin(rayPhase * 2.1 - u_time * 1.1));
+            float rayVis = exp(-depth * 2.2) * day * (1.0 - 0.7 * u_sky.y);
+            col += vec3(0.14, 0.26, 0.22) * godRay * rayVis * 0.65;
+            emis += godRay * rayVis * 0.08;
         }
         float curvature = abs(waterMask(p + ivec2(-1, 0)) + waterMask(p + ivec2(1, 0))
                             + waterMask(p + ivec2(0, -1)) + waterMask(p + ivec2(0, 1)) - 3.0);
@@ -656,14 +662,16 @@ void main() {
     vec2 res = vec2(800.0, 600.0);
     vec2 uv = v_uv + u_shake / res;
     vec2 px = uv * res;
+    vec2 shockDisp = vec2(0.0);
     for (int i = 0; i < 4; i++) {
         if (i >= u_nrings) break;
         vec4 r = u_rings[i];
         vec2 d = px - r.xy;
         float dist = max(length(d), 0.6);
         float w = exp(-pow(dist - r.z, 2.0) / 260.0);
-        uv += (d / dist) * (w * r.w) / res;
+        shockDisp += (d / dist) * (w * r.w) / res;
     }
+    uv += shockDisp;
     // Thermal Heat-Shimmer Refraction above hot/molten regions
     vec3 bloomSample = texture(u_bloom, uv).rgb;
     float heat = clamp(bloomSample.r * 1.6 - bloomSample.b * 0.4, 0.0, 1.0);
@@ -689,9 +697,26 @@ void main() {
             float k = clamp((u_melt - 1.0 - lag) / 0.6, 0.0, 1.0);
             uv.y -= (1.0 - k * k) * 1.1;
         }
-        col = uv.y >= 0.0 ? texture(u_scene, sharp(uv, res)).rgb + texture(u_bloom, uv).rgb * 0.85 : VOID;
+        if (uv.y >= 0.0) {
+            vec3 sceneRgb;
+            if (length(shockDisp) > 0.0004) {
+                vec2 caOff = shockDisp * 0.35;
+                sceneRgb = vec3(
+                    texture(u_scene, sharp(clamp(uv + caOff, 0.0, 1.0), res)).r,
+                    texture(u_scene, sharp(uv, res)).g,
+                    texture(u_scene, sharp(clamp(uv - caOff, 0.0, 1.0), res)).b
+                );
+            } else {
+                sceneRgb = texture(u_scene, sharp(uv, res)).rgb;
+            }
+            col = sceneRgb + texture(u_bloom, uv).rgb * 0.85;
+        } else {
+            col = VOID;
+        }
     }
     col += vec3(1.0, 0.86, 0.62) * u_flash;
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(col * vec3(0.95, 0.98, 1.05), col * vec3(1.05, 1.01, 0.94), smoothstep(0.2, 0.82, lum));
     vec2 vd = v_uv - 0.5;
     col *= 1.0 - dot(vd, vd) * 0.5;
     col += (hash(v_uv * 613.7 + fract(u_time * 0.7) * 17.0) - 0.5) * 0.02;

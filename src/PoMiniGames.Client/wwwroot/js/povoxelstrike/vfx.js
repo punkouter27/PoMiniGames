@@ -23,7 +23,7 @@
 
 import * as THREE from 'three-eco/webgpu';
 import {
-  dot, float, max, pow, positionWorld, uniform, vec3,
+  clamp, dot, float, floor, fract, max, mix, pow, positionWorld, sin, smoothstep, step, uniform, vec2, vec3,
 } from 'three-eco/tsl';
 import { getWetness } from './materials.js';
 import { createPost, createPostUniforms } from './post.js';
@@ -164,15 +164,58 @@ export class Vfx {
       sunDir: uniform(new THREE.Vector3(0.4, 0.8, 0.25).normalize()),
       sunColor: uniform(new THREE.Color(0xfff2df)),
       sunIntensity: uniform(1),
+      time: uniform(0),
+      overcast: uniform(0),
+    };
+    const hash12 = (p2) => {
+      let p3 = fract(vec3(p2.x, p2.y, p2.x).mul(0.1031));
+      p3 = p3.add(dot(p3, p3.yzx.add(33.33)));
+      return fract(p3.x.add(p3.y).mul(p3.z));
+    };
+    const vnoise = (p2) => {
+      const i = floor(p2), f = fract(p2);
+      const u = f.mul(f).mul(float(3).sub(f.mul(2)));
+      return mix(
+        mix(hash12(i), hash12(i.add(vec2(1, 0))), u.x),
+        mix(hash12(i.add(vec2(0, 1))), hash12(i.add(vec2(1, 1))), u.x), u.y);
+    };
+    const fbm = (p2) => {
+      let s = float(0), a = 0.5, q = p2;
+      for (let k = 0; k < 4; k++) { s = s.add(vnoise(q).mul(a)); q = q.mul(2.03).add(17.1); a *= 0.5; }
+      return s;
     };
     const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
     const v = positionWorld.normalize();
     const h = v.y.clamp(0, 1);
-    let c = su.horizon.mix(su.top, pow(h, 0.55));
-    // Sun disc + broad glow. The disc has to actually exist in the sky for the shaft pass to
-    // have anything to mask against — a light rig alone gives none.
-    const d = max(0, dot(v, su.sunDir.normalize()));
-    c = c.add(su.sunColor.mul(su.sunIntensity).mul(pow(d, 2200).mul(6).add(pow(d, 24).mul(0.35))));
+    const sunN = su.sunDir.normalize();
+    const d = max(0, dot(v, sunN));
+    // Physical Rayleigh horizon air-mass tint + Henyey-Greenstein Mie forward scatter (g = 0.76).
+    const airMass = float(1).div(max(h, 0.04).add(0.16));
+    let c = su.horizon.mix(su.top, pow(h, 0.58));
+    const g = float(0.76);
+    const miePhase = float(1).sub(g.mul(g)).div(pow(float(1).add(g.mul(g)).sub(g.mul(2).mul(d)), 1.5).mul(12.566));
+    const clear = float(1).sub(su.overcast.mul(0.8));
+    c = c.add(su.sunColor.mul(su.sunIntensity).mul(miePhase.mul(0.24).mul(clamp(airMass.mul(0.32), 0.35, 2.0))).mul(clear));
+    // Sun disc + broad solar halo (needed for screen-space shaft pass).
+    c = c.add(su.sunColor.mul(su.sunIntensity).mul(pow(d, 2200).mul(6).add(pow(d, 24).mul(0.35))).mul(clear));
+    // Twinkling night starfield (visible only when sunIntensity is low and clear).
+    const nightVis = smoothstep(0.18, 0.48, su.sunIntensity).oneMinus().mul(clear).mul(smoothstep(0.15, 0.55, h));
+    const starCell = floor(v.xz.div(max(h, 0.08)).mul(90));
+    const starRand = hash12(starCell);
+    const starTwinkle = sin(su.time.mul(2.1).add(starRand.mul(40))).mul(0.35).add(0.65);
+    c = c.add(vec3(0.86, 0.91, 1.0).mul(step(0.996, starRand)).mul(starTwinkle).mul(nightVis));
+    // 4-octave volumetric FBM cloud deck projected safely above horizon (no NaN at h <= 0).
+    const cp = v.xz.div(max(h, 0).add(0.14)).mul(0.85).add(su.time.mul(vec2(0.008, 0.003)));
+    const cn = fbm(cp);
+    const cover = clamp(float(0.36).add(su.overcast.mul(0.48)), 0.1, 0.94);
+    const cloudAlpha = smoothstep(float(1).sub(cover), float(1).sub(cover).add(0.34), cn)
+      .mul(smoothstep(0.0, 0.24, h)).mul(step(0.0, h));
+    const baseCloud = mix(vec3(0.32, 0.36, 0.44), vec3(0.96, 0.95, 0.92), smoothstep(0.28, 0.92, cn));
+    const edgeRim = smoothstep(0.22, 0.55, cn).mul(smoothstep(0.55, 0.92, cn).oneMinus());
+    let cloudCol = baseCloud.mul(mix(0.32, 1.05, clamp(su.sunIntensity, 0, 1)));
+    cloudCol = cloudCol.add(su.sunColor.mul(su.sunIntensity).mul(pow(d, 10).mul(edgeRim).mul(0.85)).mul(clear));
+    cloudCol = mix(cloudCol, vec3(0.34, 0.37, 0.42), su.overcast.mul(0.65));
+    c = mix(c, cloudCol, cloudAlpha.mul(0.86));
     material.colorNode = c;
     this.sky = new THREE.Mesh(geometry, material);
     this.sky.frustumCulled = false;
@@ -258,6 +301,7 @@ export class Vfx {
       u.sunDir.value.copy(this._sunDir);
       u.sunColor.value.copy(k.sun);
       u.sunIntensity.value = Math.max(0, k.sunI / 3);
+      u.overcast.value = this.overcast;
     }
     if (this.scene.fog) this.scene.fog.color.copy(k.horizon);
     this.pu.sunColor.value.copy(k.sun);
@@ -424,6 +468,7 @@ export class Vfx {
     this._desat += (this._desatTarget - this._desat) * Math.min(1, dt * 2.5);
     const u = this.pu;
     u.time.value = this.time;
+    if (this.skyU) this.skyU.time.value = this.reducedMotion ? 0 : this.time;
     u.heat.value = this._heat;
     u.dust.value = this._dust;
     u.desat.value = this._desat;

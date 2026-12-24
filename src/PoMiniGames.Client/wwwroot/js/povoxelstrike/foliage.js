@@ -20,8 +20,8 @@
 
 import * as THREE from 'three-eco/webgpu';
 import {
-  attribute, exp, float, cos, modelWorldMatrix, modelWorldMatrixInverse, positionLocal, select, sin, uniform,
-  vec3, vec4,
+  attribute, clamp, cos, dot, exp, float, mix, modelWorldMatrix, modelWorldMatrixInverse, normalize,
+  positionLocal, positionViewDirection, positionWorld, pow, select, sin, uniform, vec3, vec4,
 } from 'three-eco/tsl';
 import { createActorMaterial } from './materials.js';
 import { mulberry32 } from '../platform/rng.js';
@@ -152,6 +152,11 @@ export class Foliage {
     const boxes = this._footprints();
     const mat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide });
     hookBend(mat, 1);
+    const aBend = attribute('aBend', 'float');
+    // Subtle view-dependent backlit subsurface translucency on sunlit blade tips.
+    const sss = pow(clamp(dot(normalize(positionViewDirection), vec3(-0.35, -0.45, -0.82)), 0, 1), 3);
+    const meadowVar = sin(positionWorld.x.mul(0.09)).mul(sin(positionWorld.z.mul(0.11))).mul(0.14).add(1);
+    mat.emissiveNode = vec3(0.24, 0.34, 0.08).mul(sss).mul(aBend).mul(meadowVar);
     const mesh = new THREE.InstancedMesh(bladeGeometry(), mat, count);
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;
