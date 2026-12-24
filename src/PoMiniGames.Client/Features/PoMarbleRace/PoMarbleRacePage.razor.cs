@@ -897,18 +897,15 @@ public partial class PoMarbleRacePage
         await InvokeAsync(StateHasChanged);
     }
 
-    private async Task OnScrubFinishAsync(ChangeEventArgs e)
+    private async Task OnScrubValueAsync(double val)
     {
-        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, Inv, out var val))
+        if (_lastWon && !_online && !_demo && !_resultHeld)
         {
-            if (_lastWon && !_online && !_demo && !_resultHeld)
-            {
-                _resultHeld = true;
-                await TryJsAsync("PoMarbleRace.setResultHold", true);
-            }
-            _scrubVal = Math.Clamp(val, 0, 1);
-            await TryJsAsync("PoMarbleRace.scrubFinish", _scrubVal);
+            _resultHeld = true;
+            await TryJsAsync("PoMarbleRace.setResultHold", true);
         }
+        _scrubVal = Math.Clamp(val, 0, 1);
+        await TryJsAsync("PoMarbleRace.scrubFinish", _scrubVal);
     }
 
     private async Task ToggleResultHoldAsync()

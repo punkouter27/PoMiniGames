@@ -1,11 +1,11 @@
 @* The online signal meter: a broadcast-style four-bar readout of the connection with a
    tap/click telemetry popover and pre-allocated 16-point SVG RTT sparkline. *@
 <span class="pb-net-wrap">
-    <button type="button" class="pb-net-meter pb-net-meter--@Tone(_level)" role="meter"
-            aria-valuemin="0" aria-valuemax="4" aria-valuenow="@_level"
-            aria-expanded="@(_open ? "true" : "false")"
-            aria-label="@Label" title="@Label" data-level="@_level"
-            @onclick="() => _open = !_open">
+    <PoButton class="@($"pb-net-meter pb-net-meter--{Tone(_level)}")" role="meter"
+              aria-valuemin="0" aria-valuemax="4" aria-valuenow="@_level"
+              aria-expanded="@(_open ? "true" : "false")"
+              aria-label="@Label" title="@Label" data-level="@_level"
+              Click="@(() => _open = !_open)">
         <span class="pb-net-bars" aria-hidden="true">
             @for (var i = 1; i <= 4; i++)
             {
@@ -13,7 +13,7 @@
             }
         </span>
         <span class="pb-net-ms">@(_rtt is { } ms ? $"{ms} ms" : "— ms")</span>
-    </button>
+    </PoButton>
     @if (_open)
     {
         <div class="pb-net-pop" role="region" aria-label="Connection telemetry">

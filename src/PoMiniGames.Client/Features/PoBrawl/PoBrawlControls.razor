@@ -52,16 +52,17 @@ else if (Part != "tips")
                 var a = action.Key;
                 <label class="pbc-remap-row">
                     <span>@action.Label</span>
-                    <button type="button" class="pbc-remap-btn @(_listening == a ? "pbc-remap-btn--active" : null)"
-                            @onclick="() => _listening = _listening == a ? null : a"
-                            @onkeydown="(e) => OnRebindKeyAsync(a, e)"
-                            @onkeydown:preventDefault="@(_listening == a)">
-                        @(_listening == a ? "Press a key…" : KeyLabel(a))
-                    </button>
+                    <span @onkeydown="(e) => OnRebindKeyAsync(a, e)"
+                          @onkeydown:preventDefault="@(_listening == a)">
+                        <PoButton class="@($"pbc-remap-btn {(_listening == a ? "pbc-remap-btn--active" : null)}")"
+                                  Click="@(() => _listening = _listening == a ? null : a)">
+                            @(_listening == a ? "Press a key…" : KeyLabel(a))
+                        </PoButton>
+                    </span>
                 </label>
             }
         </div>
-        <button type="button" class="pbc-remap-reset" @onclick="ResetBindingsAsync">Reset defaults</button>
+        <PoButton class="pbc-remap-reset" Click="ResetBindingsAsync">Reset defaults</PoButton>
     </details>
 }
 

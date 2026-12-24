@@ -93,10 +93,10 @@
        immediate feedback) pass 0. *@
     @if (GameOver && !_showGameOver && GameOverDelayMs > 0)
     {
-        <button type="button" class="gps-skip-delay" @onclick="SkipGameOverDelay"
-                aria-label="Skip wait and show results now">
+        <PoButton class="gps-skip-delay" Click="SkipGameOverDelay"
+                  aria-label="Skip wait and show results now">
             Show results now ↵
-        </button>
+        </PoButton>
     }
 
     @if (_pauseOpen)
@@ -169,11 +169,11 @@
 
             @if (EnableQuickPause && !GameOver)
             {
-                <button type="button" class="gps-pause-trigger" @onclick="TogglePause"
-                        aria-label="@(_pauseOpen ? "Resume game" : "Pause game")"
-                        title="@(_pauseOpen ? "Resume (Esc)" : "Pause (P / Esc)")">
+                <PoButton class="gps-pause-trigger" Click="TogglePause"
+                          aria-label="@(_pauseOpen ? "Resume game" : "Pause game")"
+                          title="@(_pauseOpen ? "Resume (Esc)" : "Pause (P / Esc)")">
                     <span class="material-symbols-outlined" aria-hidden="true">@(_pauseOpen ? "play_arrow" : "pause")</span>
-                </button>
+                </PoButton>
             }
 
             @* The header has no "All games" pill: it would compete for width with the

@@ -132,9 +132,9 @@
                                         @if (!string.IsNullOrEmpty(_posterUrl))
                                         {
                                             <figure class="hq-keep-item">
-                                                <button type="button" class="hq-keep-thumb" @onclick="() => _lightboxOpen = true" aria-label="Expand fight poster">
+                                                <PoButton class="hq-keep-thumb" Click="@(() => _lightboxOpen = true)" aria-label="Expand fight poster">
                                                     <img src="@_posterUrl" alt="Poster: @_caption" decoding="async" />
-                                                </button>
+                                                </PoButton>
                                                 <figcaption class="hq-keep-actions">
                                                     <PoButton class="app-btn app-btn--primary" Click="@(() => DownloadKeepsakeAsync("poster"))">Download poster</PoButton>
                                                     @if (_posterShare)

@@ -309,8 +309,9 @@
             <div class="mr-finish-tools">
                 <label class="mr-scrub-label">
                     <span>Photo-finish scrub</span>
-                    <input type="range" min="0" max="1" step="0.01" value="@_scrubVal.ToString("0.00", Inv)"
-                           @oninput="OnScrubFinishAsync" aria-label="Scrub photo finish replay" />
+                    <RadzenSlider TValue="double" Min="0" Max="1" Step="0.01" Value="@_scrubVal"
+                                  Change="@OnScrubValueAsync"
+                                  InputAttributes="@(new Dictionary<string, object> { ["aria-label"] = "Scrub photo finish replay" })" />
                 </label>
                 @if (_lastWon && !_online && !_demo)
                 {

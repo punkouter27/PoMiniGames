@@ -166,9 +166,9 @@
                     @foreach (var r in new[] { "all", "qf", "sf", "final" })
                     {
                         var key = r;
-                        <button type="button" role="tab" class="pt-mr-tab @(_mobileRound == key ? "pt-mr-tab--on" : "")"
-                                aria-selected="@(_mobileRound == key ? "true" : "false")"
-                                @onclick="() => _mobileRound = key">@(key.ToUpperInvariant())</button>
+                        <PoButton role="tab" class="@($"pt-mr-tab {(_mobileRound == key ? "pt-mr-tab--on" : "")}")"
+                                  aria-selected="@(_mobileRound == key ? "true" : "false")"
+                                  Click="@(() => _mobileRound = key)">@(key.ToUpperInvariant())</PoButton>
                     }
                 </div>
                 <div class="pt-bracket-wrap pt-round-@_mobileRound">

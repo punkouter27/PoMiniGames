@@ -16,10 +16,10 @@
         @foreach (var arch in Archetypes)
         {
             var a = arch;
-            <button type="button" role="tab"
-                    class="pb-arch-chip @(_archFilter == a ? "pb-arch-chip--on" : "")"
-                    aria-selected="@(_archFilter == a ? "true" : "false")"
-                    @onclick="() => _archFilter = a">@a</button>
+            <PoButton role="tab"
+                      class="@($"pb-arch-chip {(_archFilter == a ? "pb-arch-chip--on" : "")}")"
+                      aria-selected="@(_archFilter == a ? "true" : "false")"
+                      Click="@(() => _archFilter = a)">@a</PoButton>
         }
     </div>
 }
