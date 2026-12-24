@@ -153,3 +153,11 @@
     ::deep .kiosk-bar-btn { width: 2.75rem; height: 2.75rem; }
     .kiosk-bar-progress { display: none; }
 }
+
+/* Half-size bar on desktop/tablet: the pill is chrome, not content. Scaled from its bottom-centre so it stays anchored to the edge. Phones keep full-size touch targets. */
+@media (min-width: 481px) {
+    .kiosk-bar {
+        transform: translateX(-50%) scale(0.5);
+        transform-origin: bottom center;
+    }
+}

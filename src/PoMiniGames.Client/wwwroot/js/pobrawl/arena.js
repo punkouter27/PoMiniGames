@@ -37,11 +37,7 @@ function ringCanvasTexture() {
   // Event-blue canvas, lighter where the overhead lights pool in the middle.
   g.fillStyle = '#1f52c4';
   g.fillRect(0, 0, 256, 256);
-  const wear = g.createRadialGradient(128, 128, 10, 128, 128, 120);
-  wear.addColorStop(0, 'rgba(215,230,255,0.16)');
-  wear.addColorStop(1, 'rgba(215,230,255,0)');
-  g.fillStyle = wear;
-  g.fillRect(0, 0, 256, 256);
+  // Centre wear gradient removed: its pale-blue wash read as a glow on the floor.
   g.strokeStyle = 'rgba(255,255,255,0.22)';
   g.lineWidth = 4;
   g.beginPath();
@@ -262,7 +258,7 @@ export function buildArena(scene, quality = {}) {
   const cornerA = new THREE.PointLight(0xff3b30, 1.7, 8, 1.8);
   cornerA.position.set(-6.2, 1.4, 0);
   scene.add(cornerA);
-  const cornerB = new THREE.PointLight(0x3b6bff, 1.7, 8, 1.8);
+  const cornerB = new THREE.PointLight(0x3b6bff, 0.4, 8, 1.8);
   cornerB.position.set(6.2, 1.4, 0);
   scene.add(cornerB);
 

@@ -228,7 +228,7 @@ class ChargeAuraMethods {
       s.glintT = Math.max(0, s.glintT - dt);
       const twinkle = charging && s.amt >= 1 ? 0.35 + 0.15 * Math.sin(s.time * 9) : 0;
       const flash = s.glintT > 0 ? Math.sin(Math.min(1, s.glintT / 0.3) * Math.PI) : 0;
-      const gOn = !low && (twinkle > 0 || flash > 0);
+      const gOn = false; // star glint/twinkle removed by request
       s.glint.visible = gOn;
       if (gOn) {
         s.glint.position.copy(_p);

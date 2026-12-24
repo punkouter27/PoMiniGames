@@ -120,8 +120,11 @@ function adaptProceduralTrack(t) {
 // map gets them. The hoop is squashed to at most ARCH_H tall so a 100-wide channel does not grow
 // a 50-high arch through the containment lid.
 const ARCH_H = 16;
+const SHOW_CHECKPOINT_ARCHES = false;
 let _archMat = null;
 function addCheckpointArches(track) {
+  // Arches removed from the scene by request (glowing pink/purple hoops). Checkpoints still drive sector splits.
+  if (!SHOW_CHECKPOINT_ARCHES) return track;
   if (!track.checkpoints || !track.checkpoints.length) return track;
   _archMat = _archMat || new THREE.MeshStandardMaterial({
     color: 0x7c3aed, emissive: 0xa855f7, emissiveIntensity: 1.6, roughness: 0.35, metalness: 0.1,

@@ -13,6 +13,7 @@ import { SeveredArm } from './ragdollPhysics.js';
 import { stepWorld } from './physics.js';
 import { createGpuParticles } from '../platform/3d/gpuParticles.js';
 import { allocateDynamicLight } from './lighting.js';
+const SPARKLES_ENABLED = false;
 
 // Scratch objects so the trail sampler and particle spawns allocate nothing.
 const _trailPos = new THREE.Vector3();
@@ -284,6 +285,8 @@ class VfxMethods {
   }
 
   _spawnSparks(pos, color, count = 6, power = 1.0) {
+    // Sparkle effect removed by request: no spark or ember particles.
+    if (!SPARKLES_ENABLED) return;
     const spread = 0.35 * power;
     for (let i = 0; i < count; i++) {
       const dir = new THREE.Vector3(

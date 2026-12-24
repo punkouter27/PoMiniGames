@@ -1404,14 +1404,15 @@ export function createDistantCrowd(scene, spots, { time, shadowTexture, atlas = 
         const dcBar = mod(uTime, 1.75);
         const dcBeat = step(dcBar, 1.26).mul(step(fract(dcBar.div(0.42)), 0.55))
             .mul(step(-0.2, sin(uTime.mul(0.21).add(floor(at.x.div(14)).mul(1.3)).add(floor(at.z.div(18))))));
-        const dcRow = dcView.add(frames > 1 ? dcBeat.mul(views) : 0);
+        // Chant fist frame disabled: swapping atlas frames on each beat made far figures pop in and out.
+        const dcRow = dcView;
         const uv0 = TSL.uv();
         const mapUv = vec2(uv0.x.add(aCell).div(cols), uv0.y.add(dcRow).div(views * frames));
         material.vertexNode = TSL.Fn(() => {
             const swayPhase = aCell.mul(2.1).add(at.x.mul(0.7)).add(at.z.mul(0.4));
             const local = TSL.positionGeometry.toVar();
             local.x.addAssign(sin(uTime.mul(1.3).add(swayPhase)).mul(atlas ? 0.012 : 0.025).mul(local.y));
-            local.y.addAssign(max(0, sin(uTime.mul(2.2).add(swayPhase.mul(3)))).mul(atlas ? 0.008 : 0.02));
+            // Hop removed: it made distant figures jitter against the alpha test.
             const world = billboard(at, size, true, local);
             return world.clip;
         })();

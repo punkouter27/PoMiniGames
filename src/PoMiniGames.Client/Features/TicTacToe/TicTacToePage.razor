@@ -550,13 +550,14 @@
         var currentToken = CellValue.X;
         _board = _board.Place(row, col, currentToken);
         _lastMove = (row, col);
-        _ = Feedback.DiscDropAsync(UiFeedbackService.BoardPan(col, TicTacToeBoard.Size));
+        _ = PlaceSound(true, row, col);
 
         var winCheck = _board.CheckWin(currentToken);
         if (winCheck.Won)
         {
             _gameResult = GameResult.Win;
             _winCells = winCheck.Cells;
+            _ = Feedback.CueAsync("tictactoe", "laserLine");
             _ = Feedback.PersonalBestAsync();
             await ApplyAdaptiveResultAsync(GameResult.Win);
             return;
@@ -582,13 +583,14 @@
         var (ar, ac) = _ai.GetAdaptiveMove(_board, CellValue.O, _cpuElo);
         _board = _board.Place(ar, ac, CellValue.O);
         _lastMove = (ar, ac);
-        _ = Feedback.DiscDropAsync(UiFeedbackService.BoardPan(ac, TicTacToeBoard.Size));
+        _ = PlaceSound(false, ar, ac);
         var aiWin = _board.CheckWin(CellValue.O);
         _isAiTurn = false;
         if (aiWin.Won)
         {
             _gameResult = GameResult.Loss;
             _winCells = aiWin.Cells;
+            _ = Feedback.CueAsync("tictactoe", "laserLine");
             _ = Feedback.ErrorAsync();
             StateHasChanged();
             await ApplyAdaptiveResultAsync(GameResult.Loss);
@@ -602,6 +604,18 @@
         }
     }
     
+    // Procedural struck-wood peg (gameCues.js tictactoe.placeX/placeO): X is the higher,
+    // brighter knock, O the lower, rounder one. Pan follows the column, pitch drifts up
+    // the board by row so a run down a column plays a rising little scale. Falls back
+    // to the generic drop if the cue table lacks the name.
+    private async Task PlaceSound(bool isX, int row, int col)
+    {
+        var pan = UiFeedbackService.BoardPan(col, TicTacToeBoard.Size);
+        var pitch = Math.Pow(2, (TicTacToeBoard.Size - 1 - row) / 12.0);
+        if (!await Feedback.CueAtAsync("tictactoe", isX ? "placeX" : "placeO", pan, pitch))
+            await Feedback.DiscDropAsync(pan);
+    }
+
     private string GetCellAriaLabel(CellValue value) => value switch
     {
         CellValue.X => "X",
@@ -661,7 +675,7 @@
         if (_board.Get(move.Row, move.Col) != CellValue.None) return;
         _board = _board.Place(move.Row, move.Col, move.Side == TurnMatchSide.First ? CellValue.X : CellValue.O);
         _lastMove = (move.Row, move.Col);
-        _ = Feedback.DiscDropAsync(UiFeedbackService.BoardPan(move.Col, TicTacToeBoard.Size));
+        _ = PlaceSound(move.Side == TurnMatchSide.First, move.Row, move.Col);
     }
 
     // Rejoin or a missed broadcast: rebuild silently, nothing to animate.
@@ -678,6 +692,7 @@
     {
         _gameResult = result;
         _winCells = winCells.Select(i => (i / TicTacToeBoard.Size, i % TicTacToeBoard.Size)).ToList();
+        if (_winCells.Count >= 2) _ = Feedback.CueAsync("tictactoe", "laserLine");
         if (result == GameResult.Win) _ = Feedback.PersonalBestAsync();
         else if (result == GameResult.Loss) _ = Feedback.ErrorAsync();
         else _ = Feedback.CompleteAsync();
