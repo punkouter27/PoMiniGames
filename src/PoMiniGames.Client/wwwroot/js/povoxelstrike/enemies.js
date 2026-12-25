@@ -21,6 +21,7 @@
 // private horde.
 
 import * as THREE from 'three-eco/webgpu';
+import { mergeGeometries } from 'three-eco/addons/utils/BufferGeometryUtils.js';
 import { createActorMaterial } from './materials.js';
 import { InfluenceField } from './influence.js';
 import { AimPredictor } from './aim.js';
@@ -97,9 +98,9 @@ export class EnemyManager {
     this._s = { threat: 0, attract: 0, gx: 0, gz: 0 };
     this._lead = { x: 0, y: 0, z: 0 };
     this.geometries = {
-      swarmer: new THREE.BoxGeometry(1.1, 1.1, 1.1),
-      brute: new THREE.BoxGeometry(2.2, 2.6, 2.2),
-      spitter: new THREE.ConeGeometry(0.7, 1.7, 6),
+      swarmer: buildEnemyGeometry('swarmer'),
+      brute: buildEnemyGeometry('brute'),
+      spitter: buildEnemyGeometry('spitter'),
     };
     this.projectileGeometry = new THREE.SphereGeometry(0.28, 8, 6);
     this.projectileMaterial = new THREE.MeshBasicMaterial({ color: 0x7dffb0 });
@@ -191,7 +192,7 @@ export class EnemyManager {
     }
     if (!pos) pos = new THREE.Vector3(82, this.terrain.heightAt(82, 0) + def.height / 2, 0);
 
-    const mesh = new THREE.Mesh(this.geometries[type], createActorMaterial({ color: def.color }));
+    const mesh = new THREE.Mesh(this.geometries[type], createActorMaterial({ color: def.color, vertexColors: true }));
     mesh.position.copy(pos);
     mesh.castShadow = true;
     this.scene.add(mesh);
@@ -535,5 +536,92 @@ export class EnemyManager {
 }
 
 function makeRing() { return { t: new Float32Array(RING), v: new Float32Array(RING), i: 0 }; }
+
+// Merged, vertex-colored humanoid soldier geometries centered at y=0 and facing +Z
+// (matches `e.mesh.rotation.y = Math.atan2(toPlayer.x, toPlayer.z)`). One draw call per enemy.
+function buildEnemyGeometry(type) {
+  const parts = [];
+  const paint = (geo, r, g, b) => {
+    const ni = geo.index ? geo.toNonIndexed() : geo;
+    const count = ni.attributes.position.count;
+    const cols = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      cols[i * 3] = r; cols[i * 3 + 1] = g; cols[i * 3 + 2] = b;
+    }
+    ni.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    if (ni !== geo) geo.dispose();
+    parts.push(ni);
+  };
+  const place = (geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    geo.scale(sx, sy, sz);
+    if (rx) geo.rotateX(rx);
+    if (ry) geo.rotateY(ry);
+    if (rz) geo.rotateZ(rz);
+    geo.translate(x, y, z);
+    return geo;
+  };
+  // Color multipliers against `def.color` so white hit-flashes still tint the whole soldier.
+  const armor = [1.0, 1.0, 1.0];
+  const plate = [0.76, 0.78, 0.84];
+  const dark = [0.32, 0.34, 0.38];
+  const visor = [0.12, 0.22, 0.32];
+  const skin = [0.92, 0.78, 0.68];
+
+  if (type === 'swarmer') {
+    // Agile crouched raider trooper (height ~1.1, spanning -0.55..+0.55).
+    paint(place(new THREE.CylinderGeometry(0.18, 0.14, 0.38, 10), 0, 0.04, 0.02, 0.28, 0, 0, 1.12, 1, 0.78), ...armor);
+    paint(place(new THREE.BoxGeometry(0.32, 0.24, 0.24), 0, 0.06, 0.03, 0.28), ...plate);
+    paint(place(new THREE.SphereGeometry(0.145, 12, 10), 0, 0.34, 0.12, 0, 0, 0, 0.96, 1.08, 1.02), ...skin);
+    paint(place(new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), 0, 0.37, 0.11), ...plate);
+    paint(place(new THREE.BoxGeometry(0.21, 0.065, 0.06), 0, 0.35, 0.24), ...visor);
+    for (const s of [-1, 1]) {
+      paint(place(new THREE.SphereGeometry(0.085, 8, 7), s * 0.22, 0.17, 0.05), ...plate);
+      paint(place(new THREE.CapsuleGeometry(0.055, 0.28, 3, 7), s * 0.25, 0.08, 0.24, 1.05, 0, -s * 0.18), ...armor);
+      paint(place(new THREE.SphereGeometry(0.062, 8, 6), s * 0.28, -0.02, 0.42), ...dark);
+      paint(place(new THREE.CapsuleGeometry(0.068, 0.28, 3, 7), s * 0.12, -0.26, -0.04, s * 0.18), ...armor);
+      paint(place(new THREE.BoxGeometry(0.12, 0.09, 0.2), s * 0.12, -0.49, 0.02), ...dark);
+    }
+  } else if (type === 'brute') {
+    // Heavy juggernaut trooper (height ~2.6, spanning -1.3..+1.3).
+    paint(place(new THREE.CylinderGeometry(0.56, 0.46, 0.98, 12), 0, 0.2, 0, 0.08, 0, 0, 1.15, 1, 0.78), ...armor);
+    paint(place(new THREE.BoxGeometry(0.96, 0.66, 0.62), 0, 0.26, 0.04, 0.06), ...plate);
+    paint(place(new THREE.BoxGeometry(0.68, 0.64, 0.38), 0, 0.28, -0.44), ...dark); // dorsal reactor pack
+    paint(place(new THREE.CylinderGeometry(0.46, 0.42, 0.22, 10), 0, -0.32, 0, 0, 0, 0, 1.12, 1, 0.78), ...dark);
+    paint(place(new THREE.SphereGeometry(0.32, 14, 12), 0, 0.88, 0.04, 0, 0, 0, 0.96, 1.06, 1.0), ...plate);
+    paint(place(new THREE.SphereGeometry(0.35, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), 0, 0.92, 0.02), ...armor);
+    paint(place(new THREE.BoxGeometry(0.36, 0.09, 0.12), 0, 0.88, 0.32), ...visor);
+    for (const s of [-1, 1]) {
+      paint(place(new THREE.SphereGeometry(0.3, 10, 8), s * 0.68, 0.62, 0, 0, 0, 0, 1.1, 0.88, 1.05), ...plate); // pauldrons
+      paint(place(new THREE.CapsuleGeometry(0.18, 0.66, 4, 8), s * 0.76, 0.12, 0.1, 0.28, 0, -s * 0.12), ...armor);
+      paint(place(new THREE.SphereGeometry(0.21, 9, 8), s * 0.82, -0.32, 0.22), ...dark); // heavy gauntlets
+      paint(place(new THREE.CapsuleGeometry(0.22, 0.68, 4, 8), s * 0.28, -0.78, 0), ...armor);
+      paint(place(new THREE.BoxGeometry(0.34, 0.2, 0.5), s * 0.28, -1.19, 0.08), ...dark);
+    }
+  } else {
+    // Spitter: tactical plasma marksman with targeting optic & rifle (height ~1.7, spanning -0.85..+0.85).
+    paint(place(new THREE.CylinderGeometry(0.24, 0.19, 0.56, 12), 0, 0.16, 0, 0, 0, 0, 1.08, 1, 0.74), ...armor);
+    paint(place(new THREE.BoxGeometry(0.42, 0.38, 0.3), 0, 0.2, 0.02), ...plate);
+    paint(place(new THREE.CylinderGeometry(0.12, 0.12, 0.38, 10), 0, 0.2, -0.22), ...dark); // plasma canister
+    paint(place(new THREE.CylinderGeometry(0.08, 0.09, 0.12, 8), 0, 0.49, 0), ...skin);
+    paint(place(new THREE.SphereGeometry(0.17, 12, 10), 0, 0.64, 0.02, 0, 0, 0, 0.92, 1.1, 1.0), ...skin);
+    paint(place(new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), 0, 0.67, 0.01), ...plate);
+    paint(place(new THREE.BoxGeometry(0.24, 0.07, 0.06), 0, 0.65, 0.17), ...visor);
+    for (const s of [-1, 1]) {
+      paint(place(new THREE.SphereGeometry(0.1, 8, 7), s * 0.28, 0.38, 0), ...plate);
+      paint(place(new THREE.CapsuleGeometry(0.07, 0.54, 3, 8), s * 0.24, -0.44, 0), ...armor);
+      paint(place(new THREE.BoxGeometry(0.16, 0.12, 0.28), s * 0.24, -0.78, 0.06), ...dark);
+    }
+    // Raised arms & forward-pointing (+Z) plasma rifle.
+    paint(place(new THREE.CapsuleGeometry(0.06, 0.38, 3, 7), -0.2, 0.26, 0.24, 1.38, 0.24), ...armor);
+    paint(place(new THREE.CapsuleGeometry(0.06, 0.36, 3, 7), 0.28, 0.28, 0.22, 1.48, -0.1), ...armor);
+    paint(place(new THREE.BoxGeometry(0.1, 0.12, 0.58), 0.18, 0.28, 0.42), ...dark);
+    paint(place(new THREE.CylinderGeometry(0.032, 0.038, 0.46, 8), 0.18, 0.28, 0.78, Math.PI / 2), ...plate);
+  }
+
+  const merged = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);

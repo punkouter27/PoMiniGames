@@ -359,9 +359,52 @@ function box(w, h, d, mat, bevelFrac = 0.24, segs = 2) {
   return m;
 }
 
-// Softer beveled hair volume so hair crowns wrap organically around the cranium.
-function hairBlock(w, h, d, mat) {
-  return box(w, h, d, mat, 0.38, 3);
+// Tapered curved hair ribbon/strand along a 3D Catmull-Rom spline with softly pinched ends.
+function hairLock(pts, rStart, rEnd, mat, radialSegs = 7, tubularSegs = 12) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+  const geo = new THREE.TubeGeometry(curve, tubularSegs, 1, radialSegs, false);
+  const pos = geo.attributes.position;
+  const center = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const ring = radialSegs + 1;
+  for (let i = 0; i <= tubularSegs; i++) {
+    const t = i / tubularSegs;
+    curve.getPointAt(t, center);
+    // Smooth linear taper + rounded end pinch so locks terminate organically.
+    const endCap = t < 0.08 ? 0.35 + (t / 0.08) * 0.65 : t > 0.92 ? 0.35 + ((1 - t) / 0.08) * 0.65 : 1;
+    const rad = (rStart + (rEnd - rStart) * t) * endCap;
+    for (let j = 0; j < ring; j++) {
+      const idx = i * ring + j;
+      v.fromBufferAttribute(pos, idx).sub(center).multiplyScalar(rad).add(center);
+      pos.setXYZ(idx, v.x, v.y, v.z);
+    }
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+// Organically arched hair crest/wave volume wrapping smoothly over the sculpted cranium.
+function hairWave(w, h, d, arch, mat) {
+  const geo = new THREE.SphereGeometry(0.5, 16, 12);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i) * w;
+    let ly = pos.getY(i) * h;
+    const lz = pos.getZ(i) * d;
+    const nx = lx / Math.max(0.01, w * 0.5);
+    const nz = lz / Math.max(0.01, d * 0.5);
+    // Softly drape side & front edges down to hug the skull curvature.
+    ly -= arch * (nx * nx * 0.72 + nz * nz * 0.28);
+    pos.setXYZ(i, lx, ly, lz);
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
 }
 
 // Capsules for limbs — organic volumes instead of boxes.
@@ -1020,202 +1063,226 @@ function buildHair(c, hairMat, dims) {
   }
 
   if (style === 'trumpSweep') {
-    // The signature sweep: a tall crown, a big front lip overhanging the
-    // forehead and swept sideways, side wings brushed back over the ears.
-    const crown = hairBlock(w + 0.02, 0.085, d + 0.02, hairMat);
-    crown.position.set(0, topY + 0.03, -0.005);
-    const swoop = hairBlock(w + 0.015, 0.06, 0.16, hairMat);
-    swoop.position.set(0.012, topY + 0.022, d / 2 - 0.012);
-    swoop.rotation.set(-0.22, 0.12, -0.06);
-    g.add(crown, swoop);
+    // Signature golden sweep: fused layered curved wave wrapping smoothly across the forehead.
+    const crest = hairWave(w * 1.1, 0.095, d * 1.12, 0.024, hairMat);
+    crest.position.set(0.008, topY + 0.01, -0.004);
+    g.add(crest);
+    const sweepMain = hairLock([
+      [-hw * 0.88, topY - 0.014, d * 0.22],
+      [-hw * 0.2, topY + 0.026, d * 0.42],
+      [hw * 0.45, topY + 0.022, d * 0.4],
+      [hw * 0.92, topY - 0.008, d * 0.14],
+    ], 0.036, 0.04, hairMat, 8, 14);
+    const sweepUpper = hairLock([
+      [-hw * 0.78, topY + 0.002, d * 0.06],
+      [-hw * 0.06, topY + 0.036, d * 0.24],
+      [hw * 0.55, topY + 0.03, d * 0.22],
+      [hw * 0.92, topY - 0.006, -d * 0.06],
+    ], 0.032, 0.036, hairMat, 7, 14);
+    const sweepLip = hairLock([
+      [-hw * 0.56, topY + 0.008, d * 0.44],
+      [0.01, topY + 0.014, d * 0.49],
+      [hw * 0.62, topY + 0.004, d * 0.42],
+    ], 0.026, 0.03, hairMat, 7, 12);
+    g.add(sweepMain, sweepUpper, sweepLip);
     for (const s of [-1, 1]) {
-      const wing = hairBlock(0.05, 0.07, d * 0.8, hairMat);
-      wing.position.set(s * (hw + 0.012), topY - 0.045, -0.012);
-      wing.rotation.y = -s * 0.15;
+      const wing = hairLock([
+        [s * (hw * 0.88), topY - 0.022, d * 0.22],
+        [s * (hw + 0.014), topY - 0.048, 0.0],
+        [s * (hw * 0.88), topY - 0.052, -d * 0.36],
+      ], 0.028, 0.032, hairMat, 7, 10);
       g.add(wing);
     }
-    const back = hairBlock(w * 0.9, 0.075, 0.05, hairMat);
-    back.position.set(0, topY - 0.03, -(d / 2) - 0.006);
-    g.add(back);
+    const nape = hairWave(w * 0.96, 0.082, 0.08, 0.018, hairMat);
+    nape.position.set(0, topY - 0.048, -(d * 0.46));
+    g.add(nape);
   } else if (style === 'combover') {
-    // Biden: thin white hair slicked straight back off a high hairline.
-    const top = hairBlock(w * 0.94, 0.035, d * 0.82, hairMat);
-    top.position.set(0, topY + 0.008, -0.03);
-    const strip = hairBlock(0.1, 0.028, 0.07, hairMat);
-    strip.position.set(0, topY + 0.004, d / 2 - 0.1);
-    g.add(top, strip);
-    for (const s of [-1, 1]) {
-      const side = hairBlock(0.032, 0.08, d * 0.7, hairMat);
-      side.position.set(s * (hw + 0.004), topY - 0.055, -0.015);
-      g.add(side);
+    // Biden: smooth feathered white hair slicked cleanly back off a high hairline.
+    const crown = hairWave(w * 1.0, 0.05, d * 0.9, 0.024, hairMat);
+    crown.position.set(0, topY - 0.008, -0.024);
+    g.add(crown);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * hw * 0.24;
+      g.add(hairLock([
+        [x * 0.95, topY + 0.002, d * 0.24 - Math.abs(i) * 0.01],
+        [x, topY + 0.01, -0.01],
+        [x * 0.86, topY - 0.028, -d * 0.45],
+      ], 0.022, 0.024, hairMat, 6, 10));
     }
-    const back = hairBlock(w * 0.88, 0.06, 0.032, hairMat);
-    back.position.set(0, topY - 0.03, -(d / 2) - 0.004);
-    g.add(back);
+    for (const s of [-1, 1]) {
+      g.add(hairLock([
+        [s * (hw * 0.9), topY - 0.04, d * 0.14],
+        [s * (hw + 0.006), topY - 0.058, -0.04],
+        [s * (hw * 0.88), topY - 0.055, -d * 0.38],
+      ], 0.02, 0.024, hairMat, 6, 10));
+    }
   } else if (style === 'crop') {
-    // Obama: tight crop hugging the skull; grey patches at the temples.
-    const cap = hairBlock(w + 0.012, 0.045, d + 0.012, hairMat);
-    cap.position.set(0, topY + 0.012, -0.004);
-    const back = hairBlock(w * 0.95, 0.06, 0.035, hairMat);
-    back.position.set(0, topY - 0.02, -(d / 2) - 0.004);
-    g.add(cap, back);
+    // Obama: tight contoured crop hugging the skull cleanly (no flat pancake slab) + subtle grey temples.
+    const nape = hairWave(w * 0.92, 0.068, 0.065, 0.016, hairMat);
+    nape.position.set(0, topY - 0.036, -(d * 0.44));
+    g.add(nape);
     if (c.greyTemples) {
       const greyMat = new THREE.MeshStandardNodeMaterial({
         color: 0x9a9a9a, roughness: 0.78, metalness: 0.0,
       });
       for (const s of [-1, 1]) {
-        const temple = hairBlock(0.028, 0.05, 0.05, greyMat);
-        temple.position.set(s * (hw + 0.006), topY - 0.045, 0.045);
+        const temple = hairLock([
+          [s * (hw * 0.92), topY - 0.032, d * 0.24],
+          [s * (hw + 0.005), topY - 0.046, d * 0.05],
+          [s * (hw * 0.98), topY - 0.058, -d * 0.08],
+        ], 0.013, 0.011, greyMat, 6, 8);
         g.add(temple);
       }
     }
   } else if (style === 'sidePart') {
-    // Bush/Carter: full head of hair with a visible side part.
-    const main = hairBlock(w * 0.72, 0.06, d, hairMat);
-    main.position.set(0.038, topY + 0.02, -0.005);
-    const flat = hairBlock(w * 0.34, 0.038, d * 0.94, hairMat);
-    flat.position.set(-0.075, topY + 0.008, -0.005);
+    // Bush/Carter: smooth combed side-part crown with curved directional locks.
+    const main = hairWave(w * 0.78, 0.068, d * 1.02, 0.024, hairMat);
+    main.position.set(0.032, topY + 0.01, -0.006);
+    const flat = hairWave(w * 0.46, 0.046, d * 0.92, 0.02, hairMat);
+    flat.position.set(-0.066, topY + 0.002, -0.008);
     g.add(main, flat);
+    g.add(hairLock([
+      [-0.04, topY + 0.012, d * 0.34],
+      [0.03, topY + 0.038, d * 0.22],
+      [hw * 0.88, topY + 0.004, -0.02],
+    ], 0.02, 0.024, hairMat, 7, 12));
     for (const s of [-1, 1]) {
-      const side = hairBlock(0.04, 0.08, d * 0.78, hairMat);
-      side.position.set(s * (hw + 0.006), topY - 0.05, -0.01);
-      g.add(side);
+      g.add(hairLock([
+        [s * (hw * 0.88), topY - 0.028, d * 0.2],
+        [s * (hw + 0.008), topY - 0.052, -0.02],
+        [s * (hw * 0.88), topY - 0.048, -d * 0.38],
+      ], 0.019, 0.023, hairMat, 6, 10));
     }
-    const back = hairBlock(w * 0.92, 0.08, 0.04, hairMat);
-    back.position.set(0, topY - 0.035, -(d / 2) - 0.005);
-    g.add(back);
   } else if (style === 'silverSweep') {
-    // Clinton: big soft silver volume swept up and back off the forehead.
-    const puff = hairBlock(w + 0.03, 0.1, d + 0.02, hairMat);
-    puff.position.set(0, topY + 0.045, -0.012);
-    const wave = hairBlock(w * 0.9, 0.075, 0.09, hairMat);
-    wave.position.set(0, topY + 0.038, d / 2 - 0.03);
-    wave.rotation.x = -0.15;
-    g.add(puff, wave);
+    // Clinton: lush silver volume swept smoothly up and back with fused overlapping waves.
+    const puff = hairWave(w * 1.14, 0.112, d * 1.1, 0.026, hairMat);
+    puff.position.set(0, topY + 0.02, -0.012);
+    const frontRoll = hairWave(w * 1.0, 0.072, 0.12, 0.018, hairMat);
+    frontRoll.position.set(0, topY + 0.024, d * 0.28);
+    frontRoll.rotation.x = -0.22;
+    g.add(puff, frontRoll);
     for (const s of [-1, 1]) {
-      const side = hairBlock(0.045, 0.075, d * 0.8, hairMat);
-      side.position.set(s * (hw + 0.015), topY - 0.03, -0.01);
-      g.add(side);
+      g.add(hairLock([
+        [s * (hw * 0.92), topY - 0.018, d * 0.2],
+        [s * (hw + 0.016), topY - 0.042, -0.04],
+        [s * (hw * 0.88), topY - 0.048, -d * 0.38],
+      ], 0.028, 0.032, hairMat, 7, 10));
     }
   } else if (style === 'pompadour') {
-    // Reagan: tall glossy front wave rolling back into a slick crown.
-    const wave = hairBlock(w * 0.96, 0.1, 0.11, hairMat);
-    wave.position.set(0, topY + 0.045, d / 2 - 0.075);
-    wave.rotation.x = -0.12;
-    const crown = hairBlock(w * 0.98, 0.06, d * 0.7, hairMat);
-    crown.position.set(0, topY + 0.02, -0.05);
-    g.add(wave, crown);
+    // Reagan: tall glossy sculpted front roll fused cleanly into a slick swept-back crown.
+    const crown = hairWave(w * 1.06, 0.09, d * 1.04, 0.024, hairMat);
+    crown.position.set(0, topY + 0.008, -0.022);
+    const frontRoll = hairWave(w * 0.98, 0.088, 0.15, 0.02, hairMat);
+    frontRoll.position.set(0, topY + 0.026, d * 0.24);
+    frontRoll.rotation.x = -0.24;
+    const crest = hairLock([
+      [-hw * 0.65, topY + 0.018, d * 0.28],
+      [0, topY + 0.048, d * 0.22],
+      [hw * 0.65, topY + 0.018, d * 0.28],
+    ], 0.032, 0.032, hairMat, 8, 12);
+    g.add(crown, frontRoll, crest);
     for (const s of [-1, 1]) {
-      const side = hairBlock(0.04, 0.08, d * 0.75, hairMat);
-      side.position.set(s * (hw + 0.008), topY - 0.04, -0.02);
-      side.rotation.y = -s * 0.2;
-      g.add(side);
+      g.add(hairLock([
+        [s * (hw * 0.9), topY - 0.022, d * 0.18],
+        [s * (hw + 0.01), topY - 0.046, -0.04],
+        [s * (hw * 0.88), topY - 0.046, -d * 0.4],
+      ], 0.024, 0.028, hairMat, 6, 10));
     }
-    const back = hairBlock(w * 0.9, 0.08, 0.04, hairMat);
-    back.position.set(0, topY - 0.03, -(d / 2) - 0.005);
-    g.add(back);
   } else if (style === 'comb') {
-    // Bush Sr.: thin combed layer set well back.
-    const top = hairBlock(w * 0.9, 0.05, d * 0.75, hairMat);
-    top.position.set(0, topY + 0.01, -0.045);
-    g.add(top);
+    // Bush Sr.: refined thin combed crest set back off a patrician forehead.
+    const crest = hairWave(w * 0.96, 0.052, d * 0.82, 0.022, hairMat);
+    crest.position.set(0, topY + 0.004, -0.038);
+    g.add(crest);
     for (const s of [-1, 1]) {
-      const side = hairBlock(0.03, 0.07, d * 0.65, hairMat);
-      side.position.set(s * (hw + 0.004), topY - 0.05, -0.02);
-      g.add(side);
+      g.add(hairLock([
+        [s * (hw * 0.86), topY - 0.032, d * 0.14],
+        [s * (hw + 0.006), topY - 0.052, -0.04],
+        [s * (hw * 0.84), topY - 0.05, -d * 0.36],
+      ], 0.016, 0.02, hairMat, 6, 10));
     }
   } else if (style === 'balding') {
-    // Ford: bare crown; hair only above the ears and around the back.
+    // Ford/Truman/Hoover: bare crown; curved hair fringe wrapping sides and nape.
     for (const s of [-1, 1]) {
-      const side = hairBlock(0.05, 0.09, d * 0.77, hairMat);
-      side.position.set(s * (hw + 0.005), topY - 0.06, -0.02);
-      g.add(side);
+      g.add(hairLock([
+        [s * (hw * 0.92), topY - 0.056, d * 0.18],
+        [s * (hw + 0.01), topY - 0.068, -0.02],
+        [s * (hw * 0.82), topY - 0.066, -d * 0.4],
+        [0, topY - 0.064, -d * 0.48],
+      ], 0.022, 0.028, hairMat, 7, 12));
     }
-    const back = hairBlock(w + 0.02, 0.09, 0.05, hairMat);
-    back.position.set(0, topY - 0.06, -(d / 2) - 0.005);
-    g.add(back);
   } else if (style === 'widow') {
-    // Nixon: full dark hair with the widow's-peak wedge down the brow.
-    const top = hairBlock(w + 0.01, 0.07, d * 0.95, hairMat);
-    top.position.set(0, topY + 0.022, -0.015);
-    const peak = hairBlock(0.07, 0.04, 0.06, hairMat);
-    peak.position.set(0, topY - 0.01, d / 2 - 0.008);
-    peak.rotation.x = 0.35;
+    // Nixon: full dark curved hair with the unmistakable widow's-peak lock dipping onto the brow.
+    const top = hairWave(w * 1.04, 0.072, d * 1.02, 0.026, hairMat);
+    top.position.set(0, topY + 0.012, -0.016);
+    const peak = hairLock([
+      [0, topY + 0.026, d * 0.28],
+      [0, topY + 0.01, d * 0.44],
+      [0, topY - 0.024, d * 0.48],
+    ], 0.028, 0.01, hairMat, 7, 10);
     g.add(top, peak);
     for (const s of [-1, 1]) {
-      const side = hairBlock(0.04, 0.085, d * 0.8, hairMat);
-      side.position.set(s * (hw + 0.005), topY - 0.05, -0.015);
-      g.add(side);
+      g.add(hairLock([
+        [s * (hw * 0.9), topY - 0.022, d * 0.2],
+        [s * (hw + 0.009), topY - 0.05, -0.02],
+        [s * (hw * 0.88), topY - 0.048, -d * 0.4],
+      ], 0.02, 0.024, hairMat, 6, 10));
     }
   } else if (style === 'brushBack') {
-    // LBJ: thick brown hair brushed straight back off a high forehead.
-    const crown = hairBlock(w + 0.015, 0.07, d * 0.9, hairMat);
-    crown.position.set(0, topY + 0.02, -0.025);
-    const roll = hairBlock(w * 0.85, 0.035, 0.06, hairMat);
-    roll.position.set(0, topY + 0.04, d / 2 - 0.04);
-    roll.rotation.x = -0.45;
-    g.add(crown, roll);
+    // LBJ: thick hair brushed straight back off a high brow as one sculpted helmet-wave.
+    const crown = hairWave(w * 1.08, 0.088, d * 1.04, 0.024, hairMat);
+    crown.position.set(0, topY + 0.01, -0.02);
+    const browRoll = hairWave(w * 0.94, 0.056, 0.11, 0.016, hairMat);
+    browRoll.position.set(0, topY + 0.02, d * 0.24);
+    browRoll.rotation.x = -0.25;
+    g.add(crown, browRoll);
     for (const s of [-1, 1]) {
-      const side = hairBlock(0.045, 0.085, d * 0.75, hairMat);
-      side.position.set(s * (hw + 0.008), topY - 0.04, -0.015);
-      side.rotation.z = -s * 0.08;
-      g.add(side);
+      g.add(hairLock([
+        [s * (hw * 0.9), topY - 0.022, d * 0.16],
+        [s * (hw + 0.01), topY - 0.044, -0.04],
+        [s * (hw * 0.88), topY - 0.045, -d * 0.4],
+      ], 0.024, 0.028, hairMat, 6, 10));
     }
-    const back = hairBlock(w * 0.92, 0.075, 0.05, hairMat);
-    back.position.set(0, topY - 0.04, -(d / 2) - 0.005);
-    g.add(back);
   } else if (style === 'bouffant') {
-    // JFK: tall thick hair lifted up and swept back from the forehead.
-    const puff = hairBlock(w + 0.04, 0.115, d + 0.03, hairMat);
-    puff.position.set(0, topY + 0.05, -0.02);
-    const wave = hairBlock(w * 0.95, 0.085, 0.13, hairMat);
-    wave.position.set(0, topY + 0.04, d / 2 - 0.05);
-    wave.rotation.x = -0.2;
-    g.add(puff, wave);
+    // JFK: iconic thick lifted bouffant wave sweeping back as one seamless organic mass.
+    const puff = hairWave(w * 1.16, 0.122, d * 1.14, 0.026, hairMat);
+    puff.position.set(0, topY + 0.024, -0.016);
+    const frontWave = hairWave(w * 1.04, 0.092, 0.16, 0.02, hairMat);
+    frontWave.position.set(0, topY + 0.028, d * 0.26);
+    frontWave.rotation.x = -0.2;
+    g.add(puff, frontWave);
     for (const s of [-1, 1]) {
-      const side = hairBlock(0.05, 0.095, d * 0.85, hairMat);
-      side.position.set(s * (hw + 0.012), topY - 0.025, -0.012);
-      side.rotation.z = -s * 0.05;
-      g.add(side);
+      g.add(hairLock([
+        [s * (hw * 0.94), topY - 0.014, d * 0.22],
+        [s * (hw + 0.015), topY - 0.038, -0.02],
+        [s * (hw * 0.9), topY - 0.042, -d * 0.4],
+      ], 0.028, 0.032, hairMat, 7, 10));
     }
-    const back = hairBlock(w + 0.02, 0.1, 0.055, hairMat);
-    back.position.set(0, topY - 0.03, -(d / 2) - 0.006);
-    g.add(back);
   } else if (style === 'combBack') {
-    // FDR: thin, distinguished silver hair combed straight back.
-    const top = hairBlock(w * 0.95, 0.055, d * 0.85, hairMat);
-    top.position.set(0, topY + 0.018, -0.035);
-    top.rotation.x = -0.05;
-    const brow = hairBlock(w * 0.9, 0.03, 0.05, hairMat);
-    brow.position.set(0, topY + 0.005, d / 2 - 0.045);
-    brow.rotation.x = -0.55;
-    g.add(top, brow);
-    for (const s of [-1, 1]) {
-      const side = hairBlock(0.03, 0.07, d * 0.6, hairMat);
-      side.position.set(s * (hw + 0.004), topY - 0.05, -0.02);
-      g.add(side);
-    }
+    // FDR: distinguished silver waves combed smoothly back.
+    const top = hairWave(w * 1.02, 0.068, d * 0.96, 0.024, hairMat);
+    top.position.set(0, topY + 0.004, -0.028);
+    const frontEdge = hairWave(w * 0.92, 0.038, 0.09, 0.016, hairMat);
+    frontEdge.position.set(0, topY + 0.01, d * 0.24);
+    frontEdge.rotation.x = -0.2;
+    g.add(top, frontEdge);
   } else if (style === 'spiky') {
-    // Messy tufts at varying angles — reads as "regular guy", not a statesman.
-    const base = hairBlock(w + 0.03, 0.07, d + 0.03, hairMat);
-    base.position.y = topY + 0.02;
+    // BOB: messy curved tufts springing from the rounded crown.
+    const base = hairWave(w * 1.08, 0.072, d * 1.06, 0.026, hairMat);
+    base.position.y = topY + 0.012;
     g.add(base);
-    const tufts = [
-      [-0.09, 0.065, 0.05, 0.3], [0.02, 0.075, -0.04, -0.25],
-      [0.1, 0.06, 0.07, 0.4], [-0.02, 0.07, 0.1, -0.35], [0.06, 0.065, -0.1, 0.2],
+    const spikes = [
+      [[-0.06, topY + 0.02, 0.04], [-0.09, topY + 0.075, 0.05], [-0.11, topY + 0.11, 0.08]],
+      [[0.0, topY + 0.025, 0.0], [0.02, topY + 0.09, -0.02], [0.05, topY + 0.125, -0.04]],
+      [[0.06, topY + 0.02, 0.05], [0.09, topY + 0.072, 0.08], [0.12, topY + 0.105, 0.11]],
+      [[-0.02, topY + 0.02, 0.07], [-0.02, topY + 0.07, 0.12], [-0.04, topY + 0.095, 0.16]],
+      [[0.04, topY + 0.02, -0.06], [0.05, topY + 0.075, -0.1], [0.08, topY + 0.105, -0.13]],
     ];
-    for (const [x, dy, z, rz] of tufts) {
-      const tuft = hairBlock(0.07, 0.09, 0.07, hairMat);
-      tuft.position.set(x, topY + dy, z);
-      tuft.rotation.z = rz;
-      tuft.rotation.x = rz * -0.6;
-      g.add(tuft);
-    }
+    for (const pts of spikes) g.add(hairLock(pts, 0.028, 0.008, hairMat, 7, 9));
   } else {
-    const top = hairBlock(w + 0.02, 0.07, d + 0.02, hairMat);
-    top.position.y = topY + 0.025;
-    const back = hairBlock(w + 0.02, 0.1, 0.06, hairMat);
-    back.position.set(0, topY - 0.02, -(d / 2));
+    const top = hairWave(w * 1.04, 0.07, d * 1.02, 0.026, hairMat);
+    top.position.y = topY + 0.014;
+    const back = hairWave(w * 0.96, 0.088, 0.08, 0.02, hairMat);
+    back.position.set(0, topY - 0.04, -(d * 0.44));
     g.add(top, back);
   }
   return g;
