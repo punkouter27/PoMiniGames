@@ -19,7 +19,7 @@
 // can drive weight/momentum/knockback without per-character special cases.
 import * as THREE from 'three-eco/webgpu';
 import {
-  abs, clamp, dot, float, mix, normalView, positionViewDirection, pow, vec3,
+  abs, clamp, dot, float, materialColor, max, mix, normalView, positionViewDirection, pow, vec3,
 } from 'three-eco/tsl';
 import { RoundedBoxGeometry } from 'three-eco/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three-eco/addons/utils/BufferGeometryUtils.js';
@@ -360,7 +360,7 @@ function box(w, h, d, mat, bevelFrac = 0.24, segs = 2) {
 }
 
 // Tapered curved hair ribbon/strand along a 3D Catmull-Rom spline with softly pinched ends.
-function hairLock(pts, rStart, rEnd, mat, radialSegs = 7, tubularSegs = 12) {
+function hairLock(pts, rStart, rEnd, mat, radialSegs = 6, tubularSegs = 8) {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
   const geo = new THREE.TubeGeometry(curve, tubularSegs, 1, radialSegs, false);
   const pos = geo.attributes.position;
@@ -388,7 +388,7 @@ function hairLock(pts, rStart, rEnd, mat, radialSegs = 7, tubularSegs = 12) {
 
 // Organically arched hair crest/wave volume wrapping smoothly over the sculpted cranium.
 function hairWave(w, h, d, arch, mat) {
-  const geo = new THREE.SphereGeometry(0.5, 16, 12);
+  const geo = new THREE.SphereGeometry(0.5, 12, 8);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const lx = pos.getX(i) * w;
@@ -408,7 +408,7 @@ function hairWave(w, h, d, arch, mat) {
 }
 
 // Capsules for limbs — organic volumes instead of boxes.
-function capsule(r, len, mat, capSegs = 5, radSegs = 14) {
+function capsule(r, len, mat, capSegs = 3, radSegs = 10) {
   const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, capSegs, radSegs), mat);
   m.castShadow = true;
   m.receiveShadow = true;
@@ -417,29 +417,33 @@ function capsule(r, len, mat, capSegs = 5, radSegs = 14) {
 
 // Elliptical tapered cylinder for the torso masses.
 function taper(rTop, rBottom, h, mat, zScale = 0.74) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, 18), mat);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, 14), mat);
   m.scale.z = zScale;
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
 }
 
-function sphere(r, mat, wSeg = 14, hSeg = 12) {
+function sphere(r, mat, wSeg = 10, hSeg = 8) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, wSeg, hSeg), mat);
   m.castShadow = true;
   return m;
 }
 
-// Subtle dual-lobe dermal subsurface scattering (TSL): warm natural translucency on
-// grazing edges without making darker skin tones glow orange-red.
-function applySkinSss(mat, skinHex, strength = 0.085) {
-  if (!mat) return mat;
-  const tint = new THREE.Color(skinHex).lerp(new THREE.Color(0xe85a38), 0.42);
-  const c = vec3(tint.r, tint.g, tint.b);
+// ONE SHARED dermal subsurface scattering graph for ALL fighters (zero per-president shader
+// recompiles, zero pow(0, p) NaN fireflies). Reads `materialColor.rgb` so every skin tone matches.
+const SKIN_SSS_EMISSIVE = (() => {
   const ndv = clamp(abs(dot(normalView, positionViewDirection)), 0, 1);
-  const rimScatter = pow(ndv.oneMinus(), 3.2);
-  const subWrap = pow(ndv.oneMinus(), 1.6).mul(0.22);
-  mat.emissiveNode = c.mul(rimScatter.mul(0.9).add(subWrap)).mul(float(strength));
+  const rimEdge = max(ndv.oneMinus(), 0.0001);
+  const rimScatter = pow(rimEdge, 3.2);
+  const subWrap = pow(rimEdge, 1.6).mul(0.22);
+  const tint = mix(materialColor.rgb, vec3(0.91, 0.35, 0.22), 0.42);
+  return tint.mul(rimScatter.mul(0.9).add(subWrap)).mul(float(0.08));
+})();
+
+function applySkinSss(mat) {
+  if (!mat) return mat;
+  mat.emissiveNode = SKIN_SSS_EMISSIVE;
   return mat;
 }
 
@@ -501,7 +505,7 @@ function surfaceZAt(lx, ly, dims) {
 }
 
 function sculptedHeadGeometry(w, h, d) {
-  const geo = new THREE.SphereGeometry(1, 28, 22);
+  const geo = new THREE.SphereGeometry(1, 18, 14);
   const pos = geo.attributes.position;
   const p = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
@@ -515,7 +519,7 @@ function sculptedHeadGeometry(w, h, d) {
 // Fitted cranial hair cap wrapping directly over the sculpted head using `sculptHeadPoint`
 // so every hairstyle hugs the skull with zero floating gap at the temples or crown.
 function fittedHairCapGeometry(w, h, d, yCut = 0.36, backYCut = -0.35, expand = 1.055) {
-  const geo = new THREE.SphereGeometry(1, 24, 18);
+  const geo = new THREE.SphereGeometry(1, 16, 12);
   const pos = geo.attributes.position;
   const p = new THREE.Vector3();
   const kept = [];
@@ -546,7 +550,7 @@ function fittedHairCapGeometry(w, h, d, yCut = 0.36, backYCut = -0.35, expand = 
 // Curved front-face patch conforming directly to the sculpted skull with a tiny radial offset
 // so painted blush/wrinkles/stubble/tan lines wrap naturally over cheekbones and jawline.
 function curvedFacePlateGeometry(w, h, d) {
-  const cols = 18, rows = 18;
+  const cols = 10, rows = 10;
   const pw = w * 0.88, ph = h * 0.90;
   const geo = new THREE.PlaneGeometry(pw, ph, cols, rows);
   const pos = geo.attributes.position;
@@ -1288,63 +1292,71 @@ function buildHair(c, hairMat, dims) {
   return g;
 }
 
+// Cached eye iris materials (shared across fighters, zero clearcoat fireflies or recompiles).
+const _irisMatCache = new Map();
+function irisMaterial(irisHex) {
+  const key = irisHex ?? 0x4c6078;
+  if (_irisMatCache.has(key)) return _irisMatCache.get(key);
+  const mat = new THREE.MeshStandardNodeMaterial({
+    map: irisTexture(key),
+    roughness: 0.18,
+    metalness: 0.05,
+  });
+  _irisMatCache.set(key, mat);
+  return mat;
+}
+
 // ── Facial features ────────────────────────────────────────────────────────
 // Parameterized primitives on the front of the skull. Returns the mouth
 // expression groups so the engine can swap neutral/hurt/grin at runtime.
 function buildFace(c, head, mats, dims) {
   const f = c.face || {};
   const zF = dims.d / 2;
-  const { faceMat, skinMat } = mats;
+  const { faceMat, skinMat, dress } = mats;
 
   // Curved painted detail patch (tan lines, eye-socket AO, blush, wrinkles, stubble)
-  // using the EXACT same skin SSS & roughness parameters as `faceMat` for zero seam.
-  const plateMat = applySkinSss(new THREE.MeshPhysicalNodeMaterial({
+  // sharing the exact same single TSL skin SSS graph as `faceMat` for zero seam & zero recompile.
+  const plateMat = applySkinSss(dress({
     map: faceDetailTexture(c),
     roughness: 0.64, metalness: 0.0,
     sheen: 0.14, sheenRoughness: 0.58, sheenColor: new THREE.Color(0xff7852),
     normalMap: skinNormalTexture(),
-    normalScale: new THREE.Vector2(0.26, 0.26),
+    normalScale: new THREE.Vector2(0.24, 0.24),
     clearcoat: 0.001, clearcoatRoughness: 0.24,
-  }), c.faceTint ?? c.skin, 0.08);
+  }));
   const plate = new THREE.Mesh(curvedFacePlateGeometry(dims.w, dims.h, dims.d), plateMat);
   head.add(plate);
 
-  // Realistic multi-layered eyes: glossy sclera, textured radial iris + pupil + limbal ring
-  // under a clearcoat cornea dome, framed by warm skin-tinted upper/lower eyelids.
+  // Realistic multi-layered eyes using plain Standard materials so bakeRig merges sclera/lids
+  // and cached irisMaterial avoids per-fighter shader recompiles and clearcoat fireflies.
   const eyes = f.eyes || {};
   const squint = eyes.squint ?? 0.15;
-  const scleraMat = new THREE.MeshPhysicalNodeMaterial({
-    color: 0xf4f0e8, roughness: 0.2, metalness: 0.0,
-    clearcoat: 0.9, clearcoatRoughness: 0.06,
+  const scleraMat = new THREE.MeshStandardNodeMaterial({
+    color: 0xf4f0e8, roughness: 0.24, metalness: 0.0,
   });
-  const corneaMat = new THREE.MeshPhysicalNodeMaterial({
-    map: irisTexture(eyes.color ?? 0x4c6078),
-    roughness: 0.08, metalness: 0.0,
-    clearcoat: 1.0, clearcoatRoughness: 0.04,
-  });
+  const corneaMat = irisMaterial(eyes.color ?? 0x4c6078);
   const eyelidColor = mixHex(c.faceTint ?? c.skin, 0x5c2e22, 0.24);
-  const lidMat = new THREE.MeshStandardNodeMaterial({ color: eyelidColor, roughness: 0.62 });
+  const lidMat = new THREE.MeshStandardNodeMaterial({ color: eyelidColor, roughness: 0.64 });
   for (const s of [-1, 1]) {
     const eyeZ = surfaceZAt(s * 0.059, 0.195, dims);
     const eyeG = new THREE.Group();
     eyeG.position.set(s * 0.058, 0.195, eyeZ - 0.002);
     eyeG.rotation.y = s * 0.22;
-    const sclera = sphere(0.031, scleraMat, 14, 12);
+    const sclera = sphere(0.031, scleraMat, 10, 8);
     sclera.scale.set(1.02, 0.72 * (1 - squint * 0.44), 0.56);
-    const iris = sphere(0.0155, corneaMat, 14, 10);
+    const iris = sphere(0.0155, corneaMat, 10, 8);
     iris.rotation.y = -Math.PI / 2;
     iris.scale.set(0.55, Math.max(0.48, 1 - squint * 0.5), 1.0);
     iris.position.set(0, 0, 0.0135);
-    // Upper and lower eyelid rims framing the eyeball organically.
     const upperLid = new THREE.Mesh(
-      new THREE.TorusGeometry(0.029, 0.0055, 6, 14, Math.PI),
+      new THREE.TorusGeometry(0.029, 0.0055, 5, 10, Math.PI),
       lidMat,
     );
     upperLid.scale.set(1.05, 0.72 * (1 - squint * 0.35), 0.8);
     upperLid.position.set(0, 0.004, 0.008);
     upperLid.rotation.x = 0.25;
     const lowerLid = new THREE.Mesh(
-      new THREE.TorusGeometry(0.028, 0.0042, 6, 12, Math.PI),
+      new THREE.TorusGeometry(0.028, 0.0042, 5, 10, Math.PI),
       lidMat,
     );
     lowerLid.scale.set(1.02, 0.65 * (1 - squint * 0.3), 0.75);
@@ -1354,13 +1366,11 @@ function buildFace(c, head, mats, dims) {
     head.add(eyeG);
   }
 
-  // Brows: soft arched rounded slabs anchored mathematically flush on the supraorbital ridge.
+  // Brows: soft arched rounded slabs (plain Standard so bakeRig merges cleanly).
   const brow = f.brow || {};
   const browMat = new THREE.MeshStandardNodeMaterial({
     color: brow.color ?? mixHex(c.hair, 0x000000, 0.35),
-    roughness: 0.82,
-    normalMap: hairStrandNormalTexture(),
-    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.84,
   });
   const bThick = brow.thick ?? 1;
   for (const s of [-1, 1]) {
@@ -1431,9 +1441,9 @@ function buildFace(c, head, mats, dims) {
   const mw = m.w ?? 1;
   const mouthY = 0.085;
   const mx = m.smirk ? 0.016 : 0;
-  const lipMat = new THREE.MeshPhysicalNodeMaterial({
+  const lipMat = new THREE.MeshStandardNodeMaterial({
     color: mixHex(c.faceTint ?? c.skin, 0x823732, 0.58),
-    roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.32,
+    roughness: 0.42,
   });
   const toothMat = new THREE.MeshStandardNodeMaterial({
     color: 0xf4efe6, roughness: 0.28,
@@ -1623,15 +1633,15 @@ export function buildFighter(charId, quality = {}) {
       })
     : suitMat;
   if (casual && physical) applyEonRoughDiffuse(legMat, 0.78);
-  // Skin: warm subtle sheen + calibrated TSL dermal subsurface scattering + pore normal.
+  // Skin: shared TSL dermal subsurface scattering graph (zero per-fighter shader recompiles).
   const skinMat = applySkinSss(dress({
     color: c.skin, roughness: 0.64, metalness: 0.0,
     sheen: 0.14, sheenRoughness: 0.58, sheenColor: new THREE.Color(0xff7852),
     roughnessMap: skinNoiseTexture(),
     normalMap: skinNormalTexture(),
-    normalScale: new THREE.Vector2(0.26, 0.26),
+    normalScale: new THREE.Vector2(0.24, 0.24),
     clearcoat: 0.001, clearcoatRoughness: 0.24,
-  }), c.skin, 0.08);
+  }));
   // Face-only skin: lets Trump's face run oranger than his hands.
   const faceMat = c.faceTint
     ? applySkinSss(dress({
@@ -1639,9 +1649,9 @@ export function buildFighter(charId, quality = {}) {
         sheen: 0.14, sheenRoughness: 0.58, sheenColor: new THREE.Color(0xff7852),
         roughnessMap: skinNoiseTexture(),
         normalMap: skinNormalTexture(),
-        normalScale: new THREE.Vector2(0.26, 0.26),
+        normalScale: new THREE.Vector2(0.24, 0.24),
         clearcoat: 0.001, clearcoatRoughness: 0.24,
-      }), c.faceTint ?? c.skin, 0.08)
+      }))
     : skinMat;
   // Silk tie: strong anisotropic-looking sheen is what reads as silk.
   const tieMat = dress({
@@ -1651,14 +1661,14 @@ export function buildFighter(charId, quality = {}) {
     normalMap: weaveNormalTexture(),
     normalScale: new THREE.Vector2(0.35, 0.35),
   });
-  // Hair: combed strand normal relief + anisotropic-style glossy sheen.
+  // Hair: combed strand normal relief + smooth sheen (higher clearcoatRoughness avoids fireflies).
   const hairMat = dress({
-    color: c.hair, roughness: c.hairShine ? 0.38 : 0.72, metalness: 0.0,
-    sheen: 0.48, sheenRoughness: 0.32,
+    color: c.hair, roughness: c.hairShine ? 0.42 : 0.72, metalness: 0.0,
+    sheen: 0.42, sheenRoughness: 0.38,
     sheenColor: new THREE.Color(c.hair).lerp(new THREE.Color(0xffffff), 0.42),
     normalMap: hairStrandNormalTexture(),
-    normalScale: new THREE.Vector2(0.65, 0.65),
-    clearcoat: c.hairShine ? 0.72 : 0.18, clearcoatRoughness: 0.28,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    clearcoat: c.hairShine ? 0.62 : 0.14, clearcoatRoughness: 0.42,
   });
   const shoeMat = dress({
     color: casual ? c.sneaker : 0x111111,
@@ -1865,7 +1875,7 @@ export function buildFighter(charId, quality = {}) {
   }
 
   // Facial features + painted detail plate (returns the expression groups).
-  const face = buildFace(c, head, { faceMat, skinMat }, dims);
+  const face = buildFace(c, head, { faceMat, skinMat, dress }, dims);
 
   // Cut decal above the brow — hidden until head damage passes the threshold
   // (the engine toggles refs.cut.visible).

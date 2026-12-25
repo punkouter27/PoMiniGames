@@ -66,12 +66,14 @@ class SceneSetupMethods {
     const useGtao = q.gtao && isWebGpu;
     const msaaSamples = isWebGpu ? q.msaaSamples : Math.min(q.msaaSamples, 2);
     let aoNode = null;
-    const isWebGpuHigh = isWebGpu && Quality.tier() === 'high';
-    const buildStack = (velocityMode, ssrOn) => createPostStack(POST_LIB, this.renderer, this.scene, this.camera, {
+    const buildStack = () => createPostStack(POST_LIB, this.renderer, this.scene, this.camera, {
       tier: isWebGpu ? Quality.tier() : (Quality.tier() === 'high' ? 'medium' : Quality.tier()),
-      // r188 compileAsync rewrite unlocks MRT velocity + Stochastic SSR on WebGPU high tier; falls back cleanly to 'camera'.
-      velocity: velocityMode,
-      reflections: { enabled: ssrOn, stochastic: ssrOn, intensity: 0.45, maxDistance: 35 },
+      // Keep PoBrawl on camera velocity without redundant SSGI/stochastic SSR/streak passes
+      // (eliminates frame stutters and blue specular fireflies while keeping GTAO + TRAA + bloom).
+      velocity: 'camera',
+      features: { ssgi: false, ssr: false, streak: false, dynres: false },
+      reflections: { enabled: false, stochastic: false },
+      flare: { threshold: 2.8, gain: 0.14 },
       // The hall is dark on purpose (a dark blue arena, bright lamp heads); keep the meter close to 1.
       exposure: { key: 0.07, strength: 0.4, min: 0.9, max: 1.15 },
       samples: useGtao ? 0 : msaaSamples,
@@ -89,12 +91,7 @@ class SceneSetupMethods {
         } catch { aoNode = null; return sceneTex; /* AO is a nicety — never block the game on it */ }
       },
     });
-    let stack;
-    try {
-      stack = buildStack(isWebGpuHigh ? 'mrt' : 'camera', isWebGpuHigh);
-    } catch {
-      stack = buildStack('camera', false);
-    }
+    const stack = buildStack();
     const scenePass = stack.scenePass;
     this._postStack = stack;
     // TRAA resolved the edges itself when it is in the stack, and MSAA did when it is on the
@@ -105,7 +102,7 @@ class SceneSetupMethods {
 
     let bloomNode = null;
     if (q.bloom) {
-      bloomNode = bloom(lit, 0.32, 0.55, 0.8);
+      bloomNode = bloom(lit, 0.28, 0.55, 1.15);
       lit = lit.add(bloomNode);
     }
     // A stand-in keeps the engine's per-frame `bloomPass.strength` writes valid on the low tier.

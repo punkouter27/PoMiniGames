@@ -164,7 +164,7 @@ export class EcoLambertMaterial extends MeshLambertNodeMaterial {
   setupLighting(builder) {
     let out = super.setupLighting(builder);
     if (this.detail && this.eco.rim > 0) {
-      const rimF = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 3.2);
+      const rimF = pow(max(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 0.0001), 3.2);
       out = out.add(uniformColour(this.eco.rimColor).mul(rimF).mul(this.eco.rim).mul(diffuseColor.g.mul(0.65).add(0.35)));
       // A wet surface mirrors the sky along its silhouette — the sheen that tells the eye
       // it has been raining before it sees a single drop.
@@ -172,19 +172,19 @@ export class EcoLambertMaterial extends MeshLambertNodeMaterial {
     }
     // #6 Backlit foliage subsurface translucency (warm emerald-gold glow through sunlit crowns).
     if (this.detail && this.eco.sss > 0) {
-      const sunDot = pow(clamp(dot(positionViewDirection.negate(), materialCloud.uCloudSun), 0, 1), 2.5);
+      const sunDot = pow(max(clamp(dot(positionViewDirection.negate(), materialCloud.uCloudSun), 0, 1), 0.0001), 2.5);
       out = out.add(diffuseColor.rgb.mul(vec3(1.18, 1.05, 0.58)).mul(sunDot).mul(this.eco.sss));
     }
     // #1 PBR micro-roughness specular highlight (rain lowers roughness for crisp wet gleam).
     if (this.detail && this.eco.roughness < 0.92) {
       const effGloss = mix(float(1 - this.eco.roughness).mul(42).add(8), float(96), materialWet);
       const halfV = positionViewDirection.add(materialCloud.uCloudSun).normalize();
-      const spec = pow(clamp(dot(normalView, halfV), 0, 1), effGloss);
+      const spec = pow(max(clamp(dot(normalView, halfV), 0, 1), 0.0001), effGloss);
       out = out.add(materialSky.mul(spec).mul(materialWet.mul(0.22).add(0.08)));
     }
     // #1/#5 Velvet coat-sheen Fresnel rim for organic creature fur & clothing.
     if (this.detail && this.eco.sheen > 0) {
-      const shF = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 2.2);
+      const shF = pow(max(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 0.0001), 2.2);
       out = out.add(diffuseColor.rgb.mul(shF).mul(this.eco.sheen));
     }
     if (this.eco.lens && builder.object?.instanceColor) out = mix(out, instanceColor, materialLens);

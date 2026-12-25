@@ -52,8 +52,8 @@ export { FILMIC_PALETTES, createFilmicGradeNode, createTiltShiftDofNode, createI
 const NONE = Object.freeze({ traa: false, exposure: false, flare: false, streak: false, ssgi: false, ssr: false, dynres: false });
 const BY_TIER = {
     low: NONE,
-    medium: { ...NONE, traa: true, exposure: true, flare: true, streak: true, dynres: true },
-    high: { traa: true, exposure: true, flare: true, streak: true, ssgi: true, ssr: true, dynres: true },
+    medium: { ...NONE, traa: true, exposure: true, flare: true, streak: false, dynres: false },
+    high: { traa: true, exposure: true, flare: true, streak: false, ssgi: false, ssr: false, dynres: false },
 };
 
 /** The tier name for this page: <html data-gfx> (PoQuality writes it), else PoQuality, else medium. */
@@ -108,9 +108,9 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
         normalView, materialMetalness, materialRoughness, convertToTexture, rtt, uv, getViewPosition,
         cameraWorldMatrix, cameraProjectionMatrixInverse,
     } = TSL;
-    // Squash NaN/Inf before they reach temporal history (TRAA) or mip downsamples (bloom/flare):
-    // in WGSL max(NaN, 0) = 0 and min(Inf, hi) = hi, so a single bad pixel never blacks out the frame.
-    const safeRgb = (c, hi = 64) => min(max(c, vec3(0)), vec3(hi));
+    // Squash NaN/Inf and cap HDR fireflies before they reach temporal history (TRAA) or mip downsamples
+    // (bloom/flare/streak): in WGSL max(NaN, 0) = 0 and min(Inf, hi) = hi, preventing blue sparkle blooms.
+    const safeRgb = (c, hi = 8) => min(max(c, vec3(0)), vec3(hi));
 
     const tier = opts.tier ?? currentTier();
     const feat = featuresFor(tier, opts.features, postOff());
@@ -184,25 +184,19 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
             const g = opts.gi ?? {};
             const gi = addons.ssgi(color, out.depthNode, needNormals ? scenePass.getTextureNode('normal') : null, camera);
             gi.sliceCount.value = 1;
-            gi.stepCount.value = 8;                  // temporal filtering is on: 1 slice is the "low" preset
+            gi.stepCount.value = 4;                  // bounded steps to prevent frame spikes
             gi.radius.value = g.radius ?? 8;
             gi.giIntensity.value = 1;                // scaled in the composite below, where the albedo guess lives
             gi.aoIntensity.value = 1;
             gi.thickness.value = 1.2;
-            // SSGI sizes itself to the full drawing buffer and measured ~33 ms on an integrated GPU at
-            // 1.3 Mpx. Bounce light and AO are low-frequency, so it runs at a fraction of the frame
-            // (default 0.5 per axis, a quarter of the pixels) and the composite below reads it bilinearly.
-            const gs = g.scale ?? 0.5;
+            const gs = g.scale ?? 0.4;
             const fullSize = gi.setSize;
             gi.setSize = function setScaledSize(w, h) { fullSize.call(this, Math.max(1, Math.round(w * gs)), Math.max(1, Math.round(h * gs))); };
             const lit = color;
             const giGain = float(g.intensity ?? 0.6);
             const aoGain = float(g.ao ?? 0.55);
-            // The albedo is not in a G-buffer here, so the lit colour stands in for it: bounce light
-            // tints what is already coloured, and never brightens a black pixel. Select on uGi so a
-            // gated-off pass (uGi == 0) never multiplies NaN * 0 into the frame.
             const giA = clamp(max(gi.a, float(0)), 0, 1);
-            const giRgb = safeRgb(gi.rgb);
+            const giRgb = safeRgb(gi.rgb, 2.0);
             const giOut = lit.rgb.mul(mix(float(1), mix(float(1), giA, uGi), aoGain)).add(lit.rgb.mul(giRgb).mul(giGain).mul(uGi));
             color = vec4(select(uGi.greaterThan(0.001), giOut, lit.rgb), lit.a);
             gateNode(gi);
@@ -216,7 +210,8 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
     if (feat.ssr) {
         try {
             const r = opts.reflections ?? {};
-            const useStochastic = r.stochastic ?? (tier === 'high' && !!renderer?.backend?.isWebGPUBackend);
+            // 1-spp stochastic SSR creates dancing HDR fireflies under bloom/TRAA; opt-in only.
+            const useStochastic = r.stochastic === true;
             const mr = needMetalRough ? scenePass.getTextureNode('metalrough') : null;
             const sr = addons.ssr(convertToTexture(color), out.depthNode, scenePass.getTextureNode('normal'), {
                 metalnessNode: mr ? mr.r : null,
@@ -227,11 +222,11 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
             });
             sr.maxDistance.value = r.maxDistance ?? 60;
             sr.thickness.value = 0.6;
-            sr.intensity.value = r.intensity ?? 0.8;
+            sr.intensity.value = r.intensity ?? 0.65;
             sr.quality.value = r.quality ?? 0.35;
-            sr.resolutionScale = r.scale ?? 0.5;       // the ray march is the cost; half-res reflections read fine
+            sr.resolutionScale = r.scale ?? 0.5;
             const base = color;
-            color = vec4(select(uSr.greaterThan(0.001), base.rgb.add(safeRgb(sr.rgb).mul(uSr)), base.rgb), base.a);
+            color = vec4(select(uSr.greaterThan(0.001), base.rgb.add(safeRgb(sr.rgb, 2.0).mul(uSr)), base.rgb), base.a);
             gateNode(sr);
             disposables.push(sr);
             out.ssr = sr;
@@ -329,10 +324,10 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
         try {
             const f = opts.flare ?? {};
             const fl = addons.lensflare(sampled(), {
-                threshold: f.threshold ?? 1.6, ghostSamples: 3, ghostSpacing: 0.3, ghostAttenuationFactor: 22,
-                downSampleRatio: 4, ghostTint: vec3(0.75, 0.88, 1.0),
+                threshold: f.threshold ?? 2.6, ghostSamples: 3, ghostSpacing: 0.3, ghostAttenuationFactor: 24,
+                downSampleRatio: 4, ghostTint: vec3(0.92, 0.95, 1.0),
             });
-            hdr = vec4(hdr.rgb.add(fl.rgb.mul(uFlare).mul(f.gain ?? 0.35)), hdr.a);
+            hdr = vec4(hdr.rgb.add(safeRgb(fl.rgb, 2.0).mul(uFlare).mul(f.gain ?? 0.16)), hdr.a);
             disposables.push(fl);
             out.flare = fl;
         } catch (err) { feat.flare = false; console.warn('[postStack] lens flare unavailable:', err?.message || err); }
@@ -342,16 +337,16 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
         try {
             const s = opts.streak ?? {};
             const src = sampled();
-            const thr = float(s.threshold ?? 1.3);
+            const thr = float(s.threshold ?? 2.8);
             // 1) bright pass at 1/4 resolution with a soft knee.
             const bright = Fn(() => {
-                const c = src.sample(uv()).rgb;
+                const c = safeRgb(src.sample(uv()).rgb, 4.0);
                 const l = dot(c, vec3(0.2126, 0.7152, 0.0722));
                 const k = clamp(l.sub(thr).div(thr.mul(0.6)), 0, 1);
                 return vec4(c.mul(k.mul(k)), 1);
             })();
             const brightTex = rtt(bright, null, null, { resolutionScale: 0.25 });
-            // 2) one wide horizontal exponential blur of it, in A's own texels (cool tint).
+            // 2) one wide horizontal exponential blur of it, in A's own texels (neutral cool-white tint).
             const TAPS = 14, STRIDE = 7;
             const streakGraph = Fn(() => {
                 const px = float(1).div(float(brightTex.size().x));
@@ -360,10 +355,10 @@ export function createPostStack(lib, renderer, scene, camera, opts = {}) {
                     const w = Math.exp(-Math.abs(i) / (TAPS * 0.45));
                     acc.addAssign(brightTex.sample(uv().add(vec2(px.mul(i * STRIDE), 0))).rgb.mul(w));
                 }
-                return vec4(acc.mul(1 / (TAPS * 1.2)).mul(vec3(0.42, 0.62, 1.0)), 1);
+                return vec4(acc.mul(1 / (TAPS * 1.2)).mul(vec3(0.82, 0.88, 1.0)), 1);
             })();
             const streakTex = rtt(streakGraph, null, null, { resolutionScale: 0.25 });
-            hdr = vec4(hdr.rgb.add(streakTex.rgb.mul(uStreak).mul(s.gain ?? 0.5)), hdr.a);
+            hdr = vec4(hdr.rgb.add(safeRgb(streakTex.rgb, 2.0).mul(uStreak).mul(s.gain ?? 0.16)), hdr.a);
             disposables.push(brightTex, streakTex);
         } catch (err) { feat.streak = false; console.warn('[postStack] streak unavailable:', err?.message || err); }
     }

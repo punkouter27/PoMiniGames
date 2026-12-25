@@ -1,9 +1,9 @@
 // arena.js — the fight ring, breakable props, low-poly crowd and lighting.
 import * as THREE from 'three-eco/webgpu';
 import {
-  Fn, Loop, abs, atan, attribute, bumpMap, cameraFar, cameraNear, cameraPosition, clamp, dot, exp, float, fract, instanceIndex,
+  Fn, Loop, abs, atan, attribute, cameraFar, cameraNear, cameraPosition, clamp, dot, exp, float, fract, instanceIndex,
   instancedArray, length, materialOpacity, max, mix, mod, modelWorldMatrixInverse, normalView, normalize, perspectiveDepthToViewZ,
-  modelWorldMatrix, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow,
+  modelWorldMatrix, positionGeometry, positionLocal, positionView, positionViewDirection, pow,
   screenCoordinate, select, sin, smoothstep, step, texture, uniform, vec2, vec3, vec4, viewportDepthTexture,
 } from 'three-eco/tsl';
 import { RectAreaLightTexturesLib } from 'three-eco/addons/lights/RectAreaLightTexturesLib.js';
@@ -176,18 +176,15 @@ export function buildArena(scene, quality = {}) {
   ring.receiveShadow = true;
   scene.add(ring);
 
-  // Procedural woven-canvas micro-relief + Fresnel grazing vinyl sheen so overhead spots skim the mat.
+  // Woven-canvas mat with NaN-safe Fresnel vinyl sheen (removed aliasing high-frequency bumpMap
+  // that caused shimmering blue sparkles under overhead studio lights).
   const canvasMat = new THREE.MeshStandardNodeMaterial({
     color: 0xffffff, roughness: 0.92, metalness: 0.0,
     map: ringCanvasTexture(),
   });
   const ndv = abs(dot(normalize(normalView), normalize(positionViewDirection)));
-  const grazing = pow(ndv.oneMinus().clamp(0, 1), 3.0);
-  canvasMat.roughnessNode = mix(float(0.92), float(0.62), grazing);
-  if (typeof bumpMap === 'function') {
-    const weaveH = sin(positionWorld.x.mul(52)).mul(sin(positionWorld.z.mul(52))).mul(0.5).add(0.5);
-    canvasMat.normalNode = bumpMap(weaveH, float(0.18));
-  }
+  const grazing = pow(max(ndv.oneMinus().clamp(0, 1), 0.0001), 3.0);
+  canvasMat.roughnessNode = mix(float(0.92), float(0.68), grazing);
   const top = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.04, 11.6), canvasMat);
   top.position.y = 0.02;
   top.receiveShadow = true;
@@ -1106,7 +1103,7 @@ function crowdBounceMaterial(uniforms, head = false, memory = null) {
   });
   // Warm dermal grazing scatter on heads; subtle arena cool rim highlight on shoulders.
   const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0, 1);
-  const rim = pow(ndv.oneMinus(), 2.6);
+  const rim = pow(max(ndv.oneMinus(), 0.0001), 2.6);
   mat.emissiveNode = head
     ? vec3(0.92, 0.36, 0.24).mul(rim).mul(0.2)
     : vec3(0.42, 0.52, 0.85).mul(rim).mul(0.09);

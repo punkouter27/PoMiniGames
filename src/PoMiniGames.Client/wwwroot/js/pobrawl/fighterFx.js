@@ -57,7 +57,7 @@ const _hit = new THREE.Vector3();
 // before the pipeline's tone mapping, so the line survives AgX's shoulder.
 const INK_OUTPUT = Fn(() => {
   const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
-  const ink = clamp(pow(facing.oneMinus(), fx('inkPower', 'float')).mul(fx('ink', 'float')), 0, 1);
+  const ink = clamp(pow(max(facing.oneMinus(), 0.0001), fx('inkPower', 'float')).mul(fx('ink', 'float')), 0, 1);
   return vec4(mix(sane(output.rgb), fx('inkColor', 'color'), ink), output.a);
 })();
 
@@ -190,7 +190,7 @@ function bloodNodes(share, skin = false) {
 // part (tickFighterFx) is what moves.
 const INK_RIPPLE_OUTPUT = Fn(() => {
   const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
-  const ink = clamp(pow(facing.oneMinus(), fx('inkPower', 'float')).mul(fx('ink', 'float')), 0, 1);
+  const ink = clamp(pow(max(facing.oneMinus(), 0.0001), fx('inkPower', 'float')).mul(fx('ink', 'float')), 0, 1);
   const jp = attribute('jpos', 'vec3');
   const joint = userData('fxJoint', 'float');
   const dents = fx('dents', 'vec4'), ages = fx('dentAges', 'float');
@@ -211,7 +211,7 @@ const INK_RIPPLE_OUTPUT = Fn(() => {
 // The same for skin, which also sweats (see sweatParts).
 const INK_RIPPLE_SWEAT_OUTPUT = Fn(() => {
   const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
-  const ink = clamp(pow(facing.oneMinus(), fx('inkPower', 'float')).mul(fx('ink', 'float')), 0, 1);
+  const ink = clamp(pow(max(facing.oneMinus(), 0.0001), fx('inkPower', 'float')).mul(fx('ink', 'float')), 0, 1);
   const jp = attribute('jpos', 'vec3');
   const joint = userData('fxJoint', 'float');
   const dents = fx('dents', 'vec4'), ages = fx('dentAges', 'float');

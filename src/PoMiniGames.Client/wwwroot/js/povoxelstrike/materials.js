@@ -165,10 +165,8 @@ function hookHotCarve(material) {
     const stoneRough = mix(float(0.72), float(0.96), wallStone.oneMinus().mul(0.75).add(mossMask.mul(0.45)));
     const topRough = mix(float(0.82), float(0.96), turfWave);
     material.roughnessNode = clamp(mix(TSL.materialRoughness.mul(stoneRough.div(0.88)), TSL.materialRoughness.mul(topRough.div(0.88)), topMask), 0.15, 0.98);
-    if (typeof TSL.bumpMap === 'function') {
-      const reliefHeight = mix(wallStone, topTone, topMask).sub(crackMask.mul(0.35));
-      material.normalNode = TSL.bumpMap(reliefHeight, float(0.42));
-    }
+    // Removed high-frequency bumpMap across 2.2M voxel triangles to eliminate distant specular
+    // sparkle aliasing and boost frame rate; color & roughness breakup preserve tactile relief.
   }
   material.emissiveNode = vec3(0.9, 0.12, 0.03).mul(crackMask).mul(sin(hot.time.mul(18)).mul(0.5).add(0.5))
     .add(hotGlowAt(positionWorld));

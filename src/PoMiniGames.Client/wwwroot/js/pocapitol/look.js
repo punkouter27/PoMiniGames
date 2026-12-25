@@ -389,8 +389,8 @@ export function addSubsurfaceScattering(material, { wrap = 0.38, scatterColor = 
         const wrapVal = TSL.max(0, sssDot.add(effWrap).div(effWrap.add(1)));
         const term = TSL.smoothstep(-0.32, 0.32, TSL.abs(sssDot).negate());
         // Light passing through ears, nose wings, and thin cloth glows strongest against grazing view rays.
-        const back = TSL.pow(TSL.clamp(TSL.dot(TSL.normalViewGeometry.negate(), TSL.positionViewDirection), 0, 1), 2);
-        const rim = TSL.pow(TSL.clamp(TSL.dot(TSL.normalViewGeometry, TSL.positionViewDirection), 0, 1).oneMinus(), 2.4);
+        const back = TSL.pow(TSL.max(TSL.clamp(TSL.dot(TSL.normalViewGeometry.negate(), TSL.positionViewDirection), 0, 1), 0.0001), 2);
+        const rim = TSL.pow(TSL.max(TSL.clamp(TSL.dot(TSL.normalViewGeometry, TSL.positionViewDirection), 0, 1).oneMinus(), 0.0001), 2.4);
         const tint = TSL.mix(color, skinBoost, isSkin);
         const amp = TSL.mix(TSL.float(scatterIntensity), TSL.float(0.68), isSkin);
         const scatter = tint.mul(sun.color).mul(term).mul(amp).mul(wrapVal).mul(back.mul(0.55).add(0.45));
@@ -534,7 +534,7 @@ function buildFabricGraph(detail) {
             const hx = TSL.dFdx(height), hy = TSL.dFdy(height);
             const r1 = TSL.cross(dpy, nrm), r2 = TSL.cross(nrm, dpx);
             const det = TSL.dot(dpx, r1);
-            nrm.assign(TSL.normalize(abs(det).mul(nrm).sub(TSL.sign(det).mul(hx.mul(r1).add(hy.mul(r2))))));
+            nrm.assign(TSL.normalize(TSL.max(abs(det), 1e-6).mul(nrm).sub(TSL.sign(det).mul(hx.mul(r1).add(hy.mul(r2))))));
         });
         return nrm;
     })();

@@ -133,13 +133,13 @@ export class PostFx {
         this.scene = scene; this.camera = camera;
         // The shared HDR front half. dynres is off: scene.js's applyBudget already owns the resolution.
         // Exposure's strength is low: the composite below has its own authored exposure and weather rig.
+        // Keep MRT per-object velocity for TRAA car reprojection; non-stochastic clamped reflections
+        // are toggled on only during rain (zero dry-road stochastic fireflies or stutters).
         const isWebGpuHigh = !!this.renderer?.backend?.isWebGPUBackend && q === 'high';
         const stack = createPostStack(POST_LIB, this.renderer, scene, camera, {
-            // r188 compileAsync rewrite unlocks MRT per-object velocity + Stochastic SSR on WebGPU high tier;
-            // medium and WebGL2 fallback keep 'camera' velocity with zero MRT overhead.
             velocity: isWebGpuHigh ? 'mrt' : 'camera',
-            tier: q, features: { dynres: false, flare: false, streak: false, ssgi: false }, samples: 0,   // GTAO below needs a sampleable (single-sample) depth
-            reflections: { enabled: isWebGpuHigh, stochastic: isWebGpuHigh, intensity: 0.75, maxDistance: 70 },
+            tier: q, features: { dynres: false, flare: false, streak: false, ssgi: false, ssr: isWebGpuHigh }, samples: 0,
+            reflections: { enabled: false, stochastic: false, intensity: 0.45, maxDistance: 70 },
             exposure: { strength: 0.3, min: 0.9, max: 1.12 },
         });
         this.stack = stack;

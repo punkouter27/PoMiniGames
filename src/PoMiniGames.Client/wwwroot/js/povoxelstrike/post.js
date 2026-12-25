@@ -252,7 +252,7 @@ export function createPost(renderer, scene, camera, u) {
             stopped = max(stopped, select(hit.or(inb.not()), 1, 0));
           }
           const reflCol = S(hitUv).rgb.mul(u.flash.mul(1.4).add(1));
-          const fresnel = pow(max(0, dot(normalize(viewP).negate(), viewN)).oneMinus(), 3).mul(0.58).add(0.22);
+          const fresnel = pow(max(0.0001, max(0, dot(normalize(viewP).negate(), viewN)).oneMinus()), 3).mul(0.58).add(0.22);
           const applies = worldN.y.greaterThan(0.85).and(rawDepth.lessThan(0.999)).and(viewP.z.negate().lessThan(85)).and(puddle.greaterThan(0.01));
           c.rgb.assign(select(applies, mix(c.rgb.mul(0.82), reflCol, clamp(puddle.mul(fresnel), 0, 0.65)), c.rgb));
         });
