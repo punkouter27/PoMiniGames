@@ -219,6 +219,7 @@ window.PoRacer = {
 
     /** Blazor's direct byte-array transfer avoids JSON serialization of the car numbers. */
     pushBytes(st, elapsed, lapNow, countdownMs, running, bytes) {
+        if (!mainId || !roster.length) return;
         const expected = roster.length * STRIDE * Float64Array.BYTES_PER_ELEMENT;
         if (!(bytes instanceof Uint8Array) || bytes.byteLength !== expected) {
             throw new Error('Invalid PoRacer snapshot byte length.');
@@ -229,6 +230,7 @@ window.PoRacer = {
 
     /** Parse the full field natively and return only the HUD-sized state to Blazor. */
     pushSnapshotMessage(bytes) {
+        if (!mainId || !roster.length) return null;
         const message = JSON.parse(snapshotDecoder.decode(bytes));
         if (message.type !== 1 || message.target !== 'raceSnapshot' || message.arguments?.length !== 1) {
             throw new Error('Invalid PoRacer snapshot message.');

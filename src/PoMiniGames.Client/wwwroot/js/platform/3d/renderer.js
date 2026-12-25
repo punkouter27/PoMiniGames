@@ -189,7 +189,7 @@ export async function webgpuAvailable() {
  * transient context-pool exhaustion or GPU-process restarts do not crash WebGLBackend.init().
  */
 async function acquireWebGl2(o) {
-    const delays = [0, 150, 400];
+    const delays = [0, 150, 400, 800];
     const prefs = [...new Set([o.powerPreference ?? 'high-performance', 'default', 'low-power'])];
     for (let round = 0; round < delays.length; round++) {
         if (delays[round] > 0) await new Promise((r) => setTimeout(r, delays[round]));
@@ -280,6 +280,7 @@ export async function createRenderer(THREE, o = {}) {
     });
     if (o.pixelRatio) renderer.setPixelRatio(o.pixelRatio);
     if (o.shareInstancePrograms && useGpu) shareInstancePrograms(THREE, renderer);
+    guardWebGlCompile(renderer);
     mergeUniformWrites(renderer);
     return renderer;
 }
@@ -340,12 +341,39 @@ export function createRendererPending(THREE, o = {}) {
         }
     })();
     const ready = initReady.then(() => {
+        guardWebGlCompile(renderer);
         mergeUniformWrites(renderer);
         const isWebGPU = !!renderer.backend?.isWebGPUBackend;
         renderer.userData = { ...(renderer.userData ?? {}), api: isWebGPU ? 'webgpu' : 'webgl' };
         return renderer;
     });
     return { renderer, ready };
+}
+
+/**
+ * Guard Three.js r188 WebGLBackend._completeCompile against async KHR_parallel_shader_compile
+ * polls firing after context loss or disposal (when programGPU is null or no longer a WebGLProgram).
+ */
+export function guardWebGlCompile(renderer) {
+    const backend = renderer?.backend;
+    if (!backend || backend.isWebGPUBackend) return;
+    const proto = Object.getPrototypeOf(backend);
+    if (!proto || typeof proto._completeCompile !== 'function' || proto.__poSafeCompleteCompile) return;
+    proto.__poSafeCompleteCompile = true;
+    const orig = proto._completeCompile;
+    proto._completeCompile = function (program, ...rest) {
+        const gl = this.gl;
+        if (!gl || gl.isContextLost?.()) return;
+        const data = typeof this.get === 'function' ? this.get(program) : null;
+        const gpuProg = data?.programGPU;
+        if (!gpuProg || (typeof WebGLProgram !== 'undefined' && !(gpuProg instanceof WebGLProgram))) return;
+        try {
+            return orig.call(this, program, ...rest);
+        } catch (err) {
+            if (this.gl?.isContextLost?.() || /WebGLProgram/i.test(String(err?.message || ''))) return;
+            throw err;
+        }
+    };
 }
 
 /**

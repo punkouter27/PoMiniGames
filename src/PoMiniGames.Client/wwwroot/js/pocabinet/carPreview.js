@@ -219,7 +219,7 @@ export function mountCarPreview(canvasId, colorHex = '#3470d8', liveryIndex = 1)
             }
         },
     });
-    attachRenderer(stage, renderer, { camera, loseContext: false });
+    attachRenderer(stage, renderer, { camera });
     stage.listen(canvas, 'pointerdown', onDown);
     stage.listen(canvas, 'pointerenter', wake);
     stage.listen(canvas, 'pointermove', onMove);

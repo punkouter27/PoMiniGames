@@ -197,15 +197,56 @@ public partial class PoRacerPage
         _connecting.CancelAfter(TimeSpan.FromSeconds(10));
         var session = new PoRacerSession(Endpoints);
         _session = session;
-        session.Joined += snapshot => InvokeAsync(() => ApplyJoinAsync(snapshot));
+        session.Joined += snapshot => InvokeAsync(async () =>
+        {
+            if (_disposed || !ReferenceEquals(_session, session)) return;
+            try
+            {
+                await ApplyJoinAsync(snapshot);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
+            {
+                if (!_disposed && ReferenceEquals(_session, session)) ClientLog.Error($"[PoRacer] join interop failed: {ex.Message}");
+            }
+        });
         session.SnapshotReceived += bytes => InvokeAsync(async () =>
         {
-            if (_disposed) return;
-            var hud = await JS.InvokeAsync<PoRacerRaceSnapshot>("PoRacer.pushSnapshotMessage", bytes);
-            await ApplySnapshotAsync(hud, pushed: true);
+            if (_disposed || !ReferenceEquals(_session, session)) return;
+            try
+            {
+                var hud = await JS.InvokeAsync<PoRacerRaceSnapshot?>("PoRacer.pushSnapshotMessage", bytes);
+                if (hud is null || _disposed || !ReferenceEquals(_session, session)) return;
+                await ApplySnapshotAsync(hud, pushed: true);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
+            {
+                if (!_disposed && ReferenceEquals(_session, session)) ClientLog.Error($"[PoRacer] snapshot interop failed: {ex.Message}");
+            }
         });
-        session.RosterChanged += roster => InvokeAsync(() => ApplyRosterAsync(roster));
-        session.Finished += result => InvokeAsync(() => FinishAsync(result));
+        session.RosterChanged += roster => InvokeAsync(async () =>
+        {
+            if (_disposed || !ReferenceEquals(_session, session)) return;
+            try
+            {
+                await ApplyRosterAsync(roster);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
+            {
+                if (!_disposed && ReferenceEquals(_session, session)) ClientLog.Error($"[PoRacer] roster interop failed: {ex.Message}");
+            }
+        });
+        session.Finished += result => InvokeAsync(async () =>
+        {
+            if (_disposed || !ReferenceEquals(_session, session)) return;
+            try
+            {
+                await FinishAsync(result);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
+            {
+                if (!_disposed && ReferenceEquals(_session, session)) ClientLog.Error($"[PoRacer] finish interop failed: {ex.Message}");
+            }
+        });
         session.StatusChanged += status => InvokeAsync(() => { if (!_disposed) { _connectionStatus = status; StateHasChanged(); } });
         try
         {
@@ -268,8 +309,10 @@ public partial class PoRacerPage
             _raceWeather = world.Weather;
             await JS.InvokeVoidAsync("PoRacer.setStatic", world.CenterXY, world.TrackWidth, world.WallsXY,
                 world.BoostPads, world.SurfaceZones, world.Theme, world.TotalLaps, world.Weather);
+            if (_disposed) return;
             await ApplyRosterAsync(world.Roster);
         }
+        if (_disposed) return;
         await ApplySnapshotAsync(snapshot);
     }
 
@@ -277,8 +320,9 @@ public partial class PoRacerPage
     {
         if (_disposed) return;
         _roster = roster;
-        await JS.InvokeVoidAsync("PoRacer.setRoster", roster, _localCarId);
-        StateHasChanged();
+        try { await JS.InvokeVoidAsync("PoRacer.setRoster", roster, _localCarId); }
+        catch (Exception ex) when (_disposed && ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException) { return; }
+        if (!_disposed) StateHasChanged();
     }
 
     private async Task ApplySnapshotAsync(PoRacerRaceSnapshot snapshot, bool pushed = false)
@@ -308,9 +352,17 @@ public partial class PoRacerPage
                 flat[o + 14] = c.Slip; flat[o + 15] = c.TireHeat; flat[o + 16] = c.Draft;
             }
             var running = snapshot.Started && !snapshot.Paused && !snapshot.Finished;
-            await JS.InvokeVoidAsync("PoRacer.pushBytes", snapshot.ServerTimeMs, snapshot.ElapsedRaceTime,
-                Player?.CurrentLapSeconds ?? 0, snapshot.CountdownMs, running, _snapshotBytes);
+            try
+            {
+                await JS.InvokeVoidAsync("PoRacer.pushBytes", snapshot.ServerTimeMs, snapshot.ElapsedRaceTime,
+                    Player?.CurrentLapSeconds ?? 0, snapshot.CountdownMs, running, _snapshotBytes);
+            }
+            catch (Exception ex) when (_disposed && ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
+            {
+                return;
+            }
         }
+        if (_disposed) return;
         var me = Player;
         if (_raceStarted) await UpdateAudioAsync();
 
@@ -346,7 +398,9 @@ public partial class PoRacerPage
         _result = result;
         _phase = RacePhase.Finished;
         _pauseOpen = false;
-        await JS.InvokeVoidAsync("PoRacer.setInputEnabled", false);
+        try { await JS.InvokeVoidAsync("PoRacer.setInputEnabled", false); }
+        catch (Exception ex) when (_disposed && ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException) { return; }
+        if (_disposed) return;
         if (IsDemo)
         {
             StateHasChanged();
@@ -430,7 +484,8 @@ public partial class PoRacerPage
     {
         _connecting?.Cancel();
         if (_session is { } session) { _session = null; await session.DisposeAsync(); }
-        await JS.InvokeVoidAsync("PoRacer.stop");
+        try { await JS.InvokeVoidAsync("PoRacer.stop"); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException) { }
         _phase = RacePhase.Start;
         _cars = [];
         _roster = [];
@@ -465,8 +520,10 @@ public partial class PoRacerPage
         _disposed = true;
         Nav.LocationChanged -= OnLocationChanged;
         await _lifetime.CancelAsync();
-        if (!_isStarting && _session is { } session) await session.DisposeAsync();
-        try { await JS.InvokeVoidAsync("PoRacer.stop"); } catch (Exception ex) when (ex is JSDisconnectedException or JSException) { }
+        var session = _session;
+        _session = null;
+        if (!_isStarting && session is not null) await session.DisposeAsync();
+        try { await JS.InvokeVoidAsync("PoRacer.stop"); } catch (Exception ex) when (ex is JSDisconnectedException or JSException or ObjectDisposedException or OperationCanceledException) { }
         _reference?.Dispose();
         _lifetime.Dispose();
         GC.SuppressFinalize(this);
