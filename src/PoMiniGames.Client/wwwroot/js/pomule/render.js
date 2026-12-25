@@ -107,7 +107,12 @@ export function drawColonist(c, x, y, color, species, facing, dashing, frame = 0
     case 4: block(color, frame ? [[-4, -2, 2, 1], [2, -2, 2, 1]] : [[-4, -3, 2, 2], [2, -3, 2, 2]]); break; // wings beat
     case 5: block(color, [[-3, -2, 6, 1]]); break;                                       // broad shoulders
     case 6: break;
-    default: block(GROUND, [[-1, -3, 2, 1]]); break;                                     // visor
+    default:
+      // Humanoid space colonist: rounded shoulders, swinging arms, and helmet visor highlight.
+      block(color, frame ? [[-3, -2, 1, 2], [2, -1, 1, 2]] : [[-3, -1, 1, 2], [2, -2, 1, 2]]);
+      block(GROUND, [[-1, -3, 2, 1]]);
+      block(WINDOW, [[-1 + (facing > 0 ? 1 : 0), -3, 1, 1]]);
+      break;
   }
   if (dashing) block(color, [[-facing * 4 - (facing > 0 ? 1 : 0), -1, 2, 1], [-facing * 5 - (facing > 0 ? 1 : 0), 1, 2, 1]]);
 }

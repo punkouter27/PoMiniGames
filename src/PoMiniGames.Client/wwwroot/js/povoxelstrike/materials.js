@@ -222,10 +222,23 @@ export function resetMaterials() {
   for (const b of crack.births) b.value = -1000;
 }
 
-/** Solid-colour material for actors (player capsule, enemies). */
+/** Solid-colour material for actors (player soldier, squadmates, enemies). */
 export function createActorMaterial(params = {}, quality = activeQuality) {
-  if (!quality.pbr) return new THREE.MeshLambertNodeMaterial(params);
-  return new THREE.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.1, ...params });
+  const { skin, ...rest } = params;
+  if (!quality.pbr) return new THREE.MeshLambertNodeMaterial(rest);
+  if (skin) {
+    return new THREE.MeshPhysicalNodeMaterial({
+      roughness: 0.54,
+      metalness: 0.0,
+      sheen: 0.36,
+      sheenRoughness: 0.46,
+      sheenColor: new THREE.Color(0xff7048),
+      clearcoat: 0.06,
+      clearcoatRoughness: 0.34,
+      ...rest,
+    });
+  }
+  return new THREE.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.1, ...rest });
 }
 
 /**

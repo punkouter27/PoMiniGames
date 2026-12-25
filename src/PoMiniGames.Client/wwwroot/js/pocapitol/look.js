@@ -378,18 +378,24 @@ export function createPolycarbonateMaterial({ color = '#c4e0ea', opacity = 0.42,
  */
 export function addSubsurfaceScattering(material, { wrap = 0.38, scatterColor = '#d95a42', scatterIntensity = 0.45 } = {}) {
     const sun = sssSun;
-    // A constant, not a uniform. As a uniform it made a third vec3 in a row in the per-object block,
-    // just ahead of the model matrix, and on WebGPU (three r186) the crowd's skinned bodies then drew
-    // nowhere: only their hats, which are separate meshes, were left.
+    // Constants, not uniforms: extra vec3 uniforms in a row once shifted the WebGPU crowd block.
     const color = TSL.color(new THREE.Color(scatterColor));
+    const skinBoost = TSL.color(new THREE.Color('#ff6a46'));
+    const kindAttr = TSL.attribute('aCloth', 'float');
     material.emissiveNode = TSL.Fn(() => {
+        const isSkin = TSL.smoothstep(7.5, 8.0, kindAttr).mul(TSL.smoothstep(8.5, 8.0, kindAttr));
         const sssDot = TSL.dot(TSL.normalViewGeometry, sun.dirView);
-        const wrapVal = TSL.max(0, sssDot.add(wrap).div(1 + wrap));
-        const term = TSL.smoothstep(-0.28, 0.28, TSL.abs(sssDot).negate());
-        // Light that passed through the far side glows most when it is behind the viewer's line of
-        // sight: cloth and ears rim-brighten against the low sun.
+        const effWrap = TSL.mix(TSL.float(wrap), TSL.float(0.62), isSkin);
+        const wrapVal = TSL.max(0, sssDot.add(effWrap).div(effWrap.add(1)));
+        const term = TSL.smoothstep(-0.32, 0.32, TSL.abs(sssDot).negate());
+        // Light passing through ears, nose wings, and thin cloth glows strongest against grazing view rays.
         const back = TSL.pow(TSL.clamp(TSL.dot(TSL.normalViewGeometry.negate(), TSL.positionViewDirection), 0, 1), 2);
-        return color.mul(sun.color).mul(term).mul(scatterIntensity).mul(wrapVal).mul(back.mul(0.45).add(0.55)).mul(sun.on);
+        const rim = TSL.pow(TSL.clamp(TSL.dot(TSL.normalViewGeometry, TSL.positionViewDirection), 0, 1).oneMinus(), 2.4);
+        const tint = TSL.mix(color, skinBoost, isSkin);
+        const amp = TSL.mix(TSL.float(scatterIntensity), TSL.float(0.68), isSkin);
+        const scatter = tint.mul(sun.color).mul(term).mul(amp).mul(wrapVal).mul(back.mul(0.55).add(0.45));
+        const earRim = skinBoost.mul(rim).mul(isSkin).mul(0.16);
+        return scatter.add(earRim).mul(sun.on);
     })();
     return material;
 }
@@ -478,11 +484,19 @@ function buildFabricGraph(detail) {
                 rough.assign(mix(0.7, 0.28, tape));
                 tone.assign(fine.mul(0.08).add(0.96));
             }).ElseIf(kind.equal(8), () => {
-                // Skin, and what a raw afternoon does to it: nose and cheeks go red.
-                const cold = smoothstep(-0.13, -0.2, fp.z).mul(smoothstep(1.7, 1.75, fp.y)).mul(smoothstep(1.81, 1.85, fp.y).oneMinus());
-                base.assign(mix(base, base.mul(vec3(1.14, 0.88, 0.86)), cold.mul(0.55)));
-                tone.assign(nz(40).mul(0.06).add(0.97));
-                rough.assign(0.62);
+                // Living skin: cold-reddened cheeks & nose, subtle eye-socket & under-chin AO,
+                // fine dermal pore micro-relief, and natural skin roughness.
+                const onFront = smoothstep(-0.08, -0.2, fp.z);
+                const cold = onFront.mul(smoothstep(1.7, 1.75, fp.y)).mul(smoothstep(1.81, 1.85, fp.y).oneMinus());
+                const socket = onFront.mul(smoothstep(0.055, 0.0, abs(abs(fp.x).sub(0.078))))
+                    .mul(smoothstep(0.04, 0.0, abs(fp.y.sub(1.838))));
+                const underChin = smoothstep(1.71, 1.62, fp.y).mul(smoothstep(1.57, 1.63, fp.y));
+                const tZone = onFront.mul(smoothstep(0.06, 0.0, abs(fp.x))).mul(smoothstep(1.76, 1.88, fp.y));
+                base.assign(mix(base, base.mul(vec3(1.16, 0.86, 0.82)), cold.mul(0.58)));
+                base.mulAssign(socket.mul(0.24).oneMinus()).mulAssign(underChin.mul(0.18).oneMinus());
+                tone.assign(nz(46).mul(0.07).add(fine.mul(0.05)).add(0.94));
+                height.assign(fine.mul(0.00055));
+                rough.assign(mix(0.54, 0.36, tZone.mul(0.65)));
             }).ElseIf(kind.equal(9), () => {
                 // Leather, rubber, and the eye: smooth, and a boot has a darker sole.
                 tone.assign(TSL.select(fp.y.lessThan(0.035), 0.55, fine.mul(0.1).add(0.94)));
@@ -493,9 +507,11 @@ function buildFabricGraph(detail) {
                 tone.assign(mix(fine.mul(0.1).add(0.95), 0.35, belt));
                 rough.assign(mix(0.86, 0.4, belt));
             }).ElseIf(kind.equal(11), () => {
-                tone.assign(fine.mul(0.3).add(0.82));
-                height.assign(fine.mul(0.0015));
-                rough.assign(0.97);
+                // Directional hair-strand grooves for natural fiber sheen breakup.
+                const strands = sin(fp.x.mul(185).add(fp.z.mul(120)).add(nz(22).mul(2.4))).mul(fineFade);
+                tone.assign(strands.mul(0.12).add(fine.mul(0.2)).add(0.84));
+                height.assign(strands.mul(0.0014).add(fine.mul(0.0009)));
+                rough.assign(0.62);
             }).Else(() => {
                 tone.assign(fine.mul(0.1).add(0.95));
                 height.assign(fine.mul(0.0006));

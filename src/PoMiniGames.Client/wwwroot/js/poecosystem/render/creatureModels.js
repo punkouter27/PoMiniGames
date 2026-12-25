@@ -40,7 +40,7 @@ import {
   AnimationMixer, BufferAttribute, Color, DataTexture, DynamicDrawUsage, Euler, FloatType, InstancedBufferAttribute,
   InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, Quaternion, RGBAFormat, Vector3,
 } from 'three-eco/webgpu';
-import { attribute, cross, dot, float, int, ivec2, mix, textureLoad, uniform, vec3, vec4 } from 'three-eco/tsl';
+import { attribute, cross, dot, float, int, ivec2, mix, normalLocal, textureLoad, uniform, vec3, vec4 } from 'three-eco/tsl';
 import { SPECIES } from '../sim/creatures/species.js';
 import { GOAL } from '../sim/behavior/utility.js';
 import { RIGS, rigFor } from '../sim/physics/ragdoll.js';
@@ -94,17 +94,24 @@ export function bakeModel(gltf) {
   const bones = skeleton.bones; const J = bones.length;
 
   // Geometry: every mesh on that skeleton, in the model's own space at bind pose.
-  const position = []; const colour = []; const joint = []; const index = [];
-  const p = new Vector3();
+  const position = []; const normal = []; const colour = []; const joint = []; const index = [];
+  const p = new Vector3(); const n = new Vector3(); const nm = new Matrix4();
   for (const mesh of skinned) {
     if (mesh.skeleton !== skeleton) continue;
     const g = mesh.geometry;
-    const pos = g.getAttribute('position'); const col = g.getAttribute('color');
+    const pos = g.getAttribute('position'); const nrm = g.getAttribute('normal'); const col = g.getAttribute('color');
     const si = g.getAttribute('skinIndex'); const sw = g.getAttribute('skinWeight');
+    nm.extractRotation(mesh.bindMatrix);
     const base = position.length / 3;
     for (let i = 0; i < pos.count; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(mesh.bindMatrix);
       position.push(p.x, p.y, p.z);
+      if (nrm) {
+        n.fromBufferAttribute(nrm, i).applyMatrix4(nm).normalize();
+        normal.push(n.x, n.y, n.z);
+      } else {
+        normal.push(0, 1, 0);
+      }
       if (col) colour.push(col.getX(i), col.getY(i), col.getZ(i)); else colour.push(1, 1, 1);
       let best = 0; let weight = -1;
       for (let k = 0; k < 4; k++) { const w = sw ? sw.getComponent(i, k) : (k === 0 ? 1 : 0); if (w > weight) { weight = w; best = si ? si.getComponent(i, k) : 0; } }
@@ -112,6 +119,22 @@ export function bakeModel(gltf) {
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) index.push(base + g.index.getX(i));
     else for (let i = 0; i < pos.count; i++) index.push(base + i);
+  }
+  // Smooth vertex normals computed from indexed topology so humans shade organically (no boxy facets).
+  const smoothN = new Float32Array(position.length);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
+    const ux = position[b] - position[a], uy = position[b + 1] - position[a + 1], uz = position[b + 2] - position[a + 2];
+    const vx = position[c] - position[a], vy = position[c + 1] - position[a + 1], vz = position[c + 2] - position[a + 2];
+    const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+    smoothN[a] += fx; smoothN[a + 1] += fy; smoothN[a + 2] += fz;
+    smoothN[b] += fx; smoothN[b + 1] += fy; smoothN[b + 2] += fz;
+    smoothN[c] += fx; smoothN[c + 1] += fy; smoothN[c + 2] += fz;
+  }
+  for (let i = 0; i < smoothN.length; i += 3) {
+    const l = Math.hypot(smoothN[i], smoothN[i + 1], smoothN[i + 2]);
+    if (l > 1e-6) { smoothN[i] /= l; smoothN[i + 1] /= l; smoothN[i + 2] /= l; }
+    else { smoothN[i] = normal[i]; smoothN[i + 1] = normal[i + 1]; smoothN[i + 2] = normal[i + 2]; }
   }
 
   // The texture: for each clip, each frame, each joint, the top three rows of
@@ -158,6 +181,7 @@ export function bakeModel(gltf) {
 
   const geometry = new InstancedBufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('normal', new BufferAttribute(smoothN, 3));
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(colour), 3));
   geometry.setAttribute('aJoint', new BufferAttribute(new Float32Array(joint), 1));
   geometry.setIndex(index);
@@ -170,8 +194,13 @@ export function bakeModel(gltf) {
  * which is what a lens paints on.
  */
 class CreatureMaterial extends EcoLambertMaterial {
-  constructor(texture, plain) {
-    super({ flatShading: true }, { rim: 0.42, mottle: 0.16, mottleScale: 0.9, lens: false });
+  constructor(texture, plain, human = false) {
+    super(
+      { flatShading: !human },
+      human
+        ? { rim: 0.48, rimColor: 0xffd2b8, sss: 0.28, sheen: 0.24, roughness: 0.66, mottle: 0.14, mottleScale: 0.85, lens: false }
+        : { rim: 0.42, mottle: 0.16, mottleScale: 0.9, lens: false },
+    );
     const col = int(attribute('aJoint', 'float').mul(3).add(0.5));
     const pose = attribute('aPose', 'vec4');          // x, y, z, scale
     const q = attribute('aRot', 'vec4');
@@ -188,11 +217,29 @@ class CreatureMaterial extends EcoLambertMaterial {
     const clip = (anim) => mix(at(anim.x), at(anim.y), anim.z);
     const local = mix(clip(a), clip(b), a.w).mul(pose.w);
     // v' = v + 2 q.xyz x (q.xyz x v + q.w v)
-    const turned = local.add(cross(q.xyz, cross(q.xyz, local).add(local.mul(q.w))).mul(2));
-    this.positionNode = pose.xyz.add(turned);
+    const turnQ = (v) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
+    this.positionNode = pose.xyz.add(turnQ(local));
+    // Smooth skinned normals for human figures so skin & tunic wrap light organically.
+    if (human) {
+      const bindN = vec3(attribute('normal', 'vec3'));
+      const atN = (row) => {
+        const y = int(row.add(0.5));
+        return vec3(
+          dot(textureLoad(texture, ivec2(col, y)).xyz, bindN),
+          dot(textureLoad(texture, ivec2(col.add(1), y)).xyz, bindN),
+          dot(textureLoad(texture, ivec2(col.add(2), y)).xyz, bindN));
+      };
+      const nLocal = mix(mix(atN(a.x), atN(a.y), a.z), mix(atN(b.x), atN(b.y), b.z), a.w);
+      this._skinnedNormal = turnQ(nLocal).normalize();
+    }
     this.tintNode = attribute('aTint', 'vec3');
     this.colorNode = mix(attribute('color', 'vec3'), vec3(1, 1, 1), plain).mul(this.tintNode);
-    this.ecoKey += ':creature';
+    this.ecoKey += human ? ':creature:human' : ':creature';
+  }
+
+  setupPosition(builder) {
+    if (this._skinnedNormal) normalLocal.assign(this._skinnedNormal);
+    return super.setupPosition(builder);
   }
 
   setupLighting(builder) {
@@ -275,7 +322,7 @@ export function createCreatureModels(scene, cap, { loader = null } = {}) {
       count: 0,
     };
     geometry.instanceCount = 0;
-    s.material = new CreatureMaterial(baked.texture, plain);
+    s.material = new CreatureMaterial(baked.texture, plain, id === 3);
     s.mesh = new Mesh(geometry, s.material);
     s.mesh.frustumCulled = false;      // every vertex is placed in the shader
     s.mesh.castShadow = true;
@@ -529,6 +576,13 @@ export function computeCoatTint(speciesId, handle = 0, lifeStage = 1, season = 0
   } else if (speciesId === 2 && lifeStage === 2) {
     // Silver-muzzled elder wolf
     r = 1.06; g = 1.07; b = 1.10;
+  } else if (speciesId === 3) {
+    // Natural human complexion/tunic warmth variation across tribe members.
+    const tone = (handle * 0.6180339887) % 1;
+    r = 0.90 + tone * 0.22;
+    g = 0.85 + tone * 0.19;
+    b = 0.80 + tone * 0.16;
+    if (lifeStage === 2) { r *= 0.96; g *= 0.96; b *= 0.98; }
   }
   return { r: Math.round(r * 100) / 100, g: Math.round(g * 100) / 100, b: Math.round(b * 100) / 100 };
 }

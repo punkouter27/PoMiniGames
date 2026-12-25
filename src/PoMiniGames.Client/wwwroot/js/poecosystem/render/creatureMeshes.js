@@ -7,7 +7,7 @@
 //   BOXES   below: low-poly primitive assemblies, one InstancedMesh per (species x body part),
 //           legs swinging cosmetically with the speed. What is drawn until then, and for good
 //           if a file cannot load.
-import { BoxGeometry, Color, ConeGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Object3D } from 'three-eco/webgpu';
+import { BoxGeometry, CapsuleGeometry, Color, ConeGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Object3D, SphereGeometry } from 'three-eco/webgpu';
 import { FRAME } from '../sim/frame.js';
 import { PROP_BASE } from '../sim/core/config.js';
 import { SPECIES_ID } from '../sim/creatures/species.js';
@@ -64,13 +64,14 @@ const RIGS = {
   [SPECIES_ID.HUMAN]: {
     colour: 0xc7d2fe, scale: 1.0,
     parts: [
-      { shape: 'box', size: [0.36, 0.24, 0.26], at: [0, 1.0, 0] },
-      { shape: 'box', size: [0.4, 0.5, 0.28], at: [0, 1.4, 0] },
-      { shape: 'box', size: [0.26, 0.26, 0.26], at: [0, 1.85, 0] },
-      { shape: 'box', size: [0.12, 0.6, 0.12], at: [-0.3, 1.35, 0], leg: 1 },
-      { shape: 'box', size: [0.12, 0.6, 0.12], at: [0.3, 1.35, 0], leg: -1 },
-      { shape: 'box', size: [0.14, 0.9, 0.14], at: [-0.12, 0.45, 0], leg: -1 },
-      { shape: 'box', size: [0.14, 0.9, 0.14], at: [0.12, 0.45, 0], leg: 1 },
+      { shape: 'capsule', size: [0.16, 0.16], at: [0, 0.98, 0] },      // pelvis
+      { shape: 'capsule', size: [0.18, 0.34], at: [0, 1.38, 0] },      // torso
+      { shape: 'capsule', size: [0.06, 0.08], at: [0, 1.66, 0] },      // neck
+      { shape: 'sphere', size: [0.145, 0.165, 0.145], at: [0, 1.85, 0] }, // head
+      { shape: 'capsule', size: [0.055, 0.48], at: [-0.28, 1.33, 0], leg: 1 },  // arm L
+      { shape: 'capsule', size: [0.055, 0.48], at: [0.28, 1.33, 0], leg: -1 },  // arm R
+      { shape: 'capsule', size: [0.068, 0.68], at: [-0.11, 0.46, 0], leg: -1 }, // leg L
+      { shape: 'capsule', size: [0.068, 0.68], at: [0.11, 0.46, 0], leg: 1 },   // leg R
     ],
   },
 };
@@ -152,13 +153,23 @@ export function createCreatureMeshes(scene, cap) {
   const local = new Object3D();
   dummy.rotation.order = 'YXZ';   // yaw outermost, so pitch and roll are about the body's own axes
   for (const [id, rig] of Object.entries(RIGS)) {
+    const isHuman = Number(id) === SPECIES_ID.HUMAN;
     // Fur/skin grain at a body scale, and a sky-tinted rim so a creature separates from the
     // ground it stands on at a distance (materials.js).
-    const material = ecoLambert({ color: rig.colour, flatShading: true }, { rim: 0.42, mottle: 0.16, mottleScale: 0.9, lens: true });
+    const material = ecoLambert(
+      { color: rig.colour, flatShading: !isHuman },
+      isHuman
+        ? { rim: 0.48, rimColor: 0xffd2b8, sss: 0.22, sheen: 0.18, roughness: 0.68, mottle: 0.14, mottleScale: 0.85, lens: true }
+        : { rim: 0.42, mottle: 0.16, mottleScale: 0.9, lens: true },
+    );
     const parts = rig.parts.map((p) => {
-      const geo = p.shape === 'cone'
-        ? new ConeGeometry(p.size[0], p.size[1], 5)
-        : new BoxGeometry(p.size[0], p.size[1], p.size[2]);
+      let geo;
+      if (p.shape === 'cone') geo = new ConeGeometry(p.size[0], p.size[1], 5);
+      else if (p.shape === 'capsule') geo = new CapsuleGeometry(p.size[0], p.size[1], 4, 10);
+      else if (p.shape === 'sphere') {
+        geo = new SphereGeometry(p.size[0], 12, 10);
+        if (p.size[1] && p.size[1] !== p.size[0]) geo.scale(1, p.size[1] / p.size[0], (p.size[2] ?? p.size[0]) / p.size[0]);
+      } else geo = new BoxGeometry(p.size[0], p.size[1], p.size[2]);
       const mesh = new InstancedMesh(geo, material, cap);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       // A white instance colour from the start: the node material compiles its lens term

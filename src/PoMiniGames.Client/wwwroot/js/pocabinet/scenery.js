@@ -23,6 +23,7 @@
 // module (a handful of small canvases) and live for the page.
 
 import * as THREE from './three.js';
+import { mergeGeometries } from 'three-eco/addons/utils/BufferGeometryUtils.js';
 import { KERB_INNER, KERB_OUTER } from './physics.js';
 import { raised } from './kerbs.js';
 import { wind, water, flutter } from './materials.js';
@@ -1022,18 +1023,52 @@ export class Scenery {
         }
     }
 
-    // ── Press pen: photographers with flashbulbs, on the right of the start straight ──
+    // ── Press pen: sculpted photographers with DSLR telephoto cameras & flashbulbs ──
     buildPressPen() {
         const t = this.track;
         const sides = [1];
         const perSide = 14;
-        const bodyGeom = new THREE.CylinderGeometry(0.22, 0.26, 1.2, 6);
-        const headGeom = new THREE.SphereGeometry(0.17, 8, 6);
-        const camGeom = new THREE.BoxGeometry(0.24, 0.18, 0.3);
+        const norm = (g) => (g.index ? g.toNonIndexed() : g);
+        const mkGeo = (parts) => {
+            const m = mergeGeometries(parts.map(norm), false);
+            for (const g of parts) g.dispose();
+            m.computeVertexNormals();
+            return m;
+        };
+        // Photographer torso: tapered jacket, rounded shoulders, bent arms raised holding camera.
+        const pTorso = new THREE.CylinderGeometry(0.22, 0.24, 0.78, 10); pTorso.scale(1.08, 1, 0.72); pTorso.translate(0, 0.2, 0);
+        const pLegs = new THREE.CylinderGeometry(0.18, 0.16, 0.56, 10); pLegs.scale(1.08, 1, 0.72); pLegs.translate(0, -0.35, 0);
+        const pShL = new THREE.SphereGeometry(0.085, 8, 7); pShL.translate(-0.23, 0.48, 0);
+        const pShR = new THREE.SphereGeometry(0.085, 8, 7); pShR.translate(0.23, 0.48, 0);
+        const pArmL = new THREE.CapsuleGeometry(0.05, 0.34, 3, 7); pArmL.rotateX(1.15); pArmL.rotateY(-0.3); pArmL.translate(-0.18, 0.52, 0.16);
+        const pArmR = new THREE.CapsuleGeometry(0.05, 0.34, 3, 7); pArmR.rotateX(1.15); pArmR.rotateY(0.3); pArmR.translate(0.18, 0.52, 0.16);
+        const bodyGeom = mkGeo([pTorso, pLegs, pShL, pShR, pArmL, pArmR]);
+
+        // Sculpted human head + neck + nose silhouette.
+        const pNeck = new THREE.CylinderGeometry(0.055, 0.068, 0.12, 8); pNeck.translate(0, -0.14, 0);
+        const pSkull = new THREE.SphereGeometry(0.145, 12, 10); pSkull.scale(0.92, 1.12, 1.0);
+        const pNose = new THREE.SphereGeometry(0.025, 7, 6); pNose.translate(0, -0.01, 0.138);
+        const headGeom = mkGeo([pNeck, pSkull, pNose]);
+
+        // Hair / press cap crown.
+        const pHair = new THREE.SphereGeometry(0.152, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.55);
+        pHair.scale(0.95, 1.08, 1.02); pHair.translate(0, 0.02, -0.012);
+        const pBrim = new THREE.BoxGeometry(0.18, 0.022, 0.14); pBrim.translate(0, 0.05, 0.145);
+        const hatGeom = mkGeo([pHair, pBrim]);
+
+        // Detailed DSLR camera body + telephoto lens barrel.
+        const cBody = new THREE.BoxGeometry(0.24, 0.16, 0.14);
+        const cPrism = new THREE.BoxGeometry(0.1, 0.06, 0.12); cPrism.translate(0, 0.1, 0);
+        const cLens = new THREE.CylinderGeometry(0.06, 0.068, 0.24, 10); cLens.rotateX(Math.PI / 2); cLens.translate(0, -0.01, 0.18);
+        const camGeom = mkGeo([cBody, cPrism, cLens]);
+
         const total = sides.length * perSide;
-        const bodies = new THREE.InstancedMesh(bodyGeom, lam('#ffffff'), total);
-        const heads = new THREE.InstancedMesh(headGeom, lam('#d9a982'), total);
-        const cams = new THREE.InstancedMesh(camGeom, lam('#111111'), total);
+        const bodies = new THREE.InstancedMesh(bodyGeom, lam('#ffffff', { roughness: 0.88 }), total);
+        const heads = new THREE.InstancedMesh(headGeom, lam('#ffffff', { roughness: 0.6 }), total);
+        const hats = new THREE.InstancedMesh(hatGeom, lam('#ffffff', { roughness: 0.78 }), total);
+        const cams = new THREE.InstancedMesh(camGeom, lam('#14161a', { roughness: 0.32, metalness: 0.45 }), total);
+        const skinPal = [0xe8c0a0, 0xd4a480, 0xb88460, 0x906044, 0x6e4730, 0xf0d2bc];
+        const hairPal = [0x1c1917, 0x3b2a1e, 0x6b533b, 0x8f8a82, 0x2c3442, 0x422424];
         const dummy = new THREE.Object3D();
         const color = new THREE.Color();
         let n = 0;
@@ -1042,37 +1077,40 @@ export class Scenery {
                 const d = -200 + i * 24 + this.rng() * 8;
                 const lat = s * (wallAtDist(t, d, s) + 10 + this.rng() * 6);
                 const p = simAt(t, d, lat);
-                // Near a kinked start the offset point can land on another stretch of road.
                 if (!clearOfTrack(t, p.x, p.y, 6)) continue;
                 const inward = { x: s * p.ty, z: -s * p.tx };
                 const x = p.x / WS, z = p.y / WS;
                 const gy = this.gy(p.x, p.y);
                 const yaw = yawTo(inward.x - p.tx * 0.4, inward.z - p.ty * 0.4);
                 dummy.rotation.set(0, yaw, 0);
-                dummy.position.set(x, gy + 0.6, z);
+                dummy.scale.set(1, 1, 1);
+                dummy.position.set(x, gy + 0.62, z);
                 dummy.updateMatrix();
                 bodies.setMatrixAt(n, dummy.matrix);
                 color.setHSL(this.rng(), 0.25, 0.18 + this.rng() * 0.2);
                 bodies.setColorAt(n, color);
-                dummy.position.set(x, gy + 1.35, z);
+                dummy.position.set(x, gy + 1.38, z);
                 dummy.updateMatrix();
                 heads.setMatrixAt(n, dummy.matrix);
+                heads.setColorAt(n, color.setHex(skinPal[Math.floor(this.rng() * skinPal.length)]));
+                hats.setMatrixAt(n, dummy.matrix);
+                hats.setColorAt(n, color.setHex(hairPal[Math.floor(this.rng() * hairPal.length)]));
                 const fwd = { x: Math.sin(yaw), z: Math.cos(yaw) };
-                const cx = x + fwd.x * 0.25, cz = z + fwd.z * 0.25;
-                dummy.position.set(cx, gy + 1.35, cz);
+                const cx = x + fwd.x * 0.26, cz = z + fwd.z * 0.26;
+                dummy.position.set(cx, gy + 1.32, cz);
                 dummy.updateMatrix();
                 cams.setMatrixAt(n, dummy.matrix);
                 const flash = new THREE.Sprite(new THREE.SpriteMaterial({
                     map: glowTexture(), color: hdr('#eef4ff', 8), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0,
                 }));
-                flash.position.set(cx + fwd.x * 0.2, gy + 1.4, cz + fwd.z * 0.2);
+                flash.position.set(cx + fwd.x * 0.34, gy + 1.34, cz + fwd.z * 0.34);
                 flash.scale.set(2.6, 2.6, 1);
                 this.group.add(flash);
-                this.flashes.push({ sprite: flash, t: 0, delay: -1, pos: { x: cx, y: gy + 1.4, z: cz } });
+                this.flashes.push({ sprite: flash, t: 0, delay: -1, pos: { x: cx, y: gy + 1.34, z: cz } });
                 n++;
             }
         }
-        for (const m of [bodies, heads, cams]) {
+        for (const m of [bodies, heads, hats, cams]) {
             m.count = n;
             m.instanceMatrix.needsUpdate = true;
             if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -1081,19 +1119,43 @@ export class Scenery {
         }
     }
 
-    // ── Grandstand: four stepped rows of fans facing the start straight ──
+    // ── Grandstand: four stepped rows of sculpted human fans facing the start straight ──
     buildGrandstand() {
         const t = this.track;
-        // Opposite the press pen.
         const mid = 0;
         const side = -1;
         const cols = 26, rows = 4, spacing = 6;
+        const norm = (g) => (g.index ? g.toNonIndexed() : g);
+        const mkGeo = (parts) => {
+            const m = mergeGeometries(parts.map(norm), false);
+            for (const g of parts) g.dispose();
+            m.computeVertexNormals();
+            return m;
+        };
         const stepGeom = new THREE.BoxGeometry(0.62, 0.5, 1.1);
-        const bodyGeom = new THREE.BoxGeometry(0.34, 0.55, 0.26);
-        const headGeom = new THREE.SphereGeometry(0.15, 8, 6);
+        // Sculpted seated human torso: tapered chest, rounded shoulders, upper arms, collar.
+        const fChest = new THREE.CylinderGeometry(0.175, 0.145, 0.46, 10); fChest.scale(1.12, 1, 0.72);
+        const fShL = new THREE.SphereGeometry(0.072, 8, 7); fShL.translate(-0.185, 0.18, 0);
+        const fShR = new THREE.SphereGeometry(0.072, 8, 7); fShR.translate(0.185, 0.18, 0);
+        const fArmL = new THREE.CapsuleGeometry(0.044, 0.24, 3, 7); fArmL.rotateZ(0.14); fArmL.translate(-0.2, 0.02, 0.04);
+        const fArmR = new THREE.CapsuleGeometry(0.044, 0.24, 3, 7); fArmR.rotateZ(-0.14); fArmR.translate(0.2, 0.02, 0.04);
+        const bodyGeom = mkGeo([fChest, fShL, fShR, fArmL, fArmR]);
+        // Sculpted human head + neck + nose silhouette.
+        const fNeck = new THREE.CylinderGeometry(0.046, 0.056, 0.1, 8); fNeck.translate(0, -0.14, 0);
+        const fSkull = new THREE.SphereGeometry(0.135, 12, 10); fSkull.scale(0.92, 1.1, 1.0);
+        const fNose = new THREE.SphereGeometry(0.022, 7, 5); fNose.translate(0, -0.01, 0.128);
+        const headGeom = mkGeo([fNeck, fSkull, fNose]);
+        // Contoured hair crown / team cap silhouette.
+        const hatGeom = new THREE.SphereGeometry(0.142, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.56);
+        hatGeom.scale(0.95, 1.08, 1.02);
+        hatGeom.translate(0, 0.016, -0.014);
+
         const steps = new THREE.InstancedMesh(stepGeom, lam('#8d8f94'), cols * rows);
-        const bodies = new THREE.InstancedMesh(bodyGeom, lam('#ffffff'), cols * rows);
-        const heads = new THREE.InstancedMesh(headGeom, lam('#ffffff'), cols * rows);
+        const bodies = new THREE.InstancedMesh(bodyGeom, lam('#ffffff', { roughness: 0.88 }), cols * rows);
+        const heads = new THREE.InstancedMesh(headGeom, lam('#ffffff', { roughness: 0.62 }), cols * rows);
+        const hats = new THREE.InstancedMesh(hatGeom, lam('#ffffff', { roughness: 0.74 }), cols * rows);
+        const skinPal = [0xefd0b6, 0xe2b896, 0xcf9b74, 0xb5805a, 0x8f6043, 0x6b452f, 0xd8a882];
+        const hairHatPal = [0x1c1917, 0x3b2a1e, 0x5f4b38, 0x8c7b6a, 0xb8a898, 0xa82828, 0x1d3f7a, 0x262930, 0xc8a440];
         const dummy = new THREE.Object3D();
         const color = new THREE.Color();
         const fans = [];
@@ -1106,8 +1168,6 @@ export class Scenery {
             if (!clearOfTrack(t, base.x, base.y, 4) || !clearOfTrack(t, back.x, back.y, 4) || this.excluded(base.x, base.y)) continue;
             const inward = { x: side * base.ty, z: -side * base.tx };
             const yaw = yawTo(inward.x, inward.z);
-            // The stand is built level off the ground at its front row; every step runs down
-            // into the slope wherever the ground falls away behind.
             const front = this.gy(base.x, base.y);
             for (let r = 0; r < rows; r++) {
                 const p = simAt(t, d, side * (wall + 9 + r * 11));
@@ -1119,23 +1179,22 @@ export class Scenery {
                 dummy.updateMatrix();
                 steps.setMatrixAt(n, dummy.matrix);
                 dummy.scale.set(1, 1, 1);
-                const seat = top + 0.02;   // top of this row's step
+                const seat = top + 0.02;
                 color.setHSL(this.rng(), 0.55, 0.35 + this.rng() * 0.25);
                 bodies.setColorAt(n, color);
-                color.setHSL(0.07, 0.4, 0.35 + this.rng() * 0.35);
-                heads.setColorAt(n, color);
+                heads.setColorAt(n, color.setHex(skinPal[Math.floor(this.rng() * skinPal.length)]));
+                hats.setColorAt(n, color.setHex(hairHatPal[Math.floor(this.rng() * hairHatPal.length)]));
                 fans.push({ x, z, seat, yaw, phase: this.rng() * Math.PI * 2, rate: 7 + this.rng() * 4, i: n });
                 sx += x; sy += front; sz += z;
                 n++;
             }
         }
-        for (const m of [steps, bodies, heads]) {
+        for (const m of [steps, bodies, heads, hats]) {
             m.count = n;
             m.frustumCulled = false;
             this.group.add(m);
         }
         if (!n) return;
-        // R11: Front-edge steel safety rail along grandstand apron.
         const railGeo = new THREE.BoxGeometry(cols * spacing / WS, 0.14, 0.14);
         const railMat = lam('#b8bec7', { roughness: 0.45, metalness: 0.55 });
         const midBase = simAt(t, mid, side * (wallAtDist(t, mid, side) + 7));
@@ -1143,7 +1202,7 @@ export class Scenery {
         rail.position.set(midBase.x / WS, this.gy(midBase.x, midBase.y) + 1.15, midBase.y / WS);
         rail.rotation.y = yawTo(side * midBase.ty, -side * midBase.tx);
         this.group.add(rail);
-        this.crowd = { center: { x: sx / n, y: sy / n + 2, z: sz / n }, level: 0, fans, bodies, heads, dummy, pose: 0 };
+        this.crowd = { center: { x: sx / n, y: sy / n + 2, z: sz / n }, level: 0, fans, bodies, heads, hats, dummy, pose: 0 };
         this.poseCrowd(0);
     }
 
@@ -1154,7 +1213,7 @@ export class Scenery {
 
     poseCrowd(e) {
         const c = this.crowd;
-        const { dummy, bodies, heads } = c;
+        const { dummy, bodies, heads, hats } = c;
         for (const f of c.fans) {
             const jump = e > 0.01 ? Math.max(0, Math.sin(this.time * f.rate + f.phase)) * 0.35 * e : 0;
             dummy.rotation.set(0, f.yaw, 0);
@@ -1162,12 +1221,14 @@ export class Scenery {
             dummy.position.set(f.x, f.seat + 0.28 + jump, f.z);
             dummy.updateMatrix();
             bodies.setMatrixAt(f.i, dummy.matrix);
-            dummy.position.y = f.seat + 0.7 + jump;
+            dummy.position.y = f.seat + 0.72 + jump;
             dummy.updateMatrix();
             heads.setMatrixAt(f.i, dummy.matrix);
+            if (hats) hats.setMatrixAt(f.i, dummy.matrix);
         }
         bodies.instanceMatrix.needsUpdate = true;
         heads.instanceMatrix.needsUpdate = true;
+        if (hats) hats.instanceMatrix.needsUpdate = true;
     }
 
     /** Fire the press pen: `strength` 0..1 is the share of cameras that go off. */

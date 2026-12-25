@@ -7,6 +7,7 @@ import {
   screenCoordinate, select, sin, smoothstep, step, texture, uniform, vec2, vec3, vec4, viewportDepthTexture,
 } from 'three-eco/tsl';
 import { RectAreaLightTexturesLib } from 'three-eco/addons/lights/RectAreaLightTexturesLib.js';
+import { mergeGeometries } from 'three-eco/addons/utils/BufferGeometryUtils.js';
 import { createSoftGrid } from './softChain.js';
 import { spawnBatch } from './debrisField.js';
 import { createClothGrid, createImpactSoftBody } from '../platform/3d/softBody.js';
@@ -1020,8 +1021,95 @@ export function updateAtmosphere(arena, dt, t, excited, phones = 0) {
 //
 // `lift` is how much of the lean this mesh takes: a torso tips from its base (0 at the
 // seat, 1 at the shoulders), a head rides the top of it.
+// Sculpted instanced human spectator torso (tapered chest + rounded deltoid shoulders + upper arms + neck).
+function buildSpectatorTorsoGeo() {
+  const parts = [];
+  const chest = new THREE.CylinderGeometry(0.195, 0.155, 0.72, 12);
+  chest.scale(1.12, 1.0, 0.68);
+  chest.translate(0, -0.04, 0);
+  parts.push(chest);
+
+  for (const s of [-1, 1]) {
+    const sh = new THREE.SphereGeometry(0.088, 10, 8);
+    sh.scale(1.1, 0.85, 0.92);
+    sh.translate(s * 0.22, 0.24, 0);
+    parts.push(sh);
+    const arm = new THREE.CapsuleGeometry(0.056, 0.36, 3, 8);
+    arm.rotateZ(s * 0.1);
+    arm.translate(s * 0.245, -0.02, 0.02);
+    parts.push(arm);
+  }
+  const neck = new THREE.CylinderGeometry(0.056, 0.068, 0.24, 10);
+  neck.translate(0, 0.40, 0);
+  parts.push(neck);
+
+  const normalized = parts.map((g) => (g.index ? g.toNonIndexed() : g));
+  const merged = mergeGeometries(normalized, false);
+  for (const g of parts) g.dispose();
+  for (const g of normalized) if (!parts.includes(g)) g.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
+
+// Sculpted instanced spectator head (craniofacial oval + nose + hair crown vertex-colored darker).
+// Face/ears stay pure white (1,1,1) so `instanceColor` supplies diverse natural skin tones.
+function buildSpectatorHeadGeo() {
+  const parts = [];
+  const paintPart = (g, r, gCol, b) => {
+    const ni = g.index ? g.toNonIndexed() : g;
+    const count = ni.attributes.position.count;
+    const cols = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      cols[i * 3] = r; cols[i * 3 + 1] = gCol; cols[i * 3 + 2] = b;
+    }
+    ni.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    return ni;
+  };
+  const skull = new THREE.SphereGeometry(0.125, 14, 12);
+  skull.scale(0.92, 1.12, 1.0);
+  parts.push(paintPart(skull, 1.0, 1.0, 1.0));
+  skull.dispose();
+
+  const nose = new THREE.SphereGeometry(0.022, 8, 6);
+  nose.scale(0.85, 1.15, 1.1);
+  nose.translate(0, -0.01, 0.118);
+  parts.push(paintPart(nose, 0.96, 0.92, 0.9));
+  nose.dispose();
+
+  for (const s of [-1, 1]) {
+    const ear = new THREE.SphereGeometry(0.028, 7, 6);
+    ear.scale(0.45, 1.1, 0.8);
+    ear.translate(s * 0.116, -0.005, -0.01);
+    parts.push(paintPart(ear, 0.95, 0.88, 0.86));
+    ear.dispose();
+  }
+
+  // Hair cap (neutral dark multiply so each spectator reads as head + hair instead of bald peg).
+  const hair = new THREE.SphereGeometry(0.132, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  hair.scale(0.95, 1.08, 1.03);
+  hair.translate(0, 0.018, -0.016);
+  parts.push(paintPart(hair, 0.24, 0.2, 0.18));
+  hair.dispose();
+
+  const merged = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
+
 function crowdBounceMaterial(uniforms, head = false, memory = null) {
-  const mat = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.9 });
+  const mat = new THREE.MeshStandardNodeMaterial({
+    color: 0xffffff,
+    roughness: head ? 0.56 : 0.86,
+    metalness: 0.0,
+    vertexColors: head,
+  });
+  // Warm dermal grazing scatter on heads; subtle arena cool rim highlight on shoulders.
+  const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0, 1);
+  const rim = pow(ndv.oneMinus(), 2.6);
+  mat.emissiveNode = head
+    ? vec3(0.92, 0.36, 0.24).mul(rim).mul(0.2)
+    : vec3(0.42, 0.52, 0.85).mul(rim).mul(0.09);
   const { uTime, uExcited, uWave, uFocus, uImpact } = uniforms;
   const seat = positionLocal.xz;
   const crowdPhase = attribute('aPhase', 'float').add(uTime.mul(1.4));
@@ -1087,8 +1175,8 @@ function buildCrowd(scene, renderer = null) {
   const group = new THREE.Group();
   group.userData.kind = 'crowd';
 
-  const skins = [0xb88a6a, 0x6b4a32, 0xd8a67f, 0x8a5d3f];
-  const shirts = [0x4a4a4a, 0x252540, 0x5a2f2f, 0x2f4a3a, 0x3a3a5c, 0x6b5a2f];
+  const skins = [0xe8bea0, 0xd4a27d, 0xb88462, 0x946344, 0x704932, 0xefd0b6, 0xc9936d];
+  const shirts = [0x3c414d, 0x222942, 0x5c2c2e, 0x2c4b3c, 0x393c62, 0x6b582e, 0x4c374e, 0x2e455c, 0x6c655c];
 
   const ring = 7.6;
   const rows = [
@@ -1106,9 +1194,9 @@ function buildCrowd(scene, renderer = null) {
   };
   const memory = createCrowdMemory(renderer, total, uniforms);
   const torsoMesh = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.42, 0.9, 0.28), crowdBounceMaterial(uniforms, false, memory), total);
+    buildSpectatorTorsoGeo(), crowdBounceMaterial(uniforms, false, memory), total);
   const headMesh = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.24, 0.26, 0.24), crowdBounceMaterial(uniforms, true, memory), total);
+    buildSpectatorHeadGeo(), crowdBounceMaterial(uniforms, true, memory), total);
   torsoMesh.castShadow = false;
   headMesh.castShadow = false;
 
@@ -1140,14 +1228,14 @@ function buildCrowd(scene, renderer = null) {
       torsoMesh.setColorAt(id, color.setHex(shirts[(Math.random() * shirts.length) | 0]));
 
       s.set(1, 1, 1);
-      p.set(x, y + 1.05 * heightJitter, z);
+      p.set(x, y + 0.99 * heightJitter, z);
       m.compose(p, q, s);
       headMesh.setMatrixAt(id, m);
       headMesh.setColorAt(id, color.setHex(skins[(Math.random() * skins.length) | 0]));
 
       phases[id] = Math.random() * Math.PI * 2;
       if (memory) memory.seats.value.array.set([x, z, Math.random(), 0], id * 4);
-      spots.push({ x, y: y + 1.05 * heightJitter, z });
+      spots.push({ x, y: y + 0.99 * heightJitter, z });
       id++;
     }
   }

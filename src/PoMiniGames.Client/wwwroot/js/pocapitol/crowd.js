@@ -1,5 +1,6 @@
 import * as THREE from 'three-eco/webgpu';
 import * as TSL from 'three-eco/tsl';
+import { mergeGeometries } from 'three-eco/addons/utils/BufferGeometryUtils.js';
 import { addWave, billboard, createPolycarbonateMaterial, addSubsurfaceScattering, addFabric, CLOTH } from './look.js';
 import { mirror } from './nodes.js';
 import { BONES as RIG_BONES, REGIONS, buildFigure } from './rig.js';
@@ -122,10 +123,10 @@ export const coats = ['#715945', '#303c4b', '#645f4d', '#793d34', '#8b775b', '#3
     '#2d3a2a', '#8a8f96', '#1a1c20', '#5a1f24'];
 const suits = ['#27303f', '#3a3f48', '#1f2a3a', '#4a4650', '#2f3b33'];
 const pants = ['#3b4a63', '#2a2f38', '#6b6250', '#1d1f22', '#4d5560', '#34405a'];
-const hairs = ['#2b2118', '#4a3524', '#6e5a43', '#9a8f84', '#b89a64', '#1c1a18'];
+const hairs = ['#261c14', '#3f2c1c', '#5e4a35', '#7d6a55', '#9c9286', '#b89a64', '#1a1715', '#6e422b'];
 const knits = ['#a93737', '#2b3f66', '#3a3a3a', '#7d7f45', '#c9c3b5', '#5a2d3c'];
-const skins = ['#d4b28e', '#b98f6c', '#90694e', '#debfa3', '#73533e'];
-const lips = ['#b07f6b', '#96685a', '#74503f', '#bd8c7c', '#5c3f31'];
+const skins = ['#e6c7ab', '#d8b28e', '#c69974', '#b0825f', '#92674a', '#74513b', '#ecceb6', '#c99b76'];
+const lips = ['#bc8474', '#a87262', '#8f5d4d', '#74503f', '#c29080', '#5c3f31', '#b27a6d'];
 
 /**
  * A random slice of the placard list for this scene. Every distinct board costs one instanced
@@ -854,7 +855,16 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
     contact.mesh.layers.set(1);
 
     const head = { bone: 'head' };
-    part('hair', dome, cloth, [0, 1.87, 0.02], [0.84, 0.75, 0.92], hair, false, head);
+    // Fuller contoured hair cap (crown + back nape taper) so bare-headed figures read organically.
+    const hairCrown = new THREE.SphereGeometry(0.255, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    hairCrown.scale(0.86, 0.82, 0.96);
+    hairCrown.translate(0, 0.015, 0.01);
+    const hairNape = new THREE.CylinderGeometry(0.2, 0.16, 0.17, 10, 1, false, Math.PI * 0.55, Math.PI * 0.9);
+    hairNape.translate(0, -0.06, 0.06);
+    const hairGeo = mergeGeometries([hairCrown.toNonIndexed(), hairNape.toNonIndexed()], false);
+    hairCrown.dispose(); hairNape.dispose();
+    const hairMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.62, metalness: 0.04 });
+    part('hair', hairGeo, hairMat, [0, 1.87, 0.018], [1, 1, 1], hair, false, head);
     part('beanie', dome, knit, [0, 1.9, 0.01], [0.86, 0.9, 0.9], beanie, false, head);
     part('pom', new THREE.SphereGeometry(0.07, 6, 4), knit, [0, 2.12, 0.01], [1, 1, 1], a => beanie(a) && a.id % 6 === 1, true, head);
     part('hood', dome, cloth, [0, 1.84, 0.05], [1.04, 1.12, 1.12], hood, false, head);
@@ -874,8 +884,13 @@ export function createCrowd(scene, capacity, { time, groundHeight, shadowTexture
         [0, 1.985, -0.218], [1, 1, 1], a => ballCap(a) && raider(a) && a.id % 5 !== 0, true, { ...head, rot: 0.35, yaw: Math.PI });
     part('hard-hat', dome, new THREE.MeshStandardMaterial({ color: '#e7c531', roughness: 0.5 }), [0, 1.92, 0.01], [0.98, 0.95, 1.02], hardHat, false, head);
     part('tricorn', new THREE.CylinderGeometry(0.36, 0.4, 0.13, 3), dark, [0, 2.02, 0], [1, 1, 1], tricorn, false, head);
-    // Glasses, as a dark band across the eyes.
-    part('glasses', cube, new THREE.MeshStandardMaterial({ color: '#0e1012', roughness: 0.2, metalness: 0.3 }), [0, 1.84, -0.2], [0.33, 0.05, 0.04],
+    // Two-lens wireframe sunglasses with nose bridge (1 instanced draw call).
+    const lensL = new THREE.BoxGeometry(0.12, 0.055, 0.035); lensL.translate(-0.085, 0, 0);
+    const lensR = new THREE.BoxGeometry(0.12, 0.055, 0.035); lensR.translate(0.085, 0, 0);
+    const bridge = new THREE.BoxGeometry(0.055, 0.014, 0.025); bridge.translate(0, 0.01, -0.005);
+    const glassesGeo = mergeGeometries([lensL.toNonIndexed(), lensR.toNonIndexed(), bridge.toNonIndexed()], false);
+    lensL.dispose(); lensR.dispose(); bridge.dispose();
+    part('glasses', glassesGeo, new THREE.MeshStandardMaterial({ color: '#0e1012', roughness: 0.18, metalness: 0.45 }), [0, 1.84, -0.2], [1, 1, 1],
         a => (raider(a) && a.id >= 0 && trait(a.id, 15) < 0.16) || (a.civilian && a.id % 5 === 1), true, head);
     part('backpack', cube, dark, [0, 1.28, 0.36], [0.5, 0.6, 0.24], a => raider(a) && a.id >= 0 && a.id % 5 === 2, true, { fit: 'back' });
     // Street medics: a red patch on the white tabard. A role in the crowd, not a uniform.

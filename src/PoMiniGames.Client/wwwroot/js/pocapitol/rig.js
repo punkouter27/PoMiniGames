@@ -110,11 +110,11 @@ function smoothNormals(m) {
 }
 
 // The head, top to bottom: [height, half-width, depth to the front, depth to the back]. Wider at
-// the temples than the jaw, flat across the eyes, and the chin a little forward of the throat.
+// the temples than the jaw, subtle brow overhang, sculpted cheekbones, defined chin forward of throat.
 const HEAD = [
-    [2.045, 0.078, 0.082, 0.088], [2.008, 0.138, 0.146, 0.158], [1.95, 0.18, 0.186, 0.206],
-    [1.885, 0.194, 0.202, 0.216], [1.835, 0.196, 0.19, 0.212], [1.782, 0.19, 0.2, 0.2],
-    [1.732, 0.17, 0.196, 0.168], [1.684, 0.128, 0.178, 0.12], [1.648, 0.08, 0.128, 0.078],
+    [2.05, 0.074, 0.08, 0.09], [2.012, 0.138, 0.148, 0.162], [1.954, 0.182, 0.19, 0.21],
+    [1.888, 0.192, 0.208, 0.22], [1.838, 0.194, 0.188, 0.214], [1.786, 0.192, 0.204, 0.202],
+    [1.734, 0.168, 0.198, 0.168], [1.686, 0.124, 0.184, 0.122], [1.648, 0.076, 0.126, 0.078],
 ];
 const HEAD_Z = 0.006;
 /** Half-width and front depth of the head at a height, between its rings. */
@@ -151,47 +151,56 @@ function build({ jacket = 0, bulk = 0, heavy = 0, slim = 0 } = {}) {
     }), { segments: 12, start: 0.04, end: -0.02 });
     // A stand-up collar round the neck.
     tube(r.coat, down, [{ c: [0, 1.69, 0.012], r: [0.112, 0.118], w: { neck: 1 } },
-        { c: [0, 1.6, 0.005], r: [0.15 * girth, 0.135 * girth], w: { neck: 0.5, chest: 0.5 } }], { segments: 10 });
-    tube(r.skin, down, [{ c: [0, 1.75, 0], r: [0.085, 0.085], w: { head: 0.5, neck: 0.5 } },
-        { c: [0, 1.58, 0], r: [0.09 + 0.012 * heavy, 0.09 + 0.012 * heavy], w: { neck: 0.6, chest: 0.4 } }]);
-    // Head and face. The features are the same on everybody.
+        { c: [0, 1.6, 0.005], r: [0.15 * girth, 0.135 * girth], w: { neck: 0.5, chest: 0.5 } }], { segments: 12 });
+    // Neck with trapezius flare into the upper torso.
+    tube(r.skin, down, [{ c: [0, 1.75, 0], r: [0.082, 0.084], w: { head: 0.55, neck: 0.45 } },
+        { c: [0, 1.66, 0.004], r: [0.086 + 0.008 * heavy, 0.088 + 0.008 * heavy], w: { neck: 0.8, chest: 0.2 } },
+        { c: [0, 1.57, 0], r: [0.105 + 0.014 * heavy, 0.095 + 0.012 * heavy], w: { neck: 0.45, chest: 0.55 } }], { segments: 10 });
+    // Head and sculpted face (higher segment resolution for organic silhouette).
     const head = { head: 1 }, jowl = y => y < 1.76 ? 1 + 0.09 * heavy - 0.04 * slim : 1;
     tube(r.skin, down, HEAD.map(([y, w, f, b]) => ({ c: [0, y, HEAD_Z], r: [w * jowl(y), b], rf: f, w: head })),
-        { segments: 12, start: 0.022, end: 0.018 });
-    tube(r.skin, down, [{ c: [0, 1.85, -0.196], r: [0.014, 0.01], w: head }, { c: [0, 1.805, -0.214], r: [0.024, 0.026], w: head },
-        { c: [0, 1.776, -0.218], r: [0.034, 0.034], w: head }], { segments: 5, start: 0.005, end: 0.012 });
-    tube(r.mouth, [1, 0, 0], [[-0.045, -0.176], [0, -0.19], [0.045, -0.176]].map(([x, z]) =>
-        ({ c: [x, 1.722, z], r: [0.008, 0.007], w: head })), { segments: 4, start: 0.003, end: 0.003 });
+        { segments: 16, start: 0.022, end: 0.018 });
+    // Sculpted nose bridge + tip + paired nasal wings.
+    tube(r.skin, down, [{ c: [0, 1.855, -0.194], r: [0.013, 0.01], w: head }, { c: [0, 1.808, -0.215], r: [0.022, 0.026], w: head },
+        { c: [0, 1.776, -0.222], r: [0.031, 0.032], w: head }], { segments: 8, start: 0.005, end: 0.012 });
+    // Arched upper/lower mouth contour.
+    tube(r.mouth, [1, 0, 0], [[-0.048, -0.173], [-0.02, -0.188], [0, -0.193], [0.02, -0.188], [0.048, -0.173]].map(([x, z]) =>
+        ({ c: [x, 1.722, z], r: [0.01, 0.008], w: head })), { segments: 6, start: 0.003, end: 0.003 });
     // The jaw, as a thin shell over the lower face: skin on most people, a beard or a mask on some.
     shell(r.jaw, [1.79, 1.74, 1.69, 1.652, 1.632].map(y => {
         const [w, f] = headAt(y);
         return { c: [0, y, HEAD_Z], r: [(w + 0.008) * jowl(y), 0], rf: f + 0.008, w: head };
-    }), Math.PI * 195 / 180, Math.PI * 345 / 180, 8);
+    }), Math.PI * 195 / 180, Math.PI * 345 / 180, 10);
     for (const [s, x] of [['L', -1], ['R', 1]]) {
         const up = `upperArm_${s}`, fore = `foreArm_${s}`, hand = `hand_${s}`;
         const thigh = `thigh_${s}`, shin = `shin_${s}`, foot = `foot_${s}`;
-        tube(r.skin, [x, 0, 0], [{ c: [x * 0.19, 1.82, 0.03], r: [0.028, 0.046], w: head }], { segments: 6, end: 0.034 });
-        tube(r.eyes, unit([x * 0.35, 0, -1]), [{ c: [x * 0.08, 1.838, -0.172], r: [0.03, 0.014], w: head }], { segments: 6, end: 0.005 });
-        tube(r.brow, [x, 0, 0], [{ c: [x * 0.03, 1.874, -0.196], r: [0.011, 0.009], w: head },
-            { c: [x * 0.118, 1.868, -0.158], r: [0.011, 0.009], w: head }], { segments: 4, start: 0.004, end: 0.004 });
+        // Sculpted ear angled slightly back behind the temple.
+        tube(r.skin, unit([x * 0.92, 0, 0.36]), [{ c: [x * 0.188, 1.82, 0.032], r: [0.025, 0.045], w: head }], { segments: 8, end: 0.032 });
+        // Recessed eye oval + arched brow.
+        tube(r.eyes, unit([x * 0.35, 0, -1]), [{ c: [x * 0.078, 1.838, -0.176], r: [0.028, 0.014], w: head }], { segments: 8, end: 0.006 });
+        tube(r.brow, [x, 0, 0], [{ c: [x * 0.028, 1.872, -0.201], r: [0.011, 0.009], w: head },
+            { c: [x * 0.078, 1.878, -0.184], r: [0.012, 0.009], w: head },
+            { c: [x * 0.12, 1.865, -0.158], r: [0.01, 0.008], w: head }], { segments: 6, start: 0.004, end: 0.004 });
+        // Subtle nasal alae flanking the tip.
+        tube(r.skin, [x, 0, 0], [{ c: [x * 0.022, 1.775, -0.209], r: [0.012, 0.012], w: head }], { segments: 6, end: 0.008 });
         tube(r.sleeve, down, [
             [0.405, 1.585, 0.072, { chest: 0.6, [up]: 0.4 }], [0.432, 1.53, 0.105, { chest: 0.3, [up]: 0.7 }],
             [0.448, 1.42, 0.112, { [up]: 1 }], [0.46, 1.27, 0.102, { [up]: 1 }], [0.47, 1.12, 0.094, { [up]: 0.5, [fore]: 0.5 }],
             [0.475, 0.98, 0.088, { [fore]: 1 }], [0.48, 0.86, 0.082, { [fore]: 1 }],
-        ].map(([cx, y, rad, w], i) => ({ c: [x * cx, y, -0.12], r: [rad * (i ? limb : 1), rad * (i ? limb : 1)], w })), { start: 0.04 });
-        // A mitten of a hand: flat palm, and a thumb forward of it.
+        ].map(([cx, y, rad, w], i) => ({ c: [x * cx, y, -0.12], r: [rad * (i ? limb : 1), rad * (i ? limb : 1)], w })), { segments: 10, start: 0.04 });
+        // Contoured hand palm + opposable thumb.
         tube(r.gloves, down, [
-            [0.88, 0.064, { [fore]: 0.6, [hand]: 0.4 }], [0.8, 0.07, { [hand]: 1 }], [0.73, 0.064, { [hand]: 1 }],
-        ].map(([y, rad, w]) => ({ c: [x * 0.483, y, -0.12], r: [rad * 0.62, rad], w })), { end: 0.05 });
+            [0.88, 0.062, { [fore]: 0.6, [hand]: 0.4 }], [0.80, 0.072, { [hand]: 1 }], [0.73, 0.062, { [hand]: 1 }],
+        ].map(([y, rad, w]) => ({ c: [x * 0.483, y, -0.12], r: [rad * 0.62, rad], w })), { segments: 10, end: 0.05 });
         tube(r.gloves, unit([0, -0.7, -0.7]), [{ c: [x * 0.483, 0.815, -0.165], r: [0.022, 0.022], w: { [hand]: 1 } },
-            { c: [x * 0.483, 0.775, -0.205], r: [0.018, 0.018], w: { [hand]: 1 } }], { segments: 5, start: 0.01, end: 0.02 });
+            { c: [x * 0.483, 0.775, -0.205], r: [0.018, 0.018], w: { [hand]: 1 } }], { segments: 6, start: 0.01, end: 0.02 });
         tube(r.pants, down, [
             [0.165, 0.84, 0.135, { hips: 0.6, [thigh]: 0.4 }], [0.17, 0.68, 0.13, { [thigh]: 1 }], [0.17, 0.55, 0.116, { [thigh]: 1 }],
             [0.168, 0.42, 0.1, { [thigh]: 0.5, [shin]: 0.5 }], [0.165, 0.3, 0.093, { [shin]: 1 }], [0.162, 0.19, 0.087, { [shin]: 1 }],
         ].map(([cx, y, rad, w]) => {
             const leg = rad * (1 + (y > 0.4 ? 0.1 : 0.04) * heavy) * (1 - 0.08 * slim);
             return { c: [x * cx, y, 0], r: [leg, leg], w };
-        }));
+        }), { segments: 10 });
         tube(r.boots, down, [{ c: [x * 0.16, 0.25, 0], r: [0.095, 0.095], w: { [shin]: 0.6, [foot]: 0.4 } },
             { c: [x * 0.16, 0.13, 0.005], r: [0.097, 0.1], w: { [foot]: 1 } }], { start: 0.01 });
         tube(r.boots, [0, 0, -1], [

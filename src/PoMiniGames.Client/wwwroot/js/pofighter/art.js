@@ -209,8 +209,9 @@ export function drawPicture(ctx, sheet, data, f, x, ground, dir = 1, flash = 0, 
 const LIGHT = { x: -1, y: -0.8 };                  // toward the key light (front left, above)
 /** Moves the key light (the fight drifts it slowly). x, y: the direction toward the light. */
 export function setKeyLight(x, y) { LIGHT.x = x; LIGHT.y = y; }
-const RIM = 'rgba(176, 205, 255, 1)';
-const RIM_ALPHA = 0.2;
+const RIM = 'rgba(182, 212, 255, 1)';
+const RIM_ALPHA = 0.22;
+const SSS_RIM = 'rgba(255, 178, 134, 1)';
 const GLOW = 'rgba(255, 196, 120, 1)';
 const TRAIL_SECONDS = 0.12;   // how long an after-image lingers
 const TRAIL_MOVES = new Set(['punchMid', 'kick']);
@@ -352,26 +353,38 @@ export class FighterPainter {
         ctx.restore();
     }
 
-    // The arena's light on the body layer: a rim on the edges facing the key light, shade toward
-    // the floor, and (glow) a warm rim on the side facing a hit that just landed nearby.
+    // The arena's light on the body layer: a cool window rim on the key side, a warm dermal
+    // subsurface wrap behind it, directional key-to-fill gradient, vertical grounding shade,
+    // warm floor bounce, and (glow) a warm rim on the side facing a hit that just landed nearby.
     light(W, H, dir, res, glow) {
         const { g } = this.body;
         const off = Math.max(2, Math.round(2.2 * res));   // rim thickness, in sheet px
         // The layer is drawn mirrored for dir -1, so the light's side flips inside it.
-        this.rim(W, H, LIGHT.x * dir, LIGHT.y, off, RIM, RIM_ALPHA);
+        const lx = LIGHT.x * dir;
+        this.rim(W, H, lx, LIGHT.y, Math.round(off * 1.9), SSS_RIM, 0.14);
+        this.rim(W, H, lx, LIGHT.y, off, RIM, RIM_ALPHA);
         if (glow?.k > 0) this.rim(W, H, glow.side, -0.25, off * 2, GLOW, 0.55 * Math.min(1, glow.k));
         g.globalCompositeOperation = 'source-atop';
+        // Subtle horizontal key-to-fill wrap so the photographed silhouette turns in the room light.
+        const keyX0 = lx < 0 ? 0 : W;
+        const keyX1 = lx < 0 ? W : 0;
+        const wrap = g.createLinearGradient(keyX0, 0, keyX1, 0);
+        wrap.addColorStop(0, 'rgba(210, 228, 255, 0.08)');
+        wrap.addColorStop(0.5, 'rgba(255, 232, 210, 0.02)');
+        wrap.addColorStop(1, 'rgba(18, 24, 52, 0.12)');
+        g.fillStyle = wrap;
+        g.fillRect(0, 0, W, H);
         // Shade toward the floor and a faint cool cast overall, so the photo takes the room's tone.
         const shade = g.createLinearGradient(0, 0, 0, H);
         shade.addColorStop(0, 'rgba(120, 150, 255, 0.06)');
-        shade.addColorStop(0.55, 'rgba(40, 50, 110, 0.06)');
+        shade.addColorStop(0.55, 'rgba(40, 50, 110, 0.05)');
         shade.addColorStop(1, 'rgba(10, 14, 40, 0.24)');
         g.fillStyle = shade;
         g.fillRect(0, 0, W, H);
         // Subtle warm bounce light reflected upward from the wooden floor onto legs/lower torso.
         const bounce = g.createLinearGradient(0, H, 0, H * 0.4);
-        bounce.addColorStop(0, 'rgba(185, 132, 84, 0.08)');
-        bounce.addColorStop(1, 'rgba(185, 132, 84, 0)');
+        bounce.addColorStop(0, 'rgba(195, 138, 86, 0.10)');
+        bounce.addColorStop(1, 'rgba(195, 138, 86, 0)');
         g.fillStyle = bounce;
         g.fillRect(0, H * 0.4, W, H * 0.6);
         g.globalCompositeOperation = 'source-over';
@@ -424,6 +437,14 @@ export class FighterPainter {
         ctx.fillStyle = contact;
         ctx.beginPath();
         ctx.ellipse(x, ground - 3, 70 * (0.85 + 0.15 * away), 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Intermediate ambient-occlusion ground shadow halo for realistic floor contact falloff.
+        const ao = ctx.createRadialGradient(x, ground - 4, 8, x, ground - 4, 112);
+        ao.addColorStop(0, `rgba(0,0,0,${(0.18 * away).toFixed(3)})`);
+        ao.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = ao;
+        ctx.beginPath();
+        ctx.ellipse(x, ground - 4, 112 * (0.9 + 0.1 * away), 19, 0, 0, Math.PI * 2);
         ctx.fill();
         // Tight dark contact umbra directly beneath the feet for grounded weight.
         const umbra = ctx.createRadialGradient(x, ground - 2, 2, x, ground - 2, 34);

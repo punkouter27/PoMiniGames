@@ -1,12 +1,11 @@
-// avatar.js — the voxel soldier the player and every squadmate is drawn as.
+// avatar.js — sculpted articulated soldier avatar for the player and squadmates.
 //
-// It replaces a bare capsule. Seven boxes on three pivots: legs and the off arm swing with
-// ground speed, the gun arm stays levelled at the aim line, the gun kicks when it fires and
-// glows as it heats. Render-only — the physics body is still the sphere in game.js, and
-// nothing here is read back by the simulation.
+// Replaces bare boxes with organic human proportions: sculpted cranium & jaw, facial
+// features (eyes, brows, nose), contoured helmet + visor, armored chest rig, rounded
+// shoulders, capsule limbs with knee/elbow pads & combat boots, gloved hands, and a
+// multi-part rifle. Render-only — the physics body is still the sphere in game.js.
 //
-// The group's origin is the body centre (0.9 above the feet), which is where game.js has
-// always placed the player mesh, so swapping the capsule for this moved nothing.
+// The group's origin is the body centre (0.9 above the feet), preserving game.js contracts.
 
 import * as THREE from 'three-eco/webgpu';
 import { createActorMaterial } from './materials.js';
@@ -14,24 +13,32 @@ import { createActorMaterial } from './materials.js';
 export class Avatar {
   constructor(color) {
     this.group = new THREE.Group();
-    // Everything that poses hangs off the rig, so lying down is one rotation and the name
-    // tag (a child of the group) stays upright above a downed squadmate.
     this.rig = new THREE.Group();
     this.group.add(this.rig);
 
-    this.geometry = new THREE.BoxGeometry(1, 1, 1);
+    this.geometries = [];
+    const track = (geo) => { this.geometries.push(geo); return geo; };
+
+    const clothColor = new THREE.Color(color);
+    const gearColor = clothColor.clone().multiplyScalar(0.55);
+    const skinColor = clothColor.clone().lerp(new THREE.Color(0xe6bfa0), 0.72);
     this.materials = [
-      createActorMaterial({ color }),
-      createActorMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffe2c4), 0.72) }),
-      createActorMaterial({ color: 0x2b2d33, emissive: 0x000000 }),
+      createActorMaterial({ color, roughness: 0.82, metalness: 0.02 }),                 // 0 cloth
+      createActorMaterial({ color: skinColor, skin: true }),                            // 1 skin (SSS sheen)
+      createActorMaterial({ color: 0x2b2d33, emissive: 0x000000, roughness: 0.36, metalness: 0.72 }), // 2 gun metal
+      createActorMaterial({ color: gearColor, roughness: 0.72, metalness: 0.08 }),      // 3 armor / helmet / boots
+      createActorMaterial({ color: 0x162230, roughness: 0.14, metalness: 0.65 }),       // 4 tinted goggles
+      createActorMaterial({ color: 0xf4f0e8, roughness: 0.25, metalness: 0.0 }),        // 5 sclera
+      createActorMaterial({ color: 0x1c1816, roughness: 0.12, metalness: 0.05 }),       // 6 iris/brows
     ];
-    const [cloth, skin, metal] = this.materials;
+    const [cloth, skin, metal, gear, visor, sclera, dark] = this.materials;
     this.gunMaterial = metal;
 
-    const box = (parent, material, sx, sy, sz, x, y, z) => {
-      const m = new THREE.Mesh(this.geometry, material);
-      m.scale.set(sx, sy, sz);
+    const add = (parent, geo, material, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+      const m = new THREE.Mesh(geo, material);
       m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.scale.set(sx, sy, sz);
       m.castShadow = true;
       parent.add(m);
       return m;
@@ -43,19 +50,75 @@ export class Avatar {
       return p;
     };
 
-    box(this.rig, cloth, 0.62, 0.62, 0.34, 0, 0.2, 0);          // torso
-    box(this.rig, skin, 0.4, 0.4, 0.4, 0, 0.74, 0);             // head
-    this.legL = pivot(-0.16, -0.12, 0);
-    this.legR = pivot(0.16, -0.12, 0);
-    box(this.legL, cloth, 0.24, 0.78, 0.26, 0, -0.39, 0);
-    box(this.legR, cloth, 0.24, 0.78, 0.26, 0, -0.39, 0);
-    this.armL = pivot(-0.42, 0.46, 0);
-    box(this.armL, cloth, 0.18, 0.58, 0.2, 0, -0.29, 0);
-    // Gun arm: pointed down −Z, which is "forward" for a group whose rotation.y is the yaw.
-    this.armR = pivot(0.42, 0.42, 0);
+    const gBox = track(new THREE.BoxGeometry(1, 1, 1));
+    const gCyl = track(new THREE.CylinderGeometry(1, 1, 1, 10));
+    const gSphere = track(new THREE.SphereGeometry(1, 14, 12));
+    const gCap = track(new THREE.CapsuleGeometry(0.5, 1, 4, 10));
+    const gDome = track(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56));
+
+    // Pelvis & tapered athletic torso + tactical chest rig + utility belt.
+    add(this.rig, track(new THREE.CylinderGeometry(0.24, 0.20, 0.22, 12)), cloth, 0, -0.04, 0, 0, 0, 0, 1.1, 1, 0.78);
+    add(this.rig, track(new THREE.CylinderGeometry(0.30, 0.22, 0.56, 14)), cloth, 0, 0.28, 0, 0, 0, 0, 1.06, 1, 0.72);
+    add(this.rig, gBox, gear, 0, 0.28, 0, 0, 0, 0, 0.54, 0.44, 0.38);  // plate carrier vest
+    add(this.rig, gBox, gear, 0, 0.01, 0, 0, 0, 0, 0.50, 0.08, 0.34);  // tactical belt
+    for (const s of [-1, 1]) {
+      add(this.rig, gSphere, gear, s * 0.34, 0.48, 0, 0, 0, 0, 0.13, 0.11, 0.14); // rounded shoulder pads
+    }
+
+    // Neck + sculpted human head + facial features + contoured helmet & goggles.
+    add(this.rig, gCyl, skin, 0, 0.59, 0, 0, 0, 0, 0.095, 0.14, 0.095);
+    const head = new THREE.Group();
+    head.position.set(0, 0.78, 0);
+    this.rig.add(head);
+    add(head, gSphere, skin, 0, 0, 0, 0, 0, 0, 0.18, 0.215, 0.195);
+    // Chin/jaw contour slightly forward.
+    add(head, gSphere, skin, 0, -0.11, -0.06, 0, 0, 0, 0.12, 0.095, 0.125);
+    // Nose bridge + ears facing -Z forward.
+    add(head, gCap, skin, 0, -0.01, -0.185, 0.25, 0, 0, 0.045, 0.045, 0.045);
+    for (const s of [-1, 1]) {
+      add(head, gSphere, skin, s * 0.175, -0.01, 0.01, 0, 0, 0, 0.032, 0.055, 0.04);
+      add(head, gSphere, sclera, s * 0.065, 0.035, -0.165, 0, 0, 0, 0.032, 0.022, 0.018);
+      add(head, gSphere, dark, s * 0.065, 0.035, -0.18, 0, 0, 0, 0.015, 0.015, 0.01);
+      add(head, gBox, dark, s * 0.065, 0.072, -0.178, 0, 0, -s * 0.08, 0.068, 0.016, 0.02);
+    }
+    // Tactical helmet dome + brow goggles + headset ear cups.
+    add(head, gDome, gear, 0, 0.04, 0.01, 0, 0, 0, 0.215, 0.22, 0.23);
+    add(head, gBox, visor, 0, 0.075, -0.195, 0, 0, 0, 0.28, 0.075, 0.045);
+    for (const s of [-1, 1]) {
+      add(head, gCyl, gear, s * 0.205, -0.005, 0.01, 0, 0, Math.PI / 2, 0.055, 0.045, 0.055);
+    }
+
+    // Articulated capsule legs with knee pads & combat boots.
+    this.legL = pivot(-0.15, -0.1, 0);
+    this.legR = pivot(0.15, -0.1, 0);
+    for (const leg of [this.legL, this.legR]) {
+      add(leg, gSphere, cloth, 0, 0, 0, 0, 0, 0, 0.115, 0.11, 0.115);      // hip joint
+      add(leg, gCap, cloth, 0, -0.21, 0, 0, 0, 0, 0.21, 0.26, 0.22);       // thigh
+      add(leg, gSphere, gear, 0, -0.39, -0.075, 0, 0, 0, 0.075, 0.068, 0.055); // knee pad
+      add(leg, gCap, cloth, 0, -0.56, 0, 0, 0, 0, 0.185, 0.26, 0.195);     // calf
+      add(leg, gBox, gear, 0, -0.74, -0.045, 0, 0, 0, 0.18, 0.13, 0.30);   // combat boot
+    }
+
+    // Off-hand articulated arm + tactical glove.
+    this.armL = pivot(-0.37, 0.45, 0);
+    add(this.armL, gCap, cloth, 0, -0.25, 0, 0, 0, 0, 0.16, 0.36, 0.17);
+    add(this.armL, gSphere, gear, 0, -0.27, 0, 0, 0, 0, 0.072, 0.065, 0.072);
+    add(this.armL, gSphere, gear, 0, -0.54, 0, 0, 0, 0, 0.068, 0.075, 0.062);
+
+    // Gun arm levelled down −Z with multi-part rifle (`this.gun` keeps `.position.y` kick contract).
+    this.armR = pivot(0.37, 0.42, 0);
     this.armR.rotation.x = Math.PI / 2;
-    box(this.armR, cloth, 0.18, 0.5, 0.2, 0, -0.25, 0);
-    this.gun = box(this.armR, metal, 0.16, 0.74, 0.18, 0, -0.72, -0.06);
+    add(this.armR, gCap, cloth, 0, -0.24, 0, 0, 0, 0, 0.16, 0.32, 0.17);
+    add(this.armR, gSphere, gear, 0, -0.47, 0, 0, 0, 0, 0.068, 0.072, 0.062);
+
+    this.gun = new THREE.Group();
+    this.gun.position.set(0, -0.72, -0.06);
+    add(this.gun, gBox, metal, 0, 0.02, 0, 0, 0, 0, 0.10, 0.42, 0.14);    // receiver
+    add(this.gun, gBox, gear, 0, 0.30, 0.01, 0, 0, 0, 0.09, 0.24, 0.13);  // stock
+    add(this.gun, gCyl, metal, 0, -0.34, -0.02, 0, 0, 0, 0.028, 0.42, 0.028); // barrel
+    add(this.gun, gCyl, gear, 0, -0.04, -0.11, 0, 0, 0, 0.032, 0.18, 0.032);  // optic scope
+    add(this.gun, gBox, gear, 0, -0.08, 0.13, 0.2, 0, 0, 0.06, 0.18, 0.09);   // magazine
+    this.armR.add(this.gun);
 
     this.phase = 0;
     this.kick = 0;
@@ -120,7 +183,7 @@ export class Avatar {
 
   dispose() {
     this.group.parent?.remove(this.group);
-    this.geometry.dispose();
+    for (const geo of this.geometries) geo.dispose();
     for (const m of this.materials) m.dispose();
     if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); }
   }
