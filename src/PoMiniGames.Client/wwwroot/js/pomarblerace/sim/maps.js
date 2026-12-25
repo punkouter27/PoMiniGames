@@ -109,6 +109,7 @@ function adaptProceduralTrack(t) {
     driveMotors: () => t.driveMotors(),
     stepCloth: t.stepCloth ? (dt, marbles, windBias) => t.stepCloth(dt, marbles, windBias) : undefined,
     resetCloth: t.resetCloth ? () => t.resetCloth() : undefined,
+    updateReactiveMarbles: t.updateReactiveMarbles ? (marbles, focusPos, windVec) => t.updateReactiveMarbles(marbles, focusPos, windVec) : undefined,
     dispose: () => t.dispose(),
   };
 }

@@ -1,6 +1,6 @@
 // input.js — Game mixin: the player's one verb (held lateral steering) and its key bindings.
 // Mixed into Game.prototype by game.js.
-import { STEER_ACCEL, SPIN_BURST_COOLDOWN, SPIN_BURST_OMEGA, SPIN_BURST_PUSH } from '../tuning.js';
+import { STEER_ACCEL, SPIN_BURST_COOLDOWN, SPIN_BURST_OMEGA, SPIN_BURST_PUSH, TERRAIN_GRIP } from '../tuning.js';
 import { setPref } from '../store.js';
 
 export class InputMixin {
@@ -97,24 +97,21 @@ export class InputMixin {
     if (!m || m.finished || m.eliminated) return;
 
     const rb = this.track.rightAt(m.s);
-    // A lateral acceleration (÷ mass so it's independent of the mass unit), applied along the
-    // track's local right vector.
-    //
-    // NOT negated. The baked basis defines right = dir x up, and a camera's screen-right is
-    // likewise forward x up, so track-right is already screen-right whenever the shot is
-    // anchored on the subject (it anchors on the marble itself, see ROAD_BIAS).
-    //
-    // Every track must publish `right` as dir x up. The chute's generator produces -(dir x up),
-    // so maps.js adaptProceduralTrack negates its vector at the boundary; flipping the sign here
-    // instead would break the two baked GLB courses.
-    //
-    // Steering feel is a property of the CAMERA, not of the track basis. If it ever feels
-    // backwards, check first whether it is backwards on EVERY map. If it is, look at the camera,
-    // then flip this sign. If it is only one map, that map's basis is what disagrees.
-    const dv = (STEER_ACCEL / m.body.mass) * dir * sdt;
-    m.body.velocity.x += rb.x * dv;
-    m.body.velocity.y += rb.y * dv;
-    m.body.velocity.z += rb.z * dv;
+    const surf = m._inPuddle ? 'water' : (!this._touch?.has(m.body) ? 'air' : (this.track.terrainAt?.(m.s) || 'asphalt'));
+    const grip = TERRAIN_GRIP[surf] ?? 1.0;
+    const dv = (STEER_ACCEL * grip / m.body.mass) * dir * sdt;
+    const dvx = rb.x * dv, dvy = rb.y * dv, dvz = rb.z * dv;
+    m.body.velocity.x += dvx;
+    m.body.velocity.y += dvy;
+    m.body.velocity.z += dvz;
+    // Couple lateral steering force into rolling angular velocity (Δω += (up × Δv) / r * grip * 0.55).
+    if (m.body.angularVelocity && this.track.upAt && grip > 0.15) {
+      const up = this.track.upAt(m.s);
+      const scale = (grip * 0.55) / Math.max(0.2, m.radius || 1);
+      m.body.angularVelocity.x += (up.y * dvz - up.z * dvy) * scale;
+      m.body.angularVelocity.y += (up.z * dvx - up.x * dvz) * scale;
+      m.body.angularVelocity.z += (up.x * dvy - up.y * dvx) * scale;
+    }
   }
 
   _bindKeys() {

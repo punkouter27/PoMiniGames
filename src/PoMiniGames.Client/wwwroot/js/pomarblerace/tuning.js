@@ -93,7 +93,7 @@ export const SAND_MIN_SPEED = 24;   // …down to here and no further, so soft g
 // ── Slipstream (#6) & Magnus spin-curve aerodynamics (#10) ──
 export const SLIPSTREAM_MAX_REDUCE = 0.38; // max air-drag reduction inside a dense wake
 export const SLIPSTREAM_PULL = 6.0;        // forward suction accel (u/s²) inside full wake
-export const MAGNUS_COEFF = 0.0045;        // airborne lift/curve coeff for (ω × v)
+export const MAGNUS_COEFF = 0.0085;        // airborne lift/curve coeff for (ω × v)
 export const MAGNUS_MAX_ACCEL = 28;        // safety clamp so containment is never stressed
 export const SPIN_BURST_COOLDOWN = 2.2;    // s between grounded "English" spin-bursts
 export const SPIN_BURST_OMEGA = 24;        // rad/s spin imparted on burst
@@ -162,8 +162,8 @@ export const BED_NEAR_EASE = 0.6;
 export const LOST_FALL = 2.5;
 // Glass bounce falls off with impact speed: the marble's own collider restitution is scaled from
 // 1 down to (1 - BOUNCE_DROP) as its speed rises to BOUNCE_REF_SPEED (course.js _applyBounce).
-export const BOUNCE_DROP = 0.55;
-export const BOUNCE_REF_SPEED = 110;
+export const BOUNCE_DROP = 0.12;
+export const BOUNCE_REF_SPEED = 140;
 // Rolling resistance scales with the load the surface carries — slope plus v²·κ/g — measured over
 // this much of the course ahead and clamped to LOAD_MAX (course.js _surfaceLoad).
 export const LOAD_LOOKAHEAD = 6;
@@ -178,3 +178,19 @@ export const ROUGH_KICK = 1.2;
 export const PACK_IMPACT_PER_FRAME = 3;
 export const PACK_IMPACT_MIN = 6;
 export const PACK_IMPACT_RANGE = 120;
+
+// ── Per-terrain grip, rolling traction, landing energy absorption, rut guidance & clack throw ──
+export const TERRAIN_GRIP = Object.freeze({
+  asphalt: 1.0, surface: 1.0, timber: 0.96, cobble: 0.92,
+  gravel: 0.84, moss: 0.78, sand: 0.74, mud: 0.64, water: 0.56, ice: 0.34, air: 0.12,
+});
+export const TERRAIN_TRACTION_RATE = Object.freeze({
+  asphalt: 14, surface: 14, cobble: 13, timber: 12,
+  gravel: 9, sand: 8, moss: 7, mud: 5.5, water: 2.5, ice: 1.1,
+});
+export const TERRAIN_LANDING_DAMP = Object.freeze({
+  mud: 0.22, sand: 0.32, moss: 0.58, gravel: 0.68, water: 0.40,
+  timber: 0.90, asphalt: 0.92, surface: 0.92, cobble: 0.95, ice: 0.92,
+});
+export const RUT_GUIDE_ACCEL = 16;   // lateral force pulling/channeling marbles along carved sand/mud ruts
+export const CLACK_THROW_MU = 0.15;  // glass-on-glass tangential friction coeff for billiard spin-transfer throw

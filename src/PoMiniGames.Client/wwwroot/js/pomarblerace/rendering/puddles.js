@@ -5,7 +5,7 @@
 import * as THREE from 'three-eco/webgpu';
 import * as TSL from 'three-eco/tsl';
 
-const N = 32; // grid resolution per puddle basin (compact & blazing fast)
+const N = 48; // grid resolution per puddle basin (crisp ripples & wakes, fast)
 
 function createWaveSim() {
   const prev = new Float32Array(N * N);
@@ -84,8 +84,8 @@ function createPuddleMaterial(waveTex, envMap = null) {
     });
   }
   const {
-    texture, uv, time, vec3, float, mix, sin, cos, pow, abs, dot, exp, normalize,
-    smoothstep, positionViewDirection, normalView, normalLocal, transformNormalToView,
+    texture, uv, time, vec3, float, mix, sin, cos, pow, abs, max, dot, exp, normalize,
+    smoothstep, positionViewDirection, normalLocal, transformNormalToView,
   } = TSL;
   const u = uv();
   const wave = texture(waveTex, u);
@@ -103,7 +103,7 @@ function createPuddleMaterial(waveTex, envMap = null) {
   const waveNormal = transformNormalToView(normalize(normalLocal.add(vec3(gx, 0.0, gz))));
   // Animated underwater caustics distorted by wave gradient
   const cUv = u.mul(12.0).add(wave.gb.sub(0.5).mul(3.6));
-  const caus = pow(sin(cUv.x.add(time.mul(2.1))).mul(sin(cUv.y.sub(time.mul(1.8)))).mul(0.5).add(0.5), float(3.0));
+  const caus = pow(max(sin(cUv.x.add(time.mul(2.1))).mul(sin(cUv.y.sub(time.mul(1.8)))).mul(0.5).add(0.5), float(0.0001)), float(3.0));
   // Physical Beer-Lambert depth absorption: warm shallow pebble bed -> cool deep water center
   const absorb = exp(vec3(-0.95, -0.38, -0.26).mul(depth01.mul(2.4)));
   const bedCol = vec3(0.36, 0.34, 0.28);
@@ -111,7 +111,7 @@ function createPuddleMaterial(waveTex, envMap = null) {
   const waterBody = mix(deepCol, bedCol.mul(absorb).add(vec3(0.24, 0.50, 0.58).mul(caus.mul(0.22))), absorb.g);
   // Physical Schlick Fresnel (F0 = 0.02 for clear water) using perturbed ripple normal
   const ndv = abs(dot(waveNormal, normalize(positionViewDirection)));
-  const fresnel = float(0.02).add(float(0.98).mul(pow(float(1.0).sub(ndv), float(5.0))));
+  const fresnel = float(0.02).add(float(0.98).mul(pow(max(float(1.0).sub(ndv), float(0.0001)), float(5.0))));
   const skyTint = vec3(0.68, 0.84, 0.94);
   const col = mix(waterBody, skyTint, fresnel.mul(0.78));
   const mat = new THREE.MeshPhysicalNodeMaterial({

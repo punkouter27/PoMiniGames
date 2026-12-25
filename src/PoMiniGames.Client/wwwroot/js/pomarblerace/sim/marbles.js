@@ -400,10 +400,10 @@ export function createMarbles(world, materials, startPositions, chosenIndex, onC
     const bodyCol = TSL.mix(texCol.rgb, texDeep.rgb.mul(TSL.vec3(0.84, 0.9, 0.97)), deepK);
     const hemiAo = TSL.smoothstep(-0.85, 0.35, TSL.normalWorld.y).mul(0.28).add(0.72);
     // Physical Schlick Fresnel (soda-lime glass F0 ≈ 0.04) and Beer-Lambert edge-thickness tint.
-    const fres = TSL.pow(ndotv.oneMinus(), 5.0).mul(0.96).add(0.04);
-    const edgeDepth = TSL.mix(TSL.float(0.68), TSL.float(1.0), TSL.pow(ndotv, 0.65));
+    const fres = TSL.pow(TSL.max(ndotv.oneMinus(), 0.0001), 5.0).mul(0.96).add(0.04);
+    const edgeDepth = TSL.mix(TSL.float(0.68), TSL.float(1.0), TSL.pow(TSL.max(ndotv, 0.0001), 0.65));
     const causticDir = TSL.normalize(TSL.vec3(-0.35, -0.78, 0.52));
-    const causticSpot = TSL.pow(TSL.clamp(TSL.dot(viewN, causticDir), 0.0, 1.0), 6.0).mul(ndotv).mul(0.35);
+    const causticSpot = TSL.pow(TSL.max(TSL.clamp(TSL.dot(viewN, causticDir), 0.0, 1.0), 0.0001), 6.0).mul(ndotv).mul(0.35);
     const glassCore = TSL.mix(TSL.vec3(0.76, 0.80, 0.86), TSL.vec3(1.0, 1.0, 1.0), ndotv);
     const mudTint = TSL.vec3(0.32, 0.24, 0.16);
     const glassLit = bodyCol.mul(edgeDepth).mul(glassCore).add(TSL.vec3(1.0, 0.96, 0.88).mul(causticSpot).mul(surf.y.oneMinus()));

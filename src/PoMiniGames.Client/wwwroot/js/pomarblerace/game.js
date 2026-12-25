@@ -453,6 +453,10 @@ export class Game {
       }
       // Run sync() every frame so Rapier sub-step pose interpolation glides seamlessly at 60+ fps.
       this.marbleSet.sync(this.track, this.scene.camera.position, this._leaders);
+      const gw = this._grassWind || (this._grassWind = { x: 1, z: 0.6 });
+      gw.x = this._windBias || 1;
+      gw.z = gw.x * 0.6;
+      this.track.updateReactiveMarbles?.(this.marbleSet.marbles, this._lastFocus?.mesh?.position, gw);
 
       this.raceClock += sdt;
       // Finishes are resolved BEFORE the out-of-bounds sweep. Crossing the line is terminal:

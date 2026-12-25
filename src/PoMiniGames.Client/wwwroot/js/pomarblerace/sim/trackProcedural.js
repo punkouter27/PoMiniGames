@@ -323,7 +323,7 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
 
   // ── Unified floor ribbon mesh + matching chunked Rapier Trimesh colliders (#2, #6) ──
   const FLOOR_STEPS = 420;
-  const FLOOR_LAT = 14;
+  const FLOOR_LAT = 18;
   const COLS = FLOOR_LAT + 1;
   const CELL = 20;
 
@@ -650,6 +650,143 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
   flora.instanceMatrix.needsUpdate = true;
   group.add(boulders, flora);
 
+  // ── Reactive roadside grass/sedge tufts (GPU bend away from passing marbles + ambient wind) ──
+  const GRASS_COUNT = 240;
+  const grassPalette = {
+    alpine: [0x5d7a64, 0x7b9882],
+    forest: [0x315c2b, 0x4b7d36],
+    autumn: [0x8b6a2c, 0xb08636],
+    canyon: [0x8c703c, 0x6f6e40],
+    quarry: [0x556348, 0x6d7858],
+  };
+  const gColPair = grassPalette[v.themeId] || grassPalette.quarry;
+  const buildTuftGeo = () => {
+    const pArr = [], nArr = [], cArr = [];
+    const cLo = new THREE.Color(gColPair[0]);
+    const cHi = new THREE.Color(gColPair[1]);
+    const blades = 5;
+    for (let b = 0; b < blades; b++) {
+      const ang = (b / blades) * Math.PI * 2 + (b % 2) * 0.35;
+      const dx = Math.cos(ang), dz = Math.sin(ang);
+      const px = -dz * 0.32, pz = dx * 0.32;
+      const lean = 0.75 + (b % 3) * 0.25;
+      const h = 2.6 + (b % 2) * 0.75;
+      // Single tapered triangle blade (base -> tip)
+      pArr.push(
+        dx * 0.22 - px, 0, dz * 0.22 - pz,
+        dx * 0.22 + px, 0, dz * 0.22 + pz,
+        dx * (0.22 + lean), h, dz * (0.22 + lean),
+      );
+      nArr.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+      cArr.push(cLo.r, cLo.g, cLo.b, cLo.r, cLo.g, cLo.b, cHi.r, cHi.g, cHi.b);
+    }
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(pArr, 3));
+    gg.setAttribute('normal', new THREE.Float32BufferAttribute(nArr, 3));
+    gg.setAttribute('color', new THREE.Float32BufferAttribute(cArr, 3));
+    return gg;
+  };
+  const grassGeo = buildTuftGeo();
+  const grassBases = new Float32Array(GRASS_COUNT * 3);
+  const marbleUniforms = Array.from({ length: 8 }, () =>
+    (typeof TSL.uniform === 'function' ? TSL.uniform(new THREE.Vector3(0, -9999, 0)) : null));
+  const uGrassWind = typeof TSL.uniform === 'function' ? TSL.uniform(new THREE.Vector2(0.5, 0.3)) : null;
+  const hasGrassTsl = TSL && typeof TSL.attribute === 'function' && typeof THREE.MeshStandardNodeMaterial === 'function'
+    && marbleUniforms[0] && uGrassWind;
+  let grassMat;
+  if (hasGrassTsl) {
+    const { attribute, positionLocal, vec3, float, sin, time, max, smoothstep, clamp } = TSL;
+    const baseAttr = attribute('aTuftBase', 'vec3');
+    const h01 = clamp(positionLocal.y.div(3.2), 0.0, 1.0);
+    const flex = h01.mul(h01);
+    const swayPhase = baseAttr.x.mul(0.14).add(baseAttr.z.mul(0.09)).add(time.mul(1.8));
+    const sway = sin(swayPhase).mul(0.42).add(0.12);
+    let pushX = uGrassWind.x.mul(sway);
+    let pushZ = uGrassWind.y.mul(sway);
+    let pushY = float(0.0);
+    for (let k = 0; k < 8; k++) {
+      const mp = marbleUniforms[k];
+      const dx = baseAttr.x.sub(mp.x);
+      const dy = baseAttr.y.sub(mp.y);
+      const dz = baseAttr.z.sub(mp.z);
+      const d2 = dx.mul(dx).add(dy.mul(dy).mul(0.5)).add(dz.mul(dz));
+      const d = max(d2, float(0.0001)).sqrt();
+      const kBend = smoothstep(float(5.5), float(0.8), d);
+      const invD = float(1.0).div(max(d, float(0.6)));
+      pushX = pushX.add(dx.mul(invD).mul(kBend).mul(2.4));
+      pushZ = pushZ.add(dz.mul(invD).mul(kBend).mul(2.4));
+      pushY = pushY.sub(kBend.mul(1.05));
+    }
+    grassMat = own(new THREE.MeshStandardNodeMaterial({
+      vertexColors: true, roughness: 0.86, metalness: 0.0, side: THREE.DoubleSide,
+    }));
+    grassMat.positionNode = positionLocal.add(vec3(pushX.mul(flex), pushY.mul(flex), pushZ.mul(flex)));
+  } else {
+    grassMat = own(new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.86, metalness: 0.0, side: THREE.DoubleSide,
+    }));
+  }
+  const grass = new THREE.InstancedMesh(grassGeo, grassMat, GRASS_COUNT);
+  grass.receiveShadow = true;
+  grass.castShadow = false;
+  _pq.identity();
+  for (let i = 0; i < GRASS_COUNT; i++) {
+    const s = 0.03 + propRnd() * 0.92;
+    const sgn = propRnd() < 0.5 ? -1 : 1;
+    const f = frameAt(s), w = widthAt(s);
+    const uEdge = sgn * (0.88 + propRnd() * 0.18);
+    const baseH = terrainHeight(s, Math.max(-1, Math.min(1, uEdge))) - 0.15;
+    _pp.copy(f.p).addScaledVector(f.rb, uEdge * w * 0.5).addScaledVector(f.up, baseH);
+    const sc = 0.72 + propRnd() * 0.65;
+    _ps.set(sc, sc, sc);
+    _pm.compose(_pp, _pq, _ps);
+    grass.setMatrixAt(i, _pm);
+    grassBases[i * 3] = _pp.x;
+    grassBases[i * 3 + 1] = _pp.y;
+    grassBases[i * 3 + 2] = _pp.z;
+  }
+  grassGeo.setAttribute('aTuftBase', new THREE.InstancedBufferAttribute(grassBases, 3));
+  grass.instanceMatrix.needsUpdate = true;
+  group.add(grass);
+
+  // Zero-GC slot selector feeding the 8 nearest live marbles into grass vertex uniforms.
+  const _nearIdx = new Int32Array(8);
+  const _nearDist = new Float32Array(8);
+  function updateReactiveMarbles(marbles, focusPos, windVec) {
+    if (!hasGrassTsl) return;
+    if (windVec && uGrassWind) uGrassWind.value.set(windVec.x * 0.08, windVec.z * 0.08);
+    if (!marbles || !marbles.length) return;
+    const fx = focusPos ? focusPos.x : marbles[0].mesh.position.x;
+    const fy = focusPos ? focusPos.y : marbles[0].mesh.position.y;
+    const fz = focusPos ? focusPos.z : marbles[0].mesh.position.z;
+    for (let k = 0; k < 8; k++) { _nearIdx[k] = -1; _nearDist[k] = 1e12; }
+    for (let i = 0; i < marbles.length; i++) {
+      const m = marbles[i];
+      if (!m || m.eliminated) continue;
+      const p = m.mesh.position;
+      const dx = p.x - fx, dy = p.y - fy, dz = p.z - fz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 >= _nearDist[7]) continue;
+      let ins = 7;
+      while (ins > 0 && d2 < _nearDist[ins - 1]) {
+        _nearDist[ins] = _nearDist[ins - 1];
+        _nearIdx[ins] = _nearIdx[ins - 1];
+        ins--;
+      }
+      _nearDist[ins] = d2;
+      _nearIdx[ins] = i;
+    }
+    for (let k = 0; k < 8; k++) {
+      const idx = _nearIdx[k];
+      if (idx >= 0) {
+        const p = marbles[idx].mesh.position;
+        marbleUniforms[k].value.set(p.x, p.y, p.z);
+      } else {
+        marbleUniforms[k].value.set(0, -9999, 0);
+      }
+    }
+  }
+
   // ── #11 Recessed Reflective Puddle Water Meshes ──
   const puddles = [];
   for (let pi = 0; pi < PUDDLES.length; pi++) {
@@ -801,6 +938,7 @@ export function generateTrack(world, materials, seed = 1, marbleCount = 101, var
     stepCloth(dt, marbles, windBias = 1) {
       finishTape.step(dt, marbles, { x: 0.15 * windBias, z: 0.7 * windBias });
     },
+    updateReactiveMarbles,
     resetCloth() {
       finishBanner.reset();
       finishTape.reset();

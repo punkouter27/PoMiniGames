@@ -99,6 +99,8 @@ export class Material {
     this.restitution = o.restitution ?? -1;
     /** impactMaterials.js tag: set it and the world plays impact sound for this material's contacts. */
     this.impactTag = o.impactTag || null;
+    this.frictionCombine = o.frictionCombine || null;
+    this.restitutionCombine = o.restitutionCombine || null;
   }
 }
 export class ContactMaterial {
@@ -241,14 +243,35 @@ export class ConeTwistConstraint {
 // ── Contact-material solve ─────────────────────────────────────────────────────────────────────
 // Find per-material coefficients v with (v_i + v_j)/2 == target for each registered pair, v >= 0.
 // Projected Gauss-Seidel; exact when the table is "one hub material vs everything" (marble race).
-function solveCoefficients(mats, pairs, key, fallback) {
+function solveCoefficients(mats, pairs, key, fallback, combineKey = null) {
   const v = new Map();
+  const pinned = new Set();
   for (const m of mats) v.set(m, m[key] >= 0 ? m[key] : fallback);
   if (!pairs.length) return v;
+  const activePairs = [];
+  if (combineKey) {
+    for (const p of pairs) {
+      const [a, b] = p.materials;
+      const aMin = a[combineKey] === 'min';
+      const bMin = b[combineKey] === 'min';
+      if (aMin && !bMin) {
+        v.set(a, Math.max(0, p[key]));
+        pinned.add(a);
+      } else if (bMin && !aMin) {
+        v.set(b, Math.max(0, p[key]));
+        pinned.add(b);
+      } else {
+        activePairs.push(p);
+      }
+    }
+  } else {
+    activePairs.push(...pairs);
+  }
   for (let it = 0; it < 60; it++) {
     for (const m of mats) {
+      if (pinned.has(m)) continue;
       let num = 0, n = 0;
-      for (const p of pairs) {
+      for (const p of activePairs) {
         const [a, b] = p.materials;
         if (a === m && b === m) { num += p[key]; n++; } else if (a === m) { num += 2 * p[key] - v.get(b); n++; } else if (b === m) { num += 2 * p[key] - v.get(a); n++; }
       }
@@ -307,8 +330,8 @@ export class World {
     const mats = new Set();
     for (const cm of this.contactMaterials) { mats.add(cm.materials[0]); mats.add(cm.materials[1]); }
     this._coef = {
-      friction: solveCoefficients(mats, this.contactMaterials, 'friction', this.defaultContactMaterial.friction),
-      restitution: solveCoefficients(mats, this.contactMaterials, 'restitution', this.defaultContactMaterial.restitution),
+      friction: solveCoefficients(mats, this.contactMaterials, 'friction', this.defaultContactMaterial.friction, 'frictionCombine'),
+      restitution: solveCoefficients(mats, this.contactMaterials, 'restitution', this.defaultContactMaterial.restitution, 'restitutionCombine'),
     };
     return this._coef;
   }
@@ -327,6 +350,8 @@ export class World {
     const off = b.shapeOffsets[i], rot = b.shapeOrientations[i];
     const d = {
       friction: this._matFriction(b.material), restitution: this._matRestitution(b.material),
+      frictionCombine: b.material?.frictionCombine || null,
+      restitutionCombine: b.material?.restitutionCombine || null,
       group: b.collisionFilterGroup, mask: b.collisionFilterMask,
       offset: off ? { x: off.x, y: off.y, z: off.z } : undefined,
       rotation: rot ? { x: rot.x, y: rot.y, z: rot.z, w: rot.w } : undefined,

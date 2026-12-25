@@ -13,7 +13,7 @@
 // on the simulating browser only — an online guest renders the host's stream and never runs it.
 // Mixed into Game.prototype by game.js.
 import * as THREE from 'three-eco/webgpu';
-import { STEER_ACCEL, RIVAL_STEER_SHARE, RIVAL_DEADBAND, RIVAL_GAIN, RIVAL_LOOKAHEAD } from '../tuning.js';
+import { STEER_ACCEL, RIVAL_STEER_SHARE, RIVAL_DEADBAND, RIVAL_GAIN, RIVAL_LOOKAHEAD, TERRAIN_GRIP } from '../tuning.js';
 import { ConstraintActionShield } from '../../platform/ai/asyncInferenceAndRl.js';
 
 const _actionShield = new ConstraintActionShield();
@@ -69,6 +69,7 @@ const _c = new THREE.Vector3();
 const _r = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _d2 = new THREE.Vector3();
+const _u = new THREE.Vector3();
 
 export class RivalsMixin {
   // Signed position across the channel, -1 at the left wall, +1 at the right, measured along the
@@ -202,10 +203,20 @@ export class RivalsMixin {
       const dir = m._steerNow;
       if (Math.abs(dir) < 0.04) continue;
       const rb = _r;
-      const dv = (cap / m.body.mass) * dir * sdt;
-      m.body.velocity.x += rb.x * dv;
-      m.body.velocity.y += rb.y * dv;
-      m.body.velocity.z += rb.z * dv;
+      const curSurf = m._inPuddle ? 'water' : (t.terrainAt ? t.terrainAt(m.s) : 'asphalt');
+      const grip = TERRAIN_GRIP[curSurf] ?? 1.0;
+      const dv = (cap * grip / m.body.mass) * dir * sdt;
+      const dvx = rb.x * dv, dvy = rb.y * dv, dvz = rb.z * dv;
+      m.body.velocity.x += dvx;
+      m.body.velocity.y += dvy;
+      m.body.velocity.z += dvz;
+      if (m.body.angularVelocity && t.upAt && grip > 0.15) {
+        const up = t.upAt(m.s, _u);
+        const scale = (grip * 0.55) / Math.max(0.2, m.radius || 1);
+        m.body.angularVelocity.x += (up.y * dvz - up.z * dvy) * scale;
+        m.body.angularVelocity.y += (up.z * dvx - up.x * dvz) * scale;
+        m.body.angularVelocity.z += (up.x * dvy - up.y * dvx) * scale;
+      }
     }
   }
 }

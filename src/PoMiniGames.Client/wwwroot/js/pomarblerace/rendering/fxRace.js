@@ -129,6 +129,20 @@ function createBursts(scene) {
     }
   }
 
+  function clack(p, count = 8) {
+    const n = Math.max(4, Math.min(12, count || 8));
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const el = rnd(-0.35, 0.9);
+      const sp = rnd(14, 28);
+      emit(p.x, p.y, p.z,
+        Math.cos(a) * Math.cos(el) * sp,
+        Math.sin(el) * sp + 4,
+        Math.sin(a) * Math.cos(el) * sp,
+        rnd(0.12, 0.22), rnd(0.28, 0.48), 0.35, k % 2 ? 0xfffbeb : 0xffffff);
+    }
+  }
+
   function confetti(p, count = 24) {
     for (let k = 0; k < count; k++) {
       emit(p.x, p.y + 1.2, p.z,
@@ -158,6 +172,7 @@ function createBursts(scene) {
       else if (kind === 'boost') boost(p, dir);
       else if (kind === 'finish') finish(p, !!big);
       else if (kind === 'confetti') confetti(p, big);
+      else if (kind === 'clack') clack(p, big);
     },
     update,
     clear() { for (let i = 0; i < POOL; i++) meta[i * 4] = -1e6; lo = 0; hi = POOL - 1; },
@@ -165,8 +180,122 @@ function createBursts(scene) {
   };
 }
 
+const TERRAIN_POOL = 2048;
+const TERRAIN_STYLES = {
+  sandSpray: { colors: [0xd9b882, 0xc49a5d, 0xe8d0a3], size: [0.42, 0.78], life: [0.35, 0.68], grav: 1.15, sp: [6, 16], lift: [4, 12], up: 0.25 },
+  mudSplat: { colors: [0x4a3423, 0x382517, 0x5c422c], size: [0.48, 0.90], life: [0.32, 0.62], grav: 1.35, sp: [5, 14], lift: [5, 13], up: 0.25 },
+  waterSplash: { colors: [0xdff4ff, 0x93d2ea, 0xffffff], size: [0.45, 0.85], life: [0.28, 0.58], grav: 1.4, sp: [7, 18], lift: [7, 16], up: 0.35 },
+  gravelKick: { colors: [0x8b867e, 0x6f6b64, 0xa39e95], size: [0.32, 0.58], life: [0.28, 0.55], grav: 1.6, sp: [6, 16], lift: [5, 14], up: 0.2 },
+  iceShave: { colors: [0xe6f7ff, 0xc2e9fb, 0xffffff], size: [0.34, 0.66], life: [0.28, 0.55], grav: 0.7, sp: [6, 15], lift: [4, 11], up: 0.2 },
+  mossDust: { colors: [0x4d6b3b, 0x3b522c, 0x627d4e], size: [0.44, 0.82], life: [0.35, 0.72], grav: 0.8, sp: [4, 12], lift: [3, 9], up: 0.2 },
+  dust: { colors: [0xc4b59b, 0xa89b84, 0xd8cbb6], size: [0.55, 0.98], life: [0.4, 0.8], grav: 0.45, sp: [4, 10], lift: [2, 7], up: 0.25 },
+  debris: { colors: [0x7d7a72, 0x5c5953, 0x99958c], size: [0.34, 0.62], life: [0.35, 0.7], grav: 1.5, sp: [6, 15], lift: [5, 13], up: 0.2 },
+};
+
+/** Matte/translucent daylight terrain debris & splash particles (works on WebGPU AND WebGL2). */
+function createTerrainParticles(scene) {
+  const pos = new Float32Array(TERRAIN_POOL * 3);
+  const vel = new Float32Array(TERRAIN_POOL * 3);
+  const meta = new Float32Array(TERRAIN_POOL * 4);
+  const col = new Float32Array(TERRAIN_POOL * 3);
+  for (let i = 0; i < TERRAIN_POOL; i++) meta[i * 4] = -1e6;
+
+  const geo = new THREE.BufferGeometry();
+  const attrs = {
+    position: new THREE.BufferAttribute(pos, 3),
+    aVel: new THREE.BufferAttribute(vel, 3),
+    aMeta: new THREE.BufferAttribute(meta, 4),
+    aColor: new THREE.BufferAttribute(col, 3),
+  };
+  for (const a of Object.values(attrs)) a.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', attrs.position);
+  geo.setAttribute('aVel', attrs.aVel);
+  geo.setAttribute('aMeta', attrs.aMeta);
+  geo.setAttribute('aColor', attrs.aColor);
+
+  const uTime = TSL.uniform(0);
+  const aPos = TSL.attribute('position', 'vec3');
+  const aVel = TSL.attribute('aVel', 'vec3');
+  const aMeta = TSL.attribute('aMeta', 'vec4');
+  const aColor = TSL.attribute('aColor', 'vec3');
+
+  const age = uTime.sub(aMeta.x);
+  const alive = age.greaterThanEqual(0).and(age.lessThanEqual(aMeta.y));
+  const t = TSL.clamp(age, 0, 10);
+  const k = TSL.float(1).sub(TSL.exp(t.mul(-2.8))).div(2.8);
+  const dropY = t.mul(t).mul(0.5 * GRAVITY).mul(aMeta.w);
+  const simPos = aPos.add(aVel.mul(k)).sub(TSL.vec3(0, dropY, 0));
+  const life = TSL.clamp(TSL.float(1).sub(t.div(TSL.max(aMeta.y, 0.001))), 0, 1);
+
+  const mat = new THREE.PointsNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    sizeAttenuation: true,
+  });
+  mat.positionNode = TSL.select(alive, simPos, TSL.vec3(0, -99999, 0));
+  mat.colorNode = aColor;
+  mat.opacityNode = TSL.select(alive, life.mul(0.78), TSL.float(0));
+  mat.sizeNode = TSL.select(alive, aMeta.z.mul(14), TSL.float(0));
+
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  points.userData.noAO = true;
+  scene.add(points);
+
+  let head = 0, clock = 0, dirty = false;
+  const _c = new THREE.Color();
+
+  function spawn(kind, p, dir, count = 8) {
+    const st = TERRAIN_STYLES[kind];
+    if (!st || !p) return;
+    const n = Math.max(2, Math.min(28, count || 8));
+    const dx = dir?.x ?? 0, dy = dir?.y ?? 0, dz = dir?.z ?? 0;
+    for (let k = 0; k < n; k++) {
+      const i = head; head = (head + 1) % TERRAIN_POOL;
+      const a = Math.random() * Math.PI * 2;
+      const sp = rnd(st.sp[0], st.sp[1]);
+      pos[i * 3] = p.x + rnd(-0.6, 0.6);
+      pos[i * 3 + 1] = p.y - 0.15 + st.up;
+      pos[i * 3 + 2] = p.z + rnd(-0.6, 0.6);
+      vel[i * 3] = Math.cos(a) * sp + dx * 4;
+      vel[i * 3 + 1] = rnd(st.lift[0], st.lift[1]) + Math.max(0, dy) * 3;
+      vel[i * 3 + 2] = Math.sin(a) * sp + dz * 4;
+      meta[i * 4] = clock;
+      meta[i * 4 + 1] = rnd(st.life[0], st.life[1]);
+      meta[i * 4 + 2] = rnd(st.size[0], st.size[1]);
+      meta[i * 4 + 3] = st.grav;
+      _c.setHex(st.colors[(Math.random() * st.colors.length) | 0]);
+      col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
+      dirty = true;
+    }
+  }
+
+  function update(dt) {
+    clock += dt;
+    uTime.value = clock;
+    if (!dirty) return;
+    for (const a of Object.values(attrs)) a.needsUpdate = true;
+    dirty = false;
+  }
+
+  function clear() {
+    for (let i = 0; i < TERRAIN_POOL; i++) meta[i * 4] = -1e6;
+    dirty = true;
+  }
+
+  return {
+    points,
+    spawn,
+    update,
+    clear,
+    dispose() { scene.remove(points); geo.dispose(); mat.dispose(); },
+  };
+}
+
 export function createRaceFx({ scene, level = 'full' }) {
   const bursts = createBursts(scene);
+  const terrainFx = createTerrainParticles(scene);
   let enabled = level !== 'lite';
   let boosting = false;
   let streakVal = 0;
@@ -214,8 +343,14 @@ export function createRaceFx({ scene, level = 'full' }) {
     attachGpu(args) { gpuArgs = args; gpuTried = 0; bindGpu(); },
     burst(kind, pos, dir, big) {
       if (!enabled || motionReduced()) return;
+      if (TERRAIN_STYLES[kind]) {
+        if (kind === 'dust' || kind === 'debris') {
+          if (gpuBurst(kind, pos, dir, big)) return;
+        }
+        terrainFx.spawn(kind, pos, dir, big);
+        return;
+      }
       if (gpuBurst(kind, pos, dir, big)) return;
-      if (kind === 'debris' || kind === 'dust' || kind === 'snow') return;   // GPU-only kinds
       bursts.spawn(kind === 'shatter' ? 'pop' : kind, pos, dir, big);   // no compute: a pop stands in
     },
     setBoosting(b) { boosting = !!b; },
@@ -224,7 +359,8 @@ export function createRaceFx({ scene, level = 'full' }) {
     setLevel(l) {
       enabled = l !== 'lite';
       bursts.points.visible = enabled;
-      if (!enabled) { bursts.clear(); gpu?.clear(); }
+      terrainFx.points.visible = enabled;
+      if (!enabled) { bursts.clear(); terrainFx.clear(); gpu?.clear(); }
     },
     get streak() { return streakVal; },
     get time() { return clock; },
@@ -235,12 +371,13 @@ export function createRaceFx({ scene, level = 'full' }) {
         return;
       }
       bursts.update(dt);
+      terrainFx.update(dt);
       if (!gpu) bindGpu();
       gpu?.update(dt);
       const target = Math.max(0, Math.min(1, ((speed || 0) - 48) / 42)) * 0.7 + (boosting ? 0.55 : 0);
       streakVal += (Math.min(1, target) - streakVal) * (1 - Math.exp(-8 * dt));
     },
     resize() { },
-    dispose() { bursts.dispose(); gpu?.dispose(); },
+    dispose() { bursts.dispose(); terrainFx.dispose(); gpu?.dispose(); },
   };
 }

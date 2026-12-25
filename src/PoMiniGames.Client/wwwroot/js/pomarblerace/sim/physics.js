@@ -61,19 +61,19 @@ export function createWorld() {
   // Real glass marbles: they roll (surface friction couples spin to travel) and they're
   // bouncy on hard surfaces (glass has a high coefficient of restitution).
   const marble = new CANNON.Material('marble');
-  const surface = new CANNON.Material('surface');   // the authored track shells
-  const obstacle = new CANNON.Material('obstacle');  // peg and gate primitives
-  const rumble = new CANNON.Material('rumble');      // high-friction floor bands (slow zones)
-  const bump = new CANNON.Material('bump');          // washboard ridges — low bounce so they don't launch marbles
-  const spinner = new CANNON.Material('spinner');    // motorised paddles — the one surface that hits back
-  const ice = new CANNON.Material('ice');            // near-frictionless plates — marbles skid instead of rolling
-  const sand = new CANNON.Material('sand');          // sand traps — grabby, dead bounce (course.js adds the drag)
+  const surface = new CANNON.Material({ name: 'surface', restitutionCombine: 'min' });   // the authored track shells
+  const obstacle = new CANNON.Material({ name: 'obstacle', restitutionCombine: 'min' });  // peg and gate primitives
+  const rumble = new CANNON.Material({ name: 'rumble', restitutionCombine: 'min' });      // high-friction floor bands (slow zones)
+  const bump = new CANNON.Material({ name: 'bump', restitutionCombine: 'min' });          // washboard ridges — low bounce so they don't launch marbles
+  const spinner = new CANNON.Material({ name: 'spinner', restitutionCombine: 'min' });    // motorised paddles — the one surface that hits back
+  const ice = new CANNON.Material({ name: 'ice', restitutionCombine: 'min' });            // near-frictionless plates — marbles skid instead of rolling
+  const sand = new CANNON.Material({ name: 'sand', restitutionCombine: 'min' });          // sand traps — grabby, dead bounce (course.js adds the drag)
   // Realistic outdoor terrain materials (all friction < tan(slope) ≈ 0.40 so marbles never stall).
-  const gravel = new CANNON.Material('gravel');      // loose crushed stone — lively micro-chatter, modest grip
-  const mud = new CANNON.Material('mud');            // wet clay/mud — dead bounce, thick viscous feel
-  const cobble = new CANNON.Material('cobble');      // worn river cobblestone — firm, clattering bounce
-  const timber = new CANNON.Material('timber');      // weathered boardwalk ramps — crisp woody rebound
-  const moss = new CANNON.Material('moss');          // mossy slate — damp, muted bounce
+  const gravel = new CANNON.Material({ name: 'gravel', restitutionCombine: 'min' });      // loose crushed stone — lively micro-chatter, modest grip
+  const mud = new CANNON.Material({ name: 'mud', restitutionCombine: 'min' });            // wet clay/mud — dead bounce, thick viscous feel
+  const cobble = new CANNON.Material({ name: 'cobble', restitutionCombine: 'min' });      // worn river cobblestone — firm, clattering bounce
+  const timber = new CANNON.Material({ name: 'timber', restitutionCombine: 'min' });      // weathered boardwalk ramps — crisp woody rebound
+  const moss = new CANNON.Material({ name: 'moss', restitutionCombine: 'min' });          // mossy slate — damp, muted bounce
 
   // Floor + walls. This coefficient is bracketed from both sides by the authored course's
   // slopes, so it is not a free knob:
@@ -89,47 +89,47 @@ export function createWorld() {
   // descent. Re-run scripts/bake-marble-track.mjs for the current per-segment slope table — it
   // flags any segment that has dropped below this value.
   world.addContactMaterial(new CANNON.ContactMaterial(marble, surface,
-    { friction: 0.09, restitution: 0.45 }));
+    { friction: 0.10, restitution: 0.48 }));
   world.addContactMaterial(new CANNON.ContactMaterial(marble, obstacle,
-    { friction: 0.25, restitution: 0.45 }));
+    { friction: 0.24, restitution: 0.48 }));
   // Glass on glass is the bounciest contact in the world (COR ≈ 0.7 here; real glass is ~0.9, kept lower so a pile-up settles), with a little
   // friction so a knock also imparts spin.
   world.addContactMaterial(new CANNON.ContactMaterial(marble, marble,
-    { friction: 0.15, restitution: 0.85 }));
+    { friction: 0.14, restitution: 0.88 }));
   // Rumble bands: extra friction to shave speed and reshuffle the pack, but kept below the
   // ramp's tan(slope) so a rolling marble slows without ever stopping (non-blocking guarantee).
   world.addContactMaterial(new CANNON.ContactMaterial(marble, rumble,
-    { friction: 0.3, restitution: 0.15 }));
+    { friction: 0.30, restitution: 0.14 }));
   // Washboard ridges: low bounce so they jostle the pack without launching marbles airborne.
   world.addContactMaterial(new CANNON.ContactMaterial(marble, bump,
-    { friction: 0.2, restitution: 0.3 }));
+    { friction: 0.20, restitution: 0.28 }));
   // Gauntlet rotors: high restitution so a motor-driven arm genuinely flings a marble instead
   // of shoving it. The bounce is the drama — the one contact tuned to make things worse.
   world.addContactMaterial(new CANNON.ContactMaterial(marble, spinner,
-    { friction: 0.15, restitution: 0.6 }));
+    { friction: 0.15, restitution: 0.62 }));
   // Ice: the OPPOSITE end of the bracket from rumble. Rolling without slipping needs friction
   // >= (2/7)*tan(slope); at 0.02 a marble on any real gradient here is well under that, so it
   // stops rolling and SKIDS — it keeps its speed but loses the grip to hold a line, and arrives
   // at the next turn carrying momentum it cannot steer. Being far below tan(slope) it also can
   // never trap: on ice gravity always wins by a wide margin.
   world.addContactMaterial(new CANNON.ContactMaterial(marble, ice,
-    { friction: 0.02, restitution: 0.4 }));
+    { friction: 0.018, restitution: 0.45 }));
 
   // Sand: rumble's friction with almost no bounce, so a marble landing in it dies there instead of
   // skipping across. Kept below tan(slope) like rumble, so it can slow a marble but never hold
   // one; the speed it bleeds comes from course.js _applySurfaces, which stops at SAND_MIN_SPEED.
   world.addContactMaterial(new CANNON.ContactMaterial(marble, sand,
-    { friction: 0.3, restitution: 0.05 }));
+    { friction: 0.28, restitution: 0.06 }));
   world.addContactMaterial(new CANNON.ContactMaterial(marble, gravel,
-    { friction: 0.16, restitution: 0.15 }));
+    { friction: 0.17, restitution: 0.19 }));
   world.addContactMaterial(new CANNON.ContactMaterial(marble, mud,
     { friction: 0.26, restitution: 0.03 }));
   world.addContactMaterial(new CANNON.ContactMaterial(marble, cobble,
-    { friction: 0.13, restitution: 0.5 }));
+    { friction: 0.13, restitution: 0.55 }));
   world.addContactMaterial(new CANNON.ContactMaterial(marble, timber,
-    { friction: 0.10, restitution: 0.4 }));
+    { friction: 0.11, restitution: 0.42 }));
   world.addContactMaterial(new CANNON.ContactMaterial(marble, moss,
-    { friction: 0.14, restitution: 0.12 }));
+    { friction: 0.15, restitution: 0.13 }));
 
   return { world, materials: { marble, surface, obstacle, rumble, bump, spinner, ice, sand, gravel, mud, cobble, timber, moss } };
 }

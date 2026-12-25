@@ -271,7 +271,7 @@ export function createScene(container, renderer, stage) {
     const skyCol = mix(uSkyHorizon, uSkyZenith, upT);
     const fullSky = mix(skyCol, uSkyGround, downT);
     // Mie sun halo + crisp disc + warm horizon aerial perspective inscattering (#5)
-    const sd = max(dot(d, uSunDir), float(0.0));
+    const sd = max(dot(d, uSunDir), float(0.0001));
     const halo = pow(sd, float(10.0)).mul(0.32).add(pow(sd, float(180.0)).mul(2.2));
     const hazeBand = pow(sd, float(5.0)).mul(smoothstep(0.36, -0.04, d.y)).mul(0.28);
     // 3-octave domain-warped FBM drifting clouds with warm silver lining (#5)
@@ -888,7 +888,7 @@ export function createScene(container, renderer, stage) {
     const shallow = vec3(0.14, 0.52, 0.66);
     const deep = vec3(0.02, 0.18, 0.3);
     const ndv = abs(dot(normalize(normalView), normalize(positionViewDirection)));
-    const fresnel = pow(float(1).sub(ndv), 3.0);
+    const fresnel = pow(max(float(1).sub(ndv), float(0.0001)), 3.0);
     const base = mix(deep, shallow, rippleA.mul(0.32).add(rippleB.mul(0.22)).add(fresnel.mul(0.45)));
     const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, metalness: 0.05 });
     m.colorNode = mix(base, white, foam);

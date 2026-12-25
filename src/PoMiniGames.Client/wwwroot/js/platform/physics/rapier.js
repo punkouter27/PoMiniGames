@@ -163,6 +163,23 @@ export function createPhysicsWorld(R, o = {}) {
       if (s.friction != null) cd.setFriction(s.friction);
       if (s.restitution != null) cd.setRestitution(s.restitution);
       if (s.combine) { cd.setFrictionCombineRule(s.combine); cd.setRestitutionCombineRule(s.combine); }
+      const resolveCombine = (rule) => {
+        if (typeof rule === 'number') return rule;
+        if (!R.CoefficientCombineRule) return null;
+        if (rule === 'avg') return R.CoefficientCombineRule.Average;
+        if (rule === 'min') return R.CoefficientCombineRule.Min;
+        if (rule === 'mul') return R.CoefficientCombineRule.Multiply;
+        if (rule === 'max') return R.CoefficientCombineRule.Max;
+        return null;
+      };
+      if (s.frictionCombine != null) {
+        const rc = resolveCombine(s.frictionCombine);
+        if (rc != null && typeof cd.setFrictionCombineRule === 'function') cd.setFrictionCombineRule(rc);
+      }
+      if (s.restitutionCombine != null) {
+        const rc = resolveCombine(s.restitutionCombine);
+        if (rc != null && typeof cd.setRestitutionCombineRule === 'function') cd.setRestitutionCombineRule(rc);
+      }
       if (type === 'dynamic') {
         if (s.mass > 0) cd.setMass(s.mass);
         else if (s.density > 0) cd.setDensity(s.density);

@@ -28,7 +28,7 @@ export function createCaustics(scene, max = 4) {
   // The focal spot.
   const core = gauss(r.div(0.16)).mul(2.4);
   // Filaments: a few bright spokes inside the ring, which turn because the quad itself is spun.
-  const spokes = pow(tmax(sin(ang.mul(7).add(r.mul(13))), float(0)), float(5)).mul(smoothstep(0.15, 0.6, r).oneMinus()).mul(0.55);
+  const spokes = pow(tmax(sin(ang.mul(7).add(r.mul(13))), float(0.0001)), float(5)).mul(smoothstep(0.15, 0.6, r).oneMinus()).mul(0.55);
   const edge = smoothstep(0.72, 1.0, r).oneMinus();   // nothing reaches the quad's corners (edges ascending: reversed ones are undefined)
   const material = new THREE.MeshBasicNodeMaterial({
     transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,

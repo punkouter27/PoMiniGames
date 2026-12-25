@@ -9,6 +9,7 @@ import {
   SLIPSTREAM_MAX_REDUCE, SLIPSTREAM_PULL, MAGNUS_COEFF, MAGNUS_MAX_ACCEL,
   BOUNCE_DROP, BOUNCE_REF_SPEED, LOAD_LOOKAHEAD, LOAD_MAX, WOBBLE_ACCEL, ROUGH_RATE, ROUGH_KICK,
   PACK_IMPACT_PER_FRAME, PACK_IMPACT_MIN, PACK_IMPACT_RANGE,
+  TERRAIN_TRACTION_RATE, TERRAIN_LANDING_DAMP, RUT_GUIDE_ACCEL, CLACK_THROW_MU,
 } from '../tuning.js';
 import { GRAVITY } from './physics.js';
 import { createSlipstreamField } from './slipstream.js';
@@ -24,6 +25,129 @@ const _spawnUp = new THREE.Vector3();
 const _loadA = new THREE.Vector3();
 const _loadB = new THREE.Vector3();
 const _wind = new THREE.Vector3();
+const _upN = new THREE.Vector3();
+const _midP = new THREE.Vector3();
+
+const BOUNCE_MU = {
+  mud: 0.28, sand: 0.30, gravel: 0.20, moss: 0.18, cobble: 0.16,
+  timber: 0.14, asphalt: 0.13, surface: 0.13, water: 0.08, ice: 0.03,
+};
+const CRATER_RATE = { sand: 0.022, mud: 0.028, gravel: 0.010, moss: 0.008 };
+const SOFT_SINK_DRAG = { mud: 0.12, sand: 0.08, moss: 0.05 };
+const LANDING_BURST = {
+  sand: 'sandSpray', mud: 'mudSplat', gravel: 'gravelKick',
+  ice: 'iceShave', moss: 'mossDust', water: 'waterSplash',
+};
+
+/**
+ * Pure solid-sphere rolling vs. sliding friction coupling.
+ * Computes exact 2/7 linear + 5/7 angular slip reduction toward v_tangent + ω × (-r·n) = 0.
+ */
+export function computeRollingCoupling(vx, vy, vz, wx, wy, wz, nx, ny, nz, radius, gripRate, sdt) {
+  const vn = vx * nx + vy * ny + vz * nz;
+  const vtx = vx - vn * nx, vty = vy - vn * ny, vtz = vz - vn * nz;
+  const r = Math.max(0.1, radius);
+  const vrx = r * (ny * wz - nz * wy);
+  const vry = r * (nz * wx - nx * wz);
+  const vrz = r * (nx * wy - ny * wx);
+  const sx = vtx + vrx, sy = vty + vry, sz = vtz + vrz;
+  const slipSpeed = Math.hypot(sx, sy, sz);
+  if (slipSpeed < 1e-5 || gripRate <= 0 || sdt <= 0) {
+    return { dvx: 0, dvy: 0, dvz: 0, dwx: 0, dwy: 0, dwz: 0, slipSpeed };
+  }
+  const k = Math.min(0.65, gripRate * sdt);
+  const lin = -(2 / 7) * k;
+  const ang = (5 / (7 * r)) * k;
+  return {
+    dvx: sx * lin, dvy: sy * lin, dvz: sz * lin,
+    dwx: (ny * sz - nz * sy) * ang,
+    dwy: (nz * sx - nx * sz) * ang,
+    dwz: (nx * sy - ny * sx) * ang,
+    slipSpeed,
+  };
+}
+
+/**
+ * Pure spin-coupled bounce impulse ("English on bounce") + terrain plastic absorption + crater depth.
+ */
+export function computeBounceSpinImpulse(vx, vy, vz, wx, wy, wz, nx, ny, nz, radius, impactVn, terrain = 'surface', mass = 1) {
+  const r = Math.max(0.1, radius);
+  const absImpact = Math.max(0, impactVn);
+  const vn = vx * nx + vy * ny + vz * nz;
+  const damp = TERRAIN_LANDING_DAMP[terrain] ?? 0.92;
+  const dvn = vn > 0 ? vn * (damp - 1) : 0;
+
+  let vtx = vx - vn * nx, vty = vy - vn * ny, vtz = vz - vn * nz;
+  const sink = (SOFT_SINK_DRAG[terrain] ?? 0) * Math.min(1, absImpact / 40);
+  const dvSinkX = -vtx * sink, dvSinkY = -vty * sink, dvSinkZ = -vtz * sink;
+  vtx += dvSinkX; vty += dvSinkY; vtz += dvSinkZ;
+
+  const vrx = r * (ny * wz - nz * wy);
+  const vry = r * (nz * wx - nx * wz);
+  const vrz = r * (nx * wy - ny * wx);
+  const sx = vtx + vrx, sy = vty + vry, sz = vtz + vrz;
+  const slipSpeed = Math.hypot(sx, sy, sz);
+
+  let dvSpinX = 0, dvSpinY = 0, dvSpinZ = 0;
+  let dwx = 0, dwy = 0, dwz = 0;
+  if (slipSpeed > 1e-4 && absImpact > 0) {
+    const mu = BOUNCE_MU[terrain] ?? 0.13;
+    const j = Math.min((2 / 7) * slipSpeed, mu * absImpact * 1.4);
+    const shx = sx / slipSpeed, shy = sy / slipSpeed, shz = sz / slipSpeed;
+    dvSpinX = -shx * j; dvSpinY = -shy * j; dvSpinZ = -shz * j;
+    const ang = (5 / (2 * r)) * j;
+    dwx = (ny * shz - nz * shy) * ang;
+    dwy = (nz * shx - nx * shz) * ang;
+    dwz = (nx * shy - ny * shx) * ang;
+  }
+
+  const cRate = CRATER_RATE[terrain] ?? 0;
+  const craterDepth = cRate > 0 ? Math.min(1.0, cRate * Math.max(0, absImpact - 4.0) * Math.max(0.25, mass)) : 0;
+
+  return {
+    dvx: dvn * nx + dvSinkX + dvSpinX,
+    dvy: dvn * ny + dvSinkY + dvSpinY,
+    dvz: dvn * nz + dvSinkZ + dvSpinZ,
+    dwx, dwy, dwz, craterDepth,
+  };
+}
+
+/**
+ * Pure 3D billiard tangential friction & spin-transfer impulse for glass-on-glass marble clacks.
+ * Normal `n` points from marble A toward marble B. Conserves linear momentum exactly.
+ */
+export function computeMarbleClackSpin(va, wa, ma, ra, vb, wb, mb, rb, nx, ny, nz, vn) {
+  const safeMa = Math.max(0.05, ma), safeMb = Math.max(0.05, mb);
+  const safeRa = Math.max(0.1, ra), safeRb = Math.max(0.1, rb);
+  const rcxA = wa.y * nz - wa.z * ny, rcyA = wa.z * nx - wa.x * nz, rczA = wa.x * ny - wa.y * nx;
+  const rcxB = wb.y * nz - wb.z * ny, rcyB = wb.z * nx - wb.x * nz, rczB = wb.x * ny - wb.y * nx;
+  const rvx = (va.x + safeRa * rcxA) - (vb.x - safeRb * rcxB);
+  const rvy = (va.y + safeRa * rcyA) - (vb.y - safeRb * rcyB);
+  const rvz = (va.z + safeRa * rczA) - (vb.z - safeRb * rczB);
+  const rvn = rvx * nx + rvy * ny + rvz * nz;
+  const vtx = rvx - rvn * nx, vty = rvy - rvn * ny, vtz = rvz - rvn * nz;
+  const vtMag = Math.hypot(vtx, vty, vtz);
+  if (vtMag < 1e-4 || vn <= 0) {
+    return {
+      dvax: 0, dvay: 0, dvaz: 0, dwax: 0, dway: 0, dwaz: 0,
+      dvbx: 0, dvby: 0, dvbz: 0, dwbx: 0, dwby: 0, dwbz: 0,
+    };
+  }
+  const invM = 1 / safeMa + 1 / safeMb;
+  const jn = (1.88 * vn) / invM;
+  const invMt = 3.5 * invM;
+  const jt = Math.min(vtMag / invMt, CLACK_THROW_MU * jn);
+  const thx = vtx / vtMag, thy = vty / vtMag, thz = vtz / vtMag;
+  const nctX = ny * thz - nz * thy, nctY = nz * thx - nx * thz, nctZ = nx * thy - ny * thx;
+  const angA = -(2.5 * jt) / (safeMa * safeRa);
+  const angB = -(2.5 * jt) / (safeMb * safeRb);
+  return {
+    dvax: -(jt / safeMa) * thx, dvay: -(jt / safeMa) * thy, dvaz: -(jt / safeMa) * thz,
+    dwax: angA * nctX, dway: angA * nctY, dwaz: angA * nctZ,
+    dvbx: (jt / safeMb) * thx, dvby: (jt / safeMb) * thy, dvbz: (jt / safeMb) * thz,
+    dwbx: angB * nctX, dwby: angB * nctY, dwbz: angB * nctZ,
+  };
+}
 
 export class CourseMixin {
   // How hard the surface is pressing back, as a multiple of the marble's own weight: the slope
@@ -67,17 +191,61 @@ export class CourseMixin {
     if (this._impactOff) { try { this._impactOff(); } catch { /* the old world is already gone */ } }
     this._impactWorld = world;
     this._impactOff = world._pw.onCollisionStart((a, b) => {
-      if (!(this._impactBudget > 0) || !a || !b || !a.collider || !b.collider) return;
+      if (!a || !b || !a.collider || !b.collider) return;
       const ba = world._byCollider?.get(a.collider.handle);
       const bb = world._byCollider?.get(b.collider.handle);
       if (!ba || !bb) return;
       const ma = ba.userData, mb = bb.userData;
-      const m = ma && ma.body === ba ? ma : (mb && mb.body === bb ? mb : null);
-      if (!m || m.index === this.chosen || m.finished || m.eliminated) return;
+      const isMa = !!(ma && ma.body === ba);
+      const isMb = !!(mb && mb.body === bb);
+      if (!isMa && !isMb) return;
       const va = ba._sv || [0, 0, 0], vb = bb._sv || [0, 0, 0];
-      const v = Math.hypot(va[0] - vb[0], va[1] - vb[1], va[2] - vb[2]);
+
+      // Marble-to-marble collision: exact center-to-center normal, billiard spin transfer & clack!
+      if (isMa && isMb && !ma.finished && !ma.eliminated && !mb.finished && !mb.eliminated) {
+        const dx = bb.position.x - ba.position.x;
+        const dy = bb.position.y - ba.position.y;
+        const dz = bb.position.z - ba.position.z;
+        const dist = Math.hypot(dx, dy, dz) || 1;
+        const nx = dx / dist, ny = dy / dist, nz = dz / dist;
+        const vn = Math.max(0, (va[0] - vb[0]) * nx + (va[1] - vb[1]) * ny + (va[2] - vb[2]) * nz);
+        if (vn > 2.2) {
+          const wa = ba.angularVelocity, wb = bb.angularVelocity;
+          const imp = computeMarbleClackSpin(ba.velocity, wa, ba.mass, ma.radius, bb.velocity, wb, mb.mass, mb.radius, nx, ny, nz, vn);
+          ba.velocity.x += imp.dvax; ba.velocity.y += imp.dvay; ba.velocity.z += imp.dvaz;
+          wa.x += imp.dwax; wa.y += imp.dway; wa.z += imp.dwaz;
+          bb.velocity.x += imp.dvbx; bb.velocity.y += imp.dvby; bb.velocity.z += imp.dvbz;
+          wb.x += imp.dwbx; wb.y += imp.dwby; wb.z += imp.dwbz;
+        }
+        const playerHit = ma.index === this.chosen || mb.index === this.chosen;
+        if (vn > 5.0 && (playerHit || this._impactBudget > 0)) {
+          _midP.set(
+            (ba.position.x + bb.position.x) * 0.5,
+            (ba.position.y + bb.position.y) * 0.5,
+            (ba.position.z + bb.position.z) * 0.5,
+          );
+          const cue = this.scene.audioCue?.(_midP);
+          if (playerHit || !cue || cue.dist <= PACK_IMPACT_RANGE) {
+            if (!playerHit) this._impactBudget--;
+            this.audio.playImpact?.(vn, 'marble', cue, Math.min(ba.mass, bb.mass));
+            this.scene.burstFx?.('clack', _midP, null, Math.min(10, Math.round(vn * 0.5)));
+            if (playerHit && vn > 8) {
+              this._rumble?.(Math.min(0.65, vn / 36), Math.min(0.85, vn / 22), 35 + Math.min(70, vn * 2.5));
+              this.scene.pulseLight?.(_midP, 0xfff8e7, Math.min(0.32, vn * 0.01));
+            }
+          }
+        }
+        return;
+      }
+
+      // Marble-to-terrain/wall collision: use normal closing speed so wall-scraping stays quiet.
+      const m = isMa ? ma : mb;
+      if (m.index === this.chosen || m.finished || m.eliminated || !(this._impactBudget > 0)) return;
+      const other = isMa ? bb : ba;
+      const up = this.track.upAt ? this.track.upAt(m.s, _upN) : null;
+      const dvx = va[0] - vb[0], dvy = va[1] - vb[1], dvz = va[2] - vb[2];
+      const v = up ? Math.abs(dvx * up.x + dvy * up.y + dvz * up.z) : Math.hypot(dvx, dvy, dvz);
       if (v < PACK_IMPACT_MIN) return;
-      const other = m === ma ? bb : ba;
       const cue = this.scene.audioCue?.(m.body.position);
       if (cue && cue.dist > PACK_IMPACT_RANGE) return;
       this._impactBudget--;
@@ -125,13 +293,32 @@ export class CourseMixin {
       if (m.index === this.chosen) myDraft = draft;
       const dragScale = 1 - draft * SLIPSTREAM_MAX_REDUCE;
       if (grounded) {
+        const tn = m._inPuddle ? 'water' : (this.track.terrainAt ? this.track.terrainAt(m.s) : (this.track.surfaceAt?.(m.s) || 'surface'));
+        const w = m.body.angularVelocity;
+        // Rolling vs. sliding friction coupling: converts skid into spin & spin into drive per surface grip.
+        if (w && this.track.upAt) {
+          const up = this.track.upAt(m.s, _upN);
+          const gripRate = TERRAIN_TRACTION_RATE[tn] ?? TERRAIN_TRACTION_RATE.surface;
+          const rc = computeRollingCoupling(v.x, v.y, v.z, w.x, w.y, w.z, up.x, up.y, up.z, m.radius, gripRate, sdt);
+          v.x += rc.dvx; v.y += rc.dvy; v.z += rc.dvz;
+          w.x += rc.dwx; w.y += rc.dwy; w.z += rc.dwz;
+          m._slipSpeed = rc.slipSpeed;
+          // Crisp micro-bounce settling on soft terrains so marbles never buzz when slow.
+          if (tn === 'mud' || tn === 'sand' || tn === 'moss') {
+            const vnNow = v.x * up.x + v.y * up.y + v.z * up.z;
+            if (vnNow > 0 && vnNow < 2.2) {
+              v.x -= vnNow * up.x; v.y -= vnNow * up.y; v.z -= vnNow * up.z;
+            }
+          }
+        }
+        // Mass-weighted sinkage multiplier on soft mud/sand (heavier marbles plow slightly deeper).
+        const sinkMul = (tn === 'mud' || tn === 'sand') ? (1 + (m.body.mass - 1) * 0.45) : 1;
         // Rolling resistance is a torque, and it grows with the load the surface carries: a marble
         // pressed into a banked turn by its own speed loses more than one rolling down a straight.
         // The spin is scaled with the travel so ω·r stays equal to v — the brake invents no slip.
-        const dec = AIR_DRAG * dragScale * sp * sp + roll * this._surfaceLoad(m, sp) * (m._rollMul || 1);
+        const dec = AIR_DRAG * dragScale * sp * sp + roll * this._surfaceLoad(m, sp) * (m._rollMul || 1) * sinkMul;
         const k = Math.max(0, 1 - (dec * sdt) / sp);
         v.x *= k; v.y *= k; v.z *= k;
-        const w = m.body.angularVelocity;
         if (w) { w.x *= k; w.y *= k; w.z *= k; }
         // No marble is perfectly round: the out-of-round wobble shows as a slight drift across the
         // lane that repeats with the roll.
@@ -142,12 +329,19 @@ export class CourseMixin {
           v.x += rb.x * wob; v.y += rb.y * wob; v.z += rb.z * wob;
         }
       } else {
+        m._slipSpeed = 0;
         // Airborne: drag acts on the velocity RELATIVE to the air, so a gust pushes the marble.
         const rx = v.x - wind.x, ry = v.y - wind.y, rz = v.z - wind.z;
         const rsp = Math.hypot(rx, ry, rz);
         if (rsp > 1e-3) {
           const k = Math.max(0, 1 - (AIR_DRAG * dragScale * rsp * rsp * sdt) / rsp);
           v.x = wind.x + rx * k; v.y = wind.y + ry * k; v.z = wind.z + rz * k;
+        }
+        // Subtle aerodynamic skin-friction spin decay while airborne.
+        const w = m.body.angularVelocity;
+        if (w) {
+          const wk = Math.max(0, 1 - 0.08 * sdt);
+          w.x *= wk; w.y *= wk; w.z *= wk;
         }
       }
       if (draft > 0.12 && sp > 15 && m.s < len * 0.99) {
@@ -192,9 +386,18 @@ export class CourseMixin {
   }
 
   _savePrev() {
+    const upOk = !!this.track?.upAt;
     for (const m of this.marbleSet.marbles) {
       if (m.finished || m.eliminated) continue;
       (m.prev || (m.prev = new CANNON.Vec3())).copy(m.body.position);
+      m._prevGrounded = this._touch.has(m.body);
+      if (upOk && m.s !== undefined) {
+        const up = this.track.upAt(m.s, _upN);
+        const v = m.body.velocity;
+        m._prevVn = v.x * up.x + v.y * up.y + v.z * up.z;
+      } else {
+        m._prevVn = m.body.velocity.y;
+      }
     }
   }
 
@@ -284,29 +487,71 @@ export class CourseMixin {
   _applySurfaces(sdt) {
     const t = this.track;
     const terrainOf = t.terrainAt || t.surfaceAt;
+    const camPos = this.scene?.camera?.position;
     for (const m of this.marbleSet.marbles) {
       if (m.finished || m.eliminated || !m.proj) continue;
       const grounded = this._touch.has(m.body);
+      const isPlayer = m.index === this.chosen;
+      const nearCam = isPlayer || !camPos || m.mesh.position.distanceToSquared(camPos) < 120 * 120;
       const latF = m.proj.lateral / Math.max(1, t.halfWidthAt(m.s));
       const pIdx = t.puddleAt ? t.puddleAt(m.s, latF) : -1;
       const v = m.body.velocity;
       const sp = v.length();
+      const tnNow = (pIdx >= 0 && m.proj.height < (m.radius + 1.1)) ? 'water' : (terrainOf ? terrainOf(m.s) : 'surface');
 
-      // #11–#12 Recessed puddle basin physics, ripples, spray & lens droplets
+      // Landing detection: spin-coupled rebound ("English on bounce"), plastic absorption, craters & spray!
+      if (!m._prevGrounded && grounded && (m._prevVn ?? 0) < -4.5) {
+        const impactVn = -m._prevVn;
+        const up = t.upAt ? t.upAt(m.s, _upN) : null;
+        if (up && m.body.angularVelocity) {
+          const b = computeBounceSpinImpulse(v.x, v.y, v.z, m.body.angularVelocity.x, m.body.angularVelocity.y, m.body.angularVelocity.z, up.x, up.y, up.z, m.radius, impactVn, tnNow, m.body.mass);
+          v.x += b.dvx; v.y += b.dvy; v.z += b.dvz;
+          m.body.angularVelocity.x += b.dwx; m.body.angularVelocity.y += b.dwy; m.body.angularVelocity.z += b.dwz;
+          if (b.craterDepth > 0.04 && t.furrows?.stampCrater) {
+            const cRad = 1.8 + Math.min(2.6, impactVn * 0.045) * (m.radius || 1);
+            t.furrows.stampCrater(m.s, -latF, cRad, b.craterDepth, tnNow);
+          }
+        }
+        const fxKind = LANDING_BURST[tnNow];
+        if (fxKind && nearCam) {
+          this.scene.burstFx?.(fxKind, m.mesh.position, up || null, Math.min(26, Math.round(6 + impactVn * 0.45)));
+        } else if (nearCam && impactVn > 14 && tnNow === 'cobble') {
+          this.scene.burstFx?.('gravelKick', m.mesh.position, up || null, 8);
+        }
+      }
+
+      // #11–#12 Recessed puddle basin physics: quadratic hydrodynamic drag, hydroplane skim, waves & spray
       if (pIdx >= 0 && m.proj.height < (m.radius + 1.1)) {
         m._rollMul = 1;
-        if (sp > SAND_MIN_SPEED * 1.1) v.scale(Math.max(SAND_MIN_SPEED / sp, 1 - 0.55 * sdt), v);
-        if (this._puddles && (m.index === this.chosen || Math.random() < 0.25)) {
-          this._puddles.splash(pIdx, m.s, -latF, Math.min(1.4, sp * 0.025));
+        if (sp > SAND_MIN_SPEED * 1.05) {
+          const hDrag = 0.011 * sp * sp;
+          const k = Math.max(SAND_MIN_SPEED / sp, 1 - (hDrag * sdt) / sp);
+          v.scale(k, v);
         }
-        if (!m._inPuddle) {
+        // Shallow high-speed hydroplane skim lift on water entry
+        if (!m._inPuddle && sp > 55 && (m._prevVn ?? 0) < -2 && (m._prevVn ?? 0) > -18 && t.upAt) {
+          const up = t.upAt(m.s, _upN);
+          const lift = Math.min(12, sp * 0.14);
+          v.x += up.x * lift; v.y += up.y * lift; v.z += up.z * lift;
+        }
+        const entering = !m._inPuddle;
+        const distSince = m._lastPuddleS !== undefined ? Math.abs(m.s - m._lastPuddleS) : 99;
+        if (this._puddles && (entering || distSince >= 2.2)) {
+          const strength = Math.min(1.8, (sp * 0.024) * (entering ? 1.8 : 1.0));
+          this._puddles.splash(pIdx, m.s, -latF, strength);
+          m._lastPuddleS = m.s;
+          if (nearCam && (entering || isPlayer || Math.random() < 0.35)) {
+            this.scene.burstFx?.('waterSplash', m.mesh.position, null, entering ? 16 : 6);
+          }
+        }
+        if (entering) {
           m._inPuddle = true;
-          if (m.index === this.chosen) {
+          if (isPlayer) {
             this.audio.playImpact(Math.min(35, 10 + sp * 0.25), 'water', this.scene.audioCue(m.mesh.position));
             this.audio.playSplash?.(Math.min(1, sp / 60), this.scene.audioCue(m.mesh.position));
           }
         }
-        m._wetTimer = 3.5;
+        m._wetTimer = 4.0;
         m._mudTimer = Math.max(0, (m._mudTimer || 0) - sdt * 2.5); // puddle washes mud clean
         continue;
       } else {
@@ -314,30 +559,78 @@ export class CourseMixin {
       }
 
       if (!grounded || !terrainOf) continue;
-      const tn = terrainOf(m.s);
+      const tn = tnNow;
       // Softer or lumpier ground costs more to roll over (read back by _applyAir).
       m._rollMul = tn === 'mud' ? 2.6 : tn === 'sand' ? 2.2 : tn === 'gravel' ? 1.8 : tn === 'cobble' ? 1.4 : tn === 'ice' ? 0.25 : 1;
       if (tn === 'gravel' || tn === 'cobble') {
         // The collider is a smooth trimesh, so the chatter a marble really gets from loose stone is
-        // added here as small, repeatable kicks along the surface.
+        // added here as small, repeatable kicks along the surface, coupled to angular velocity.
         const h = Math.sin(m.index * 12.9898 + this.raceClock * 91.7) * 43758.5453;
         const r = h - Math.floor(h);
         if (r < ROUGH_RATE * Math.min(1, sp / 40)) {
           const kick = (r * 2 - 1) * ROUGH_KICK * Math.min(1, sp / 60);
           const rb = this.track.rightAt(m.s, _side);
           v.x += rb.x * kick; v.y += rb.y * kick + Math.abs(kick) * 0.35; v.z += rb.z * kick;
+          if (m.body.angularVelocity) {
+            const w = m.body.angularVelocity;
+            const wr = kick * 0.45 / Math.max(0.2, m.radius);
+            w.x += rb.z * wr; w.z -= rb.x * wr;
+          }
+          if (tn === 'gravel' && nearCam && sp > 30 && Math.random() < (isPlayer ? 0.25 : 0.04)) {
+            this.scene.burstFx?.('gravelKick', m.mesh.position, null, 4);
+          }
         }
       }
       if (tn === 'sand') {
         if (sp > SAND_MIN_SPEED) v.scale(Math.max(SAND_MIN_SPEED / sp, 1 - SAND_DRAG * 0.72 * sdt), v);
-        t.furrows?.stamp(m.s, -latF, Math.min(1, sp / 55));
-        if (Math.random() < (m.index === this.chosen ? 0.35 : 0.02)) this.scene.burstFx?.('dust', m.mesh.position, null, 8);
+        t.furrows?.stamp(m.s, -latF, Math.min(1, sp / 55), { kind: 'sand', mass: m.body.mass, radius: m.radius });
+        if (t.furrows?.sampleGradX) {
+          const gx = t.furrows.sampleGradX(m.s, -latF);
+          if (Math.abs(gx) > 0.01) {
+            const rb = this.track.rightAt(m.s, _side);
+            const pull = Math.max(-14, Math.min(14, -gx * RUT_GUIDE_ACCEL)) * sdt;
+            v.x += rb.x * pull; v.y += rb.y * pull; v.z += rb.z * pull;
+          }
+        }
+        if (nearCam && sp > 22 && Math.random() < (isPlayer ? 0.42 : 0.03)) {
+          this.scene.burstFx?.('sandSpray', m.mesh.position, null, isPlayer ? 8 : 4);
+        }
       } else if (tn === 'mud') {
         if (sp > SAND_MIN_SPEED) v.scale(Math.max(SAND_MIN_SPEED / sp, 1 - SAND_DRAG * 0.9 * sdt), v);
-        t.furrows?.stamp(m.s, -latF, Math.min(1, sp / 45));
+        t.furrows?.stamp(m.s, -latF, Math.min(1, sp / 45), { kind: 'mud', mass: m.body.mass, radius: m.radius });
+        if (t.furrows?.sampleGradX) {
+          const gx = t.furrows.sampleGradX(m.s, -latF);
+          if (Math.abs(gx) > 0.01) {
+            const rb = this.track.rightAt(m.s, _side);
+            const pull = Math.max(-14, Math.min(14, -gx * RUT_GUIDE_ACCEL * 1.15)) * sdt;
+            v.x += rb.x * pull; v.y += rb.y * pull; v.z += rb.z * pull;
+          }
+        }
+        if (nearCam && sp > 18 && Math.random() < (isPlayer ? 0.36 : 0.03)) {
+          this.scene.burstFx?.('mudSplat', m.mesh.position, null, isPlayer ? 6 : 3);
+        }
         m._mudTimer = 3.5;
+      } else if (tn === 'gravel' || tn === 'moss') {
+        t.furrows?.stamp(m.s, -latF, Math.min(0.6, sp / 85), { kind: tn, mass: m.body.mass, radius: m.radius });
+        if (tn === 'moss' && nearCam && sp > 32 && Math.random() < (isPlayer ? 0.14 : 0.015)) {
+          this.scene.burstFx?.('mossDust', m.mesh.position, null, 3);
+        }
+      } else if (tn === 'ice' && (m._slipSpeed || 0) > 6.5) {
+        const slipStr = Math.min(1, (m._slipSpeed - 6.5) / 28);
+        t.furrows?.stamp(m.s, -latF, slipStr, { kind: 'ice', mass: m.body.mass, radius: m.radius });
+        if (nearCam && Math.random() < (isPlayer ? 0.45 : 0.04)) {
+          this.scene.burstFx?.('iceShave', m.mesh.position, null, isPlayer ? 5 : 3);
+        }
       }
-      if (m._mudTimer > 0 && tn !== 'mud') m._mudTimer = Math.max(0, m._mudTimer - sdt);
+
+      // Transfer wet & mud streaks onto drier terrain behind damp/muddy marbles
+      if (m._wetTimer > 0.2 && tn !== 'ice') {
+        t.furrows?.stamp(m.s, -latF, Math.min(0.85, m._wetTimer * 0.25), { kind: 'wet' });
+      }
+      if (m._mudTimer > 0.2 && tn !== 'mud') {
+        t.furrows?.stamp(m.s, -latF, Math.min(0.75, m._mudTimer * 0.22), { kind: 'mudTransfer' });
+        m._mudTimer = Math.max(0, m._mudTimer - sdt);
+      }
     }
   }
 
