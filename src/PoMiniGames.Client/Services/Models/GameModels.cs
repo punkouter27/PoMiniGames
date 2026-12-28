@@ -118,6 +118,10 @@ public sealed record PoVoxelStrikeRunRequest(
 public sealed record PoMuleRunRequest(int NetWorth, int Species, bool ColonySurvived,
     ulong? Seed = null, bool Classic = false, string? Log = null);
 
+// PoZombie board rows use PoMiniGames.Domain.Models.PoZombieHighScore directly.
+public sealed record PoZombieRunRequest(
+    int Score, int Wave, int Kills, int Headshots, double SurvivalSeconds);
+
 
 /// <summary>
 /// Queued PlayerStats PUT for the offline score-sync pipeline: a stats snapshot

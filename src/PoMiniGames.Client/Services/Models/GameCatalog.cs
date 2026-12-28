@@ -186,6 +186,12 @@ public static class GameCatalog
             new(GameMode.Demo, "/povoxelstrike/demo"),
         ]),
 
+        new(GameKeys.PoZombie, "PoZombie", "crisis_alert",
+        [
+            new(GameMode.OnePlayer, "/pozombie/1player"),
+            new(GameMode.Demo, "/pozombie/demo"),
+        ]),
+
         // PoMule runs entirely in the browser (rules in PoMiniGames.Shared); only the final
         // score needs the server, and that parks offline like every other board.
         new(GameKeys.PoMule, "Mule", "agriculture",
@@ -273,6 +279,7 @@ public static class GameCatalog
         [GameKeys.PoCabinet.Value] = "Arcade racing under the dome.",
         [GameKeys.PoMarbleRace.Value] = "Roll to the line against the pack.",
         [GameKeys.PoVoxelStrike.Value] = "Break the blocks before they break you.",
+        [GameKeys.PoZombie.Value] = "Hold the stairs with 50 pistol rounds and a knife.",
         [GameKeys.PoMule.Value] = "Sixteen colonists, twelve months, one colony.",
         [GameKeys.PoCapitol.Value] = "The Capitol, and 512 raiders who want it.",
         [GameKeys.PoFighter.Value] = "Arcade and a practice room: fighters cut from real video.",
@@ -302,7 +309,7 @@ public static class GameCatalog
         .. new[]
         {
             GameKeys.TicTacToe, GameKeys.ConnectFive, GameKeys.PoRacer, GameKeys.PoMarbleRace,
-            GameKeys.PoVoxelStrike, GameKeys.PoBrawl, GameKeys.PoFighter, GameKeys.PoCapitol,
+            GameKeys.PoVoxelStrike, GameKeys.PoZombie, GameKeys.PoBrawl, GameKeys.PoFighter, GameKeys.PoCapitol,
             GameKeys.PoCabinet, GameKeys.PoMule, GameKeys.PoEcosystem, GameKeys.SandPlayground,
         }
         .Select(key => All.First(g => g.Key == key))

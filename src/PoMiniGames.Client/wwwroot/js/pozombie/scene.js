@@ -1,0 +1,380 @@
+// PlayCanvas 2.25.0 scene, progressive .sog loader, depth-prepass occluder,
+// camera & first-person weapon viewmodel for PoZombie.
+// Lazy-imports /lib/playcanvas/playcanvas.mjs so other PoMiniGames routes pay zero cost.
+
+export async function createPoZombieScene(canvas, callbacks = {}) {
+    const pc = await import('/lib/playcanvas/playcanvas.mjs');
+
+    const device = await pc.createGraphicsDevice(canvas, {
+        deviceTypes: [pc.DEVICETYPE_WEBGPU, pc.DEVICETYPE_WEBGL2],
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+    });
+
+    const app = new pc.AppBase(canvas);
+    app.init({
+        graphicsDevice: device,
+        componentSystems: [
+            pc.RenderComponentSystem,
+            pc.CameraComponentSystem,
+            pc.LightComponentSystem,
+            pc.GSplatComponentSystem,
+        ],
+        resourceHandlers: [
+            pc.TextureHandler,
+            pc.ContainerHandler,
+            pc.GSplatHandler,
+        ],
+    });
+
+    const host = canvas.parentElement || canvas;
+    const resize = () => {
+        const w = Math.max(320, host.clientWidth || window.innerWidth);
+        const h = Math.max(240, host.clientHeight || window.innerHeight);
+        app.graphicsDevice.resizeCanvas(w, h);
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+    };
+    app.setCanvasFillMode(pc.FILLMODE_NONE, host.clientWidth || 1280, host.clientHeight || 720);
+    app.setCanvasResolution(pc.RESOLUTION_AUTO);
+    resize();
+
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    ro?.observe(host);
+    window.addEventListener('resize', resize);
+
+    // 3DGS-safe layer pipeline:
+    //   1. World (opaque) — standard opaque sky/world base
+    //   2. Entities (opaque) — 3D zombies, pickups, tracers write depth BEFORE gsplat!
+    //   3. World (transparent) — PlayCanvas renders yard.sog here, naturally depth-testing
+    //      against Entities so trees/railings/ground occlude zombies with exact splat edges!
+    //   4. Entities (transparent) — feathered contact AO & long afternoon shadows blend
+    //      onto the 3DGS leaf litter cleanly after yard.sog.
+    //   5. Viewmodel (opaque, clearDepthBuffer: true) — drawn LAST so clearing depth NEVER
+    //      wipes zombie depth!
+    const worldLayer = app.scene.layers.getLayerByName('World');
+    const entitiesLayer = new pc.Layer({ name: 'Entities' });
+    const viewmodelLayer = new pc.Layer({ name: 'Viewmodel', clearDepthBuffer: true });
+    const worldOpaqueIdx = app.scene.layers.getOpaqueIndex(worldLayer);
+    app.scene.layers.insertOpaque(entitiesLayer, worldOpaqueIdx + 1);
+    const worldTransIdx = app.scene.layers.getTransparentIndex(worldLayer);
+    app.scene.layers.insertTransparent(entitiesLayer, worldTransIdx + 1);
+    app.scene.layers.pushOpaque(viewmodelLayer);
+
+    // Scene-matched late-autumn afternoon lighting (aligned with real tree shadows in yard.sog).
+    app.scene.ambientLight = new pc.Color(0.38, 0.39, 0.42);
+    const sun = new pc.Entity('sun');
+    sun.addComponent('light', {
+        type: 'directional',
+        color: new pc.Color(1.0, 0.90, 0.76),
+        intensity: 2.15,
+        layers: [entitiesLayer.id, viewmodelLayer.id],
+    });
+    // Low warm afternoon sun angled forward-right matching real tree trunk shadows (-X, +Z).
+    sun.setEulerAngles(32, 38, 0);
+    app.root.addChild(sun);
+
+    const skyFill = new pc.Entity('sky-fill');
+    skyFill.addComponent('light', {
+        type: 'directional',
+        color: new pc.Color(0.58, 0.74, 0.95),
+        intensity: 0.85,
+        layers: [entitiesLayer.id, viewmodelLayer.id],
+    });
+    skyFill.setEulerAngles(55, -135, 0);
+    app.root.addChild(skyFill);
+
+    const groundBounce = new pc.Entity('ground-bounce');
+    groundBounce.addComponent('light', {
+        type: 'directional',
+        color: new pc.Color(0.50, 0.39, 0.27),
+        intensity: 0.55,
+        layers: [entitiesLayer.id, viewmodelLayer.id],
+    });
+    groundBounce.setEulerAngles(-60, 15, 0);
+    app.root.addChild(groundBounce);
+
+    // Subtle warm autumn rim light strictly on zombies for silhouette readability against dark bark.
+    const rimLight = new pc.Entity('rim-light');
+    rimLight.addComponent('light', {
+        type: 'directional',
+        color: new pc.Color(0.96, 0.80, 0.56),
+        intensity: 0.72,
+        layers: [entitiesLayer.id],
+    });
+    rimLight.setEulerAngles(24, -145, 0);
+    app.root.addChild(rimLight);
+
+    // Camera
+    const camera = new pc.Entity('camera');
+    camera.addComponent('camera', {
+        clearColor: new pc.Color(0.35, 0.54, 0.74),
+        fov: 72,
+        nearClip: 0.08,
+        farClip: 400,
+        layers: [worldLayer.id, entitiesLayer.id, viewmodelLayer.id],
+    });
+    app.root.addChild(camera);
+
+    // First-person weapon viewmodel attached to camera.
+    const gunRoot = new pc.Entity('viewmodel');
+    gunRoot.setLocalPosition(0.28, -0.24, -0.48);
+    camera.addChild(gunRoot);
+
+    const gunMat = new pc.StandardMaterial();
+    gunMat.diffuse = new pc.Color(0.22, 0.24, 0.28);
+    gunMat.metalness = 0.75;
+    gunMat.roughness = 0.32;
+    gunMat.update();
+
+    const accentMat = new pc.StandardMaterial();
+    accentMat.diffuse = new pc.Color(0.55, 0.83, 1.0);
+    accentMat.emissive = new pc.Color(0.18, 0.45, 0.72);
+    accentMat.update();
+
+    const muzzleMat = new pc.StandardMaterial();
+    muzzleMat.emissive = new pc.Color(1.0, 0.85, 0.35);
+    muzzleMat.diffuse = new pc.Color(1.0, 0.85, 0.35);
+    muzzleMat.update();
+
+    const gunBody = new pc.Entity('gun-body');
+    gunBody.addComponent('render', { type: 'box', material: gunMat, layers: [viewmodelLayer.id] });
+    gunBody.setLocalScale(0.085, 0.095, 0.48);
+    gunRoot.addChild(gunBody);
+
+    const gunBarrel = new pc.Entity('gun-barrel');
+    gunBarrel.addComponent('render', { type: 'cylinder', material: gunMat, layers: [viewmodelLayer.id] });
+    gunBarrel.setLocalPosition(0, 0.03, -0.32);
+    gunBarrel.setLocalEulerAngles(90, 0, 0);
+    gunBarrel.setLocalScale(0.036, 0.34, 0.036);
+    gunRoot.addChild(gunBarrel);
+
+    const gunAccent = new pc.Entity('gun-accent');
+    gunAccent.addComponent('render', { type: 'box', material: accentMat, layers: [viewmodelLayer.id] });
+    gunAccent.setLocalPosition(0, 0.055, -0.05);
+    gunAccent.setLocalScale(0.04, 0.022, 0.26);
+    gunRoot.addChild(gunAccent);
+
+    const muzzleFlash = new pc.Entity('muzzle-flash');
+    muzzleFlash.addComponent('render', { type: 'sphere', material: muzzleMat, layers: [viewmodelLayer.id] });
+    muzzleFlash.setLocalPosition(0, 0.035, -0.52);
+    muzzleFlash.setLocalScale(0.11, 0.11, 0.18);
+    muzzleFlash.enabled = false;
+    gunRoot.addChild(muzzleFlash);
+
+    const muzzleLight = new pc.Entity('muzzle-light');
+    muzzleLight.addComponent('light', {
+        type: 'point',
+        color: new pc.Color(1.0, 0.82, 0.42),
+        intensity: 3.0,
+        range: 8.0,
+        layers: [entitiesLayer.id, viewmodelLayer.id],
+    });
+    muzzleLight.setLocalPosition(0, 0.05, -0.55);
+    muzzleLight.enabled = false;
+    gunRoot.addChild(muzzleLight);
+
+    const dynamicRoot = new pc.Entity('dynamic');
+    app.root.addChild(dynamicRoot);
+
+    app.start();
+
+    const loadAsset = (name, type, url) => new Promise((resolve, reject) => {
+        const asset = new pc.Asset(name, type, { url });
+        asset.on('load', () => resolve(asset));
+        asset.on('error', (err) => reject(new Error(`${type} load error (${url}): ${err}`)));
+        app.assets.add(asset);
+        app.assets.load(asset);
+    });
+
+    let splatLowEntity = null;
+    let splatHighEntity = null;
+    let splatLowAsset = null;
+    let splatHighAsset = null;
+    let zombieAssets = { shambler: null, runner: null, brute: null };
+    let weaponAssets = { pistol: null, knife: null };
+    const weaponModels = { pistol: null, knife: null };
+    const muzzleOffsets = {
+        pistol: [0, 0.044, -0.36],
+    };
+    let disposed = false;
+
+    const addSplatEntity = (name, asset) => {
+        const e = new pc.Entity(name);
+        e.addComponent('gsplat', { asset, unified: false });
+        // CRITICAL (verified in Slice 1): PlayCanvas gsplat stores Transform.PLY space.
+        // Rotating 180 deg around Z aligns yard.sog & yard-low.sog to Y-up game frame & yard-collision.glb.
+        e.setLocalEulerAngles(0, 0, 180);
+        app.root.addChild(e);
+        return e;
+    };
+
+    // Load fast-start low splat, sculpted Blender zombie GLBs, and Pistol/Knife GLBs in parallel.
+    // (yard-collision.glb is loaded separately by collision.js for physics/raycasts; gsplat depth-tests
+    // naturally against opaque Entities rendered before World transparent.)
+    callbacks.onLoadProgress?.(20, 'Loading yard scan…');
+    const tryLoadContainer = (name, url) => loadAsset(name, 'container', url).catch((err) => {
+        console.warn(`[PoZombie] GLB fallback for ${name}:`, err);
+        return null;
+    });
+    const [lowAsset, zShambler, zRunner, zBrute, wPistol, wKnife] = await Promise.all([
+        loadAsset('yard-low', 'gsplat', '/models/pozombie/yard-low.sog'),
+        tryLoadContainer('zombie-shambler', '/models/pozombie/zombie-shambler.glb'),
+        tryLoadContainer('zombie-runner', '/models/pozombie/zombie-runner.glb'),
+        tryLoadContainer('zombie-brute', '/models/pozombie/zombie-brute.glb'),
+        tryLoadContainer('weapon-pistol', '/models/pozombie/weapon-pistol.glb'),
+        tryLoadContainer('weapon-knife', '/models/pozombie/weapon-knife.glb'),
+    ]);
+    if (disposed) {
+        lowAsset.unload();
+        for (const a of [zShambler, zRunner, zBrute, wPistol, wKnife]) a?.unload();
+        return null;
+    }
+    zombieAssets = { shambler: zShambler, runner: zRunner, brute: zBrute };
+    weaponAssets = { pistol: wPistol, knife: wKnife };
+    splatLowAsset = lowAsset;
+    splatLowEntity = addSplatEntity('yard-splat-low', lowAsset);
+
+    for (const [id, asset] of Object.entries(weaponAssets)) {
+        if (!asset) continue;
+        const model = asset.resource.instantiateRenderEntity();
+        model.name = `weapon-model-${id}`;
+        for (const rc of model.findComponents('render')) {
+            rc.layers = [viewmodelLayer.id];
+        }
+        model.enabled = false;
+        gunRoot.addChild(model);
+        weaponModels[id] = model;
+    }
+
+    // Upgrade seamlessly to SH1 high-quality yard.sog in the background.
+    callbacks.onLoadProgress?.(75, 'Enhancing 3DGS detail…');
+    const upgradeHigh = loadAsset('yard-high', 'gsplat', '/models/pozombie/yard.sog')
+        .then((highAsset) => {
+            if (disposed) {
+                highAsset.unload();
+                return;
+            }
+            splatHighAsset = highAsset;
+            splatHighEntity = addSplatEntity('yard-splat-high', highAsset);
+            // Wait a few frames for GPU upload/sort before retiring low splat.
+            setTimeout(() => {
+                if (disposed || !splatLowEntity) return;
+                splatLowEntity.destroy();
+                splatLowEntity = null;
+                splatLowAsset?.unload();
+                splatLowAsset = null;
+            }, 350);
+            callbacks.onLoadProgress?.(100, 'Ready');
+        })
+        .catch((err) => {
+            console.warn('[PoZombie] High-detail yard.sog upgrade skipped:', err);
+        });
+
+    let muzzleTimer = 0;
+
+    const triggerMuzzleFlash = () => {
+        muzzleTimer = 0.055;
+        muzzleFlash.enabled = true;
+        muzzleLight.enabled = true;
+        const zRot = Math.random() * 180;
+        muzzleFlash.setLocalEulerAngles(0, 0, zRot);
+    };
+
+    const syncWeaponVisual = (weaponState, dt, bobPhase, moving) => {
+        const id = weaponState.weaponId === 'knife' ? 'knife' : 'pistol';
+        const activeModel = weaponModels[id] ?? null;
+        for (const [k, model] of Object.entries(weaponModels)) {
+            if (model) model.enabled = k === id;
+        }
+        const useFallback = !activeModel;
+        gunBody.enabled = useFallback;
+        gunBarrel.enabled = useFallback && id === 'pistol';
+        gunAccent.enabled = useFallback;
+
+        const bobX = moving ? Math.cos(bobPhase * 0.5) * 0.012 : 0;
+        const bobY = moving ? Math.abs(Math.sin(bobPhase)) * 0.012 : 0;
+
+        if (id === 'knife') {
+            if (useFallback) {
+                accentMat.diffuse.set(0.85, 0.89, 0.94);
+                accentMat.emissive.set(0.18, 0.20, 0.24);
+                accentMat.update();
+                gunBody.setLocalScale(0.025, 0.055, 0.36);
+            }
+            const swing = Math.sin((weaponState.slashAnim ?? 0) * Math.PI);
+            gunRoot.setLocalPosition(0.28 + bobX - swing * 0.22, -0.22 - bobY - swing * 0.08, -0.40 - swing * 0.16);
+            gunRoot.setLocalEulerAngles(-swing * 36, swing * 52, swing * 42);
+            muzzleFlash.enabled = false;
+            muzzleLight.enabled = false;
+            muzzleTimer = 0;
+            return;
+        }
+
+        if (useFallback) {
+            accentMat.diffuse.set(0.55, 0.83, 1.0);
+            accentMat.emissive.set(0.18, 0.45, 0.72);
+            accentMat.update();
+            gunBody.setLocalScale(0.055, 0.075, 0.28);
+            muzzleFlash.setLocalPosition(0, 0.035, -0.34);
+            muzzleLight.setLocalPosition(0, 0.05, -0.37);
+        } else {
+            const tip = muzzleOffsets.pistol;
+            muzzleFlash.setLocalPosition(tip[0], tip[1], tip[2]);
+            muzzleLight.setLocalPosition(tip[0], tip[1] + 0.015, tip[2] - 0.02);
+        }
+
+        gunRoot.setLocalPosition(0.26 + bobX, -0.22 - bobY, -0.44 + weaponState.recoil * 0.08);
+        gunRoot.setLocalEulerAngles(weaponState.recoil * 16, 0, 0);
+
+        if (muzzleTimer > 0) {
+            muzzleTimer -= dt;
+            if (muzzleTimer <= 0) {
+                muzzleFlash.enabled = false;
+                muzzleLight.enabled = false;
+            }
+        }
+    };
+
+    const getMuzzleWorldPos = () => {
+        const p = muzzleFlash.getPosition();
+        return { x: p.x, y: p.y, z: p.z };
+    };
+
+    const dispose = () => {
+        if (disposed) return;
+        disposed = true;
+        ro?.disconnect();
+        window.removeEventListener('resize', resize);
+        try { splatLowEntity?.destroy(); } catch { /* noop */ }
+        try { splatHighEntity?.destroy(); } catch { /* noop */ }
+        try { splatLowAsset?.unload(); } catch { /* noop */ }
+        try { splatHighAsset?.unload(); } catch { /* noop */ }
+        for (const a of Object.values(zombieAssets)) {
+            try { a?.unload(); } catch { /* noop */ }
+        }
+        for (const a of Object.values(weaponAssets)) {
+            try { a?.unload(); } catch { /* noop */ }
+        }
+        gunMat.destroy();
+        accentMat.destroy();
+        muzzleMat.destroy();
+        try { app.destroy(); } catch { /* noop */ }
+    };
+
+    return {
+        pc,
+        app,
+        backend: device.deviceType,
+        camera,
+        dynamicRoot,
+        entitiesLayerId: entitiesLayer.id,
+        zombieAssets,
+        upgradeHigh,
+        triggerMuzzleFlash,
+        syncWeaponVisual,
+        getMuzzleWorldPos,
+        dispose,
+    };
+}

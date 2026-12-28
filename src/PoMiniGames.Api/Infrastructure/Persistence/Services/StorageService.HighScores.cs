@@ -317,6 +317,57 @@ public partial class StorageService
     public Task<PoMuleHighScore> SavePoMuleHighScoreAsync(PoMuleHighScore entry) =>
         SaveHighScoreAsync(PoMuleScores, entry, weekly: true);
 
+    private static readonly HighScoreDescriptor<PoZombieHighScore> PoZombieScores = new(
+        Table: PoZombieTable,
+        Partition: PoZombiePartition,
+        Sanitize: e => e with
+        {
+            PlayerName = DisplayName24(e.PlayerName),
+            UserId = e.UserId ?? "",
+            Score = PoZombieScore.Clamp(e.Score),
+            Wave = Math.Clamp(e.Wave, PoZombieScore.MinWave, PoZombieScore.MaxWave),
+            Kills = Math.Clamp(e.Kills, 0, PoZombieScore.MaxKills),
+            Headshots = Math.Clamp(e.Headshots, 0, Math.Max(0, e.Kills)),
+            SurvivalSeconds = double.IsFinite(e.SurvivalSeconds) ? Math.Clamp(e.SurvivalSeconds, 0, PoZombieScore.MaxSurvivalSeconds) : 0,
+            AchievedAtUtc = e.AchievedAtUtc == default ? DateTimeOffset.UtcNow : e.AchievedAtUtc,
+        },
+        ToFields: e => new Dictionary<string, object?>
+        {
+            ["PlayerName"] = e.PlayerName,
+            ["UserId"] = e.UserId,
+            ["IsGuest"] = e.IsGuest,
+            ["Score"] = e.Score,
+            ["Wave"] = e.Wave,
+            ["Kills"] = e.Kills,
+            ["Headshots"] = e.Headshots,
+            ["SurvivalSeconds"] = e.SurvivalSeconds,
+            ["Date"] = e.AchievedAtUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
+        },
+        FromEntity: e => new PoZombieHighScore
+        {
+            PlayerName = e.GetString("PlayerName") ?? "",
+            UserId = e.GetString("UserId") ?? "",
+            IsGuest = e.GetBoolean("IsGuest") ?? true,
+            Score = e.GetInt32("Score") ?? 0,
+            Wave = e.GetInt32("Wave") ?? 1,
+            Kills = e.GetInt32("Kills") ?? 0,
+            Headshots = e.GetInt32("Headshots") ?? 0,
+            SurvivalSeconds = e.GetDouble("SurvivalSeconds") ?? 0d,
+            AchievedAtUtc = DateTimeOffset.TryParse(e.GetString("Date"), out var d) ? d : default,
+        },
+        RowKeyFields: ["PlayerName", "UserId", "IsGuest"],
+        Rank: s => s.OrderByDescending(x => x.Score).ThenBy(x => x.AchievedAtUtc))
+    {
+        ShouldOverwrite = (existing, incoming) =>
+            (incoming.TryGetValue("Score", out var v) ? v as int? ?? 0 : 0) > (existing.GetInt32("Score") ?? -1),
+    };
+
+    public Task<List<PoZombieHighScore>> GetPoZombieHighScoresAsync(int limit = 10, bool weekly = false) =>
+        GetHighScoresAsync(PoZombieScores, limit, weekly: weekly);
+
+    public Task<PoZombieHighScore> SavePoZombieHighScoreAsync(PoZombieHighScore entry) =>
+        SaveHighScoreAsync(PoZombieScores, entry, weekly: true);
+
     public Task<List<MarbleRaceHighScore>> GetMarbleRaceHighScoresAsync(int limit = 10, bool weekly = false) =>
         GetHighScoresAsync(MarbleRaceScores, limit, weekly: weekly);
 

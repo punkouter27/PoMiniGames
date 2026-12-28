@@ -84,6 +84,9 @@ public static class ScoreRules
         [GameKey.PoVoxelStrike] = new ScoreBounds(
             Min: PoVoxelStrikeScore.Min, Max: PoVoxelStrikeScore.Max, LowerIsBetter: false, MinPlaySeconds: 5, MaxPerSecond: 50_000),
 
+        [GameKey.PoZombie] = new ScoreBounds(
+            Min: PoZombieScore.Min, Max: PoZombieScore.Max, LowerIsBetter: false, MinPlaySeconds: 3, MaxPerSecond: 20_000),
+
         // PoMule's score is end-of-match Net Worth: real matches end between 10,000 and 30,000
         // after about 25 minutes. The rate tier is deliberately loose because a match resumed
         // from a month-start save is submitted from a play session that only saw its last months.

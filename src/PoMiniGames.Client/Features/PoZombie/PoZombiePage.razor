@@ -1,0 +1,215 @@
+@page "/pozombie"
+@page "/pozombie/{Mode}"
+@using PoMiniGames.Client.Features.Shared
+@using PoMiniGames.Client.Models
+@using PoMiniGames.Client.Services
+@implements IAsyncDisposable
+@inject PlayerNameService PlayerNameService
+@inject GameResultService GameResults
+@inject ApiService Api
+@inject IJSRuntime JSRuntime
+@inject NavigationManager Navigation
+
+<PageTitle>PoZombie · PoMiniGames</PageTitle>
+
+<GameShell Title="@TitleContent"
+           Player="@_playerName"
+           BackTo="/"
+           GameOver="@(_phase == "gameover" && !_isDemo)"
+           GameOverDelayMs="400"
+           EnableQuickPause="@(!_isDemo && _phase == "playing")"
+           QuickControls="WASD move · Mouse aim · LMB/Space fire or slash · Esc pause."
+           Outcome="@(_phase == "gameover" ? GameResult.Loss : GameResult.InProgress)"
+           GameKey="@GameKeys.PoZombie.Value"
+           NewBest="@_isNewBest"
+           Announcement="@_announcement"
+           RequiresWebGl="true"
+           GameSummary="@GameSummaryContent">
+
+    <div class="pz-root" data-mode="@(_isDemo ? "demo" : "1player")" data-phase="@_phase">
+        <canvas id="pozombie-canvas" class="pz-canvas" tabindex="0"
+                role="img" aria-label="PoZombie 3D yard and forest arena"></canvas>
+
+        @if (_loading)
+        {
+            <div class="pz-loading" role="status">
+                <div class="pz-loading-card">
+                    <span class="pz-loading-title">PoZombie</span>
+                    <div class="pz-loading-bar"><div class="pz-loading-fill" style="width: @(_loadPct)%"></div></div>
+                    <span class="pz-loading-label">@_loadLabel</span>
+                </div>
+            </div>
+        }
+
+        @if (!_loading && _fatalError is not null)
+        {
+            <div class="pz-loading" role="alert">
+                <div class="pz-loading-card">
+                    <span class="pz-loading-title">Unable to start PoZombie</span>
+                    <span class="pz-loading-label">@_fatalError</span>
+                    <PoButton Click="RetryInitAsync">Retry</PoButton>
+                </div>
+            </div>
+        }
+
+        @if (!_loading && _fatalError is null && _phase == "intro" && !_isDemo)
+        {
+            <GameIntro CueScope="pozombie"
+                       Title="@TitleContent"
+                       Objective="Start at the top of the stairs with 50 pistol bullets. When ammo runs out, survive with your knife!"
+                       Controls="@ControlsContent"
+                       OnStart="StartPlayAsync" />
+        }
+
+        @* Damage & heal screen edge vignettes *@
+        @if (_damageFlash > 0.02)
+        {
+            <div class="pz-vignette pz-vignette-hurt" style="opacity: @(_damageFlash.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></div>
+        }
+        @if (_healFlash > 0.02)
+        {
+            <div class="pz-vignette pz-vignette-heal" style="opacity: @(_healFlash.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></div>
+        }
+
+        @* Live HUD *@
+        @if (!_loading && _fatalError is null && (_phase is "playing" or "paused" || _isDemo))
+        {
+            <HudRegion @ref="_hudRegion">
+                <div class="pz-hud-top">
+                    <div class="pz-chip pz-hp @(_hp <= 30 ? "pz-hp-low" : null)">
+                        <span class="pz-label">HP</span>
+                        <div class="pz-hp-track"><div class="pz-hp-fill" style="width: @(_hp)%"></div></div>
+                        <strong class="pz-val">@_hp</strong>
+                    </div>
+
+                    <div class="pz-chip pz-center-stats">
+                        <span class="pz-wave">WAVE @_wave</span>
+                        <span class="pz-sep">·</span>
+                        <span class="pz-time">@FormatTime(_elapsed)</span>
+                        <span class="pz-sep">·</span>
+                        <span class="pz-zombies">@_activeZombies Z</span>
+                    </div>
+
+                    <div class="pz-chip pz-score-chip">
+                        @if (_streak > 1)
+                        {
+                            <span class="pz-streak">×@_streak</span>
+                        }
+                        <strong class="pz-score">@_score.ToString("N0")</strong>
+                    </div>
+                </div>
+
+                @if (_isDemo)
+                {
+                    <div class="pz-demo-bar" role="status">
+                        <span class="pz-demo-pill">DEMO · AUTONOMOUS AI</span>
+                        <PoButton class="pz-demo-play" Click="SwitchToSoloAsync">Play 1-Player</PoButton>
+                    </div>
+                }
+
+                @if (_graceRemaining > 0.05 && _phase == "playing")
+                {
+                    <div class="pz-banner" role="status">
+                        INCOMING IN @Math.Ceiling(_graceRemaining)…
+                    </div>
+                }
+                else if (!string.IsNullOrEmpty(_waveBanner) && _phase == "playing")
+                {
+                    <div class="pz-banner pz-banner-wave" role="status">@_waveBanner</div>
+                }
+
+                @if (!string.IsNullOrEmpty(_eventPopup) && _eventVisible)
+                {
+                    <div class="pz-event-pop @(_eventPopup.StartsWith("HEADSHOT") ? "pz-event-head" : null)" @key="_eventSeq">
+                        @_eventPopup
+                    </div>
+                }
+
+                @* Center crosshair & hit marker *@
+                @if (_phase == "playing" && !_isDemo)
+                {
+                    <div class="pz-crosshair @(_hitMarker == 2 ? "pz-hit-head" : _hitMarker == 1 ? "pz-hit-body" : null)" aria-hidden="true">
+                        <span class="pz-ch-dot"></span>
+                        <span class="pz-ch-t"></span><span class="pz-ch-b"></span>
+                        <span class="pz-ch-l"></span><span class="pz-ch-r"></span>
+                    </div>
+                }
+
+                @* Bottom weapon indicator *@
+                <div class="pz-hud-bottom">
+                    <div class="pz-chip pz-weapon">
+                        <span class="pz-weapon-name">@_weaponName</span>
+                        <span class="pz-ammo">
+                            @if (_isMelee)
+                            {
+                                <em>MELEE</em>
+                            }
+                            else
+                            {
+                                <strong>@_ammo</strong><span class="pz-ammo-max">/@_maxAmmo</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="pz-chip pz-kills">
+                        <span>@_kills K</span>
+                        <span class="pz-sep">·</span>
+                        <span>@_headshots HS</span>
+                    </div>
+                    @if (!_isDemo)
+                    {
+                        <PoButton class="pz-mode-btn" Click="SwitchToDemoAsync">Demo</PoButton>
+                    }
+                </div>
+
+                @if (_isDemo && _phase == "gameover")
+                {
+                    <div class="pz-demo-over" role="status">
+                        <span>AI overwhelmed on Wave @_wave · @_score.ToString("N0") pts</span>
+                        <small>Restarting in @(_demoRestartIn)s…</small>
+                    </div>
+                }
+
+                @if (_phase == "paused" && !_isDemo)
+                {
+                    <div class="pz-pause-overlay" role="dialog" aria-label="Paused">
+                        <div class="pz-loading-card">
+                            <span class="pz-loading-title">Paused</span>
+                            <div class="pz-pause-actions">
+                                <PoButton Click="ResumeAsync">Resume</PoButton>
+                                <PoButton Click="RestartAsync">Restart</PoButton>
+                                <PoButton Click="SwitchToDemoAsync">Watch Demo</PoButton>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </HudRegion>
+        }
+
+        @* Responsive Mobile / Touch Controls (hidden on desktop fine pointer) *@
+        @if (!_loading && _fatalError is null && !_isDemo && _phase == "playing")
+        {
+            <div class="pz-touch-hud" aria-label="Touch controls">
+                <div class="pz-touch-stick"
+                     @ontouchstart="OnStickStart"
+                     @ontouchmove="OnStickMove"
+                     @ontouchend="OnStickEnd"
+                     @ontouchcancel="OnStickEnd">
+                    <div class="pz-stick-knob" style="transform: translate(@(_stickX)px, @(_stickY)px)"></div>
+                </div>
+
+                <div class="pz-touch-look"
+                     @ontouchstart="OnLookStart"
+                     @ontouchmove="OnLookMove"
+                     @ontouchend="OnLookEnd"
+                     @ontouchcancel="OnLookEnd"></div>
+
+                <div class="pz-touch-buttons">
+                    <button type="button" class="pz-touch-btn pz-touch-fire"
+                            @ontouchstart="OnFireDown"
+                            @ontouchend="OnFireUp"
+                            @ontouchcancel="OnFireUp">@(_isMelee ? "SLASH" : "FIRE")</button>
+                </div>
+            </div>
+        }
+    </div>
+</GameShell>

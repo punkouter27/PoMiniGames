@@ -104,6 +104,7 @@ public sealed class PlayerDataService(
         // Every partition: the Daily Siege boards are one partition per day beside the main one.
         new("PoVoxelStrikeHighScores", null, ["PlayerName"]),
         new("PoMuleHighScores", ["pomule"], ["PlayerName"]),
+        new("PoZombieHighScores", ["pozombie"], ["PlayerName"]),
 
         // The ladder keeps one row per claim identity (UserId column, hashed RowKey); legacy rows
         // from before that are keyed by the sanitised name and still matched by it.

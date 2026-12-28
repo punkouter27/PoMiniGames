@@ -36,13 +36,14 @@ public partial class StorageService : IStorageService
     private const string PoVoxelStrikeTable = "PoVoxelStrikeHighScores";
     private const string PoCabinetTable = "PoCabinetHighScores";
     private const string PoMuleTable = "PoMuleHighScores";
+    private const string PoZombieTable = "PoZombieHighScores";
 
     /// <summary>Every table this service reads or writes, for the /diag inventory (names only).</summary>
     public static IReadOnlyList<string> KnownTableNames { get; } =
     [
         PlayerStatsTable, MarbleRaceTable, MarbleRaceRecordsTable, PoBrawlTable, PoBrawlLadderTable,
         PoBrawlEloTable, PoFighterEloTable, PoBrawlPlayerEloTable, PoRacerTable, PoVoxelStrikeTable, PoCabinetTable,
-        PoMuleTable, MatchHistoryTable,
+        PoMuleTable, PoZombieTable, MatchHistoryTable,
     ];
 
     // High scores share a single partition per game so a leaderboard is one partition scan.
@@ -57,6 +58,7 @@ public partial class StorageService : IStorageService
     // Cabinet keeps one partition per track ("pocabinet_grandprix", "pocabinet_house"): see PoCabinetTrackPartition.
     private const string PoCabinetPartition = "pocabinet_" + PoCabinetHighScore.CircuitId;
     private const string PoMulePartition = "pomule";
+    private const string PoZombiePartition = "pozombie";
 
     private readonly TableServiceClient _serviceClient;
     private readonly ILogger<StorageService> _logger;

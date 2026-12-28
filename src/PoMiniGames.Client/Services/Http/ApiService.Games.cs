@@ -97,6 +97,15 @@ public partial class ApiService
             ApiJsonContext.Default.PoMuleRunRequest,
             ApiJsonContext.Default.PoMuleHighScore);
 
+    // ── PoZombie ──────────────────────────────────────────────────────────
+
+    public Task<ScoreSubmitResult<PoMiniGames.Domain.Models.PoZombieHighScore>> SavePoZombieHighScoreAsync(PoZombieRunRequest entry) =>
+        PostScoreAsync(
+            "/api/pozombie/highscores",
+            entry,
+            ApiJsonContext.Default.PoZombieRunRequest,
+            ApiJsonContext.Default.PoZombieHighScore);
+
     // ── PoBrawl ───────────────────────────────────────────────────────────
 
     public Task<PoBrawlHighScore[]?> GetPoBrawlHighScoresAsync(int count = 10) =>

@@ -139,4 +139,8 @@ public interface IStorageService
     // PoCabinet High Scores (lowest best-lap wins, one board per track; no id = the Grand Prix)
     Task<List<PoCabinetHighScore>> GetPoCabinetHighScoresAsync(int limit = 10, string? trackId = null);
     Task<PoCabinetHighScore> SavePoCabinetHighScoreAsync(PoCabinetHighScore entry);
+
+    // PoZombie High Scores (highest run score wins, one ratcheted row per player)
+    Task<List<PoZombieHighScore>> GetPoZombieHighScoresAsync(int limit = 10, bool weekly = false);
+    Task<PoZombieHighScore> SavePoZombieHighScoreAsync(PoZombieHighScore entry);
 }

@@ -97,7 +97,7 @@ if ([string]::IsNullOrWhiteSpace($modelsBase) -or [string]::IsNullOrWhiteSpace($
 }
 
 $contentTypes = @{
-    '.glb' = 'model/gltf-binary'; '.gltf' = 'model/gltf+json'; '.ksplat' = 'application/octet-stream'; '.spz' = 'application/octet-stream'
+    '.glb' = 'model/gltf-binary'; '.gltf' = 'model/gltf+json'; '.ksplat' = 'application/octet-stream'; '.spz' = 'application/octet-stream'; '.sog' = 'application/octet-stream'
     '.webp' = 'image/webp'; '.mp4' = 'video/mp4'; '.webm' = 'video/webm'
     '.mp3' = 'audio/mpeg'; '.wav' = 'audio/wav'; '.ogg' = 'audio/ogg'; '.json' = 'application/json'
 }

@@ -118,6 +118,7 @@ public static class UnifiedLeaderboardEndpoints
                     [
                         SafeBuildAsync("Marble Race", () => BuildMarbleAsync(storage, limit, weekly: true)),
                         SafeBuildAsync("Voxel Strike", () => BuildPoVoxelStrikeAsync(storage, limit, weekly: true)),
+                        SafeBuildAsync("PoZombie", () => BuildPoZombieAsync(storage, limit, weekly: true)),
                         SafeBuildAsync("Mule", () => BuildPoMuleAsync(storage, limit, weekly: true)),
                     ]));
             return weeklyBoards.OrderByDescending(b => b.Entries.Count(e => e.Name != PlaceholderName)).ToList();
@@ -135,6 +136,7 @@ public static class UnifiedLeaderboardEndpoints
             SafeBuildAsync("Brawl Demo", () => BuildPoBrawlDemoAsync(storage, limit)),
             SafeBuildAsync("Fun Quiz", () => BuildFunQuizAsync(funQuiz, limit)),
             SafeBuildAsync("Voxel Strike", () => BuildPoVoxelStrikeAsync(storage, limit)),
+            SafeBuildAsync("PoZombie", () => BuildPoZombieAsync(storage, limit)),
             SafeBuildAsync("Mule", () => BuildPoMuleAsync(storage, limit)),
             SafeBuildAsync("Online MMR", () => BuildOnlineMmrAsync(storage, limit)),
         };
@@ -203,6 +205,7 @@ public static class UnifiedLeaderboardEndpoints
             // the storage key the client writes stats under.
             "couplequiz" => await BuildWinRateAsync(storage, "pocouplequiz", "Couple Quiz", limit),
             "povoxelstrike" => await BuildPoVoxelStrikeAsync(storage, limit),
+            "pozombie" => await BuildPoZombieAsync(storage, limit),
             "pomule" => await BuildPoMuleAsync(storage, limit),
             _ => null,
         };
@@ -225,6 +228,7 @@ public static class UnifiedLeaderboardEndpoints
             "pomarblerace" => await BuildMarbleAsync(storage, limit, weekly: true),
             "poracer" => await BuildPoRacerAsync(storage, limit, PoRacerCatalog.DefaultTrackId, weekly: true),
             "povoxelstrike" => await BuildPoVoxelStrikeAsync(storage, limit, weekly: true),
+            "pozombie" => await BuildPoZombieAsync(storage, limit, weekly: true),
             "pomule" => await BuildPoMuleAsync(storage, limit, weekly: true),
             _ => null,
         };
@@ -544,6 +548,21 @@ public static class UnifiedLeaderboardEndpoints
         PadWithPlaceholders(entries, limit, "0");
         // Unit "Score" from the closed vocabulary above — a plain point total, higher wins.
         return new GameLeaderboardDto("povoxelstrike", "Voxel Strike", "Score", HigherIsBetter: true, entries);
+    }
+
+    /// <summary>
+    /// PoZombie ranks by best survival run score, one ratcheted row per player.
+    /// </summary>
+    private static async Task<GameLeaderboardDto> BuildPoZombieAsync(IStorageService storage, int limit, bool weekly = false)
+    {
+        var scores = await storage.GetPoZombieHighScoresAsync(limit, weekly);
+        var entries = scores
+            .Select((s, i) => new LeaderboardEntryDto(
+                i + 1, s.PlayerName, s.Score,
+                $"{s.Score:N0} (W{s.Wave} · {s.Kills}K/{s.Headshots}HS · {s.SurvivalSeconds:0}s)"))
+            .ToList();
+        PadWithPlaceholders(entries, limit, "0");
+        return new GameLeaderboardDto("pozombie", "PoZombie", "Score", HigherIsBetter: true, entries);
     }
 
     /// <summary>

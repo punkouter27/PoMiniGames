@@ -369,9 +369,10 @@ internal static class AppPipelineExtensions
         var contentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
         contentTypeProvider.Mappings[".glb"] = "model/gltf-binary";
         contentTypeProvider.Mappings[".gltf"] = "model/gltf+json";
-        // PoCabinet / PoCapitol Gaussian splats (wwwroot/models/*.ksplat, *.spz).
+        // PoCabinet / PoCapitol / PoZombie Gaussian splats (wwwroot/models/*.ksplat, *.spz, *.sog).
         contentTypeProvider.Mappings[".ksplat"] = "application/octet-stream";
         contentTypeProvider.Mappings[".spz"] = "application/octet-stream";
+        contentTypeProvider.Mappings[".sog"] = "application/octet-stream";
         // Small ONNX nets run in the browser (wwwroot/models/boardai, models/pobrawl); without a
         // mapping the static file middleware answers 404 for an unknown extension.
         contentTypeProvider.Mappings[".onnx"] = "application/octet-stream";
@@ -423,7 +424,7 @@ internal static class AppPipelineExtensions
                 }
 
                 // Only wrap compressible text/WASM assets through ResponseCompression; already-compressed
-                // binary media/models (.webp, .png, .mp4, .webm, .woff2, .glb, .ksplat, .spz, .br, .gz)
+                // binary media/models (.webp, .png, .mp4, .webm, .woff2, .glb, .ksplat, .spz, .sog, .br, .gz)
                 // keep Content-Length intact and stream via zero-copy SendFile.
                 var ext = Path.GetExtension(ctx.File.Name);
                 if (!CompressibleStaticExtensions.Contains(ext))

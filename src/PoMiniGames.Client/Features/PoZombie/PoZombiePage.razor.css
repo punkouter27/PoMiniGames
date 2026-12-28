@@ -1,0 +1,425 @@
+.pz-root {
+    position: relative;
+    width: 100%;
+    height: calc(100dvh - 58px);
+    min-height: 440px;
+    overflow: hidden;
+    background: var(--po-bg);
+    user-select: none;
+    touch-action: none;
+}
+
+.pz-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+    cursor: crosshair;
+}
+
+.pz-loading,
+.pz-pause-overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(10, 14, 20, 0.72);
+    backdrop-filter: blur(8px);
+    z-index: 20;
+}
+
+.pz-loading-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-width: 260px;
+    max-width: 380px;
+    padding: 24px 28px;
+    border-radius: 14px;
+    background: var(--po-surface);
+    border: 1px solid var(--po-border, rgba(255, 255, 255, 0.14));
+    color: var(--po-text);
+    text-align: center;
+}
+
+.pz-loading-title {
+    font-family: var(--po-font-display, 'Space Grotesk', sans-serif);
+    font-size: 1.45rem;
+    font-weight: 700;
+}
+
+.pz-loading-label {
+    font-size: 0.9rem;
+    color: var(--po-text-muted);
+}
+
+.pz-loading-bar {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+.pz-loading-fill {
+    height: 100%;
+    background: var(--po-accent);
+    transition: width 180ms ease;
+}
+
+.pz-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 8;
+}
+
+.pz-vignette-hurt {
+    background: radial-gradient(circle, transparent 48%, rgba(220, 32, 32, 0.72) 100%);
+}
+
+.pz-vignette-heal {
+    background: radial-gradient(circle, transparent 52%, rgba(40, 210, 120, 0.52) 100%);
+}
+
+.pz-hud-top {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 12;
+}
+
+.pz-hud-bottom {
+    position: absolute;
+    bottom: 56px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 12;
+}
+
+.pz-center-stats {
+    white-space: nowrap;
+}
+
+.pz-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: rgba(12, 16, 22, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(8px);
+    color: var(--po-ice);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.pz-hp-track {
+    width: 96px;
+    height: 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+}
+
+.pz-hp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--po-green), var(--po-green-bright));
+    transition: width 120ms linear;
+}
+
+.pz-hp-low .pz-hp-fill {
+    background: linear-gradient(90deg, var(--po-red), var(--po-red-soft));
+}
+
+.pz-wave {
+    font-weight: 700;
+    color: var(--po-gold);
+}
+
+.pz-sep {
+    opacity: 0.45;
+}
+
+.pz-streak {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--po-amber);
+    color: var(--po-bg);
+    font-weight: 800;
+    font-size: 0.78rem;
+}
+
+.pz-score {
+    font-size: 1.1rem;
+    letter-spacing: 0.02em;
+}
+
+.pz-demo-bar {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px 6px 14px;
+    border-radius: 999px;
+    background: rgba(14, 18, 26, 0.84);
+    border: 1px solid rgba(255, 214, 70, 0.55);
+    z-index: 14;
+}
+
+.pz-demo-pill {
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--po-gold);
+}
+
+.pz-banner {
+    position: absolute;
+    top: 20%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 18px;
+    border-radius: 10px;
+    background: rgba(12, 16, 22, 0.8);
+    border: 1px solid rgba(255, 216, 89, 0.5);
+    color: var(--po-gold);
+    font-family: var(--po-font-display, 'Space Grotesk', sans-serif);
+    font-size: 1.3rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+    z-index: 13;
+}
+
+.pz-event-pop {
+    position: absolute;
+    top: 40%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-weight: 800;
+    font-size: 1.05rem;
+    color: var(--po-white);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+    z-index: 13;
+    animation: pz-pop 900ms ease-out forwards;
+}
+
+.pz-event-head {
+    color: var(--po-gold);
+    font-size: 1.2rem;
+}
+
+@keyframes pz-pop {
+    0% { opacity: 0; transform: translate(-50%, 6px) scale(0.9); }
+    20% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+    100% { opacity: 0; transform: translate(-50%, -26px) scale(1); }
+}
+
+.pz-crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 28px;
+    height: 28px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 12;
+}
+
+.pz-ch-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--po-white);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+}
+
+.pz-ch-t, .pz-ch-b, .pz-ch-l, .pz-ch-r {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+}
+.pz-ch-t { top: 2px; left: 50%; width: 2px; height: 7px; transform: translateX(-50%); }
+.pz-ch-b { bottom: 2px; left: 50%; width: 2px; height: 7px; transform: translateX(-50%); }
+.pz-ch-l { left: 2px; top: 50%; width: 7px; height: 2px; transform: translateY(-50%); }
+.pz-ch-r { right: 2px; top: 50%; width: 7px; height: 2px; transform: translateY(-50%); }
+
+.pz-hit-body .pz-ch-t,
+.pz-hit-body .pz-ch-b,
+.pz-hit-body .pz-ch-l,
+.pz-hit-body .pz-ch-r {
+    background: var(--po-red-soft);
+}
+
+.pz-hit-head .pz-ch-t,
+.pz-hit-head .pz-ch-b,
+.pz-hit-head .pz-ch-l,
+.pz-hit-head .pz-ch-r,
+.pz-hit-head .pz-ch-dot {
+    background: var(--po-gold);
+    transform-origin: center;
+}
+
+.pz-weapon-name {
+    font-weight: 700;
+    color: var(--po-cyan);
+    text-transform: uppercase;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+}
+
+.pz-ammo strong {
+    font-size: 1.15rem;
+}
+
+.pz-ammo-max {
+    opacity: 0.65;
+    font-size: 0.85rem;
+}
+
+.pz-mode-btn {
+    pointer-events: auto;
+}
+
+.pz-demo-over {
+    position: absolute;
+    bottom: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 18px;
+    border-radius: 12px;
+    background: rgba(12, 16, 22, 0.88);
+    border: 1px solid rgba(255, 110, 90, 0.55);
+    color: var(--po-white);
+    z-index: 15;
+}
+
+.pz-pause-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* Mobile touch HUD */
+.pz-touch-hud {
+    display: none;
+}
+
+@media (pointer: coarse), (max-width: 820px) {
+    .pz-touch-hud {
+        display: block;
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 11;
+    }
+
+    .pz-touch-stick {
+        position: absolute;
+        left: 20px;
+        bottom: 72px;
+        width: 112px;
+        height: 112px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.12);
+        border: 2px solid rgba(255, 255, 255, 0.28);
+        pointer-events: auto;
+        display: grid;
+        place-items: center;
+    }
+
+    .pz-stick-knob {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.5);
+    }
+
+    .pz-touch-look {
+        position: absolute;
+        top: 64px;
+        right: 0;
+        width: 55%;
+        bottom: 150px;
+        pointer-events: auto;
+    }
+
+    .pz-touch-buttons {
+        position: absolute;
+        right: 18px;
+        bottom: 76px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        pointer-events: auto;
+    }
+
+    .pz-touch-btn {
+        border: 2px solid rgba(255, 255, 255, 0.38);
+        color: var(--po-white);
+        font-weight: 800;
+        border-radius: 50%;
+    }
+
+    .pz-touch-reload {
+        width: 52px;
+        height: 52px;
+        background: rgba(20, 26, 36, 0.72);
+    }
+
+    .pz-touch-fire {
+        width: 84px;
+        height: 84px;
+        background: rgba(220, 56, 46, 0.78);
+    }
+
+    .pz-hp-track {
+        width: 56px;
+    }
+
+    .pz-center-stats {
+        font-size: 0.72rem;
+        padding: 4px 7px;
+        gap: 4px;
+    }
+
+    .pz-hud-bottom {
+        bottom: 12px;
+        justify-content: center;
+    }
+
+    .pz-banner {
+        white-space: nowrap;
+        font-size: 1.05rem;
+    }
+
+    .pz-kills {
+        display: none;
+    }
+}

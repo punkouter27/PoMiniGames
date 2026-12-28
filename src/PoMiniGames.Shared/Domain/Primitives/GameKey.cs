@@ -126,6 +126,7 @@ public readonly record struct GameKey(string Value) : IComparable<GameKey>
 
     // PoFighter keeps no score; it is here so play sessions can be minted for it.
     public static readonly GameKey PoFighter = new("pofighter");
+    public static readonly GameKey PoZombie = new("pozombie");
 
     // This catalogue gates PlayerStats reads/writes (PlayerStatsEndpoints uses TryParse as
     // the allowlist), so it must cover every game the client can mirror stats for —
@@ -136,7 +137,7 @@ public readonly record struct GameKey(string Value) : IComparable<GameKey>
         ConnectFive, TicTacToe, PoMarbleRace,
         PoRacer, PoBrawl, PoBrawlDemo, PoBrawlKo,
         PoVoxelStrike, PoEcosystem, SandPlayground,
-        PoCabinet, PoMule, PoCapitol, PoFighter,
+        PoCabinet, PoMule, PoCapitol, PoFighter, PoZombie,
     };
 
     private static readonly string[] WellKnownNames = All.Select(k => k.Value).ToArray();

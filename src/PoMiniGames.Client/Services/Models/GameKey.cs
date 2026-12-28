@@ -52,6 +52,7 @@ public static class GameKeys
     public static readonly GameKey PoBrawlDemo = new("pobrawldemo");
 
     public static readonly GameKey PoVoxelStrike = new("povoxelstrike");
+    public static readonly GameKey PoZombie = new("pozombie");
     public static readonly GameKey PoEcosystem = new("poecosystem");
     public static readonly GameKey SandPlayground = new("sandplayground");
     public static readonly GameKey PoCabinet = new("pocabinet");

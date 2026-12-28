@@ -1,0 +1,38 @@
+{
+  "comment": "alyard FreeGaussian scan -> PoZombie game frame (right-handed, Y up, metres). Raw gaussian_pointcloud.ply, mesh.glb, and cameras.json are Y-down. PlayCanvas/splat-transform Transform.PLY rotates 180 deg around Z: (rx, ry, rz) -> (-rx, -ry, +rz). origin_yup is the floor at the top of the screened-porch back stairs in that Y-up frame, translated to game (0, 0, 0).",
+  "source_dir": "C:/Users/punko/Downloads/alyard/free",
+  "origin_yup": [-6.65, 0.0, -11.48],
+  "scale": 1.0,
+  "mesh_crop_game": {
+    "min": [-32.0, -6.0, -34.0],
+    "max": [22.0, 18.0, 24.0]
+  },
+  "splat": {
+    "high_count": 700000,
+    "high_sh_bands": 1,
+    "high_sh_color_error": 7,
+    "low_count": 240000,
+    "low_sh_bands": 0,
+    "webp_effort": 4,
+    "gpu_index": 1
+  },
+  "collision": {
+    "target_triangles": 65000,
+    "min_component_triangles": 40
+  },
+  "nav": {
+    "cell_size": 0.5,
+    "bounds": [-26.0, -24.0, 16.0, 18.0],
+    "max_step_m": 0.45,
+    "min_clearance_m": 1.4,
+    "camera_margin_m": 4.2
+  },
+  "spawn_player": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": -0.25,
+    "eyeHeight": 1.65,
+    "yawDeg": 8.0,
+    "pitchDeg": -10.0
+  }
+}

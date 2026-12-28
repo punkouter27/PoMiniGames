@@ -19,6 +19,7 @@ using PoMiniGames.Features.PoRacer;
 using PoMiniGames.Features.PoCapitol;     // after-action report card PNG
 using PoMiniGames.Features.PoCabinet;     // score, lobby + race hubs
 using PoMiniGames.Features.PoVoxelStrike;
+using PoMiniGames.Features.PoZombie;
 using PoMiniGames.Features.PoMule;
 using PoMiniGames.Features.Geo;
 
@@ -101,6 +102,7 @@ internal static class EndpointRouteExtensions
         gameApi.MapPoRacerScoreEndpoints();
         gameApi.MapPoCabinetScoreEndpoints();
         gameApi.MapPoVoxelStrikeScoreEndpoints();
+        gameApi.MapPoZombieScoreEndpoints();
         gameApi.MapPoMuleScoreEndpoints();
         // PoCapitol after-action report card: stateless, renders a PNG from the posted series.
         gameApi.MapPoCapitolReportCardEndpoints();
