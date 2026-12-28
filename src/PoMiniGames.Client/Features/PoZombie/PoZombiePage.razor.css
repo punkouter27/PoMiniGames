@@ -17,6 +17,15 @@
     cursor: crosshair;
 }
 
+.pz-lens-fx {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 7;
+}
+
 .pz-loading,
 .pz-pause-overlay {
     position: absolute;
@@ -63,9 +72,11 @@
 }
 
 .pz-loading-fill {
+    width: 100%;
     height: 100%;
     background: var(--po-accent);
-    transition: width 180ms ease;
+    transform-origin: left center;
+    transition: transform 180ms ease;
 }
 
 .pz-vignette {
@@ -136,9 +147,193 @@
 }
 
 .pz-hp-fill {
+    width: 100%;
     height: 100%;
     background: linear-gradient(90deg, var(--po-green), var(--po-green-bright));
-    transition: width 120ms linear;
+    transform-origin: left center;
+    transition: transform 120ms linear;
+}
+
+/* Directional GPU-composited hit indicator arcs */
+.pz-hit-arc {
+    position: absolute;
+    pointer-events: none;
+    z-index: 10;
+    animation: pz-arc-fade 650ms ease-out forwards;
+}
+
+.pz-hit-front {
+    top: 12%;
+    left: 50%;
+    width: 180px;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(235, 48, 42, 0.85);
+    transform: translateX(-50%);
+}
+
+.pz-hit-back {
+    bottom: 12%;
+    left: 50%;
+    width: 180px;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(235, 48, 42, 0.85);
+    transform: translateX(-50%);
+}
+
+.pz-hit-left {
+    left: 6%;
+    top: 50%;
+    width: 10px;
+    height: 180px;
+    border-radius: 999px;
+    background: rgba(235, 48, 42, 0.85);
+    transform: translateY(-50%);
+}
+
+.pz-hit-right {
+    right: 6%;
+    top: 50%;
+    width: 10px;
+    height: 180px;
+    border-radius: 999px;
+    background: rgba(235, 48, 42, 0.85);
+    transform: translateY(-50%);
+}
+
+@keyframes pz-arc-fade {
+    0% { opacity: 0.92; }
+    100% { opacity: 0; }
+}
+
+.pz-kill-feed {
+    position: absolute;
+    top: 56px;
+    right: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    pointer-events: none;
+    z-index: 12;
+}
+
+.pz-kf-item {
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: rgba(12, 16, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--po-ice);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    animation: pz-kf-in 180ms ease-out;
+}
+
+.pz-kf-head {
+    color: var(--po-gold);
+    border-color: rgba(255, 214, 70, 0.45);
+}
+
+.pz-kf-knife {
+    color: var(--po-cyan);
+    border-color: rgba(103, 232, 249, 0.45);
+}
+
+@keyframes pz-kf-in {
+    0% { opacity: 0; transform: translateX(12px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+
+.pz-banner-knife {
+    color: var(--po-red-soft);
+    border-color: rgba(255, 92, 82, 0.7);
+    animation: pz-pulse 320ms ease-in-out infinite alternate;
+}
+
+.pz-ammo-low {
+    border-color: rgba(255, 92, 82, 0.78);
+    animation: pz-pulse 420ms ease-in-out infinite alternate;
+}
+
+.pz-weapon-knife {
+    border-color: rgba(103, 232, 249, 0.72);
+}
+
+@keyframes pz-pulse {
+    0% { transform: scale(1); opacity: 0.88; }
+    100% { transform: scale(1.045); opacity: 1; }
+}
+
+.pz-controls-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: auto;
+}
+
+.pz-pill-btn {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(12, 16, 22, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: var(--po-ice);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.pz-pill-btn:hover {
+    transform: translateY(-1px);
+    opacity: 0.95;
+}
+
+.pz-pill-on {
+    border-color: rgba(255, 214, 70, 0.72);
+    color: var(--po-gold);
+}
+
+/* Game Over SVG Survival Heatmap & Tactical Coach */
+.pz-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.pz-heatmap {
+    width: 220px;
+    height: 160px;
+    border-radius: 10px;
+    background: rgba(18, 22, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.pz-hm-forest { fill: rgba(34, 62, 42, 0.55); }
+.pz-hm-porch { fill: rgba(120, 88, 56, 0.55); stroke: rgba(255, 220, 170, 0.35); stroke-width: 1; }
+.pz-hm-path { fill: none; stroke: rgba(103, 232, 249, 0.72); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pz-hm-kill { fill: rgba(110, 231, 183, 0.85); }
+.pz-hm-kill-head { fill: rgba(255, 214, 70, 0.95); }
+.pz-hm-kill-knife { fill: rgba(103, 232, 249, 0.95); }
+.pz-hm-ammo-empty { fill: rgba(251, 146, 60, 0.95); }
+.pz-hm-death { fill: rgba(239, 68, 68, 0.95); stroke: rgba(255, 255, 255, 0.9); stroke-width: 1.2; }
+
+.pz-coach-tip {
+    margin: 0;
+    max-width: 340px;
+    font-size: 0.82rem;
+    line-height: 1.35;
+    color: var(--po-text-muted);
+    text-align: center;
+}
+
+.pz-hm-legend {
+    font-size: 0.75rem;
+    color: var(--po-ice);
+    opacity: 0.82;
 }
 
 .pz-hp-low .pz-hp-fill {
@@ -419,7 +614,8 @@
         font-size: 1.05rem;
     }
 
-    .pz-kills {
+    .pz-kills,
+    .pz-controls-right {
         display: none;
     }
 }

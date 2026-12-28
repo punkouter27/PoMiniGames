@@ -30,7 +30,7 @@
   - **Shambler** (`zombie-shambler.glb`, Wave 1+): Weathered olive canvas field jacket, steady limping crowd pressure.
   - **Runner** (`zombie-runner.glb`, Wave 2+): Faded rust-crimson plaid flannel, fast hunched rusher.
   - **Brute** (`zombie-brute.glb`, Wave 3+): Heavy charcoal oilskin work coat, broad-shouldered tank.
-- **Lighting & Motion:** PlayCanvas `EnvLighting.generateAtlas` autumn forest IBL (`envAtlas`) paired with balanced warm sun, cool sky fill, leaf-litter bounce, subtle warm directional rim light (`entitiesLayer` only), dark grounded contact/directional shadows (`useSkybox = false`), per-zombie asymmetric limping stride, head twitch, and hit flinch recoil.
+- **Lighting, Ragdolls & Motion:** PlayCanvas `EnvLighting.generateAtlas` autumn forest IBL (`envAtlas`) paired with balanced warm sun, cool sky fill, leaf-litter bounce, subtle warm directional rim light (`entitiesLayer` only), dark grounded contact/directional shadows (`useSkybox = false`), per-zombie asymmetric limping stride, head twitch, and hit flinch recoil. On death, zombies trigger an articulated directional ragdoll collapse ([ragdoll.js](file:///c:/Users/punko/Downloads/_CODEMATT/PoMiniGames/src/PoMiniGames.Client/wwwroot/js/pozombie/ragdoll.js)) that bounces once and **remains permanently on the ground** (up to `MAX_CORPSES = 48`), physically shoved aside and spun when living zombies or the player walk into them.
 - **Navigation:** Flow-field BFS pathing on `yard-nav.json` from 6 visible front-treeline `forestSpawns[]` straight toward the player.
 
 ## 6. Autonomous Demo Mode

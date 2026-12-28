@@ -13,7 +13,7 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
     private static readonly RenderFragment TitleContent = GameCatalog.TitleFor(GameKeys.PoZombie);
     private static readonly RenderFragment ControlsContent = builder =>
     {
-        builder.AddContent(0, "Move: WASD / Arrows · Aim: Mouse (click to lock) · Fire / Slash: LMB / Space · Pause: Esc. 50 pistol bullets — when empty, survive with your Knife!");
+        builder.AddContent(0, "Move: WASD / Arrows · Aim: Mouse (click to lock) · Fire / Slash: LMB / Space · Flashlight: F · Weather: V · Pause: Esc. 50 pistol bullets — when empty, survive with your Knife!");
     };
 
     private IJSObjectReference? _module;
@@ -41,11 +41,17 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
     private int _ammo = 50;
     private int _maxAmmo = 50;
     private bool _isMelee;
+    private bool _knifeFlash;
     private double _graceRemaining;
     private int _activeZombies;
     private double _damageFlash;
     private double _healFlash;
     private int _hitMarker;
+    private string _hitDir = "";
+    private string _weatherId = "autumn";
+    private string _weatherLabel = "Crisp Autumn";
+    private bool _flashlightOn;
+    private bool _ghostEnabled = true;
     private string _waveBanner = "";
     private string _eventPopup = "";
     private int _eventSeq;
@@ -55,6 +61,8 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
     private int _demoRestartIn;
     private bool _isNewBest;
     private string _announcement = "";
+    private List<PoZombieKillFeedItem> _killFeed = [];
+    private PoZombieHeatmapSummary? _lastHeatmap;
 
     // Touch state
     private double _stickOriginX, _stickOriginY;
@@ -66,7 +74,99 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
     {
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", "pz-summary");
-        builder.AddContent(2, $"Wave {_wave} · {_score:N0} pts · {_kills} kills ({_headshots} headshots) · {FormatTime(_elapsed)}");
+
+        builder.OpenElement(2, "div");
+        builder.AddAttribute(3, "class", "pz-summary-stats");
+        builder.AddContent(4, $"Wave {_wave} · {_score:N0} pts · {_kills} kills ({_headshots} headshots) · {FormatTime(_elapsed)}");
+        builder.CloseElement();
+
+        if (_lastHeatmap is not null)
+        {
+            // SVG top-down yard survival heatmap (zero external libs, zero hex literals).
+            builder.OpenElement(5, "svg");
+            builder.AddAttribute(6, "class", "pz-heatmap");
+            builder.AddAttribute(7, "viewBox", $"0 0 {_lastHeatmap.SvgWidth} {_lastHeatmap.SvgHeight}");
+            builder.AddAttribute(8, "role", "img");
+            builder.AddAttribute(9, "aria-label", "Survival movement and kill heatmap");
+
+            // Forest treeline band (top)
+            builder.OpenElement(10, "rect");
+            builder.AddAttribute(11, "x", "0");
+            builder.AddAttribute(12, "y", "0");
+            builder.AddAttribute(13, "width", _lastHeatmap.SvgWidth);
+            builder.AddAttribute(14, "height", "34");
+            builder.AddAttribute(15, "class", "pz-hm-forest");
+            builder.CloseElement();
+
+            // Porch & stairs zone (bottom center)
+            builder.OpenElement(16, "rect");
+            builder.AddAttribute(17, "x", "82");
+            builder.AddAttribute(18, "y", "118");
+            builder.AddAttribute(19, "width", "66");
+            builder.AddAttribute(20, "height", "38");
+            builder.AddAttribute(21, "rx", "4");
+            builder.AddAttribute(22, "class", "pz-hm-porch");
+            builder.CloseElement();
+
+            if (!string.IsNullOrEmpty(_lastHeatmap.PathPoints))
+            {
+                builder.OpenElement(23, "polyline");
+                builder.AddAttribute(24, "points", _lastHeatmap.PathPoints);
+                builder.AddAttribute(25, "class", "pz-hm-path");
+                builder.CloseElement();
+            }
+
+            if (_lastHeatmap.KillDots is not null)
+            {
+                var seq = 100;
+                foreach (var k in _lastHeatmap.KillDots)
+                {
+                    builder.OpenElement(seq++, "circle");
+                    builder.AddAttribute(seq++, "cx", k.X);
+                    builder.AddAttribute(seq++, "cy", k.Y);
+                    builder.AddAttribute(seq++, "r", k.Head ? "3.2" : "2.3");
+                    builder.AddAttribute(seq++, "class", k.Head ? "pz-hm-kill-head" : k.Knife ? "pz-hm-kill-knife" : "pz-hm-kill");
+                    builder.CloseElement();
+                }
+            }
+
+            if (_lastHeatmap.AmmoEmptyDot is not null)
+            {
+                builder.OpenElement(30, "rect");
+                builder.AddAttribute(31, "x", _lastHeatmap.AmmoEmptyDot.X - 3);
+                builder.AddAttribute(32, "y", _lastHeatmap.AmmoEmptyDot.Y - 3);
+                builder.AddAttribute(33, "width", "6");
+                builder.AddAttribute(34, "height", "6");
+                builder.AddAttribute(35, "class", "pz-hm-ammo-empty");
+                builder.CloseElement();
+            }
+
+            if (_lastHeatmap.DeathDot is not null)
+            {
+                builder.OpenElement(40, "circle");
+                builder.AddAttribute(41, "cx", _lastHeatmap.DeathDot.X);
+                builder.AddAttribute(42, "cy", _lastHeatmap.DeathDot.Y);
+                builder.AddAttribute(43, "r", "4.5");
+                builder.AddAttribute(44, "class", "pz-hm-death");
+                builder.CloseElement();
+            }
+
+            builder.CloseElement(); // svg
+
+            if (!string.IsNullOrEmpty(_lastHeatmap.CoachTip))
+            {
+                builder.OpenElement(50, "p");
+                builder.AddAttribute(51, "class", "pz-coach-tip");
+                builder.AddContent(52, _lastHeatmap.CoachTip);
+                builder.CloseElement();
+            }
+
+            builder.OpenElement(55, "div");
+            builder.AddAttribute(56, "class", "pz-hm-legend");
+            builder.AddContent(57, $"Knife Kills: {_lastHeatmap.KnifeKills} · Headshots: {_lastHeatmap.HeadshotPct}% · Ghost: {(_ghostEnabled ? "ON" : "OFF")}");
+            builder.CloseElement();
+        }
+
         builder.CloseElement();
     };
 
@@ -149,13 +249,20 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
         _ammo = snap.Ammo;
         _maxAmmo = snap.MaxAmmo;
         _isMelee = snap.IsMelee;
+        _knifeFlash = snap.KnifeFlash;
         _graceRemaining = snap.GraceRemaining;
         _activeZombies = snap.ActiveZombies;
         _damageFlash = snap.DamageFlash;
         _healFlash = snap.HealFlash;
         _hitMarker = snap.HitMarker;
+        _hitDir = snap.HitDir ?? "";
+        _weatherId = snap.WeatherId ?? "autumn";
+        _weatherLabel = snap.WeatherLabel ?? "Crisp Autumn";
+        _flashlightOn = snap.FlashlightOn;
+        _ghostEnabled = snap.GhostEnabled;
         _waveBanner = snap.WaveBanner;
         _demoRestartIn = snap.DemoRestartIn;
+        _killFeed = snap.KillFeed ?? [];
 
         if (snap.EventSeq != _lastSeenEventSeq && !string.IsNullOrEmpty(snap.EventText))
         {
@@ -187,7 +294,6 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
     [JSInvokable]
     public async Task OnRunComplete(PoZombieRunSummary summary)
     {
-        // Defense in depth: Demo runs are strictly non-scoring and never persisted.
         if (_isDemo) return;
 
         _phase = "gameover";
@@ -196,6 +302,7 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
         _kills = summary.Kills;
         _headshots = summary.Headshots;
         _elapsed = summary.SurvivalSeconds;
+        _lastHeatmap = summary.Heatmap;
         _announcement = $"Game over! Wave {_wave}, {_score:N0} points, {_kills} kills.";
 
         var req = new PoZombieRunRequest(
@@ -236,6 +343,21 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
         if (_module is null) return;
         _isNewBest = false;
         await _module.InvokeVoidAsync("restart");
+    }
+
+    private async Task CycleWeatherAsync()
+    {
+        if (_module is not null) await _module.InvokeVoidAsync("cycleWeather");
+    }
+
+    private async Task ToggleFlashlightAsync()
+    {
+        if (_module is not null) await _module.InvokeVoidAsync("toggleFlashlight");
+    }
+
+    private async Task ToggleGhostAsync()
+    {
+        if (_module is not null) await _module.InvokeVoidAsync("toggleGhostReplay");
     }
 
     private async Task SwitchToSoloAsync()
@@ -340,6 +462,36 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
         GC.SuppressFinalize(this);
     }
 
+    public sealed class PoZombieKillFeedItem
+    {
+        public int Id { get; set; }
+        public string Text { get; set; } = "";
+        public bool Headshot { get; set; }
+        public bool Knife { get; set; }
+    }
+
+    public sealed class PoZombieMapDot
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+        public bool Head { get; set; }
+        public bool Knife { get; set; }
+        public double T { get; set; }
+    }
+
+    public sealed class PoZombieHeatmapSummary
+    {
+        public int SvgWidth { get; set; } = 220;
+        public int SvgHeight { get; set; } = 160;
+        public string PathPoints { get; set; } = "";
+        public List<PoZombieMapDot>? KillDots { get; set; }
+        public PoZombieMapDot? AmmoEmptyDot { get; set; }
+        public PoZombieMapDot? DeathDot { get; set; }
+        public int KnifeKills { get; set; }
+        public int HeadshotPct { get; set; }
+        public string CoachTip { get; set; } = "";
+    }
+
     public sealed class PoZombieHudSnapshot
     {
         public string Mode { get; set; } = "1player";
@@ -355,6 +507,7 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
         public int Ammo { get; set; } = 50;
         public int MaxAmmo { get; set; } = 50;
         public bool IsMelee { get; set; }
+        public bool KnifeFlash { get; set; }
         public bool InfiniteReserve { get; set; }
         public bool Reloading { get; set; }
         public double GraceRemaining { get; set; }
@@ -362,9 +515,15 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
         public double DamageFlash { get; set; }
         public double HealFlash { get; set; }
         public int HitMarker { get; set; }
+        public string HitDir { get; set; } = "";
+        public string WeatherId { get; set; } = "autumn";
+        public string WeatherLabel { get; set; } = "Crisp Autumn";
+        public bool FlashlightOn { get; set; }
+        public bool GhostEnabled { get; set; } = true;
         public string WaveBanner { get; set; } = "";
         public string EventText { get; set; } = "";
         public int EventSeq { get; set; }
+        public List<PoZombieKillFeedItem>? KillFeed { get; set; }
         public int DemoRestartIn { get; set; }
     }
 
@@ -375,5 +534,6 @@ public partial class PoZombiePage : ComponentBase, IAsyncDisposable
         public int Kills { get; set; }
         public int Headshots { get; set; }
         public double SurvivalSeconds { get; set; }
+        public PoZombieHeatmapSummary? Heatmap { get; set; }
     }
 }

@@ -18,7 +18,7 @@
            GameOver="@(_phase == "gameover" && !_isDemo)"
            GameOverDelayMs="400"
            EnableQuickPause="@(!_isDemo && _phase == "playing")"
-           QuickControls="WASD move · Mouse aim · LMB/Space fire or slash · Esc pause."
+           QuickControls="WASD move · Mouse aim · LMB/Space fire or slash · F flashlight · V weather · Esc pause."
            Outcome="@(_phase == "gameover" ? GameResult.Loss : GameResult.InProgress)"
            GameKey="@GameKeys.PoZombie.Value"
            NewBest="@_isNewBest"
@@ -26,16 +26,17 @@
            RequiresWebGl="true"
            GameSummary="@GameSummaryContent">
 
-    <div class="pz-root" data-mode="@(_isDemo ? "demo" : "1player")" data-phase="@_phase">
+    <div class="pz-root" data-mode="@(_isDemo ? "demo" : "1player")" data-phase="@_phase" data-weather="@_weatherId">
         <canvas id="pozombie-canvas" class="pz-canvas" tabindex="0"
                 role="img" aria-label="PoZombie 3D yard and forest arena"></canvas>
+        <canvas id="pozombie-lens-fx" class="pz-lens-fx" aria-hidden="true"></canvas>
 
         @if (_loading)
         {
             <div class="pz-loading" role="status">
                 <div class="pz-loading-card">
                     <span class="pz-loading-title">PoZombie</span>
-                    <div class="pz-loading-bar"><div class="pz-loading-fill" style="width: @(_loadPct)%"></div></div>
+                    <div class="pz-loading-bar"><div class="pz-loading-fill" style="transform: scaleX(@((_loadPct / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></div></div>
                     <span class="pz-loading-label">@_loadLabel</span>
                 </div>
             </div>
@@ -61,7 +62,7 @@
                        OnStart="StartPlayAsync" />
         }
 
-        @* Damage & heal screen edge vignettes *@
+        @* GPU-composited damage, heal & directional hit arcs *@
         @if (_damageFlash > 0.02)
         {
             <div class="pz-vignette pz-vignette-hurt" style="opacity: @(_damageFlash.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></div>
@@ -69,6 +70,10 @@
         @if (_healFlash > 0.02)
         {
             <div class="pz-vignette pz-vignette-heal" style="opacity: @(_healFlash.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"></div>
+        }
+        @if (!string.IsNullOrEmpty(_hitDir))
+        {
+            <div class="pz-hit-arc pz-hit-@_hitDir" aria-hidden="true"></div>
         }
 
         @* Live HUD *@
@@ -78,7 +83,9 @@
                 <div class="pz-hud-top">
                     <div class="pz-chip pz-hp @(_hp <= 30 ? "pz-hp-low" : null)">
                         <span class="pz-label">HP</span>
-                        <div class="pz-hp-track"><div class="pz-hp-fill" style="width: @(_hp)%"></div></div>
+                        <div class="pz-hp-track">
+                            <div class="pz-hp-fill" style="transform: scaleX(@((Math.Clamp(_hp, 0, 100) / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></div>
+                        </div>
                         <strong class="pz-val">@_hp</strong>
                     </div>
 
@@ -99,6 +106,16 @@
                     </div>
                 </div>
 
+                @if (_killFeed.Count > 0 && _phase == "playing")
+                {
+                    <div class="pz-kill-feed" aria-hidden="true">
+                        @foreach (var item in _killFeed)
+                        {
+                            <div class="pz-kf-item @(item.Headshot ? "pz-kf-head" : item.Knife ? "pz-kf-knife" : null)" @key="item.Id">@item.Text</div>
+                        }
+                    </div>
+                }
+
                 @if (_isDemo)
                 {
                     <div class="pz-demo-bar" role="status">
@@ -113,6 +130,10 @@
                         INCOMING IN @Math.Ceiling(_graceRemaining)…
                     </div>
                 }
+                else if (_knifeFlash && _phase == "playing")
+                {
+                    <div class="pz-banner pz-banner-knife" role="status">KNIFE ONLY!</div>
+                }
                 else if (!string.IsNullOrEmpty(_waveBanner) && _phase == "playing")
                 {
                     <div class="pz-banner pz-banner-wave" role="status">@_waveBanner</div>
@@ -125,7 +146,6 @@
                     </div>
                 }
 
-                @* Center crosshair & hit marker *@
                 @if (_phase == "playing" && !_isDemo)
                 {
                     <div class="pz-crosshair @(_hitMarker == 2 ? "pz-hit-head" : _hitMarker == 1 ? "pz-hit-body" : null)" aria-hidden="true">
@@ -135,9 +155,9 @@
                     </div>
                 }
 
-                @* Bottom weapon indicator *@
+                @* Bottom weapon, weather & flashlight bar *@
                 <div class="pz-hud-bottom">
-                    <div class="pz-chip pz-weapon">
+                    <div class="pz-chip pz-weapon @(_isMelee ? "pz-weapon-knife" : _ammo <= 10 ? "pz-ammo-low" : null)">
                         <span class="pz-weapon-name">@_weaponName</span>
                         <span class="pz-ammo">
                             @if (_isMelee)
@@ -150,15 +170,27 @@
                             }
                         </span>
                     </div>
+
                     <div class="pz-chip pz-kills">
                         <span>@_kills K</span>
                         <span class="pz-sep">·</span>
                         <span>@_headshots HS</span>
                     </div>
-                    @if (!_isDemo)
-                    {
-                        <PoButton class="pz-mode-btn" Click="SwitchToDemoAsync">Demo</PoButton>
-                    }
+
+                    <div class="pz-controls-right">
+                        <button type="button" class="pz-pill-btn @(_flashlightOn ? "pz-pill-on" : null)"
+                                title="Toggle tactical flashlight [F]" @onclick="ToggleFlashlightAsync">
+                            [F] @(_flashlightOn ? "LIGHT ON" : "LIGHT")
+                        </button>
+                        <button type="button" class="pz-pill-btn"
+                                title="Cycle weather preset [V]" @onclick="CycleWeatherAsync">
+                            [V] @_weatherLabel
+                        </button>
+                        @if (!_isDemo)
+                        {
+                            <PoButton class="pz-mode-btn" Click="SwitchToDemoAsync">Demo</PoButton>
+                        }
+                    </div>
                 </div>
 
                 @if (_isDemo && _phase == "gameover")
@@ -177,6 +209,8 @@
                             <div class="pz-pause-actions">
                                 <PoButton Click="ResumeAsync">Resume</PoButton>
                                 <PoButton Click="RestartAsync">Restart</PoButton>
+                                <PoButton Click="CycleWeatherAsync">Weather: @_weatherLabel</PoButton>
+                                <PoButton Click="ToggleGhostAsync">Ghost: @(_ghostEnabled ? "On" : "Off")</PoButton>
                                 <PoButton Click="SwitchToDemoAsync">Watch Demo</PoButton>
                             </div>
                         </div>

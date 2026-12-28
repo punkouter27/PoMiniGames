@@ -90,6 +90,22 @@ try {
         }));
         console.log('[verify-live] Demo HUD:', JSON.stringify(demoHud));
         await saveShot(page, 'pozombie-demo-desktop.png');
+
+        // Also cycle weather to Cold Rain & Blood Moon via [V] to visually inspect volumetric VFX,
+        // wet-lens droplets, flashlight beam cone, and flickering porch lamp!
+        await page.evaluate(async () => {
+            const mod = await import('/js/pozombie/index.js');
+            mod.setWeather('rain');
+        });
+        await page.waitForTimeout(700);
+        await saveShot(page, 'pozombie-rain-desktop.png');
+
+        await page.evaluate(async () => {
+            const mod = await import('/js/pozombie/index.js');
+            mod.setWeather('bloodmoon');
+        });
+        await page.waitForTimeout(700);
+        await saveShot(page, 'pozombie-bloodmoon-desktop.png');
         await ctx.close();
     }
 

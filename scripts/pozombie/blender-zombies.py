@@ -32,6 +32,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.normpath(
     os.path.join(SCRIPT_DIR, '..', '..', 'src', 'PoMiniGames.Client', 'wwwroot', 'models', 'pozombie')
 )
+BLEND_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, '..', '..', 'assets', 'pozombie'))
 
 
 def g2b(p):
@@ -919,6 +920,12 @@ def build_zombie(spec):
         sl_b.add_box((0.0, -hip_y + 0.018 * s, -0.046 * s), (lw * 1.30, 0.036 * s, 0.072 * s), c_sole, rot_y_deg=side * 5.0, bevel=0.004, ao=0.66, apply_mud=False)
         sl_b.to_object(f'{lname}_sole', sole_mat, parent=leg, smooth=False)
 
+    os.makedirs(BLEND_DIR, exist_ok=True)
+    blend_path = os.path.join(BLEND_DIR, f"zombie-{spec['name']}.blend")
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
+    print(f"[blender-zombies] Saved master {blend_path} ({os.path.getsize(blend_path) / 1024.0:.1f} KB)")
+
     os.makedirs(OUT_DIR, exist_ok=True)
     out_path = os.path.join(OUT_DIR, f"zombie-{spec['name']}.glb")
     bpy.ops.export_scene.gltf(
@@ -934,6 +941,27 @@ def build_zombie(spec):
         export_image_quality=82,
     )
     print(f"[blender-zombies] Exported {out_path} ({os.path.getsize(out_path) / 1024.0:.1f} KB)")
+
+    # Auto-generate simplified LOD1 GLB for distant treeline zombies (~65% fewer triangles).
+    for obj in bpy.context.scene.objects:
+        if obj.type == 'MESH' and obj.data and len(obj.data.polygons) >= 32:
+            mod = obj.modifiers.new(name='LOD1_Decimate', type='DECIMATE')
+            mod.ratio = 0.34
+            mod.use_collapse_triangulate = True
+    lod1_path = os.path.join(OUT_DIR, f"zombie-{spec['name']}-lod1.glb")
+    bpy.ops.export_scene.gltf(
+        filepath=lod1_path,
+        export_format='GLB',
+        export_yup=True,
+        export_apply=True,
+        export_texcoords=True,
+        export_normals=True,
+        export_materials='EXPORT',
+        export_attributes=True,
+        export_image_format='WEBP',
+        export_image_quality=72,
+    )
+    print(f"[blender-zombies] Exported {lod1_path} ({os.path.getsize(lod1_path) / 1024.0:.1f} KB)")
 
 
 ZOMBIES = [

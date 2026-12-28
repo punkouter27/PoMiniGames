@@ -18,6 +18,8 @@ export function createInputController(canvas, callbacks = {}) {
         if (!enabled) return;
         keys.add(e.code);
         if (e.code === 'KeyR') reloadQueued = true;
+        if (e.code === 'KeyF' && !e.repeat) callbacks.onFlashlightToggle?.();
+        if (e.code === 'KeyV' && !e.repeat) callbacks.onWeatherCycle?.();
         if (e.code === 'Escape' && callbacks.onPauseKey) callbacks.onPauseKey();
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
             e.preventDefault();

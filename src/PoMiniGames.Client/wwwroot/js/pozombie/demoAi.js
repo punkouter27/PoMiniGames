@@ -28,7 +28,7 @@ export function createDemoAi(nav) {
         shotBurstTimer = 0;
     };
 
-    const step = (dt, player, zombies, weaponState) => {
+    const step = (dt, player, zombies, weaponState, collision = null) => {
         modeTimer += dt;
         if (modeTimer > 5.5) {
             modeTimer = 0;
@@ -43,17 +43,41 @@ export function createDemoAi(nav) {
         const eye = player.getEyePosition();
         const isKnife = weaponState.weaponId === 'knife';
 
-        // Find highest-priority living zombie.
+        const hasLos = (z) => {
+            if (!collision?.raycastWorld) return true;
+            const aimY = z.crawling ? z.y + 0.38 : z.y + z.arch.bodyHeight * 0.68;
+            const dx = z.x - eye.x;
+            const dy = aimY - eye.y;
+            const dz = z.z - eye.z;
+            const dist = Math.hypot(dx, dy, dz);
+            if (dist < 0.6) return true;
+            const wallT = collision.raycastWorld(eye.x, eye.y, eye.z, dx / dist, dy / dist, dz / dist, dist - 0.35);
+            return wallT < 0;
+        };
+
+        // Find highest-priority visible living zombie (fallback to nearest occluded if none visible).
         let target = null;
-        let bestScore = Infinity;
+        let targetVisible = false;
+        let bestVisibleScore = Infinity;
+        let fallbackTarget = null;
+        let bestFallbackScore = Infinity;
         let nearestDist = Infinity;
         for (const z of zombies) {
             if (z.dead) continue;
             const d = Math.hypot(z.x - pPos.x, z.z - pPos.z);
             if (d < nearestDist) nearestDist = d;
-            const weight = z.arch.id === 'runner' ? 0.72 : z.arch.id === 'brute' ? 0.92 : 1.0;
+            const weight = z.arch.id === 'runner' ? 0.72 : z.arch.id === 'brute' ? 0.92 : z.crawling ? 1.15 : 1.0;
             const s = d * weight;
-            if (s < bestScore) { bestScore = s; target = z; }
+            if (s < bestFallbackScore) { bestFallbackScore = s; fallbackTarget = z; }
+            if (s < bestVisibleScore && hasLos(z)) {
+                bestVisibleScore = s;
+                target = z;
+                targetVisible = true;
+            }
+        }
+        if (!target && fallbackTarget) {
+            target = fallbackTarget;
+            targetVisible = false;
         }
 
         let fire = false;
@@ -68,9 +92,11 @@ export function createDemoAi(nav) {
                     descendBias = true;
                 }
             }
-            const aimHead = !isKnife && Math.random() < 0.45;
+            const aimHead = !isKnife && !target.crawling && Math.random() < 0.45;
             const tx = target.x;
-            const ty = target.y + (aimHead ? target.arch.headY : target.arch.bodyHeight * 0.68);
+            const ty = target.crawling
+                ? target.y + 0.38
+                : target.y + (aimHead ? target.arch.headY : target.arch.bodyHeight * 0.68);
             const tz = target.z;
             const dx = tx - eye.x;
             const dy = ty - eye.y;
@@ -90,7 +116,7 @@ export function createDemoAi(nav) {
             shotBurstTimer += dt;
             if (isKnife) {
                 if (nearestDist <= 2.9 && absDYaw < 28) fire = true;
-            } else if (absDYaw < 8.5 && Math.abs(dPitch) < 8.0) {
+            } else if (targetVisible && absDYaw < 8.5 && Math.abs(dPitch) < 8.0) {
                 fire = Math.sin(shotBurstTimer * 7.5) > -0.65;
             }
         } else {
@@ -115,6 +141,10 @@ export function createDemoAi(nav) {
                     moveForward = -0.15;
                     moveX = strafeSign * 0.72;
                 }
+            } else if (player.state.hp < 45 && nearestDist < 5.0 && target) {
+                // Low-HP kiting: backpedal and strafe wide toward open yard space.
+                moveForward = -0.9;
+                moveX = strafeSign * 0.78;
             } else if (nearestDist < 5.5 && target) {
                 moveForward = -0.8;
                 moveX = strafeSign * 0.65;

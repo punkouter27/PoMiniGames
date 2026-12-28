@@ -19,6 +19,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.normpath(
     os.path.join(SCRIPT_DIR, '..', '..', 'src', 'PoMiniGames.Client', 'wwwroot', 'models', 'pozombie')
 )
+BLEND_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, '..', '..', 'assets', 'pozombie'))
 
 
 def g2b(p):
@@ -245,6 +246,13 @@ def add_cyl_z(parent, name, center_g, radius, length, mat, segs=16, uv_scale=7.0
 
 
 def export_glb(filename):
+    os.makedirs(BLEND_DIR, exist_ok=True)
+    stem = os.path.splitext(filename)[0]
+    blend_path = os.path.join(BLEND_DIR, f'{stem}.blend')
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
+    print(f"[blender-weapons] Saved master {blend_path} ({os.path.getsize(blend_path) / 1024.0:.1f} KB)")
+
     os.makedirs(OUT_DIR, exist_ok=True)
     out_path = os.path.join(OUT_DIR, filename)
     bpy.ops.export_scene.gltf(

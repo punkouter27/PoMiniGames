@@ -35,6 +35,7 @@ const HTML = /* html */ `<!doctype html>
 <canvas id="c" width="1280" height="720"></canvas>
 <script type="module">
 import * as pc from '/lib/playcanvas/playcanvas.mjs';
+import { createRagdollState, stepRagdoll } from '/js/pozombie/ragdoll.js';
 const canvas = document.getElementById('c');
 const nav = await (await fetch('/models/pozombie/yard-nav.json')).json();
 
@@ -274,6 +275,58 @@ window.__switchWeaponsView = async () => {
     await waitFrames(16);
 };
 
+window.__switchRagdollView = async () => {
+    splat.enabled = true;
+    cam.camera.clearColor = new pc.Color(0.35, 0.52, 0.72);
+    const applyPose = (asset, x, y, z, yaw, scale, fallDir, isHead, seed) => {
+        let s = seed;
+        const rng = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+        const fake = { x, y, z, yawDeg: yaw, arch: { scale } };
+        const r = createRagdollState(fake, { dir: fallDir, isHeadshot: isHead }, rng);
+        fake.ragdoll = r;
+        for (let i = 0; i < 65; i++) stepRagdoll(fake, 0.03, null);
+
+        const root = new pc.Entity();
+        root.setPosition(fake.x, fake.y, fake.z);
+        const model = asset.resource.instantiateRenderEntity();
+        for (const rc of model.findComponents('render')) rc.layers = [entitiesLayer.id];
+        model.setLocalPosition(0, r.lieLift, 0);
+        model.setLocalEulerAngles(r.pitchDeg, fake.yawDeg, r.rollDeg);
+        const setJ = (name, j) => {
+            const e = model.findByName(name);
+            if (!e) return;
+            const b = e.getLocalEulerAngles();
+            e.setLocalEulerAngles(b.x + j.x, b.y + j.y, b.z + j.z);
+        };
+        setJ('torso', r.joints.torso);
+        setJ('head', r.joints.head);
+        setJ('armL', r.joints.armL);
+        setJ('armR', r.joints.armR);
+        setJ('legL', r.joints.legL);
+        setJ('legR', r.joints.legR);
+        root.addChild(model);
+
+        const sh = new pc.Entity();
+        sh.addComponent('render', { type: 'plane', material: aoMat, layers: [entitiesLayer.id] });
+        sh.setLocalPosition(r.bodyX - fake.x, 0.05, r.bodyZ - fake.z);
+        sh.setLocalEulerAngles(0, fake.yawDeg, 0);
+        sh.setLocalScale(1.15 * scale, 1, 2.2 * scale);
+        root.addChild(sh);
+        app.root.addChild(root);
+    };
+
+    // Hide weapon entities quickly by moving camera back onto fallen corpses + walking zombie!
+    applyPose(shambler, -0.85, groundY, -9.2, 22, 1.0, { x: 0.2, y: 0, z: -1 }, true, 12);
+    applyPose(runner, 0.55, groundY, -8.8, -48, 0.96, { x: -0.3, y: 0, z: -1 }, false, 44);
+    applyPose(brute, 0.2, groundY, -10.8, 130, 1.24, { x: 0.1, y: 0, z: -1 }, true, 88);
+    addGroundedZombie(shambler, -0.2, groundY, -11.4, 8, 1.0);
+
+    cam.camera.fov = 52;
+    cam.setPosition(0.1, groundY + 2.35, -5.8);
+    cam.lookAt(0.0, groundY + 0.15, -9.8);
+    await waitFrames(18);
+};
+
 window.__ready = true;
 </script>
 </body>
@@ -313,7 +366,10 @@ try {
     console.log('[render-zombies] Wrote zombie-forest-blend.png');
     await page.evaluate(() => window.__switchWeaponsView());
     await page.screenshot({ path: path.join(outDir, 'weapons-closeup.png') });
-    console.log(`[render-zombies] Wrote weapons-closeup.png (errors=${errors.length})`);
+    console.log('[render-zombies] Wrote weapons-closeup.png');
+    await page.evaluate(() => window.__switchRagdollView());
+    await page.screenshot({ path: path.join(outDir, 'zombie-ragdoll.png') });
+    console.log(`[render-zombies] Wrote zombie-ragdoll.png (errors=${errors.length})`);
     for (const e of errors) console.error(' ', e);
 } finally {
     await browser.close();

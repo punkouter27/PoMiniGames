@@ -1,13 +1,83 @@
-// Procedural WebAudio sound effects for PoZombie (zero external MP3 files required).
+// Spatial & Procedural Reactive WebAudio engine for PoZombie:
+//   - Item #11: HRTF 3D spatialized dry-leaf footsteps, wooden stair creaks, and directional snarls
+//   - Item #12: Formant-synthesized undead vocalizations (Shambler/Runner/Brute) + forest crows/owls
+//   - Item #13: Porch-vs-forest acoustic reverb shift, low-HP/low-ammo heartbeat, dry slide-lock click
+//   - Item #16: Optional offline-baked Azure Speech radio callout playback with procedural fallback
 
 export function createZombieAudio() {
     let ctx = null;
+    let masterGain = null;
+    let reverbSend = null;
+    let reverbDelay = null;
+    let reverbFeedback = null;
+    let ambienceNode = null;
+    let ambienceFilter = null;
+    let ambienceGain = null;
     let muted = false;
+    let manifestClips = {};
+    let manifestLoaded = false;
+    const clipBuffers = new Map();
+    let heartbeatTimer = 0;
+    let birdTimer = 5.5;
+    let activePreset = 'autumn';
+
+    const loadManifest = async () => {
+        if (manifestLoaded) return;
+        manifestLoaded = true;
+        try {
+            const res = await fetch('/audio/pozombie/manifest.json');
+            if (res.ok) {
+                const json = await res.json();
+                manifestClips = json?.clips ?? {};
+            }
+        } catch { /* fallback to procedural radio cues */ }
+    };
 
     const ensure = () => {
         if (muted) return null;
         if (!ctx && typeof AudioContext !== 'undefined') {
             ctx = new AudioContext();
+            masterGain = ctx.createGain();
+            masterGain.gain.value = 0.9;
+            masterGain.connect(ctx.destination);
+
+            // Porch-vs-forest dual-tap acoustic echo bus.
+            reverbSend = ctx.createGain();
+            reverbSend.gain.value = 0.16;
+            reverbDelay = ctx.createDelay(0.5);
+            reverbDelay.delayTime.value = 0.14;
+            reverbFeedback = ctx.createGain();
+            reverbFeedback.gain.value = 0.24;
+            const reverbFilter = ctx.createBiquadFilter();
+            reverbFilter.type = 'lowpass';
+            reverbFilter.frequency.value = 2600;
+            reverbSend.connect(reverbDelay);
+            reverbDelay.connect(reverbFilter);
+            reverbFilter.connect(reverbFeedback);
+            reverbFeedback.connect(reverbDelay);
+            reverbFilter.connect(masterGain);
+
+            // Soft looping wind/rain ambient bed.
+            const len = ctx.sampleRate * 2;
+            const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const ch = buf.getChannelData(0);
+            let last = 0;
+            for (let i = 0; i < len; i++) {
+                last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04;
+                ch[i] = last * 3.0;
+            }
+            ambienceNode = ctx.createBufferSource();
+            ambienceNode.buffer = buf;
+            ambienceNode.loop = true;
+            ambienceFilter = ctx.createBiquadFilter();
+            ambienceFilter.type = 'bandpass';
+            ambienceFilter.frequency.value = 480;
+            ambienceFilter.Q.value = 0.6;
+            ambienceGain = ctx.createGain();
+            ambienceGain.gain.value = 0.04;
+            ambienceNode.connect(ambienceFilter).connect(ambienceGain).connect(masterGain);
+            ambienceNode.start();
+            loadManifest();
         }
         if (ctx && ctx.state === 'suspended') {
             ctx.resume().catch(() => {});
@@ -15,10 +85,34 @@ export function createZombieAudio() {
         return ctx;
     };
 
-    const noiseBurst = (dur, freq, gainAmt, q = 1.0) => {
+    const connectOutput = (ac, src, pos = null) => {
+        if (pos && ac.createPanner) {
+            const p = ac.createPanner();
+            p.panningModel = 'HRTF';
+            p.distanceModel = 'inverse';
+            p.refDistance = 1.6;
+            p.maxDistance = 34;
+            p.rolloffFactor = 1.35;
+            if (p.positionX) {
+                p.positionX.value = pos.x;
+                p.positionY.value = pos.y;
+                p.positionZ.value = pos.z;
+            } else {
+                p.setPosition(pos.x, pos.y, pos.z);
+            }
+            src.connect(p);
+            p.connect(masterGain);
+            if (reverbSend) p.connect(reverbSend);
+        } else {
+            src.connect(masterGain);
+            if (reverbSend) src.connect(reverbSend);
+        }
+    };
+
+    const noiseBurst = (dur, freq, gainAmt, q = 1.0, pos = null) => {
         const ac = ensure();
-        if (!ac) return;
-        const n = Math.floor(ac.sampleRate * dur);
+        if (!ac || !masterGain) return;
+        const n = Math.max(64, Math.floor(ac.sampleRate * dur));
         const buf = ac.createBuffer(1, n, ac.sampleRate);
         const d = buf.getChannelData(0);
         for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
@@ -31,13 +125,14 @@ export function createZombieAudio() {
         const gain = ac.createGain();
         gain.gain.setValueAtTime(gainAmt, ac.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
-        src.connect(filt).connect(gain).connect(ac.destination);
+        src.connect(filt).connect(gain);
+        connectOutput(ac, gain, pos);
         src.start();
     };
 
-    const tone = (freq0, freq1, dur, gainAmt, type = 'triangle') => {
+    const tone = (freq0, freq1, dur, gainAmt, type = 'triangle', pos = null) => {
         const ac = ensure();
-        if (!ac) return;
+        if (!ac || !masterGain) return;
         const osc = ac.createOscillator();
         osc.type = type;
         osc.frequency.setValueAtTime(freq0, ac.currentTime);
@@ -45,24 +140,183 @@ export function createZombieAudio() {
         const gain = ac.createGain();
         gain.gain.setValueAtTime(gainAmt, ac.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
-        osc.connect(gain).connect(ac.destination);
+        osc.connect(gain);
+        connectOutput(ac, gain, pos);
         osc.start();
         osc.stop(ac.currentTime + dur);
+    };
+
+    // Item #12: Formant-filtered undead vocalization scaled by archetype mass & kind.
+    const playZombieVocal = (pos, archId = 'shambler', kind = 'groan') => {
+        const ac = ensure();
+        if (!ac || !masterGain) return;
+        const dur = kind === 'attack' ? 0.34 : kind === 'cripple' ? 0.48 : 0.65;
+        const baseF = archId === 'brute' ? 76 : archId === 'runner' ? 168 : 108;
+        const osc = ac.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(baseF * (kind === 'cripple' ? 1.35 : 1.0), ac.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(42, baseF * 0.72), ac.currentTime + dur);
+
+        const f1 = ac.createBiquadFilter();
+        f1.type = 'bandpass';
+        f1.frequency.value = archId === 'brute' ? 320 : archId === 'runner' ? 680 : 440;
+        f1.Q.value = 3.2;
+
+        const f2 = ac.createBiquadFilter();
+        f2.type = 'bandpass';
+        f2.frequency.value = archId === 'brute' ? 760 : archId === 'runner' ? 1580 : 1080;
+        f2.Q.value = 4.0;
+
+        const gain = ac.createGain();
+        const peak = kind === 'attack' ? 0.22 : 0.14;
+        gain.gain.setValueAtTime(0.001, ac.currentTime);
+        gain.gain.linearRampToValueAtTime(peak, ac.currentTime + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+
+        osc.connect(f1).connect(gain);
+        osc.connect(f2).connect(gain);
+        connectOutput(ac, gain, pos);
+        osc.start();
+        osc.stop(ac.currentTime + dur);
+    };
+
+    const playForestBird = (playerPos, isNight) => {
+        const bx = (playerPos?.x ?? 0) + (Math.random() < 0.5 ? -14 : 14) + (Math.random() - 0.5) * 6;
+        const bz = (playerPos?.z ?? -4) - 18 - Math.random() * 8;
+        const pos = { x: bx, y: 6.5, z: bz };
+        if (isNight) {
+            // Distant owl hoot
+            tone(395, 345, 0.34, 0.07, 'sine', pos);
+            setTimeout(() => tone(380, 320, 0.42, 0.06, 'sine', pos), 420);
+        } else {
+            // Two-pulse distant autumn crow caw
+            tone(960, 680, 0.16, 0.055, 'sawtooth', pos);
+            setTimeout(() => tone(920, 640, 0.18, 0.05, 'sawtooth', pos), 220);
+        }
+    };
+
+    const playRadioSquelch = () => {
+        noiseBurst(0.065, 2200, 0.08, 2.2);
+        tone(1180, 1480, 0.06, 0.05, 'square');
+    };
+
+    const playCallout = async (key) => {
+        const ac = ensure();
+        if (!ac || !masterGain) return;
+        const url = manifestClips?.[key];
+        if (!url) {
+            playRadioSquelch();
+            return;
+        }
+        try {
+            let buf = clipBuffers.get(key);
+            if (!buf) {
+                const res = await fetch(url);
+                if (!res.ok) { playRadioSquelch(); return; }
+                const arr = await res.arrayBuffer();
+                buf = await ac.decodeAudioData(arr);
+                clipBuffers.set(key, buf);
+            }
+            const src = ac.createBufferSource();
+            src.buffer = buf;
+            const bp = ac.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.value = 1450;
+            bp.Q.value = 0.7;
+            const g = ac.createGain();
+            g.gain.value = 0.45;
+            src.connect(bp).connect(g).connect(masterGain);
+            src.start();
+        } catch {
+            playRadioSquelch();
+        }
     };
 
     return {
         unlock: () => { ensure(); },
         setMuted: (m) => { muted = !!m; },
+        updateListener: (pos, fwd, up) => {
+            if (!ctx?.listener) return;
+            const l = ctx.listener;
+            if (l.positionX) {
+                l.positionX.value = pos.x;
+                l.positionY.value = pos.y;
+                l.positionZ.value = pos.z;
+                l.forwardX.value = fwd.x;
+                l.forwardY.value = fwd.y;
+                l.forwardZ.value = fwd.z;
+                l.upX.value = up.x;
+                l.upY.value = up.y;
+                l.upZ.value = up.z;
+            }
+        },
+        setAcousticZone: (isPorch) => {
+            if (!ctx || !reverbSend || !reverbDelay || !reverbFeedback) return;
+            const t = ctx.currentTime;
+            reverbDelay.delayTime.setTargetAtTime(isPorch ? 0.068 : 0.19, t, 0.25);
+            reverbFeedback.gain.setTargetAtTime(isPorch ? 0.28 : 0.18, t, 0.25);
+            reverbSend.gain.setTargetAtTime(isPorch ? 0.24 : 0.13, t, 0.25);
+        },
+        stepAmbience: (dt, presetId, playerPos) => {
+            activePreset = presetId || activePreset;
+            if (ctx && ambienceFilter && ambienceGain) {
+                const isRain = activePreset === 'rain';
+                const targetGain = isRain ? 0.12 : activePreset === 'bloodmoon' ? 0.055 : 0.038;
+                const targetFreq = isRain ? 1850 : activePreset === 'dusk' ? 380 : 480;
+                ambienceGain.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.35);
+                ambienceFilter.frequency.setTargetAtTime(targetFreq, ctx.currentTime, 0.35);
+            }
+            birdTimer -= dt;
+            if (birdTimer <= 0) {
+                birdTimer = 7.5 + Math.random() * 6.5;
+                if (ctx) playForestBird(playerPos, activePreset === 'dusk' || activePreset === 'bloodmoon');
+            }
+        },
+        stepTension: (dt, hp, ammo, isMelee) => {
+            if (!ctx) return;
+            const lowHp = hp <= 30;
+            const lowAmmo = !isMelee && ammo <= 8;
+            if (!lowHp && !lowAmmo) { heartbeatTimer = 0; return; }
+            heartbeatTimer -= dt;
+            if (heartbeatTimer <= 0) {
+                heartbeatTimer = lowHp ? 0.62 : 0.92;
+                const vol = lowHp ? 0.22 : 0.10;
+                tone(64, 42, 0.12, vol, 'sine');
+                setTimeout(() => tone(56, 38, 0.14, vol * 0.72, 'sine'), 170);
+            }
+        },
         playShot: (weaponId) => {
             if (weaponId === 'knife') {
                 noiseBurst(0.11, 2400, 0.16, 1.4);
                 tone(460, 140, 0.09, 0.08, 'triangle');
             } else {
-                // Crisp 9mm pistol crack
                 noiseBurst(0.10, 1180, 0.24, 1.0);
                 tone(260, 72, 0.085, 0.16, 'triangle');
             }
         },
+        playDrySlideLock: () => {
+            noiseBurst(0.035, 3600, 0.18, 2.8);
+            setTimeout(() => noiseBurst(0.04, 2900, 0.16, 3.0), 65);
+        },
+        playShellClink: (pos) => {
+            tone(4600, 4200, 0.045, 0.055, 'sine', pos);
+            setTimeout(() => tone(6100, 5800, 0.035, 0.035, 'sine', pos), 40);
+        },
+        playWoodImpact: (pos) => {
+            noiseBurst(0.065, 620, 0.16, 1.1, pos);
+            tone(185, 92, 0.07, 0.12, 'triangle', pos);
+        },
+        playFootstep: (pos, isPorch, isPlayer = false) => {
+            const gain = isPlayer ? 0.11 : 0.09;
+            if (isPorch) {
+                tone(165, 95, 0.065, gain * 1.1, 'triangle', isPlayer ? null : pos);
+                noiseBurst(0.045, 780, gain * 0.55, 1.0, isPlayer ? null : pos);
+            } else {
+                noiseBurst(0.075, 2200 + Math.random() * 700, gain, 1.15, isPlayer ? null : pos);
+            }
+        },
+        playZombieVocal,
+        playCallout,
         playKnifeSwitch: () => {
             tone(880, 1920, 0.12, 0.14, 'sawtooth');
             noiseBurst(0.09, 3200, 0.12, 1.8);
@@ -91,10 +345,16 @@ export function createZombieAudio() {
             setTimeout(() => tone(240, 165, 0.55, 0.18, 'sawtooth'), 180);
         },
         dispose: () => {
+            try { ambienceNode?.stop(); } catch { /* noop */ }
+            ambienceNode = null;
             if (ctx) {
                 ctx.close().catch(() => {});
                 ctx = null;
             }
+            masterGain = null;
+            reverbSend = null;
+            reverbDelay = null;
+            reverbFeedback = null;
         },
     };
 }

@@ -62,27 +62,12 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     app.scene.layers.insertTransparent(entitiesLayer, worldTransIdx + 1);
     app.scene.layers.pushOpaque(viewmodelLayer);
 
-    // Synthesize an equirectangular late-autumn alyard sky/treeline/leaf-litter environment
-    // texture so PlayCanvas PBR zombies, skin, wet eyes, and Pistol steel catch realistic forest IBL.
+    // Synthesize an equirectangular late-autumn sky/treeline/leaf-litter environment texture
+    // so PlayCanvas PBR zombies, skin, wet eyes, and Pistol steel catch realistic forest IBL.
     const envCanvas = document.createElement('canvas');
     envCanvas.width = 256;
     envCanvas.height = 128;
     const ectx = envCanvas.getContext('2d');
-    const grad = ectx.createLinearGradient(0, 0, 0, 128);
-    grad.addColorStop(0.0, '#6a96c4');   // crisp pale autumn blue sky zenith
-    grad.addColorStop(0.32, '#9eb5c8');  // hazy horizon sky
-    grad.addColorStop(0.47, '#6f6659');  // bare forest trunks
-    grad.addColorStop(0.55, '#473c30');  // shadowed treeline base
-    grad.addColorStop(1.0, '#2c241c');   // brown/moss leaf litter bounce
-    ectx.fillStyle = grad;
-    ectx.fillRect(0, 0, 256, 128);
-    // Soft warm afternoon sun lobe matching yard.sog tree shadows
-    const sunGrad = ectx.createRadialGradient(188, 36, 2, 188, 36, 42);
-    sunGrad.addColorStop(0.0, 'rgba(255, 240, 206, 0.95)');
-    sunGrad.addColorStop(0.35, 'rgba(255, 214, 158, 0.38)');
-    sunGrad.addColorStop(1.0, 'rgba(255, 200, 140, 0.0)');
-    ectx.fillStyle = sunGrad;
-    ectx.fillRect(0, 0, 256, 128);
     const envTex = new pc.Texture(device, {
         width: 256,
         height: 128,
@@ -92,14 +77,48 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
         addressV: pc.ADDRESS_CLAMP_TO_EDGE,
         mipmaps: false,
     });
-    envTex.setSource(envCanvas);
-    const envAtlas = pc.EnvLighting?.generateAtlas
-        ? pc.EnvLighting.generateAtlas(envTex, { size: 256, numReflectionSamples: 256 })
-        : null;
-    if (envAtlas) {
-        app.scene.envAtlas = envAtlas;
-        app.scene.skyboxIntensity = 0.85;
-    }
+    let envAtlas = null;
+    let activeEnvKey = '';
+
+    const rebuildEnvAtlas = (stops, presetKey) => {
+        if (presetKey === activeEnvKey && envAtlas) return;
+        activeEnvKey = presetKey;
+        const grad = ectx.createLinearGradient(0, 0, 0, 128);
+        grad.addColorStop(0.0, stops.zenith);
+        grad.addColorStop(0.32, stops.horizon);
+        grad.addColorStop(0.47, stops.treeline);
+        grad.addColorStop(0.55, stops.base);
+        grad.addColorStop(1.0, stops.bounce);
+        ectx.fillStyle = grad;
+        ectx.fillRect(0, 0, 256, 128);
+        const sunGrad = ectx.createRadialGradient(188, 36, 2, 188, 36, 42);
+        sunGrad.addColorStop(0.0, stops.sunCore);
+        sunGrad.addColorStop(0.35, stops.sunHalo);
+        sunGrad.addColorStop(1.0, 'rgba(255, 200, 140, 0.0)');
+        ectx.fillStyle = sunGrad;
+        ectx.fillRect(0, 0, 256, 128);
+        envTex.setSource(envCanvas);
+        const nextAtlas = pc.EnvLighting?.generateAtlas
+            ? pc.EnvLighting.generateAtlas(envTex, { size: 256, numReflectionSamples: 256 })
+            : null;
+        if (nextAtlas) {
+            const old = envAtlas;
+            envAtlas = nextAtlas;
+            app.scene.envAtlas = envAtlas;
+            if (old) old.destroy();
+        }
+    };
+
+    rebuildEnvAtlas({
+        zenith: '#6a96c4',
+        horizon: '#9eb5c8',
+        treeline: '#6f6659',
+        base: '#473c30',
+        bounce: '#2c241c',
+        sunCore: 'rgba(255, 240, 206, 0.95)',
+        sunHalo: 'rgba(255, 214, 158, 0.38)',
+    }, 'autumn');
+    app.scene.skyboxIntensity = 0.85;
 
     // Scene-matched late-autumn afternoon lighting balanced with the forest IBL atlas.
     app.scene.ambientLight = new pc.Color(0.16, 0.16, 0.18);
@@ -144,6 +163,18 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     });
     rimLight.setEulerAngles(24, -145, 0);
     app.root.addChild(rimLight);
+
+    // Flickering warm porch lamp perched above the stairs (brightens in Dusk/Blood Moon/Wave 3+).
+    const porchLamp = new pc.Entity('porch-lamp');
+    porchLamp.addComponent('light', {
+        type: 'point',
+        color: new pc.Color(1.0, 0.72, 0.40),
+        intensity: 0.55,
+        range: 11.5,
+        layers: [entitiesLayer.id, viewmodelLayer.id],
+    });
+    porchLamp.setPosition(0.35, 2.55, 0.25);
+    app.root.addChild(porchLamp);
 
     // Camera
     const camera = new pc.Entity('camera');
@@ -198,7 +229,7 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     const muzzleFlash = new pc.Entity('muzzle-flash');
     muzzleFlash.addComponent('render', { type: 'sphere', material: muzzleMat, layers: [viewmodelLayer.id] });
     muzzleFlash.setLocalPosition(0, 0.035, -0.52);
-    muzzleFlash.setLocalScale(0.11, 0.11, 0.18);
+    muzzleFlash.setLocalScale(0.055, 0.055, 0.11);
     muzzleFlash.enabled = false;
     gunRoot.addChild(muzzleFlash);
 
@@ -213,6 +244,42 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     muzzleLight.setLocalPosition(0, 0.05, -0.55);
     muzzleLight.enabled = false;
     gunRoot.addChild(muzzleLight);
+
+    // Pistol-mounted tactical flashlight spotlight + volumetric beam cone (auto-on in Dusk/Blood Moon, [F] toggle).
+    const flashlight = new pc.Entity('flashlight');
+    flashlight.addComponent('light', {
+        type: 'spot',
+        color: new pc.Color(1.0, 0.96, 0.86),
+        intensity: 2.8,
+        range: 26,
+        innerConeAngle: 14,
+        outerConeAngle: 28,
+        layers: [entitiesLayer.id, viewmodelLayer.id],
+    });
+    flashlight.setLocalPosition(0, -0.02, -0.34);
+    flashlight.enabled = false;
+    gunRoot.addChild(flashlight);
+
+    const beamMat = new pc.StandardMaterial();
+    beamMat.useLighting = false;
+    beamMat.useSkybox = false;
+    beamMat.useFog = false;
+    beamMat.diffuse = new pc.Color(0, 0, 0);
+    beamMat.emissive = new pc.Color(1.0, 0.94, 0.78);
+    beamMat.opacity = 0.032;
+    // CRITICAL: BLEND_ADDITIVE is (ONE, ONE) and ignores alpha! Always use BLEND_ADDITIVEALPHA (SRC_ALPHA, ONE).
+    beamMat.blendType = pc.BLEND_ADDITIVEALPHA;
+    beamMat.depthWrite = false;
+    beamMat.cull = pc.CULLFACE_NONE;
+    beamMat.update();
+
+    const flashlightBeam = new pc.Entity('flashlight-beam');
+    flashlightBeam.addComponent('render', { type: 'cone', material: beamMat, layers: [entitiesLayer.id] });
+    flashlightBeam.setLocalPosition(0.18, -0.14, -2.6);
+    flashlightBeam.setLocalEulerAngles(-90, 0, 0);
+    flashlightBeam.setLocalScale(1.15, 4.6, 1.15);
+    flashlightBeam.enabled = false;
+    camera.addChild(flashlightBeam);
 
     const dynamicRoot = new pc.Entity('dynamic');
     app.root.addChild(dynamicRoot);
@@ -232,6 +299,7 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     let splatLowAsset = null;
     let splatHighAsset = null;
     let zombieAssets = { shambler: null, runner: null, brute: null };
+    let zombieLodAssets = { shambler: null, runner: null, brute: null };
     let weaponAssets = { pistol: null, knife: null };
     const weaponModels = { pistol: null, knife: null };
     const muzzleOffsets = {
@@ -257,20 +325,24 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
         console.warn(`[PoZombie] GLB fallback for ${name}:`, err);
         return null;
     });
-    const [lowAsset, zShambler, zRunner, zBrute, wPistol, wKnife] = await Promise.all([
+    const [lowAsset, zShambler, zRunner, zBrute, zShamblerL1, zRunnerL1, zBruteL1, wPistol, wKnife] = await Promise.all([
         loadAsset('yard-low', 'gsplat', '/models/pozombie/yard-low.sog'),
         tryLoadContainer('zombie-shambler', '/models/pozombie/zombie-shambler.glb'),
         tryLoadContainer('zombie-runner', '/models/pozombie/zombie-runner.glb'),
         tryLoadContainer('zombie-brute', '/models/pozombie/zombie-brute.glb'),
+        tryLoadContainer('zombie-shambler-lod1', '/models/pozombie/zombie-shambler-lod1.glb'),
+        tryLoadContainer('zombie-runner-lod1', '/models/pozombie/zombie-runner-lod1.glb'),
+        tryLoadContainer('zombie-brute-lod1', '/models/pozombie/zombie-brute-lod1.glb'),
         tryLoadContainer('weapon-pistol', '/models/pozombie/weapon-pistol.glb'),
         tryLoadContainer('weapon-knife', '/models/pozombie/weapon-knife.glb'),
     ]);
     if (disposed) {
         lowAsset.unload();
-        for (const a of [zShambler, zRunner, zBrute, wPistol, wKnife]) a?.unload();
+        for (const a of [zShambler, zRunner, zBrute, zShamblerL1, zRunnerL1, zBruteL1, wPistol, wKnife]) a?.unload();
         return null;
     }
     zombieAssets = { shambler: zShambler, runner: zRunner, brute: zBrute };
+    zombieLodAssets = { shambler: zShamblerL1, runner: zRunnerL1, brute: zBruteL1 };
     weaponAssets = { pistol: wPistol, knife: wKnife };
     splatLowAsset = lowAsset;
     splatLowEntity = addSplatEntity('yard-splat-low', lowAsset);
@@ -381,6 +453,42 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
         return { x: p.x, y: p.y, z: p.z };
     };
 
+    const getCameraBasis = () => {
+        const f = camera.forward;
+        const r = camera.right;
+        const u = camera.up;
+        return {
+            fwd: { x: f.x, y: f.y, z: f.z },
+            right: { x: r.x, y: r.y, z: r.z },
+            up: { x: u.x, y: u.y, z: u.z },
+        };
+    };
+
+    const setFlashlight = (on) => {
+        flashlight.enabled = !!on;
+        flashlightBeam.enabled = !!on;
+    };
+
+    const applyAtmosphere = (atmos, timeSec, flashlightOn) => {
+        if (!atmos) return;
+        rebuildEnvAtlas(atmos.envStops, atmos.presetKey);
+        app.scene.skyboxIntensity = atmos.skyboxIntensity;
+        app.scene.ambientLight.set(atmos.ambient[0], atmos.ambient[1], atmos.ambient[2]);
+        sun.light.color.set(atmos.sunColor[0], atmos.sunColor[1], atmos.sunColor[2]);
+        sun.light.intensity = atmos.sunIntensity;
+        skyFill.light.color.set(atmos.skyFillColor[0], atmos.skyFillColor[1], atmos.skyFillColor[2]);
+        skyFill.light.intensity = atmos.skyFillIntensity;
+        groundBounce.light.color.set(atmos.groundColor[0], atmos.groundColor[1], atmos.groundColor[2]);
+        groundBounce.light.intensity = atmos.groundIntensity;
+        rimLight.light.color.set(atmos.rimColor[0], atmos.rimColor[1], atmos.rimColor[2]);
+        rimLight.light.intensity = atmos.rimIntensity;
+        camera.camera.clearColor.set(atmos.clearColor[0], atmos.clearColor[1], atmos.clearColor[2]);
+        // Subtle deterministic porch bulb flicker.
+        const flicker = 0.88 + 0.12 * (Math.sin(timeSec * 9.3) * 0.6 + Math.sin(timeSec * 21.7) * 0.4);
+        porchLamp.light.intensity = atmos.porchLampIntensity * flicker;
+        setFlashlight(flashlightOn);
+    };
+
     const dispose = () => {
         if (disposed) return;
         disposed = true;
@@ -393,12 +501,16 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
         for (const a of Object.values(zombieAssets)) {
             try { a?.unload(); } catch { /* noop */ }
         }
+        for (const a of Object.values(zombieLodAssets)) {
+            try { a?.unload(); } catch { /* noop */ }
+        }
         for (const a of Object.values(weaponAssets)) {
             try { a?.unload(); } catch { /* noop */ }
         }
         gunMat.destroy();
         accentMat.destroy();
         muzzleMat.destroy();
+        beamMat.destroy();
         envAtlas?.destroy();
         envTex.destroy();
         try { app.destroy(); } catch { /* noop */ }
@@ -412,10 +524,14 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
         dynamicRoot,
         entitiesLayerId: entitiesLayer.id,
         zombieAssets,
+        zombieLodAssets,
         upgradeHigh,
         triggerMuzzleFlash,
         syncWeaponVisual,
         getMuzzleWorldPos,
+        getCameraBasis,
+        setFlashlight,
+        applyAtmosphere,
         dispose,
     };
 }

@@ -1,5 +1,7 @@
 // First-person player state & physics controller for PoZombie.
 
+import { sampleCorpseElevation } from './ragdoll.js';
+
 export const PLAYER_MAX_HP = 100;
 const BASE_SPEED = 5.6;
 const SPRINT_MULT = 1.3;
@@ -11,6 +13,7 @@ export function createPlayer(nav) {
     const state = {
         pos: { x: sp.x, y: sp.y, z: sp.z },
         eyeHeight: sp.eyeHeight ?? 1.65,
+        corpseLift: 0,
         yawDeg: sp.yawDeg ?? 8.0,
         pitchDeg: sp.pitchDeg ?? -10.0,
         hp: PLAYER_MAX_HP,
@@ -18,6 +21,7 @@ export function createPlayer(nav) {
         damageFlash: 0,
         healFlash: 0,
         bobPhase: 0,
+        lastStepIdx: 0,
         moving: false,
     };
 
@@ -25,16 +29,18 @@ export function createPlayer(nav) {
         state.pos.x = sp.x;
         state.pos.y = sp.y;
         state.pos.z = sp.z;
+        state.corpseLift = 0;
         state.yawDeg = sp.yawDeg ?? 8.0;
         state.pitchDeg = sp.pitchDeg ?? -10.0;
         state.hp = PLAYER_MAX_HP;
         state.damageFlash = 0;
         state.healFlash = 0;
         state.bobPhase = 0;
+        state.lastStepIdx = 0;
         state.moving = false;
     };
 
-    const applyMove = (moveX, moveForward, sprint, dt, collision) => {
+    const applyMove = (moveX, moveForward, sprint, dt, collision, corpses = null) => {
         const yawRad = (state.yawDeg * Math.PI) / 180;
         // PlayCanvas camera looks along -Z at yaw = 0: forward = (-sin(yaw), -cos(yaw)), right = (cos(yaw), -sin(yaw)).
         const fwdX = -Math.sin(yawRad);
@@ -46,12 +52,21 @@ export function createPlayer(nav) {
         const dx = (fwdX * moveForward + rightX * moveX) * speed * dt;
         const dz = (fwdZ * moveForward + rightZ * moveX) * speed * dt;
         state.moving = Math.hypot(moveX, moveForward) > 0.08;
+        let stepped = false;
         if (state.moving) {
             state.bobPhase += dt * (sprint ? 12.5 : 9.2);
+            const stepIdx = Math.floor(state.bobPhase / Math.PI);
+            if (stepIdx !== state.lastStepIdx) {
+                state.lastStepIdx = stepIdx;
+                stepped = true;
+            }
             collision.moveCapsule(state.pos, dx, dz, nav);
         }
+        const targetLift = sampleCorpseElevation(state.pos.x, state.pos.z, corpses);
+        state.corpseLift += (targetLift - state.corpseLift) * Math.min(1, dt * 10);
         state.damageFlash = Math.max(0, state.damageFlash - dt * 2.4);
         state.healFlash = Math.max(0, state.healFlash - dt * 2.0);
+        return { stepped, isPorch: state.pos.z > -3.5 };
     };
 
     const addLook = (yawDelta, pitchDelta) => {
@@ -61,7 +76,7 @@ export function createPlayer(nav) {
 
     const getEyePosition = () => {
         const bob = state.moving ? Math.sin(state.bobPhase) * 0.045 : 0;
-        return { x: state.pos.x, y: state.pos.y + state.eyeHeight + bob, z: state.pos.z };
+        return { x: state.pos.x, y: state.pos.y + state.eyeHeight + state.corpseLift + bob, z: state.pos.z };
     };
 
     const getLookDirection = () => {

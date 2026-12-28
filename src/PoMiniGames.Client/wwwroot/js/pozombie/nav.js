@@ -28,6 +28,7 @@ export function createNavGrid(data) {
     const groundCm = new Int16Array(groundAligned.buffer);
 
     const dist = new Int32Array(total).fill(-1);
+    const density = new Float32Array(total);
     const queue = new Int32Array(total);
     let lastTargetIdx = -1;
 
@@ -161,6 +162,71 @@ export function createNavGrid(data) {
         return { x: vx / len, z: vz / len, distM: curD * cell };
     };
 
+    /** Stamps living zombie positions into a lightweight crowd pressure field so hordes flank. */
+    const updateCrowdDensity = (positions) => {
+        density.fill(0);
+        if (!positions) return;
+        for (let i = 0; i < positions.length; i++) {
+            const p = positions[i];
+            if (!p || p.dead) continue;
+            const c = colOf(p.x);
+            const r = rowOf(p.z);
+            if (!inBounds(c, r)) continue;
+            density[idxOf(c, r)] += 1.0;
+            for (let k = 0; k < 4; k++) {
+                const nc = c + DIRS[k][0];
+                const nr = r + DIRS[k][1];
+                if (inBounds(nc, nr)) density[idxOf(nc, nr)] += 0.35;
+            }
+        }
+    };
+
+    /** Density-aware flanking direction minimizing BFS distance + crowd congestion. */
+    const getFlankFlowDir = (x, z, fallbackX = 0, fallbackZ = 0, flankSign = 0) => {
+        const [c, r] = nearestWalkable(x, z, 5);
+        const idx = idxOf(c, r);
+        const curD = dist[idx];
+        if (curD <= 0) {
+            const dx = fallbackX - x;
+            const dz = fallbackZ - z;
+            const len = Math.hypot(dx, dz) || 1;
+            return { x: dx / len, z: dz / len, distM: curD === 0 ? 0 : len };
+        }
+        let bestCost = curD + density[idx] * 1.65;
+        let vx = 0;
+        let vz = 0;
+        for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+                if (dr === 0 && dc === 0) continue;
+                const nc = c + dc;
+                const nr = r + dr;
+                if (!inBounds(nc, nr)) continue;
+                const ni = idxOf(nc, nr);
+                const d = dist[ni];
+                if (d < 0) continue;
+                const stepCost = d + density[ni] * 1.65;
+                if (stepCost < bestCost) {
+                    bestCost = stepCost;
+                    const inv = (dr !== 0 && dc !== 0) ? 0.70710678 : 1;
+                    vx = dc * inv;
+                    vz = dr * inv;
+                }
+            }
+        }
+        if (Math.hypot(vx, vz) < 1e-4) {
+            return getFlowDir(x, z, fallbackX, fallbackZ);
+        }
+        // Subtle lateral flank bias when approaching from the woods so hordes fan out around trees.
+        if (flankSign !== 0 && curD > 4) {
+            const px = -vz * flankSign * 0.28;
+            const pz = vx * flankSign * 0.28;
+            vx += px;
+            vz += pz;
+        }
+        const len = Math.hypot(vx, vz) || 1;
+        return { x: vx / len, z: vz / len, distM: curD * cell };
+    };
+
     const getDistanceMeters = (x, z) => {
         const [c, r] = nearestWalkable(x, z, 4);
         const d = dist[idxOf(c, r)];
@@ -188,6 +254,8 @@ export function createNavGrid(data) {
         sampleGroundSmooth,
         computeFlowField,
         getFlowDir,
+        updateCrowdDensity,
+        getFlankFlowDir,
         getDistanceMeters,
         clampToWalkable,
     };
