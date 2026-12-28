@@ -250,8 +250,8 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     flashlight.addComponent('light', {
         type: 'spot',
         color: new pc.Color(1.0, 0.96, 0.86),
-        intensity: 2.8,
-        range: 26,
+        intensity: 3.6,
+        range: 30,
         innerConeAngle: 14,
         outerConeAngle: 28,
         layers: [entitiesLayer.id, viewmodelLayer.id],
@@ -266,7 +266,7 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     beamMat.useFog = false;
     beamMat.diffuse = new pc.Color(0, 0, 0);
     beamMat.emissive = new pc.Color(1.0, 0.94, 0.78);
-    beamMat.opacity = 0.032;
+    beamMat.opacity = 0.042;
     // CRITICAL: BLEND_ADDITIVE is (ONE, ONE) and ignores alpha! Always use BLEND_ADDITIVEALPHA (SRC_ALPHA, ONE).
     beamMat.blendType = pc.BLEND_ADDITIVEALPHA;
     beamMat.depthWrite = false;

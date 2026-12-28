@@ -6,7 +6,7 @@
 //   - Item #20: Optional 3D translucent Replay Ghost silhouette
 
 const MAX_BLOOD_POOLS = 36;
-const RAIN_COUNT = 28;
+const RAIN_COUNT = 42;
 const DROPLET_COUNT = 18;
 
 export function createAtmosphereVfx(pc, parentEntity, entitiesLayerId, lensCanvas = null) {
@@ -188,7 +188,7 @@ export function createAtmosphereVfx(pc, parentEntity, entitiesLayerId, lensCanva
     for (let i = 0; i < RAIN_COUNT; i++) {
         const e = new pc.Entity(`rain-${i}`);
         e.addComponent('render', { type: 'box', material: rainMat, layers: [entitiesLayerId] });
-        e.setLocalScale(0.012, 0.78, 0.012);
+        e.setLocalScale(0.008, 0.68, 0.008);
         e.enabled = false;
         parentEntity.addChild(e);
         rainNodes.push({

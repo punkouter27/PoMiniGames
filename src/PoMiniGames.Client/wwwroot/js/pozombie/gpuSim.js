@@ -52,7 +52,7 @@ export function createGpuParticleSim(pc, parentEntity, entitiesLayerId) {
         makeMat(0.66, 0.44, 0.18, 0.02, 0.86), // golden amber
         makeMat(0.46, 0.22, 0.12, 0.02, 0.90), // dark maple
     ];
-    const brassMat = makeMat(0.88, 0.72, 0.32, 0.92, 0.28);
+    const brassMat = makeMat(0.76, 0.60, 0.26, 0.92, 0.26);
     const smokeMat = makeMat(0.82, 0.80, 0.78, 0, 1, 0.16, false);
     smokeMat.opacityMap = smokeTex;
     smokeMat.opacityMapChannel = 'a';
@@ -86,7 +86,7 @@ export function createGpuParticleSim(pc, parentEntity, entitiesLayerId) {
     for (let i = 0; i < CASING_COUNT; i++) {
         const e = new pc.Entity(`casing-${i}`);
         e.addComponent('render', { type: 'cylinder', material: brassMat, layers: [entitiesLayerId] });
-        e.setLocalScale(0.022, 0.052, 0.022);
+        e.setLocalScale(0.011, 0.026, 0.011);
         e.enabled = false;
         parentEntity.addChild(e);
         casingEntities.push(e);

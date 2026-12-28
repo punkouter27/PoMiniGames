@@ -2,7 +2,7 @@
 //   - Item #11: HRTF 3D spatialized dry-leaf footsteps, wooden stair creaks, and directional snarls
 //   - Item #12: Formant-synthesized undead vocalizations (Shambler/Runner/Brute) + forest crows/owls
 //   - Item #13: Porch-vs-forest acoustic reverb shift, low-HP/low-ammo heartbeat, dry slide-lock click
-//   - Item #16: Optional offline-baked Azure Speech radio callout playback with procedural fallback
+//   - Item #16: Pure advanced procedural tactical walkie-talkie radio callouts (zero external MP3s)
 
 export function createZombieAudio() {
     let ctx = null;
@@ -14,23 +14,20 @@ export function createZombieAudio() {
     let ambienceFilter = null;
     let ambienceGain = null;
     let muted = false;
-    let manifestClips = {};
-    let manifestLoaded = false;
-    const clipBuffers = new Map();
     let heartbeatTimer = 0;
     let birdTimer = 5.5;
     let activePreset = 'autumn';
+    let radioCurve = null;
 
-    const loadManifest = async () => {
-        if (manifestLoaded) return;
-        manifestLoaded = true;
-        try {
-            const res = await fetch('/audio/pozombie/manifest.json');
-            if (res.ok) {
-                const json = await res.json();
-                manifestClips = json?.clips ?? {};
-            }
-        } catch { /* fallback to procedural radio cues */ }
+    const getRadioCurve = () => {
+        if (radioCurve) return radioCurve;
+        const n = 256;
+        radioCurve = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+            const x = (i * 2) / n - 1;
+            radioCurve[i] = Math.tanh(x * 2.4);
+        }
+        return radioCurve;
     };
 
     const ensure = () => {
@@ -77,7 +74,6 @@ export function createZombieAudio() {
             ambienceGain.gain.value = 0.04;
             ambienceNode.connect(ambienceFilter).connect(ambienceGain).connect(masterGain);
             ambienceNode.start();
-            loadManifest();
         }
         if (ctx && ctx.state === 'suspended') {
             ctx.resume().catch(() => {});
@@ -195,41 +191,112 @@ export function createZombieAudio() {
         }
     };
 
-    const playRadioSquelch = () => {
-        noiseBurst(0.065, 2200, 0.08, 2.2);
-        tone(1180, 1480, 0.06, 0.05, 'square');
+    // Distinct multi-syllable formant patterns for pure procedural tactical radio callouts.
+    const CALLOUT_PATTERNS = {
+        'wave-1': [
+            { f0: 128, f1: 520, f2: 1480, dur: 0.11 },
+            { f0: 118, f1: 420, f2: 1180, dur: 0.14 },
+            { f0: 124, f1: 600, f2: 1720, dur: 0.10 },
+        ],
+        'wave-2': [
+            { f0: 140, f1: 640, f2: 1620, dur: 0.10 },
+            { f0: 132, f1: 480, f2: 1260, dur: 0.11 },
+            { f0: 146, f1: 720, f2: 1840, dur: 0.14 },
+        ],
+        'wave-3': [
+            { f0: 158, f1: 700, f2: 1920, dur: 0.09 },
+            { f0: 148, f1: 520, f2: 1420, dur: 0.11 },
+            { f0: 164, f1: 780, f2: 2040, dur: 0.10 },
+            { f0: 138, f1: 460, f2: 1240, dur: 0.15 },
+        ],
+        'knife-only': [
+            { f0: 142, f1: 540, f2: 1760, dur: 0.09 },
+            { f0: 126, f1: 400, f2: 1080, dur: 0.13 },
+            { f0: 112, f1: 360, f2: 980, dur: 0.17 },
+        ],
+        bloodmoon: [
+            { f0: 96, f1: 340, f2: 880, dur: 0.16 },
+            { f0: 88, f1: 300, f2: 760, dur: 0.18 },
+            { f0: 92, f1: 410, f2: 1020, dur: 0.15 },
+        ],
     };
 
-    const playCallout = async (key) => {
+    const playCallout = (key) => {
         const ac = ensure();
         if (!ac || !masterGain) return;
-        const url = manifestClips?.[key];
-        if (!url) {
-            playRadioSquelch();
-            return;
-        }
-        try {
-            let buf = clipBuffers.get(key);
-            if (!buf) {
-                const res = await fetch(url);
-                if (!res.ok) { playRadioSquelch(); return; }
-                const arr = await res.arrayBuffer();
-                buf = await ac.decodeAudioData(arr);
-                clipBuffers.set(key, buf);
-            }
-            const src = ac.createBufferSource();
-            src.buffer = buf;
-            const bp = ac.createBiquadFilter();
-            bp.type = 'bandpass';
-            bp.frequency.value = 1450;
-            bp.Q.value = 0.7;
+        const pattern = CALLOUT_PATTERNS[key] ?? CALLOUT_PATTERNS['wave-1'];
+        const t0 = ac.currentTime;
+
+        // Shared radio voice-channel bus: bandpass (350-2600 Hz) + soft-clipper saturation.
+        const hp = ac.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 350;
+        const lp = ac.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2600;
+        const shaper = ac.createWaveShaper();
+        shaper.curve = getRadioCurve();
+        const busGain = ac.createGain();
+        busGain.gain.value = 0.24;
+        hp.connect(lp).connect(shaper).connect(busGain).connect(masterGain);
+
+        // Opening PTT squelch burst
+        const sqDur = 0.055;
+        const sqLen = Math.max(64, Math.floor(ac.sampleRate * sqDur));
+        const sqBuf = ac.createBuffer(1, sqLen, ac.sampleRate);
+        const sqD = sqBuf.getChannelData(0);
+        for (let i = 0; i < sqLen; i++) sqD[i] = (Math.random() * 2 - 1) * (1 - i / sqLen);
+        const sqSrc = ac.createBufferSource();
+        sqSrc.buffer = sqBuf;
+        const sqG = ac.createGain();
+        sqG.gain.setValueAtTime(0.32, t0);
+        sqG.gain.exponentialRampToValueAtTime(0.001, t0 + sqDur);
+        sqSrc.connect(sqG).connect(hp);
+        sqSrc.start(t0);
+
+        // Multi-syllable formant-filtered radio cadence
+        let cursor = t0 + 0.06;
+        for (let i = 0; i < pattern.length; i++) {
+            const syl = pattern[i];
+            const osc = ac.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(syl.f0, cursor);
+            osc.frequency.exponentialRampToValueAtTime(syl.f0 * 0.88, cursor + syl.dur);
+
+            const f1 = ac.createBiquadFilter();
+            f1.type = 'bandpass';
+            f1.frequency.value = syl.f1;
+            f1.Q.value = 4.5;
+
+            const f2 = ac.createBiquadFilter();
+            f2.type = 'bandpass';
+            f2.frequency.value = syl.f2;
+            f2.Q.value = 5.5;
+
             const g = ac.createGain();
-            g.gain.value = 0.45;
-            src.connect(bp).connect(g).connect(masterGain);
-            src.start();
-        } catch {
-            playRadioSquelch();
+            g.gain.setValueAtTime(0.001, cursor);
+            g.gain.linearRampToValueAtTime(0.45, cursor + 0.018);
+            g.gain.exponentialRampToValueAtTime(0.001, cursor + syl.dur);
+
+            osc.connect(f1).connect(g);
+            osc.connect(f2).connect(g);
+            g.connect(hp);
+            osc.start(cursor);
+            osc.stop(cursor + syl.dur + 0.01);
+            cursor += syl.dur + 0.032;
         }
+
+        // Crisp closing Roger-beep
+        const beep = ac.createOscillator();
+        beep.type = 'sine';
+        beep.frequency.setValueAtTime(1480, cursor);
+        beep.frequency.setValueAtTime(1780, cursor + 0.038);
+        const bg = ac.createGain();
+        bg.gain.setValueAtTime(0.22, cursor);
+        bg.gain.exponentialRampToValueAtTime(0.001, cursor + 0.085);
+        beep.connect(bg).connect(hp);
+        beep.start(cursor);
+        beep.stop(cursor + 0.09);
     };
 
     return {
