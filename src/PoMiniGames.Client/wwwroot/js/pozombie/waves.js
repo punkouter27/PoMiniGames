@@ -1,10 +1,10 @@
-// Pure wave director, scoring, streak multiplier, and pickup drop rules for PoZombie.
+// Pure wave director, scoring, and streak multiplier rules for PoZombie.
 // Zero DOM / PlayCanvas imports so Node unit tests verify the ~60-second pacing curve directly.
+// No pickups or powerups drop — pure 50-bullet Pistol to Knife survival.
 
 export const INTRO_GRACE_SECONDS = 2.5;
 export const STREAK_WINDOW_SECONDS = 4.0;
 export const MAX_STREAK = 5;
-export const PICKUP_LIFETIME_SECONDS = 18.0;
 
 export const ARCHETYPES = Object.freeze({
     shambler: {
@@ -21,7 +21,6 @@ export const ARCHETYPES = Object.freeze({
         bodyRadius: 0.42,
         bodyHeight: 1.38,
         scale: 1.0,
-        dropChance: 0.16,
     },
     runner: {
         id: 'runner',
@@ -37,7 +36,6 @@ export const ARCHETYPES = Object.freeze({
         bodyRadius: 0.36,
         bodyHeight: 1.32,
         scale: 0.95,
-        dropChance: 0.22,
     },
     brute: {
         id: 'brute',
@@ -53,7 +51,6 @@ export const ARCHETYPES = Object.freeze({
         bodyRadius: 0.6,
         bodyHeight: 1.72,
         scale: 1.28,
-        dropChance: 1.0,
     },
 });
 
@@ -92,11 +89,6 @@ export function pickArchetype(wave, rng = Math.random) {
     if (r < cfg.bruteChance) return ARCHETYPES.brute;
     if (r < cfg.bruteChance + cfg.runnerChance) return ARCHETYPES.runner;
     return ARCHETYPES.shambler;
-}
-
-export function pickDropKind(_playerHp, _rng = Math.random) {
-    // No weapon/ammo drops — player is strictly limited to 50 pistol bullets then knife only.
-    return 'medkit';
 }
 
 export function createRunState() {
@@ -148,7 +140,7 @@ export function stepWaveDirector(run, dt, activeZombieCount) {
 }
 
 /** Records a zombie kill and returns { points, streak, dropKind }. */
-export function recordKill(run, archetype, isHeadshot, playerHp, rng = Math.random) {
+export function recordKill(run, archetype, isHeadshot) {
     run.kills += 1;
     if (isHeadshot) run.headshots += 1;
     run.streak = run.streakTimer > 0 ? Math.min(MAX_STREAK, run.streak + 1) : 1;
@@ -159,8 +151,7 @@ export function recordKill(run, archetype, isHeadshot, playerHp, rng = Math.rand
     const points = Math.round(base * headBonus * run.streak);
     run.score = Math.max(0, run.score + points);
 
-    const dropKind = rng() < archetype.dropChance ? pickDropKind(playerHp, rng) : null;
-    return { points, streak: run.streak, dropKind };
+    return { points, streak: run.streak, dropKind: null };
 }
 
 export function assertRunInvariants(run) {

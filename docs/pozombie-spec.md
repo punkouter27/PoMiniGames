@@ -19,23 +19,23 @@
   - Desktop: Pointer Lock mouse-look, `WASD`/Arrow movement, `LMB`/Space fire or slash, `Esc` pause.
   - Mobile/Touch: Left virtual move stick, right drag-look area, dedicated Fire/Slash button positioned clear of the center reticle.
 
-## 4. Combat, 50-Bullet Pistol → Knife Rule & Pickups
+## 4. Combat & 50-Bullet Pistol → Knife Rule
 - **Primary Pistol (`weapon-pistol.glb`):** Single **50-bullet total pool**, no reloads, no ammo refills. Sculpted headless Blender 5.3 viewmodel with parkerized steel slide, rear serrations, tritium iron sights, and muzzle flash/tracer feedback.
 - **Permanent Knife Fallback (`weapon-knife.glb`):** Once bullet 50 is fired, the player permanently switches to a sculpted tactical survival knife (`55` dmg, `1.8×` headshot bonus, `2.85 m` melee raycast + forgiving forward cone sweep, diagonal slash arc animation, metallic unsheathe audio cue) for the rest of the run.
-- **Medkit Pickups Only:** Zombies drop **medkits only** (`+35 HP`, capped at 100 HP) — never weapons or ammo.
+- **No Powerups or Pickups:** Pure survival — zombies never drop weapons, ammo, or medkits.
 - **Hit Zones & Scoring:** Per-zombie head hitbox sphere vs. torso capsule; 4-second kill-streak multiplier (`×1` to `×5`).
 
-## 5. Zombie Archetypes, Textures, Lighting & ~60s Wave Director
-- **Sculpted Textured 3D Entities (Headless Blender 5.3 GLBs):** `scripts/pozombie/blender-zombies.py` embeds procedural 256×256 tileable fabric/skin normal and roughness maps (`UVMap`), desaturated late-autumn vertex-color palettes, baked crevice AO, mud-blended boots, recessed pale eyes, and subtle +8% brow/collar readability lifts. Exact node hierarchy preserved for PlayCanvas runtime animation: `zombie_root -> torso -> (head -> eyes, armL, armR), legL, legR`.
-  - **Shambler** (`zombie-shambler.glb`, Wave 1+): Steady crowd pressure.
-  - **Runner** (`zombie-runner.glb`, Wave 2+): Fast low-HP rusher.
-  - **Brute** (`zombie-brute.glb`, Wave 3+): Massive hunched tank with dorsal bone tears, guaranteed medkit drop.
-- **Lighting:** Autumn 3-point rig (warm sun, cool sky fill, leaf-litter ground bounce) plus a subtle warm directional rim light (`entitiesLayer` only) so zombies stay photorealistically blended while reading crisply against dark forest trunks.
+## 5. Zombie Archetypes, Multi-Material PBR Textures, Autumn IBL & ~60s Wave Director
+- **Sculpted Photorealistic 3D Entities (Headless Blender 5.3 GLBs):** `scripts/pozombie/blender-zombies.py` uses vectorized `numpy` seamless 512×512/256×256 PBR maps (`EXT_texture_webp`, quality `82`, `~455–465 KB` each) paired with `COLOR_0` anatomical bruising, blood, crevice AO, and mud gradients across 9 distinct materials (`skin`, `jacket`, `shirt`, `pants`, `leather`, `sole`, `hair`, `eyes`, `teeth`, `buckle`). Sculpted ragged hair clumps, deep bruised orbital sockets with glossy wet bloodshot cataract eyes (`roughness 0.06`, no glowing LED bulbs), stained recessed teeth, open collared jackets, leather belts/buckles, grasping hands & thumbs, and matte-sole combat boots preserve the exact animation node hierarchy (`zombie_root -> torso -> (head -> eyes, armL, armR), legL, legR`).
+  - **Shambler** (`zombie-shambler.glb`, Wave 1+): Weathered olive canvas field jacket, steady limping crowd pressure.
+  - **Runner** (`zombie-runner.glb`, Wave 2+): Faded rust-crimson plaid flannel, fast hunched rusher.
+  - **Brute** (`zombie-brute.glb`, Wave 3+): Heavy charcoal oilskin work coat, broad-shouldered tank.
+- **Lighting & Motion:** PlayCanvas `EnvLighting.generateAtlas` autumn forest IBL (`envAtlas`) paired with balanced warm sun, cool sky fill, leaf-litter bounce, subtle warm directional rim light (`entitiesLayer` only), dark grounded contact/directional shadows (`useSkybox = false`), per-zombie asymmetric limping stride, head twitch, and hit flinch recoil.
 - **Navigation:** Flow-field BFS pathing on `yard-nav.json` from 6 visible front-treeline `forestSpawns[]` straight toward the player.
 
 ## 6. Autonomous Demo Mode
 - Starts at the top of the stairs with the 50-bullet Pistol, holding and shooting for `5.0 s` once zombies appear before descending into the yard.
-- When ammo hits 0 and the Knife equips, immediately pursues living zombies into melee range (`<= 2.2 m`), slashes them down, and grabs medkits when HP < 75.
+- When ammo hits 0 and the Knife equips, immediately pursues living zombies into melee range (`<= 2.2 m`) and slashes them down.
 - Auto-restarts 3 s after defeat; **never** submits scores.
 
 ## 7. PoMiniGames Shell, API & Leaderboard Integration

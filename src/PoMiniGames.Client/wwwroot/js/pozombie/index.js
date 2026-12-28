@@ -191,10 +191,7 @@ export async function init(canvasId, dotNetRef, mode = '1player') {
                 if (hit.isHeadshot) audio.playHeadshot();
                 else audio.playHit();
                 if (killed) {
-                    const kr = recordKill(run, hit.zombie.arch, hit.isHeadshot, player.state.hp);
-                    if (kr.dropKind) {
-                        effects.spawnPickup(kr.dropKind, { x: hit.zombie.x, y: hit.zombie.y, z: hit.zombie.z });
-                    }
+                    const kr = recordKill(run, hit.zombie.arch, hit.isHeadshot);
                     emitEvent(hit.isHeadshot
                         ? `HEADSHOT +${kr.points}${kr.streak > 1 ? ` ×${kr.streak}` : ''}`
                         : `+${kr.points}${kr.streak > 1 ? ` ×${kr.streak}` : ''}`);
@@ -221,10 +218,7 @@ export async function init(canvasId, dotNetRef, mode = '1player') {
                 const killed = zombies.damageZombie(hit.zombie, dmg);
                 bestHitType = Math.max(bestHitType, hit.isHeadshot ? 2 : 1);
                 if (killed) {
-                    const kr = recordKill(run, hit.zombie.arch, hit.isHeadshot, player.state.hp);
-                    if (kr.dropKind) {
-                        effects.spawnPickup(kr.dropKind, { x: hit.zombie.x, y: hit.zombie.y, z: hit.zombie.z });
-                    }
+                    const kr = recordKill(run, hit.zombie.arch, hit.isHeadshot);
                     emitEvent(hit.isHeadshot
                         ? `HEADSHOT +${kr.points}${kr.streak > 1 ? ` ×${kr.streak}` : ''}`
                         : `+${kr.points}${kr.streak > 1 ? ` ×${kr.streak}` : ''}`);
@@ -288,7 +282,7 @@ export async function init(canvasId, dotNetRef, mode = '1player') {
 
         // Gather input from either autonomous Demo AI or player.
         const inp = state.mode === 'demo'
-            ? demoAi.step(dt, player, zombies.zombies, effects.pickups, weapon)
+            ? demoAi.step(dt, player, zombies.zombies, weapon)
             : input.consume();
 
         player.addLook(inp.yawDelta, inp.pitchDelta);
@@ -339,10 +333,7 @@ export async function init(canvasId, dotNetRef, mode = '1player') {
             }
         });
 
-        effects.update(dt, player.state.pos, player, () => {
-            audio.playPickup();
-            emitEvent('+35 HP MEDKIT');
-        });
+        effects.update(dt);
 
         state.hudTimer += dt;
         if (state.hudTimer >= 0.1) {

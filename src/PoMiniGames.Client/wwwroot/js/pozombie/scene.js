@@ -62,13 +62,52 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     app.scene.layers.insertTransparent(entitiesLayer, worldTransIdx + 1);
     app.scene.layers.pushOpaque(viewmodelLayer);
 
-    // Scene-matched late-autumn afternoon lighting (aligned with real tree shadows in yard.sog).
-    app.scene.ambientLight = new pc.Color(0.38, 0.39, 0.42);
+    // Synthesize an equirectangular late-autumn alyard sky/treeline/leaf-litter environment
+    // texture so PlayCanvas PBR zombies, skin, wet eyes, and Pistol steel catch realistic forest IBL.
+    const envCanvas = document.createElement('canvas');
+    envCanvas.width = 256;
+    envCanvas.height = 128;
+    const ectx = envCanvas.getContext('2d');
+    const grad = ectx.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0.0, '#6a96c4');   // crisp pale autumn blue sky zenith
+    grad.addColorStop(0.32, '#9eb5c8');  // hazy horizon sky
+    grad.addColorStop(0.47, '#6f6659');  // bare forest trunks
+    grad.addColorStop(0.55, '#473c30');  // shadowed treeline base
+    grad.addColorStop(1.0, '#2c241c');   // brown/moss leaf litter bounce
+    ectx.fillStyle = grad;
+    ectx.fillRect(0, 0, 256, 128);
+    // Soft warm afternoon sun lobe matching yard.sog tree shadows
+    const sunGrad = ectx.createRadialGradient(188, 36, 2, 188, 36, 42);
+    sunGrad.addColorStop(0.0, 'rgba(255, 240, 206, 0.95)');
+    sunGrad.addColorStop(0.35, 'rgba(255, 214, 158, 0.38)');
+    sunGrad.addColorStop(1.0, 'rgba(255, 200, 140, 0.0)');
+    ectx.fillStyle = sunGrad;
+    ectx.fillRect(0, 0, 256, 128);
+    const envTex = new pc.Texture(device, {
+        width: 256,
+        height: 128,
+        format: pc.PIXELFORMAT_RGBA8,
+        projection: pc.TEXTUREPROJECTION_EQUIRECT,
+        addressU: pc.ADDRESS_REPEAT,
+        addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+        mipmaps: false,
+    });
+    envTex.setSource(envCanvas);
+    const envAtlas = pc.EnvLighting?.generateAtlas
+        ? pc.EnvLighting.generateAtlas(envTex, { size: 256, numReflectionSamples: 256 })
+        : null;
+    if (envAtlas) {
+        app.scene.envAtlas = envAtlas;
+        app.scene.skyboxIntensity = 0.85;
+    }
+
+    // Scene-matched late-autumn afternoon lighting balanced with the forest IBL atlas.
+    app.scene.ambientLight = new pc.Color(0.16, 0.16, 0.18);
     const sun = new pc.Entity('sun');
     sun.addComponent('light', {
         type: 'directional',
         color: new pc.Color(1.0, 0.90, 0.76),
-        intensity: 2.15,
+        intensity: 1.75,
         layers: [entitiesLayer.id, viewmodelLayer.id],
     });
     // Low warm afternoon sun angled forward-right matching real tree trunk shadows (-X, +Z).
@@ -78,8 +117,8 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     const skyFill = new pc.Entity('sky-fill');
     skyFill.addComponent('light', {
         type: 'directional',
-        color: new pc.Color(0.58, 0.74, 0.95),
-        intensity: 0.85,
+        color: new pc.Color(0.60, 0.76, 0.96),
+        intensity: 0.45,
         layers: [entitiesLayer.id, viewmodelLayer.id],
     });
     skyFill.setEulerAngles(55, -135, 0);
@@ -89,7 +128,7 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     groundBounce.addComponent('light', {
         type: 'directional',
         color: new pc.Color(0.50, 0.39, 0.27),
-        intensity: 0.55,
+        intensity: 0.35,
         layers: [entitiesLayer.id, viewmodelLayer.id],
     });
     groundBounce.setEulerAngles(-60, 15, 0);
@@ -100,7 +139,7 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
     rimLight.addComponent('light', {
         type: 'directional',
         color: new pc.Color(0.96, 0.80, 0.56),
-        intensity: 0.72,
+        intensity: 0.55,
         layers: [entitiesLayer.id],
     });
     rimLight.setEulerAngles(24, -145, 0);
@@ -360,6 +399,8 @@ export async function createPoZombieScene(canvas, callbacks = {}) {
         gunMat.destroy();
         accentMat.destroy();
         muzzleMat.destroy();
+        envAtlas?.destroy();
+        envTex.destroy();
         try { app.destroy(); } catch { /* noop */ }
     };
 

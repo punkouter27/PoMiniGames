@@ -43,7 +43,12 @@ export function createZombieManager(pc, parentEntity, entitiesLayerId, zombieAss
     const shadowTex = makeShadowTexture();
     const shadowMat = new pc.StandardMaterial();
     shadowMat.useLighting = false;
-    shadowMat.emissive = new pc.Color(0.02, 0.015, 0.012);
+    shadowMat.useSkybox = false;
+    shadowMat.useFog = false;
+    shadowMat.diffuse = new pc.Color(0, 0, 0);
+    shadowMat.emissive = new pc.Color(0.01, 0.008, 0.006);
+    shadowMat.metalness = 0;
+    shadowMat.roughness = 1;
     shadowMat.opacityMap = shadowTex;
     shadowMat.opacityMapChannel = 'a';
     shadowMat.opacity = 0.72;
@@ -99,20 +104,56 @@ export function createZombieManager(pc, parentEntity, entitiesLayerId, zombieAss
         return e;
     };
 
+    // Lightweight diffuse-tint variants shared across cloned StandardMaterials (zero texture duplication!)
+    // so hordes never look cloned while keeping GPU memory flat.
+    const VARIANT_TINTS = [
+        { skin: [1.00, 1.00, 1.00], jacket: [1.00, 1.00, 1.00], pants: [1.00, 1.00, 1.00] },
+        { skin: [0.90, 0.92, 0.95], jacket: [0.76, 0.78, 0.80], pants: [0.80, 0.82, 0.86] }, // pale corpse-ash + soot jacket
+        { skin: [0.88, 0.94, 0.82], jacket: [0.88, 0.82, 0.72], pants: [0.86, 0.80, 0.70] }, // bruised olive + muddy coat
+        { skin: [0.96, 0.84, 0.78], jacket: [0.72, 0.68, 0.66], pants: [0.74, 0.74, 0.78] }, // sallow blood-grimed
+    ];
+    const variantCache = new Map();
+    const getVariantMat = (baseMat, kind, variantIdx) => {
+        if (variantIdx === 0 || !baseMat) return baseMat;
+        const key = `${baseMat.id}:${kind}:${variantIdx}`;
+        let cloned = variantCache.get(key);
+        if (!cloned) {
+            cloned = baseMat.clone();
+            const rgb = VARIANT_TINTS[variantIdx][kind];
+            cloned.diffuse = new pc.Color(
+                baseMat.diffuse.r * rgb[0],
+                baseMat.diffuse.g * rgb[1],
+                baseMat.diffuse.b * rgb[2],
+            );
+            cloned.update();
+            variantCache.set(key, cloned);
+        }
+        return cloned;
+    };
+
     const buildGlbRig = (arch, asset) => {
         const root = new pc.Entity(`zombie-${nextId++}`);
         const model = asset.resource.instantiateRenderEntity();
+        const scaleVar = 0.94 + Math.random() * 0.12;
+        model.setLocalScale(scaleVar, scaleVar, scaleVar);
         root.addChild(model);
 
+        const variantIdx = Math.floor(Math.random() * VARIANT_TINTS.length);
         const origMats = [];
         for (const rc of model.findComponents('render')) {
             rc.layers = [entitiesLayerId];
             for (const mi of rc.meshInstances) {
-                origMats.push({ mi, mat: mi.material });
+                const mName = mi.material?.name ?? '';
+                let mat = mi.material;
+                if (mName.includes('_skin')) mat = getVariantMat(mat, 'skin', variantIdx);
+                else if (mName.includes('_jacket')) mat = getVariantMat(mat, 'jacket', variantIdx);
+                else if (mName.includes('_pants')) mat = getVariantMat(mat, 'pants', variantIdx);
+                mi.material = mat;
+                origMats.push({ mi, mat });
             }
         }
 
-        const shadowRoot = attachShadows(root, arch.scale);
+        const shadowRoot = attachShadows(root, arch.scale * scaleVar);
 
         const torso = model.findByName('torso');
         const head = model.findByName('head');
@@ -192,6 +233,9 @@ export function createZombieManager(pc, parentEntity, entitiesLayerId, zombieAss
             speed: arch.speed * speedScale * (0.92 + Math.random() * 0.16),
             yawDeg: 0,
             animPhase: Math.random() * Math.PI * 2,
+            limpSide: Math.random() < 0.5 ? -1 : 1,
+            twitchPhase: Math.random() * Math.PI * 2,
+            hitFlinch: 0,
             attackCooldown: 0.35,
             hitFlash: 0,
             dyingTimer: 0,
@@ -236,6 +280,10 @@ export function createZombieManager(pc, parentEntity, entitiesLayerId, zombieAss
                 z.hitFlash = Math.max(0, z.hitFlash - dt);
                 if (z.hitFlash === 0) setFlash(z.rig, false);
             }
+            if (z.hitFlinch > 0) {
+                z.hitFlinch = Math.max(0, z.hitFlinch - dt * 5.2);
+            }
+            z.twitchPhase += dt * (2.6 + (z.arch.id === 'runner' ? 1.8 : 0));
 
             const toPx = playerPos.x - z.x;
             const toPz = playerPos.z - z.z;
@@ -297,39 +345,55 @@ export function createZombieManager(pc, parentEntity, entitiesLayerId, zombieAss
             }
 
             // Keep shadow root unrotated in world space so directional sun shadows stay parallel to trees!
+            const limpDip = Math.max(0, Math.sin(z.animPhase + (z.limpSide > 0 ? 0 : Math.PI))) * (z.arch.id === 'shambler' ? 0.055 : 0.028);
+            const strideBob = Math.abs(Math.sin(z.animPhase)) * 0.032 - limpDip * 0.4;
             z.rig.root.setPosition(z.x, z.y, z.z);
+            z.rig.model.setLocalPosition(0, strideBob, 0);
             z.rig.model.setLocalEulerAngles(0, z.yawDeg, 0);
 
-            const swingAmp = z.arch.id === 'runner' ? 34 : z.arch.id === 'brute' ? 18 : 23;
+            const swingAmp = z.arch.id === 'runner' ? 34 : z.arch.id === 'brute' ? 19 : 24;
             const swing = Math.sin(z.animPhase) * swingAmp;
-            const sway = Math.sin(z.animPhase) * (z.arch.id === 'brute' ? 4.2 : 2.8);
-            const hunch = z.arch.id === 'runner' ? 14 : z.arch.id === 'brute' ? 8 : 5;
+            const limpDrag = z.limpSide * Math.max(0, Math.sin(z.animPhase)) * (z.arch.id === 'shambler' ? 8.5 : 3.5);
+            const sway = Math.sin(z.animPhase) * (z.arch.id === 'brute' ? 4.8 : 3.4);
+            const hunch = z.arch.id === 'runner' ? 15 : z.arch.id === 'brute' ? 9 : 6;
+            const flinchPitch = -z.hitFlinch * 14;
+            const twitchHead = Math.sin(z.twitchPhase * 3.1) * Math.sin(z.twitchPhase * 0.7) * 4.5;
 
             if (z.rig.isGlb) {
                 if (z.rig.torso && z.rig.restTorso) {
                     const rt = z.rig.restTorso;
-                    z.rig.torso.setLocalEulerAngles(rt.x + hunch + (lunging ? 8 : 0), rt.y + sway * 1.4, rt.z + sway * 0.7);
+                    z.rig.torso.setLocalEulerAngles(
+                        rt.x + hunch + flinchPitch + (lunging ? 9 : 0),
+                        rt.y + sway * 1.8,
+                        rt.z + sway * 0.8 + limpDrag * 0.55,
+                    );
                 }
                 if (z.rig.head && z.rig.restHead) {
                     const rh = z.rig.restHead;
-                    z.rig.head.setLocalEulerAngles(rh.x - hunch * 0.55 + Math.cos(z.animPhase * 0.5) * 5, rh.y - sway * 1.0, rh.z - sway * 0.5);
+                    z.rig.head.setLocalEulerAngles(
+                        rh.x - hunch * 0.5 + flinchPitch * 1.15 + Math.cos(z.animPhase * 0.5) * 4,
+                        rh.y - sway * 1.1 + twitchHead,
+                        rh.z - sway * 0.45 + z.limpSide * 5,
+                    );
                 }
                 if (z.rig.legL && z.rig.restLegL) {
                     const rl = z.rig.restLegL;
-                    z.rig.legL.setLocalEulerAngles(rl.x + swing, rl.y, rl.z);
+                    const asym = z.limpSide < 0 ? 0.65 : 1.05;
+                    z.rig.legL.setLocalEulerAngles(rl.x + swing * asym, rl.y, rl.z);
                 }
                 if (z.rig.legR && z.rig.restLegR) {
                     const rr = z.rig.restLegR;
-                    z.rig.legR.setLocalEulerAngles(rr.x - swing, rr.y, rr.z);
+                    const asym = z.limpSide > 0 ? 0.65 : 1.05;
+                    z.rig.legR.setLocalEulerAngles(rr.x - swing * asym, rr.y, rr.z);
                 }
-                const clawSwing = lunging ? -28 + Math.sin(z.animPhase * 2) * 22 : swing * 0.42;
+                const clawSwing = lunging ? -30 + Math.sin(z.animPhase * 2) * 24 : swing * 0.44;
                 if (z.rig.armL && z.rig.restArmL) {
                     const al = z.rig.restArmL;
-                    z.rig.armL.setLocalEulerAngles(al.x + clawSwing, al.y, al.z);
+                    z.rig.armL.setLocalEulerAngles(al.x + clawSwing - z.hitFlinch * 10, al.y, al.z);
                 }
                 if (z.rig.armR && z.rig.restArmR) {
                     const ar = z.rig.restArmR;
-                    z.rig.armR.setLocalEulerAngles(ar.x - clawSwing * 0.85, ar.y, ar.z);
+                    z.rig.armR.setLocalEulerAngles(ar.x - clawSwing * 0.82 - z.hitFlinch * 12, ar.y, ar.z);
                 }
             } else {
                 z.rig.model.setLocalEulerAngles(z.arch.id === 'runner' ? 10 : 0, z.yawDeg, Math.sin(z.animPhase) * 2.5);
@@ -377,7 +441,8 @@ export function createZombieManager(pc, parentEntity, entitiesLayerId, zombieAss
     const damageZombie = (z, amount) => {
         if (z.dead) return false;
         z.hp -= amount;
-        z.hitFlash = 0.08;
+        z.hitFlash = 0.055;
+        z.hitFlinch = 1.0;
         setFlash(z.rig, true);
         if (z.hp <= 0) {
             z.dead = true;
@@ -389,6 +454,8 @@ export function createZombieManager(pc, parentEntity, entitiesLayerId, zombieAss
 
     const dispose = () => {
         clear();
+        for (const m of variantCache.values()) m.destroy();
+        variantCache.clear();
         for (const m of Object.values(mats)) m.destroy();
         shadowMat.destroy();
         longShadowMat.destroy();

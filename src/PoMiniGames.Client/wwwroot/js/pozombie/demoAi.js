@@ -1,7 +1,7 @@
 // Autonomous Demo Mode AI controller for PoZombie.
 // Starts at the top of the stairs with the 50-bullet Pistol, holds and shoots for 5 full
 // seconds once zombies appear, then descends into the yard. Once switched to the Knife,
-// closes into melee range, slashes threats, and grabs medkits when injured. Never submits scores.
+// closes into melee range and slashes threats. No powerups or pickups. Never submits scores.
 
 export const STAIRS_HOLD_SECONDS = 5.0;
 
@@ -28,7 +28,7 @@ export function createDemoAi(nav) {
         shotBurstTimer = 0;
     };
 
-    const step = (dt, player, zombies, pickups, weaponState) => {
+    const step = (dt, player, zombies, weaponState) => {
         modeTimer += dt;
         if (modeTimer > 5.5) {
             modeTimer = 0;
@@ -107,9 +107,7 @@ export function createDemoAi(nav) {
         const holdingStairs = !isKnife && stairsShootTimer < STAIRS_HOLD_SECONDS;
 
         if (!holdingStairs) {
-            if (pickups.length > 0 && player.state.hp < 75 && nearestDist > 3.8) {
-                goal = { x: pickups[0].x, z: pickups[0].z };
-            } else if (isKnife && target) {
+            if (isKnife && target) {
                 // Close into melee range, then strafe while slashing.
                 if (nearestDist > 2.2) {
                     goal = { x: target.x, z: target.z };

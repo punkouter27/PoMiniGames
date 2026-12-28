@@ -11,7 +11,7 @@ import {
 } from '../../../src/PoMiniGames.Client/wwwroot/js/pozombie/weapons.js';
 import {
     ARCHETYPES, assertRunInvariants, createRunState, getWaveConfig, pickArchetype,
-    pickDropKind, recordKill, stepWaveDirector, STREAK_WINDOW_SECONDS, waveForTime,
+    recordKill, stepWaveDirector, STREAK_WINDOW_SECONDS, waveForTime,
 } from '../../../src/PoMiniGames.Client/wwwroot/js/pozombie/waves.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -53,11 +53,11 @@ test('weapons: starts with 50-bullet pistol, no reload, permanently switches to 
     assert.equal(state.weaponId, 'knife');
 });
 
-test('waves: drops are strictly medkit-only (no gun/ammo pickups)', () => {
-    for (const hp of [100, 70, 50, 20]) {
-        for (const r of [0.0, 0.25, 0.5, 0.75, 0.99]) {
-            assert.equal(pickDropKind(hp, () => r), 'medkit');
-        }
+test('waves: no enemy drops powerups or pickups (pure survival)', () => {
+    for (const arch of [ARCHETYPES.shambler, ARCHETYPES.runner, ARCHETYPES.brute]) {
+        const run = createRunState();
+        const k = recordKill(run, arch, true);
+        assert.equal(k.dropKind, null, `${arch.id} must not drop any pickup/powerup`);
     }
 });
 
@@ -82,17 +82,17 @@ test('waves: ~60s fast-paced escalation unlocks Runner in W2 and Brute in W3+', 
     assert.equal(pickArchetype(3, () => 0.01).id, 'brute');
 });
 
-test('waves: kill-streak multiplier, decay, Brute guaranteed medkit drop, and invariants', () => {
+test('waves: kill-streak multiplier, decay, zero drops, and invariants', () => {
     const run = createRunState();
-    const k1 = recordKill(run, ARCHETYPES.shambler, false, 100, () => 0.99);
+    const k1 = recordKill(run, ARCHETYPES.shambler, false);
     assert.equal(k1.streak, 1);
     assert.equal(k1.points, 100);
     assert.equal(k1.dropKind, null);
 
-    const k2 = recordKill(run, ARCHETYPES.brute, true, 50, () => 0.1);
+    const k2 = recordKill(run, ARCHETYPES.brute, true);
     assert.equal(k2.streak, 2);
     assert.equal(k2.points, Math.round(350 * 1.5 * 2));
-    assert.equal(k2.dropKind, 'medkit', 'Brute should always drop a medkit');
+    assert.equal(k2.dropKind, null, 'No pickups or powerups should drop');
     assert.equal(assertRunInvariants(run), true);
 
     stepWaveDirector(run, STREAK_WINDOW_SECONDS + 0.1, 0);
@@ -132,7 +132,7 @@ test('demoAi: holds top of stairs shooting pistol for 5s, then charges into mele
     const weapon = { weaponId: 'pistol', ammo: 50, reloadRemaining: 0 };
 
     for (let i = 0; i < 20; i++) {
-        const inp = ai.step(0.1, player, [], [], weapon);
+        const inp = ai.step(0.1, player, [], weapon);
         assert.equal(inp.moveX, 0);
         assert.equal(inp.moveForward, 0);
         assert.equal(inp.reload, false);
@@ -141,7 +141,7 @@ test('demoAi: holds top of stairs shooting pistol for 5s, then charges into mele
     const zombie = { dead: false, x: -1.0, y: -2.85, z: -14.0, arch: ARCHETYPES.shambler };
     let firedCount = 0;
     for (let i = 0; i < 48; i++) {
-        const inp = ai.step(0.1, player, [zombie], [], weapon);
+        const inp = ai.step(0.1, player, [zombie], weapon);
         player.state.yawDeg += inp.yawDelta;
         player.state.pitchDeg += inp.pitchDelta;
         assert.equal(inp.moveX, 0);
@@ -153,7 +153,7 @@ test('demoAi: holds top of stairs shooting pistol for 5s, then charges into mele
     // After 5.0s, descends
     let movedDown = false;
     for (let i = 0; i < 5; i++) {
-        const inp = ai.step(0.1, player, [zombie], [], weapon);
+        const inp = ai.step(0.1, player, [zombie], weapon);
         if (Math.hypot(inp.moveX, inp.moveForward) > 0.1) movedDown = true;
     }
     assert.equal(movedDown, true, `Demo AI should descend stairs after ${STAIRS_HOLD_SECONDS}s`);
@@ -161,13 +161,13 @@ test('demoAi: holds top of stairs shooting pistol for 5s, then charges into mele
     // Knife mode: rushes forward toward distant zombie and slashes when close
     ai.reset();
     const knifeWeapon = { weaponId: 'knife', ammo: 0, reloadRemaining: 0 };
-    const rush = ai.step(0.1, player, [zombie], [], knifeWeapon);
+    const rush = ai.step(0.1, player, [zombie], knifeWeapon);
     assert.ok(Math.hypot(rush.moveX, rush.moveForward) > 0.5, 'Knife AI should immediately pursue zombies');
     assert.equal(rush.reload, false);
 
     const closeZombie = { dead: false, x: 0, y: 0, z: -2.0, arch: ARCHETYPES.shambler };
     player.state.yawDeg = 0;
     player.state.pitchDeg = 0;
-    const slash = ai.step(0.1, player, [closeZombie], [], knifeWeapon);
+    const slash = ai.step(0.1, player, [closeZombie], knifeWeapon);
     assert.equal(slash.fire, true, 'Knife AI should slash zombie within melee range');
 });
