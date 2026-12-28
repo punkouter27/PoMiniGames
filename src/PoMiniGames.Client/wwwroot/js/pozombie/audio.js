@@ -227,20 +227,25 @@ export function createZombieAudio() {
         const pattern = CALLOUT_PATTERNS[key] ?? CALLOUT_PATTERNS['wave-1'];
         const t0 = ac.currentTime;
 
-        // Shared radio voice-channel bus: bandpass (350-2600 Hz) + soft-clipper saturation.
+        // Shared radio voice-channel bus: warm bandpass (320-2150 Hz) + mid-presence + soft saturation.
         const hp = ac.createBiquadFilter();
         hp.type = 'highpass';
-        hp.frequency.value = 350;
+        hp.frequency.value = 320;
+        const mid = ac.createBiquadFilter();
+        mid.type = 'peaking';
+        mid.frequency.value = 950;
+        mid.Q.value = 1.1;
+        mid.gain.value = 2.5;
         const lp = ac.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = 2600;
+        lp.frequency.value = 2150;
         const shaper = ac.createWaveShaper();
         shaper.curve = getRadioCurve();
         const busGain = ac.createGain();
-        busGain.gain.value = 0.24;
-        hp.connect(lp).connect(shaper).connect(busGain).connect(masterGain);
+        busGain.gain.value = 0.18;
+        hp.connect(mid).connect(lp).connect(shaper).connect(busGain).connect(masterGain);
 
-        // Opening PTT squelch burst
+        // Softened opening PTT squelch burst
         const sqDur = 0.055;
         const sqLen = Math.max(64, Math.floor(ac.sampleRate * sqDur));
         const sqBuf = ac.createBuffer(1, sqLen, ac.sampleRate);
@@ -249,7 +254,7 @@ export function createZombieAudio() {
         const sqSrc = ac.createBufferSource();
         sqSrc.buffer = sqBuf;
         const sqG = ac.createGain();
-        sqG.gain.setValueAtTime(0.32, t0);
+        sqG.gain.setValueAtTime(0.22, t0);
         sqG.gain.exponentialRampToValueAtTime(0.001, t0 + sqDur);
         sqSrc.connect(sqG).connect(hp);
         sqSrc.start(t0);
@@ -286,13 +291,13 @@ export function createZombieAudio() {
             cursor += syl.dur + 0.032;
         }
 
-        // Crisp closing Roger-beep
+        // Smooth warm closing Roger-beep
         const beep = ac.createOscillator();
         beep.type = 'sine';
-        beep.frequency.setValueAtTime(1480, cursor);
-        beep.frequency.setValueAtTime(1780, cursor + 0.038);
+        beep.frequency.setValueAtTime(1320, cursor);
+        beep.frequency.setValueAtTime(1580, cursor + 0.038);
         const bg = ac.createGain();
-        bg.gain.setValueAtTime(0.22, cursor);
+        bg.gain.setValueAtTime(0.14, cursor);
         bg.gain.exponentialRampToValueAtTime(0.001, cursor + 0.085);
         beep.connect(bg).connect(hp);
         beep.start(cursor);

@@ -1,32 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { register } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(import.meta.dirname, '..', '..', '..');
-const loaderUrl = pathToFileURL(path.join(root, 'scripts', 'pomarblerace', 'loader.mjs')).href;
-register(loaderUrl);
+const hasToolsDeps =
+  fs.existsSync(path.join(root, 'scripts', 'node_modules', 'three', 'build', 'three.module.js')) &&
+  fs.existsSync(path.join(root, 'scripts', 'node_modules', '@dimforge', 'rapier3d-compat', 'dist', 'rapier.mjs'));
 
-const { loadRapier, createWorld } = await import(
-  pathToFileURL(path.join(root, 'src/PoMiniGames.Client/wwwroot/js/pomarblerace/sim/physics.js')).href
-);
-const {
-  computeRollingCoupling,
-  computeBounceSpinImpulse,
-  computeMarbleClackSpin,
-} = await import(
-  pathToFileURL(path.join(root, 'src/PoMiniGames.Client/wwwroot/js/pomarblerace/sim/course.js')).href
-);
-const {
-  createFurrowTracker,
-  FURROW_COLS,
-  FURROW_ROWS,
-} = await import(
-  pathToFileURL(path.join(root, 'src/PoMiniGames.Client/wwwroot/js/pomarblerace/rendering/terrainShaders.js')).href
-);
+const skipReason = hasToolsDeps ? false : 'requires scripts/node_modules (npm ci --prefix scripts)';
 
-test('Rapier combine rules preserve crisp glass-on-glass elasticity and dead soft-terrain bounce', async () => {
+let loadRapier, createWorld;
+let computeRollingCoupling, computeBounceSpinImpulse, computeMarbleClackSpin;
+let createFurrowTracker, FURROW_COLS, FURROW_ROWS;
+
+if (hasToolsDeps) {
+  const loaderUrl = pathToFileURL(path.join(root, 'scripts', 'pomarblerace', 'loader.mjs')).href;
+  register(loaderUrl);
+
+  ({ loadRapier, createWorld } = await import(
+    pathToFileURL(path.join(root, 'src/PoMiniGames.Client/wwwroot/js/pomarblerace/sim/physics.js')).href
+  ));
+  ({
+    computeRollingCoupling,
+    computeBounceSpinImpulse,
+    computeMarbleClackSpin,
+  } = await import(
+    pathToFileURL(path.join(root, 'src/PoMiniGames.Client/wwwroot/js/pomarblerace/sim/course.js')).href
+  ));
+  ({
+    createFurrowTracker,
+    FURROW_COLS,
+    FURROW_ROWS,
+  } = await import(
+    pathToFileURL(path.join(root, 'src/PoMiniGames.Client/wwwroot/js/pomarblerace/rendering/terrainShaders.js')).href
+  ));
+}
+
+test('Rapier combine rules preserve crisp glass-on-glass elasticity and dead soft-terrain bounce', { skip: skipReason }, async () => {
   await loadRapier();
   const { world, materials } = createWorld();
   try {
@@ -51,7 +64,7 @@ test('Rapier combine rules preserve crisp glass-on-glass elasticity and dead sof
   }
 });
 
-test('computeRollingCoupling converges sliding velocity toward pure rolling faster on asphalt than ice', () => {
+test('computeRollingCoupling converges sliding velocity toward pure rolling faster on asphalt than ice', { skip: skipReason }, () => {
   // Moving +Z with zero spin on flat +Y floor
   const asphalt = computeRollingCoupling(0, 0, 20, 0, 0, 0, 0, 1, 0, 1.0, 14, 1 / 60);
   const ice = computeRollingCoupling(0, 0, 20, 0, 0, 0, 0, 1, 0, 1.0, 1.1, 1 / 60);
@@ -64,7 +77,7 @@ test('computeRollingCoupling converges sliding velocity toward pure rolling fast
   assert.ok(Math.abs(asphalt.dwx - (-2.5 * asphalt.dvz)) < 1e-6, 'solid-sphere momentum ratio holds');
 });
 
-test('computeBounceSpinImpulse couples topspin/backspin/sidespin and absorbs energy on mud/sand', () => {
+test('computeBounceSpinImpulse couples topspin/backspin/sidespin and absorbs energy on mud/sand', { skip: skipReason }, () => {
   const flatTop = computeBounceSpinImpulse(0, 10, 10, 30, 0, 0, 0, 1, 0, 1.0, 25, 'asphalt', 1);
   const flatBack = computeBounceSpinImpulse(0, 10, 10, -30, 0, 0, 0, 1, 0, 1.0, 25, 'asphalt', 1);
   const sideSpin = computeBounceSpinImpulse(0, 10, 10, 0, 0, 25, 0, 1, 0, 1.0, 25, 'asphalt', 1);
@@ -80,7 +93,7 @@ test('computeBounceSpinImpulse couples topspin/backspin/sidespin and absorbs ene
   assert.equal(flatTop.craterDepth, 0, 'hard asphalt does not crater');
 });
 
-test('computeMarbleClackSpin transfers tangential throw and angular spin conserving linear momentum', () => {
+test('computeMarbleClackSpin transfers tangential throw and angular spin conserving linear momentum', { skip: skipReason }, () => {
   const ma = 1.2;
   const mb = 0.8;
   // A moves +X with strong +Y spin hitting B along +Z normal
@@ -101,7 +114,7 @@ test('computeMarbleClackSpin transfers tangential throw and angular spin conserv
   assert.ok(Math.abs(res.dwby) > 0.1, 'stationary marble B picks up spin from glancing clack');
 });
 
-test('createFurrowTracker writes 4-channel ruts, craters, ice scratches, wet trails, and lateral gradient', () => {
+test('createFurrowTracker writes 4-channel ruts, craters, ice scratches, wet trails, and lateral gradient', { skip: skipReason }, () => {
   const tr = createFurrowTracker(2800);
   assert.equal(FURROW_COLS, 128);
   assert.equal(FURROW_ROWS, 512);
