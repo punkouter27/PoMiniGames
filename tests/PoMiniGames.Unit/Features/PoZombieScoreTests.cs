@@ -8,17 +8,13 @@ namespace PoMiniGames.Unit.Features;
 public sealed class PoZombieScoreTests
 {
     [Fact]
-    public void GameKey_ResolvesPoZombie()
+    public void GameKey_AndValidRun_AreAccepted()
     {
         var key = GameKey.Parse("pozombie");
         Assert.Equal(GameKey.PoZombie, key);
         Assert.Equal("pozombie", key.Value);
         Assert.NotNull(ScoreRules.For(GameKey.PoZombie));
-    }
 
-    [Fact]
-    public void Validate_AcceptsValidRun()
-    {
         var errors = PoZombieScore.Validate(score: 4_250, wave: 4, kills: 21, headshots: 9, survivalSeconds: 61.5);
         Assert.Empty(errors);
     }

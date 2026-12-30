@@ -33,8 +33,13 @@ public sealed class PoBrawlRollbackSimTests
 
     private static int Hold(int held) => Sim.EncodeInput(held, Sim.PressNone);
 
-    [Fact]
-    public void Grab_RulesHold()
+    [Theory]
+    [InlineData(nameof(Grab_RulesHold))]
+    [InlineData(nameof(Taunt_RulesHoldAndPackRoundTrips))]
+    [InlineData(nameof(Special_VsBlock_And_DoubleKo_RulesHold))]
+    public Task Scenario(string name) => Scenarios.RunAsync(this, name);
+
+    private static void Grab_RulesHold()
     {
         Grab_GoesThroughAHeldGuard_Throws_AndRollsNoDice();
         Grab_LosesToAnyStrike();
@@ -102,8 +107,7 @@ public sealed class PoBrawlRollbackSimTests
         s.Over.Should().Be(0);
     }
 
-    [Fact]
-    public void Taunt_RulesHoldAndPackRoundTrips()
+    private static void Taunt_RulesHoldAndPackRoundTrips()
     {
         Taunt_IsRefusedInRange_TakenOutOfRange_AndPaysOnItsLastFrame();
         Taunt_CaughtByABlowOrAGrab_TakesMoreAndEnds();
@@ -174,8 +178,7 @@ public sealed class PoBrawlRollbackSimTests
         Sim.Unpack(packed).Should().Be(s);
     }
 
-    [Fact]
-    public void Special_VsBlock_And_DoubleKo_RulesHold()
+    private static void Special_VsBlock_And_DoubleKo_RulesHold()
     {
         var s = FightAt(1200);
         s.P1.Energy = Sim.EnergyMax;

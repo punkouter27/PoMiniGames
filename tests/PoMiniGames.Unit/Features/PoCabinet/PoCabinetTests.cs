@@ -43,6 +43,8 @@ public class PoCabinetTests
     [InlineData(nameof(TheRadioSpeaksUnlessSwitchedOff_AndAnOlderStoreStillSpeaks))]
     [InlineData(nameof(EngineerAlertArbiter_EnforcesPriorityOrder_AndSuppressesLowAlertsInBattle))]
     [InlineData(nameof(PerWheelSurfaceSampling_InducesAsymmetricYawPull_OnGrassEdge))]
+    [InlineData(nameof(LobbyService_SetTrack_ValidatesTrackAndStampsSeats))]
+    [InlineData(nameof(AiDriver_WetGrandPrix_ReverseRecoveryPreventsPermanentWallLock))]
     public Task Scenario(string name) => Scenarios.RunAsync(this, name);
 
     /// <summary>
@@ -620,8 +622,7 @@ public class PoCabinetTests
             LatestDialogue = null,
         };
 
-    [Fact]
-    public void LobbyService_SetTrack_ValidatesTrackAndStampsSeats()
+    private static void LobbyService_SetTrack_ValidatesTrackAndStampsSeats()
     {
         var lobby = new PoCabinetLobbyService();
         lobby.Open("c1", "Host", isGuest: false, userId: "u1");
@@ -641,8 +642,7 @@ public class PoCabinetTests
         lobby.CurrentTrackId.Should().Be(PoCabinetCatalog.HouseTrackId);
     }
 
-    [Fact]
-    public void AiDriver_WetGrandPrix_ReverseRecoveryPreventsPermanentWallLock()
+    private static void AiDriver_WetGrandPrix_ReverseRecoveryPreventsPermanentWallLock()
     {
         var track = PoCabinetTrack.Get(PoCabinetCatalog.DefaultTrackId);
         var body = new PoCabinetCarBody();
